@@ -62,10 +62,17 @@
                     "seen":  "finish wrapped the sword arm across the chest and sent the blade behind the body, through the shield; upright body in the widest one-handed cut",
                     "changed":  "finish stays out to the left with the arm long and the blade level; shield swept back behind the left hip; sweep sinks 10-11 cm with an 0.10 m step",
                     "result":  "better: arm and blade pass in front of the shield, crouched turning finish; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "dashSlash",
+                    "seen":  "the drawing cut tucked the blade down behind the shield; the start was nearly the thrust again; no crouch to load a dash",
+                    "changed":  "crouched load over the rear leg (hips 12 cm down) with the sword cocked back behind the right hip; long low drive with an 0.28 m step; the cut drawn level across and up to the left; shield thrown back",
+                    "result":  "better: distinct dash silhouette, finish in view; back leg 2.8 cm short at full extension (heel lift); scan clean"
                 }
             ],
     "pass":  1,
-    "next":  9,
+    "next":  10,
     "order":  [
                   "slashA",
                   "slashB",
