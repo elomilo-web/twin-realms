@@ -6,10 +6,17 @@
                     "pass":  1,
                     "id":  "slashA",
                     "result":  "better: crouched, committed hang with the blade and arm readable from the front; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "slashB",
+                    "seen":  "finish ended with the blade behind the back, hidden from the front; coil had no trunk turn; no weight drop at the hit",
+                    "changed":  "finish kept in front and out to the right; coil turns the trunk left with the weight back; blow sinks 9 cm with an 0.08 m step; shield lowered through the strike",
+                    "result":  "better: finish readable from the front, deeper stance; shield still covers much of the torso from the front-left (inherent to the shield side); scan clean"
                 }
             ],
     "pass":  1,
-    "next":  1,
+    "next":  2,
     "order":  [
                   "slashA",
                   "slashB",

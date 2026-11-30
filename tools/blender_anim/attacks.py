@@ -141,9 +141,11 @@ add("slashA", "AT_Slash_A", swing(      # from the right shoulder down across to
     P(14, 10, 18, (-0.02, 0.10, -0.10), (0.10, 0.46, -0.16), (-0.22, 0.97, -0.08), lhand=(-0.24, 0.24, -0.22)),
     P(48, 18, 24, (-0.04, 0.12, -0.13), (-0.08, 0.32, -0.38), (-0.72, 0.42, -0.55), lhand=(-0.27, 0.10, -0.28)), 1.27, 0.44, step=0.10))
 add("slashB", "AT_Slash_B", swing(      # backhand from over the left shoulder, out and up to the right
-    P(40, 16, 4, (-0.03, -0.05, -0.01), (-0.10, 0.22, 0.02), (-0.65, -0.45, 0.60)),
-    P(-8, -2, 10, (0, 0.05, -0.04), (0.16, 0.46, -0.10), (0.25, 0.96, 0.05)),
-    P(-50, -20, 8, (0.03, 0.06, -0.04), (0.36, 0.16, 0.02), (0.92, -0.10, 0.38)), 1.26, 0.44))
+    # loop pass 1: the finish stays in front and out to the right where it can be seen (it ended behind the back), the coil turns the
+    # whole trunk to the left with the weight back, the blow sinks into the front leg with a short step, the shield drops out of the way
+    P(48, 20, 2, (-0.04, -0.08, -0.02), (-0.12, 0.20, 0.04), (-0.60, -0.50, 0.62), lhand=(-0.16, 0.34, -0.14)),
+    P(-10, -4, 14, (0.0, 0.08, -0.09), (0.16, 0.46, -0.12), (0.28, 0.95, 0.06), lhand=(-0.18, 0.36, -0.22)),
+    P(-34, -14, 12, (0.03, 0.10, -0.10), (0.38, 0.22, -0.02), (0.84, 0.36, 0.40), lhand=(-0.16, 0.38, -0.24)), 1.27, 0.44, step=0.08))
 add("rising", "AT_Rising", swing(       # from low on the left, up through the middle
     P(34, 14, 14, (-0.02, -0.04, -0.06), (-0.04, 0.26, -0.42), (-0.55, -0.25, -0.80)),
     P(-4, 0, 8, (0, 0.05, -0.03), (0.14, 0.46, -0.16), (0.10, 0.95, 0.30)),
