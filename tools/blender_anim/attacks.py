@@ -178,9 +178,11 @@ add("combo2", "AT_Quick_B", swing(      # the quick return
     P(-6, -2, 10, (0.0, 0.05, -0.05), (0.18, 0.46, -0.14), (0.20, 0.97, 0.08), lhand=(-0.16, 0.38, -0.14)),
     P(-26, -10, 8, (0.02, 0.06, -0.05), (0.36, 0.26, -0.08), (0.80, 0.52, 0.28), lhand=(-0.16, 0.38, -0.16)), 1.0, 0.40, hang=0.22, step=0.05, snap=0.10))
 add("combo3", "AT_Cleave", swing(       # a heavy stepping diagonal from high behind the shoulder
-    P(-60, -32, -4, (0.04, -0.10, 0.01), (0.26, 0.00, 0.26), (0.20, -0.80, 0.56)),
-    P(14, 8, 16, (-0.01, 0.10, -0.07), (0.08, 0.46, -0.12), (-0.15, 0.97, -0.15)),
-    P(48, 18, 22, (-0.03, 0.12, -0.11), (-0.10, 0.30, -0.42), (-0.60, 0.55, -0.58)), 1.54, 0.48, step=0.12, hang=0.34))
+    # loop pass 1: a heavy blow has to look heavy: the body rises and arches back on the rear leg with the shield out in front as a
+    # counterweight, then falls into a long step, hips 16 cm down and the trunk well over the front knee; the shield is thrown back
+    P(-64, -34, -10, (0.05, -0.12, 0.03), (0.26, -0.02, 0.30), (0.25, -0.82, 0.52), lhand=(-0.06, 0.44, 0.00)),
+    P(16, 10, 22, (-0.02, 0.14, -0.11), (0.08, 0.46, -0.14), (-0.15, 0.97, -0.18), lhand=(-0.26, 0.20, -0.24)),
+    P(50, 20, 30, (-0.04, 0.16, -0.16), (-0.08, 0.32, -0.42), (-0.55, 0.62, -0.56), lhand=(-0.28, 0.06, -0.30)), 1.54, 0.48, step=0.20, hang=0.36, coil=0.64))
 add("bigSwing", "AT_Sweep", swing(      # wound far round, then a wide level sweep
     P(-70, -38, 2, (0.05, -0.10, -0.02), (0.36, -0.02, -0.04), (0.60, -0.78, 0.15)),
     P(8, 6, 12, (-0.01, 0.06, -0.05), (0.12, 0.47, -0.10), (-0.10, 0.99, 0.0)),

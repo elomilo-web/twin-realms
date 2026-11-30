@@ -48,10 +48,17 @@
                     "seen":  "a small copy of the big backhand; finish up behind the head, hidden from the front; static body",
                     "changed":  "a flick from the left hip at waist height with a short weight pulse and an 0.05 m step; finish level and in front, out to the right; clip 1.13 -\u003e 1.10 s; hit 0.368 -\u003e 0.364",
                     "result":  "better: distinct low flick, finish visible; during the coil the blade sits between the body and the shield (hidden, check next round that it does not cut the shield); scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "combo3",
+                    "seen":  "a heavy blow with no load: no arch back or rise in the coil, small step and drop, shield in front of the finish",
+                    "changed":  "coil rises and arches back on the rear leg with the shield out front as a counterweight and holds a little longer; the blow falls into an 0.20 m step, hips 16 cm down, trunk 22-30 deg over the front knee; shield thrown back",
+                    "result":  "better: reads as a heavy committed blow from both angles; back leg 2.7 cm short at the deepest frame (slight heel lift); scan clean"
                 }
             ],
     "pass":  1,
-    "next":  7,
+    "next":  8,
     "order":  [
                   "slashA",
                   "slashB",
