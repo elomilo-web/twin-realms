@@ -426,10 +426,17 @@
                     "seen":  "measured: the finishing hand was only 19 cm in front of the body at head height with the blade tipped 42% backward; from the side the hand was hidden beside the head and only the blade tip showed behind it",
                     "changed":  "finish placed in world terms: hand 35 cm in front, blade nearly upright over the left (61% left, 77% up, 15% back)",
                     "result":  "mixed, kept: from the side the raised hand and the whole sword are now in front of the face and readable; from the front the hand now sits in front of the chin where before the arm was clear of the face. Scan clean; leg 0 cm; no shield clipping"
+                },
+                {
+                    "pass":  3,
+                    "id":  "chop",
+                    "seen":  "followed up the note from round 2 that the sword \u0027swings out wide and level to the right\u0027 on the way back to guard. Measured the blade through the return frame by frame: it lifts straight back up through pointing dead ahead (sideways component never more than 0.26, at the guard itself). The front camera is a three-quarter view, so a blade pointing straight forward looks like it points off to one side; the thrust shows the same thing",
+                    "changed":  "nothing",
+                    "result":  "the round-2 note was a misreading of the picture, not a fault; removed from the list (applies to riposte too). Swing otherwise as left in round 2 (cocked-back wind-up, deep finish, all checks clean). Not re-filmed: nothing changed since the round-2 sheet"
                 }
             ],
     "pass":  3,
-    "next":  11,
+    "next":  12,
     "order":  [
                   "slashA",
                   "slashB",
@@ -458,6 +465,6 @@
                   "thSweep"
               ],
     "todo":  [
-                 "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return"
+
              ]
 }
