@@ -245,8 +245,10 @@ add("jab", "AT_Jab", swing(             # a straight punch (the blade's directio
     # loop pass 1: a real punch: from the guard the fist is cocked at the cheek, then goes straight out at shoulder height with the
     # shoulder turned in behind it and a short step, the other fist kept at the chin (it poked out at chest height with a bent arm)
     P(-40, -22, 4, (0.02, -0.05, -0.02), (0.25, 0.12, -0.04), (0.0, 0.30, 0.95), lhand=(-0.12, 0.28, -0.02), **FISTS),
-    P(30, 12, 10, (-0.01, 0.10, -0.05), (0.08, 0.54, 0.00), (0.0, 0.25, 0.97), lhand=(-0.14, 0.20, -0.04), **FISTS),
-    P(30, 12, 10, (-0.01, 0.10, -0.05), (0.08, 0.48, -0.01), (0.0, 0.25, 0.97), lhand=(-0.14, 0.20, -0.04), **FISTS), 0.82, 0.40, hang=0.20, step=0.10, snap=0.08, guard=GF))
+    # round 2: the fist landed about 20 cm left of centre (the chest is turned 30 deg at the hit and the target is given in the chest's
+    # frame): re-aimed so it lands straight ahead of the hero
+    P(30, 12, 10, (-0.01, 0.09, -0.07), (0.27, 0.47, 0.00), (0.0, 0.25, 0.97), lhand=(-0.14, 0.20, -0.04), **FISTS),
+    P(30, 12, 10, (-0.01, 0.09, -0.07), (0.24, 0.42, -0.01), (0.0, 0.25, 0.97), lhand=(-0.14, 0.20, -0.04), **FISTS), 0.82, 0.40, hang=0.20, step=0.10, snap=0.08, guard=GF))
 add("bash", "AT_Cross", swing(          # the heavy cross, hips all the way through
     # loop pass 1: the heavy punch: wound right back with the elbow behind the body, then the rear hip and shoulder come all the way
     # through, the fist crosses the centre line at head height, the body drops into the front leg and carries past before it holds;
