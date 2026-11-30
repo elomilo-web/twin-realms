@@ -93,6 +93,9 @@ def _key(t, pose, st, two, stop=False, footL=None, footR=None):
     return k
 
 
+RETURN_TO_HOLD = 0.20
+
+
 def swing(W, H, F, secs, hit, two=False, via=None, step=0.0, hang=0.30, coil=0.60, pre=None, snap=0.14, guard=None):
     """The phrase from three poses. hit = when the blow lands (fraction of the clip). via = a pose the strike passes through (wide
     sweeps). step = metres the front foot goes forward with the blow. hang = share of the time after the blow that the pose is held."""
@@ -120,6 +123,10 @@ def swing(W, H, F, secs, hit, two=False, via=None, step=0.0, hang=0.30, coil=0.6
     th = hit + after * (0.34 + hang); total = secs + snap
     for k in keys:
         k["t"] = k["t"] * secs / total if k["t"] <= th + 1e-6 else (th * secs + (k["t"] - th) / (1.0 - th) * ((1.0 - th) * secs + snap)) / total
+    # loop round 3: measured across all 25 swings, the return to guard (0.33-0.45 s) was longer than the held beat before it
+    # (0.10-0.38 s) and often longer than the blow itself. The style asked for is the other way round: hold, then a snappy recovery.
+    # A fifth of the return's time goes to the hold instead; clip lengths and hit moments do not change.
+    for k in keys[8:10]: k["t"] = 1.0 - (1.0 - k["t"]) * (1.0 - RETURN_TO_HOLD)
     return total, keys, hit * secs / total
 
 

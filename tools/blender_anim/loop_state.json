@@ -433,10 +433,17 @@
                     "seen":  "followed up the note from round 2 that the sword \u0027swings out wide and level to the right\u0027 on the way back to guard. Measured the blade through the return frame by frame: it lifts straight back up through pointing dead ahead (sideways component never more than 0.26, at the guard itself). The front camera is a three-quarter view, so a blade pointing straight forward looks like it points off to one side; the thrust shows the same thing",
                     "changed":  "nothing",
                     "result":  "the round-2 note was a misreading of the picture, not a fault; removed from the list (applies to riposte too). Swing otherwise as left in round 2 (cocked-back wind-up, deep finish, all checks clean). Not re-filmed: nothing changed since the round-2 sheet"
+                },
+                {
+                    "pass":  3,
+                    "id":  "slam",
+                    "seen":  "slam poses hold from round 2 (point planted at the ground, near-kneel). New measurement, phase lengths for all 25 swings: the return to guard took 0.33-0.45 s on every swing, longer than the held beat before it (0.10-0.38 s) and often longer than the blow itself. That is the opposite of the style asked for (hold, then a snappy recovery)",
+                    "changed":  "ENGINE (all swings): attacks.py swing() moves a fifth of the return\u0027s time into the hold (RETURN_TO_HOLD = 0.20); clip lengths and hit moments unchanged. Typical one-handed cut: held 0.23 -\u003e 0.32 s, return 0.42 -\u003e 0.33 s; slam: held 0.31 -\u003e 0.39 s, return 0.37 -\u003e 0.30 s",
+                    "result":  "on the slam sheet the hold now fills six tiles and the return two (was five and three). All 25 rebuilt: no leg, shield or body faults, fastest return 46 deg/frame (limit 50). Blade scan read on the six swings with the fastest returns (slashA, combo1, charge, claw, bigSwing, combo3) and the slam: clean, except claw\u0027s one frame at the limit in its strike, which was there before. The other 18 were not filmed after this change. Whether 0.3 s feels snappy enough is a play-test question; the number is one line to change"
                 }
             ],
     "pass":  3,
-    "next":  12,
+    "next":  13,
     "order":  [
                   "slashA",
                   "slashB",
