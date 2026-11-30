@@ -176,7 +176,7 @@ public partial class Main : Node3D
         AddChild(new Hud { Name = "Hud" });
         AddChild(new Ambient { Name = "Ambient" }); AddChild(new Weather { Name = "Weather" });
         AddChild(new FishField { Name = "FishField" }); AddChild(new Fishing { Name = "Fishing" }); AddChild(new Instruments { Name = "Instruments" });   // fish in the water and the fishing rod (F-22, F-23)
-        Ui.InGame = true; Input.MouseMode = Input.MouseModeEnum.Captured;
+        Ui.InGame = true; if (!AnimeTool.Quiet) Input.MouseMode = Input.MouseModeEnum.Captured;   // (AnimeTool's picture-only modes never take the mouse)
         if (LoadScreen.Busy) LoadScreen.SetProgress(.97f, "Lighting the lamps");
         Warmup.Run(this);   // fire each lazily-built effect once so the first real use does not hitch (Warmup.cs)
         if (LoadScreen.I != null) MoveChild(LoadScreen.I, -1);   // last child: its _Input sees (and swallows) keys before the hero and the HUD

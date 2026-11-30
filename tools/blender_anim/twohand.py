@@ -270,9 +270,10 @@ def build_pose(v, log=None, tag=""):
         if over > 0: lw = lw + (shL - lw).normalized() * over
         sL = two_bone(P, "upperarm_l", "lowerarm_l", "hand_l", lw, pole_l)
         if v.get("lroll", 0.0):
-            # the left hand turned about its forearm (how a shield on it faces)
-            Ml = P.world("hand_l"); ax = (Ml.translation - P.world("lowerarm_l").translation).normalized()
-            P.set_world("hand_l", _turn(Ml, Quaternion(ax, math.radians(v["lroll"])), Ml.translation))
+            # the left forearm turned about its own length, the hand with it (how a shield strapped to it faces)
+            Mf = P.world("lowerarm_l"); ax = (P.world("hand_l").translation - Mf.translation).normalized()
+            P.set_world("lowerarm_l", _turn(Mf, Quaternion(ax, math.radians(v["lroll"])), Mf.translation))
+            P.m.pop("hand_l", None)
         if log is not None:
             if sR > 0.004: log.append(f"{tag} right arm short by {sR:.3f}")
             if sL > 0.004: log.append(f"{tag} left arm short by {sL:.3f}")
@@ -485,7 +486,7 @@ CLIPS["TR_Guard"] = (2.4, [
 ], True)
 
 # Guard with a shield: the shield arm forward across the body, the sword cocked upright at the right shoulder.
-G2 = dict(G1, grip=(0.26, 0.14, -0.24), blade=(0.08, 0.38, 0.92), lhand=(-0.12, 0.40, -0.10), lcurl=0.9, lroll=40, poleL=(-0.8, -0.2, -0.8))
+G2 = dict(G1, grip=(0.26, 0.14, -0.24), blade=(0.08, 0.38, 0.92), lhand=(-0.12, 0.40, -0.10), lcurl=0.9, lroll=-45, poleL=(-0.8, -0.2, -0.8))
 CLIPS["TR_Guard_Shield"] = (2.4, [
     K1(0.0, G2),
     K1(0.5, G2, pel=(0.0, -0.02, 0.856), lean=6.5, grip=(0.26, 0.145, -0.245), blade=(0.08, 0.40, 0.91), lhand=(-0.12, 0.405, -0.105)),

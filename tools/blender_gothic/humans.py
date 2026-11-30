@@ -602,7 +602,19 @@ def _landmarks(arm):
                 shoulder=z("upperarm_l"), elbow=z("lowerarm_l"), wrist=z("hand_l"), chest=z("spine_03"))
 
 
-def _shell(body, keep, offset, thick, mat, name, extra=None, smooth=None, hem=4, fill=None):
+_BVH = {}
+
+
+def _body_bvh(body):
+    """The skin as a search tree (world space), to keep loosened cloth outside it."""
+    from mathutils.bvhtree import BVHTree
+    if body.name not in _BVH:
+        bm = bmesh.new(); bm.from_mesh(body.data); bm.transform(body.matrix_world); bmesh.ops.triangulate(bm, faces=bm.faces)
+        _BVH[body.name] = (BVHTree.FromBMesh(bm), bm)
+    return _BVH[body.name][0]
+
+
+def _shell(body, keep, offset, thick, mat, name, extra=None, smooth=None, hem=4, fill=None, clear=None, wrap=None):
     """Copy of the body's faces whose vertices all pass keep(i), pushed out along the normals, made solid.
     The copy keeps the body's skin weights and UVs, so it deforms and maps exactly like the skin under it.
     smooth = (predicate on world position, iterations): rounds that part off first (boots lose the toes).
@@ -656,8 +668,38 @@ def _shell(body, keep, offset, thick, mat, name, extra=None, smooth=None, hem=4,
     for _ in range(hem):   # hem = relax passes on the cut edges (more = a cleaner hem line)
         bmesh.ops.smooth_vert(bm, verts=edge, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.normal_update()
+    wrap_by = {}
+    if wrap:
+        # wrap = (height, margin): below that height the smoothed shell is blown up evenly until the skin under it (the toes, the
+        # heel) is inside, plus the margin; it keeps its smooth shape, where 'clear' would follow every toe
+        from mathutils.bvhtree import BVHTree
+        zmax, margin = wrap
+        tree = BVHTree.FromBMesh(bm); out = []
+        for bv in body.data.vertices:
+            if (mw @ bv.co).z > zmax: continue
+            hit = tree.find_nearest(bv.co)
+            if hit[0] is not None: out.append((bv.co - hit[0]).dot(hit[1]))
+        out.sort()
+        need = max(0.0, out[int(len(out) * 0.995)] if out else 0.0) + margin
+        for v in bm.verts:
+            w = max(0.0, min(1.0, (zmax + 0.06 - (mw @ v.co).z) / 0.06))
+            if w > 0: wrap_by[v] = need * w * w * (3 - 2 * w)
     for v in bm.verts:
-        v.co = v.co + v.normal * (offset + (extra(v) if extra else 0.0))
+        v.co = v.co + v.normal * (offset + (extra(v) if extra else 0.0) + wrap_by.get(v, 0.0))
+    if clear:
+        # clear = least distance (m) from the skin: smoothing a shell (cloth that hides the anatomy, boots that lose the toes) pulls
+        # parts of it under the skin; those are pushed back out, then relaxed once more so the push leaves no dents
+        tree = _body_bvh(body); imw = mw.inverted(); inner = [v for v in bm.verts if not v.is_boundary]
+        for rnd in range(5):
+            for v in bm.verts:
+                p = mw @ v.co
+                hit = tree.find_nearest(p)
+                if hit[0] is None: continue
+                q, n = hit[0], hit[1]
+                d = (p - q).dot(n)
+                if d < clear: v.co = imw @ (q + n * clear + (p - q - n * d) * 0.5)
+            if rnd < 4: bmesh.ops.smooth_vert(bm, verts=inner, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bm.normal_update()
     bm.to_mesh(o.data); bm.free()
     for c in [c for c in o.data.color_attributes]:
         o.data.color_attributes.remove(c)
@@ -684,11 +726,19 @@ def garment(fn):
 
 @garment
 def Tunic(body, R, lm, sex):
-    return _shell(body, lambda i: R[i][0] in ("torso", "uarm") and R[i][1].z < lm["neck"] + 0.01
-                  or (R[i][0] == "thigh" and R[i][1].z > lm["pelvis"] - 0.2), 0.008, 0.004, G_LINEN, "Tunic")
+    """A belted linen tunic: a loose body (smoothed, so chest, stomach and crotch do not show through as on a leotard), sleeves to above
+    the elbow, a leather belt, and skirts hanging free to the middle of the thigh. Before 2026-11-29 it was a skin-tight shell that ended
+    at the crotch."""
+    top = _shell(body, lambda i: R[i][0] in ("torso", "uarm") and R[i][1].z < lm["neck"] + 0.01
+                 or (R[i][0] == "thigh" and R[i][1].z > lm["pelvis"] - 0.05), 0.010, 0.004, G_LINEN, "TunicTop",
+                 smooth=(lambda p: p.z < lm["shoulder"] + 0.02, 7), clear=0.007, hem=10)
+    skirt = _skirt(body, lm, G_LINEN, lm["pelvis"] + 0.07, lm["pelvis"] - 0.27, flare=0.2, folds=11, name="TunicSkirt", thick=0.004, waist=0.74)
+    belt = _shell(body, lambda i: R[i][0] in ("torso", "thigh") and lm["pelvis"] + 0.035 < R[i][1].z < lm["pelvis"] + 0.085,
+                  0.026, 0.007, G_LEATHER, "TunicBelt", smooth=(lambda p: True, 8), clear=0.024, hem=14)
+    return _join([top, skirt, belt], "Tunic")
 
 
-def _skirt(body, lm, mat, top_z, bottom_z, flare=0.55, folds=14, name="Skirt", thick=0.005, panel=None):
+def _skirt(body, lm, mat, top_z, bottom_z, flare=0.55, folds=14, name="Skirt", thick=0.005, panel=None, waist=None):
     """A free-hanging skirt: a flared, folded cone from top_z to bottom_z around the hips, weighted from the pelvis at the
     waist to the thighs lower down (so the legs swing it). Cylindrical UVs."""
     import numpy as np
@@ -708,6 +758,8 @@ def _skirt(body, lm, mat, top_z, bottom_z, flare=0.55, folds=14, name="Skirt", t
         t = j / rows
         z = top_z + (bottom_z - top_z) * t
         k = 1 + flare * t ** 1.3
+        if waist:   # gathered in at the top (under a belt), opening to the hips' width over the first third
+            u = min(1.0, t / 0.35); k *= waist + (1 - waist) * u * u * (3 - 2 * u)
         row = []
         for i in range(N):
             a = 2 * math.pi * i / N
@@ -782,14 +834,15 @@ def Pauldrons(body, R, lm, sex):
 @garment
 def Trousers(body, R, lm, sex):
     return _shell(body, lambda i: R[i][0] in ("thigh", "calf") and R[i][1].z > lm["ankle"] + 0.05
-                  or (R[i][0] == "torso" and R[i][1].z < lm["pelvis"] + 0.05), 0.006, 0.004, G_WOOL, "Trousers")
+                  or (R[i][0] == "torso" and R[i][1].z < lm["pelvis"] + 0.05), 0.008, 0.004, G_WOOL, "Trousers",
+                  smooth=(lambda p: True, 5), clear=0.005)   # 2026-11-29: smoothed and a little looser, so they read as cloth, not as painted legs
 
 
 @garment
 def Boots(body, R, lm, sex):
     sole = lambda v: 0.012 if v.normal.z < -0.6 else 0.0
     return _shell(body, lambda i: R[i][0] == "foot" or (R[i][0] == "calf" and R[i][1].z < lm["knee"] - 0.1),
-                  0.016, 0.005, "G_Leather", "Boots", extra=sole, smooth=(lambda p: p.z < lm["ankle"] + 0.02, 40))
+                  0.012, 0.005, "G_Leather", "Boots", extra=sole, smooth=(lambda p: p.z < lm["ankle"] + 0.02, 14), wrap=(lm["ankle"] + 0.02, 0.002))   # clear: the smoothing left the toes outside the boot
 
 
 @garment

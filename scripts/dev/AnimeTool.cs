@@ -27,6 +27,11 @@ namespace TwinRealms;
 public partial class AnimeTool : Node
 {
     public static bool Wanted() => OS.GetCmdlineUserArgs().Contains("--animetool");
+    /// <summary>Picture-only modes (--animetool-look, -clips, -grips): nothing is played, so the mouse is never captured and the window
+    /// never asks for focus; the owner can keep working while they run (tools: run them with an override.cfg that sets
+    /// display/window/size/no_focus and an off-screen position, see docs in tools/blender_gothic). The filmed moves (--animetool-shots)
+    /// still need the captured mouse: the game reads its keys only then.</summary>
+    public static bool Quiet => Wanted() && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look") || a.StartsWith("--animetool-clips=") || a.StartsWith("--animetool-grips"));
     static string? ShotsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-shots"));
     /// <summary>--animetool-clips=A,B: raw library clips (any clip the hero can play, by name) posed at 12 even points on a second body,
     /// side view: bot_out/animetool/clip_&lt;name&gt;.png. For choosing clips before wiring them in.</summary>
@@ -52,6 +57,7 @@ public partial class AnimeTool : Node
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always; HeroPose.Debug = true;
+        if (Quiet) { DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.NoFocus, true); Input.MouseMode = Input.MouseModeEnum.Visible; }
         BuildStudio();
         _ = Begin();
     }
