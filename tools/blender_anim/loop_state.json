@@ -468,10 +468,17 @@
                     "seen":  "looked at the sheet filmed after the timing change: load, low drive with the left shoulder and the shield at chest height, face clear over the rim, sword trailing level behind, hold now five tiles; scan clean, no leg or shield faults. The sword comes back from trailing to guard in about one tile (42 deg/frame, under the limit of 50), the fastest return in the set",
                     "changed":  "nothing",
                     "result":  "left as it is. If the sword\u0027s return looks like a whip in play, give this swing a longer return (snap)"
+                },
+                {
+                    "pass":  3,
+                    "id":  "riposte",
+                    "seen":  "filmed with the new timing: draw-back by the ear with the point already aimed, long drive over the front leg, point into the body (belly height, straight ahead by measurement), shield thrown back, a long hold (now six tiles, 0.40 s) and a short return (0.26 s); scan clean; no leg or shield faults",
+                    "changed":  "nothing",
+                    "result":  "left as it is; of all the swings this one fits \u0027held, then snap back\u0027 best after the timing change"
                 }
             ],
     "pass":  3,
-    "next":  17,
+    "next":  18,
     "order":  [
                   "slashA",
                   "slashB",
