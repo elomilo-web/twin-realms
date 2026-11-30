@@ -272,6 +272,8 @@ add("bash", "AT_Cross", swing(          # the heavy cross, hips all the way thro
     # through, the fist crosses the centre line at head height, the body drops into the front leg and carries past before it holds;
     # the leading fist pulls back to the chin. (The fist is placed in the chest's frame: with the chest turned 36-48 degrees past
     # square, straight ahead is to the right of it; placed dead ahead of the chest the punch landed by the hero's own face.)
+    # round 3: the arm looked bent upward at the hit; measured, it is already at full reach (0.53 of 0.55 m) and nearly level, and what
+    # reads as a bend is the upright fist. Asking for more reach only pushed the fist 7 cm off the centre line, so nothing changed.
     P(-62, -34, 2, (0.04, -0.09, -0.03), (0.30, -0.02, -0.06), (0.10, 0.30, 0.95), lhand=(-0.10, 0.30, 0.00), **FISTS),
     P(36, 24, 16, (-0.02, 0.12, -0.11), (0.30, 0.42, 0.14), (0.45, 0.25, 0.86), lhand=(-0.16, 0.16, -0.04), **FISTS),
     P(48, 30, 18, (-0.03, 0.13, -0.12), (0.26, 0.39, 0.09), (0.50, 0.25, 0.83), lhand=(-0.16, 0.14, -0.04), **FISTS), 1.05, 0.44, step=0.12, hang=0.26, snap=0.10, guard=GF))

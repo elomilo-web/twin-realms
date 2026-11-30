@@ -454,10 +454,17 @@
                     "seen":  "filmed with the new hold/return timing (held 0.16 s, return 0.25 s): straight punch at shoulder-to-chin height on the centre line (measured 2 cm off at the hold), shoulder turned in behind it, other fist kept at the chin, short step, rear foot down; no faults on any check",
                     "changed":  "nothing",
                     "result":  "left as it is. The arm never looks fully straight at the hit because the rig\u0027s arms are short (0.55 m) and the fist is already 0.6 m out"
+                },
+                {
+                    "pass":  3,
+                    "id":  "bash",
+                    "seen":  "filmed with the new timing. In the side view the punching arm looked bent upward at the hit, like a raised fist rather than a cross",
+                    "changed":  "asked for 8-9 cm more reach, then measured: the arm is already at full reach (0.53 of 0.55 m), elbow at 1.27 m and fist at 1.36 m, i.e. nearly level; what reads as a bend is the fist held upright. The extra reach only moved the fist 7 cm further off the centre line",
+                    "result":  "reverted before baking; swing unchanged (rebuild numbers identical). Fist lands on the centre line at head height as fixed in round 2. If the upright fist reads wrong in play, the fix is the fist\u0027s turn (knuckles forward), not the arm"
                 }
             ],
     "pass":  3,
-    "next":  15,
+    "next":  16,
     "order":  [
                   "slashA",
                   "slashB",
