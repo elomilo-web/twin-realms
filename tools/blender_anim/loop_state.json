@@ -531,10 +531,17 @@
                     "seen":  "looked at the sheet filmed after the timing change: arched wind-up, step and sink, hold now five tiles and a two-tile return; scan clean; nothing new found. CORRECTION to round 3 (thCleave, thCutB entries): I wrote that the engine\u0027s tip-vs-ground and blade-vs-body checks assume a 1.05 m blade for every weapon. Reading twohand.py to fix that, I found the 1.05 m is only in the ONE-handed branch (right for a sword); the two-handed branch already measures the tip at 1.6 m and the body check along 1.57 m of blade. I had read one line out of context",
                     "changed":  "nothing",
                     "result":  "no engine gap; the to-do is removed. The round-3 re-measurements at 1.2/1.4 m remain true, they were just not needed"
+                },
+                {
+                    "pass":  4,
+                    "id":  "slashB",
+                    "seen":  "filmed with the new timing: wind-up over the left shoulder, cut out to the right, long level hold (five tiles) and a short return; scan clean; nothing new found by eye or in the measurements",
+                    "changed":  "nothing",
+                    "result":  "left as it is"
                 }
             ],
     "pass":  4,
-    "next":  1,
+    "next":  2,
     "order":  [
                   "slashA",
                   "slashB",
