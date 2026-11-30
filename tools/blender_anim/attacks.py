@@ -322,7 +322,9 @@ add("thOverhead", "TH_Overhead", swing(  # both hands over the head, straight do
     # loop pass 1: the heaviest blow in the game: the body stretches up and arches back under the raised blade and hangs there, then
     # drops with a step almost to a kneel, trunk over the front thigh, the blade driven down in front (it stood upright in the coil
     # and only bowed at the end)
-    P(-8, -6, -14, (0, -0.10, 0.03), (0.03, 0.10, 0.34), (0.05, -0.66, 0.75)),
+    # round 2: for the heaviest blow the blade moved slowest of all the cuts (peak 20 deg/frame against 34-40) because it only went
+    # from a little behind upright to in front: the raised blade now hangs well down behind the head, so it has twice the arc
+    P(-8, -6, -14, (0, -0.10, 0.03), (0.03, 0.08, 0.36), (0.05, -0.92, 0.38)),
     P(0, -2, 26, (0, 0.11, -0.15), (0.0, 0.46, -0.08), (0.0, 0.98, 0.18)),
     P(0, -2, 36, (0, 0.13, -0.23), (0.0, 0.36, -0.32), (0.0, 0.94, -0.34)), 1.92, 0.50, two=True, hang=0.40, step=0.16, coil=0.66,
     pre=P(-16, -12, 0, (0, -0.06, 0.0), (0.06, 0.30, 0.06), (0.0, 0.32, 0.95)),

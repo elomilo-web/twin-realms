@@ -335,10 +335,17 @@
                     "seen":  "flag confirmed by measurement: the point landed 43 cm left of the centre line at the hit and 67 cm at the end of the hold (blade 14-20 deg left), because the chest is turned 22-26 deg and the aim was in its frame; the sit-back and lunge from round 1 hold",
                     "changed":  "trunk turns less at the hit (10-12 deg) and grip + blade are set so the point goes straight ahead; first try over-corrected 5 deg to the right, trimmed",
                     "result":  "fixed: tip 4 cm from the centre line at the hit, 9 cm at the end of the hold; from the side both arms are long behind a level blade; scan clean; no blade-vs-body problems; leg 0 cm"
+                },
+                {
+                    "pass":  2,
+                    "id":  "thOverhead",
+                    "seen":  "body work from round 1 holds (stretch and arch, drop almost to a kneel); but the heaviest blow had the slowest blade of all the cuts (peak 20 deg/frame against 34-40): the raised blade only went from a little behind upright to in front",
+                    "changed":  "raised blade hangs about 50 deg back behind the head in the wind-up",
+                    "result":  "better: a clearly cocked-back raise from the side and half as fast again through the fall (peak 20 -\u003e 30 deg/frame); scan clean; no blade-vs-head problems; leg 0 cm. Still the slowest of the two-handed cuts, which suits its weight"
                 }
             ],
     "pass":  2,
-    "next":  23,
+    "next":  24,
     "order":  [
                   "slashA",
                   "slashB",
