@@ -244,10 +244,17 @@
                     "seen":  "rear (right) leg up to 2.8 cm short of its foot for 17 frames, the whole held finish; from the side the finished sword is hidden behind the body",
                     "changed":  "lunge 3 cm lower and 2-3 cm less far forward at the cut and the finish; finish grip 4 cm further forward/left, blade aimed more forward",
                     "result":  "leg fixed by measurement (0 cm). The side view of the finish is NOT improved: the sword is still hidden behind the body there (it reads well from the front); scan clean"
+                },
+                {
+                    "pass":  2,
+                    "id":  "hook",
+                    "seen":  "shape holds up (crouched load, rising finish high on the left with a clear silhouette from the front); rear (right) leg up to 2.9 cm short for 19 frames of the finish",
+                    "changed":  "body rises 2-3 cm less at the cut and the finish, 1-2 cm less far forward; finish grip 2 cm higher to keep the height of the blade",
+                    "result":  "leg fixed by measurement (0 cm); swing looks the same on film, as intended; scan clean, no shield clipping"
                 }
             ],
     "pass":  2,
-    "next":  10,
+    "next":  11,
     "order":  [
                   "slashA",
                   "slashB",
@@ -281,7 +288,6 @@
                  "thRising: finish still upright with the hands by the head",
                  "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
                  "claw: coil still resembles slashA from the side (combo1 was tried in round 2 and left)",
-                 "leg a few cm short: hook (check with the new report)",
                  "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge"
              ]
 }
