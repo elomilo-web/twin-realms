@@ -370,10 +370,17 @@
                     "seen":  "open fault from round 2 confirmed by the bake report: blade through the shield\u0027s edge at frames 4-5, as the sword tips over to the left on its way down to the wind-up; in the front view it crossed in front of the shield. Rest holds (deep load, rising finish out to the right)",
                     "changed":  "added a passing pose: the blade tips back over the shoulder first, so it goes down to the left hip behind the lifted shield",
                     "result":  "fixed: 0 blade-through-shield frames; front view shows the blade behind the shield at that moment; scan clean; leg 0 cm; strike unchanged. No one-handed swing now touches the shield by this check"
+                },
+                {
+                    "pass":  3,
+                    "id":  "backhand",
+                    "seen":  "measured: the finished blade pointed 45 deg behind the hero\u0027s left side with the arm wrapped across the chest (chest turned 60 deg, aim in its frame); from the front it was a thin line passing behind the shield, from the side the tip stuck out behind the back",
+                    "changed":  "finish re-stated in world terms: blade straight out to the left, hand 40 cm in front of the body",
+                    "result":  "better: from the front the held blade is clearly visible in front of the shield with the arm extended (measured direction: 100% left, 8% forward); no blade-through-shield frames; scan clean; leg 0 cm. Carry-through is shorter than before (it no longer wraps round)"
                 }
             ],
     "pass":  3,
-    "next":  3,
+    "next":  4,
     "order":  [
                   "slashA",
                   "slashB",
@@ -403,6 +410,7 @@
               ],
     "todo":  [
                  "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge",
-                 "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return"
+                 "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return",
+                 "check every finish pose for the turned-chest aiming error: measure world blade direction at the hold (found so far: jab, thThrust, thCutB, backhand)"
              ]
 }

@@ -159,7 +159,9 @@ add("backhand", "AT_Backhand", swing(   # flat, level cut from the right
     # if through it), the cut sinks into the front leg with a step, and the finish reaches out past the left side with the trunk turned
     P(-62, -32, 0, (0.05, -0.10, -0.03), (0.36, 0.02, -0.06), (0.75, -0.62, 0.20), lhand=(-0.12, 0.40, -0.10)),
     P(12, 8, 14, (-0.02, 0.09, -0.09), (0.12, 0.47, -0.12), (-0.15, 0.98, 0.02), lhand=(-0.27, 0.18, -0.24)),
-    P(60, 26, 16, (-0.04, 0.10, -0.11), (-0.06, 0.44, -0.12), (-0.92, 0.30, 0.05), lhand=(-0.28, 0.04, -0.30)), 1.32, 0.46, step=0.08,   # round 2: the sword arm ends longer, away from the chest
+    # round 3: measured, the finished blade pointed 45 deg BEHIND the left side (chest turned 60 deg, aim given in its frame), the arm
+    # wrapped across the chest: it now ends out to the hero's left in world terms with the hand 40 cm in front of the body
+    P(60, 26, 16, (-0.04, 0.10, -0.11), (0.20, 0.46, -0.12), (-0.35, 0.90, 0.05), lhand=(-0.28, 0.04, -0.30)), 1.32, 0.46, step=0.08,   # round 2: the sword arm ends longer, away from the chest
     via=P(-18, 0, 9, (0.01, 0.01, -0.07), (0.30, 0.30, -0.09), (0.80, 0.58, 0.10), lhand=(-0.22, 0.28, -0.20))))
 add("thrust", "AT_Thrust", swing(       # drawn back to the ribs, then straight out with a step
     # loop pass 1: the draw-back turns the body side-on and sits on the rear leg behind the shield; as the point goes out the shield
