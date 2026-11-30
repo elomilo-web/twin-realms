@@ -475,10 +475,17 @@
                     "seen":  "filmed with the new timing: draw-back by the ear with the point already aimed, long drive over the front leg, point into the body (belly height, straight ahead by measurement), shield thrown back, a long hold (now six tiles, 0.40 s) and a short return (0.26 s); scan clean; no leg or shield faults",
                     "changed":  "nothing",
                     "result":  "left as it is; of all the swings this one fits \u0027held, then snap back\u0027 best after the timing change"
+                },
+                {
+                    "pass":  3,
+                    "id":  "thCutA",
+                    "seen":  "filmed with the new timing: cocked back over the right shoulder, long step and drop into the cut, hold now six tiles, then a quick return; scan clean; no leg or blade-vs-body faults. New check for the two-handed set: the two hands stay exactly 17.6 cm apart on the grip through every frame of all seven two-handed swings (no hand drifting off the handle)",
+                    "changed":  "nothing",
+                    "result":  "left as it is"
                 }
             ],
     "pass":  3,
-    "next":  18,
+    "next":  19,
     "order":  [
                   "slashA",
                   "slashB",
