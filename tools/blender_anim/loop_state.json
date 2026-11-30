@@ -538,10 +538,17 @@
                     "seen":  "filmed with the new timing: wind-up over the left shoulder, cut out to the right, long level hold (five tiles) and a short return; scan clean; nothing new found by eye or in the measurements",
                     "changed":  "nothing",
                     "result":  "left as it is"
+                },
+                {
+                    "pass":  4,
+                    "id":  "rising",
+                    "seen":  "filmed with the new timing: blade goes down behind the lifted shield (round-3 fix holds, 0 shield frames), deep load, rising cut to a long diagonal out to the right (reads upright from the side because it points away from that camera; measured 83% right, 52% up), hold five tiles, short return; scan clean",
+                    "changed":  "nothing",
+                    "result":  "left as it is"
                 }
             ],
     "pass":  4,
-    "next":  2,
+    "next":  3,
     "order":  [
                   "slashA",
                   "slashB",
