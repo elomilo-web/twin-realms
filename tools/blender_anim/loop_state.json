@@ -265,10 +265,17 @@
                     "seen":  "strong shape (tall arched wind-up, near-kneel finish), but the point stopped at shin height pointing forward, so it did not read as a blow to the ground; front (left) leg 0.9 cm short for 3 frames of the wind-up",
                     "changed":  "finish blade aimed steeply down so the point comes to the ground just ahead of the front foot (first try sank 1 cm into the ground, eased); body rises 1.5 cm less in the wind-up",
                     "result":  "better: from the side the blade now ends planted at the ground in front of the lead foot; leg 0 cm; tip not in the ground; scan clean; no shield clipping"
+                },
+                {
+                    "pass":  2,
+                    "id":  "claw",
+                    "seen":  "wind-up was just the guard with the arm held wide (blade still up and forward), so there was no arc to rake through; the fastest motion in the clip was the return to guard (40 deg/frame), not the strike",
+                    "changed":  "wind-up lays the blade out wide and back; return slower (snap 0.10 -\u003e 0.13); clip 1.17 -\u003e 1.37 s to keep the longer arc smooth; hit 0.365 -\u003e 0.362",
+                    "result":  "better: a readable cocked-back wind-up from the side, and the strike (50 deg/frame) is now faster than the return (33). Scan: one frame exactly at the 25 deg limit, in the strike. Cost: 0.2 s longer, so less of a quick swipe. Last frame-check was on the 1.23 s version; the final version has the same poses, only stretched in time"
                 }
             ],
     "pass":  2,
-    "next":  13,
+    "next":  14,
     "order":  [
                   "slashA",
                   "slashB",
@@ -301,7 +308,6 @@
                  "thCutB: finish reads short from the front (blade points back)",
                  "thRising: finish still upright with the hands by the head",
                  "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
-                 "claw: coil still resembles slashA from the side (combo1 was tried in round 2 and left)",
                  "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge"
              ]
 }
