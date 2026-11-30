@@ -167,10 +167,17 @@
                     "seen":  "upright in the coil with no arch, only a bow at the end; no step; the finish could sink much further for the heaviest blow",
                     "changed":  "body stretches up and arches 14 deg back under the raised blade and holds longer; drops with an 0.16 m step almost to a kneel (hips 23 cm down, 36 deg lean)",
                     "result":  "better: a deep near-kneeling finish from both angles. The arch in the coil is still subtle on film (the raised arms hide it); scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "thSweep",
+                    "seen":  "upright, narrow stance with no weight; the finish wrapped the blade behind the back",
+                    "changed":  "wind-up sinks 8 cm onto the rear leg; the cut travels low (hips 13-15 cm down, 18 deg lean) with an 0.14 m step; finish with the blade level out to the left at arm\u0027s length",
+                    "result":  "better: low crouched finish with the whole blade visible from the front; scan clean"
                 }
             ],
-    "pass":  1,
-    "next":  24,
+    "pass":  2,
+    "next":  0,
     "order":  [
                   "slashA",
                   "slashB",
@@ -197,5 +204,13 @@
                   "thThrust",
                   "thOverhead",
                   "thSweep"
-              ]
+              ],
+    "todo":  [
+                 "jab: re-aim the fist straight ahead in world terms (chest turned 30 deg)",
+                 "combo1 / claw: coil still resembles slashA from the side",
+                 "combo2: check the blade does not cut the shield during the coil",
+                 "thCutB: finish reads short from the front (blade points back)",
+                 "thRising: finish still upright with the hands by the head",
+                 "back leg a few cm short at the deepest frame: combo3, dashSlash, hook"
+             ]
 }

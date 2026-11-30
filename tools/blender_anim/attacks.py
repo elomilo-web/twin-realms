@@ -297,11 +297,12 @@ add("thOverhead", "TH_Overhead", swing(  # both hands over the head, straight do
     pre=P(-16, -12, 0, (0, -0.06, 0.0), (0.06, 0.30, 0.06), (0.0, 0.32, 0.95)),
     via=P(-4, -4, 2, (0, -0.02, -0.02), (0.02, 0.30, 0.26), (0.0, 0.35, 0.94))))
 add("thSweep", "TH_Sweep", swing(       # wound far behind the right hip, level through the middle, round to the left
-    P(-75, -45, 2, (0.06, -0.12, -0.04), (0.22, 0.12, -0.12), (0.55, -0.80, 0.15)),
-    P(8, 0, 12, (-0.02, 0.05, -0.07), (0.0, 0.42, -0.16), (0.0, 1.0, 0.0)),
-    P(62, 28, 8, (-0.03, 0.05, -0.09), (-0.12, 0.22, -0.14), (-0.75, -0.55, 0.05)), 2.04, 0.50, two=True, hang=0.36,
-    via=P(-35, -24, 8, (0.03, -0.04, -0.05), (0.16, 0.30, -0.14), (0.95, 0.25, 0.05))))
-
+    # loop pass 1: a sweep of the whole body: the wind-up sinks onto the rear leg, the cut travels low with a step and the hips well
+    # down, and it finishes with the blade out to the left at arm's length (it stood upright and wrapped the blade behind the back)
+    P(-78, -46, 6, (0.07, -0.14, -0.08), (0.22, 0.12, -0.14), (0.55, -0.80, 0.15)),
+    P(10, 2, 18, (-0.02, 0.09, -0.13), (0.0, 0.42, -0.18), (0.0, 1.0, 0.0)),
+    P(64, 30, 18, (-0.04, 0.10, -0.15), (-0.10, 0.26, -0.16), (-0.98, 0.10, 0.08)), 2.04, 0.50, two=True, hang=0.36, step=0.14,
+    via=P(-35, -24, 12, (0.03, -0.03, -0.11), (0.16, 0.30, -0.16), (0.95, 0.25, 0.05))))
 
 def build_attacks(only=None):
     """Bakes every swing and checks it frame by frame: the engine's reach / body / ground checks, plus how far the blade turns per
