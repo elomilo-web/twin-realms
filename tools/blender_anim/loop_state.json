@@ -363,10 +363,17 @@
                     "seen":  "no faults on the checks; coil over the left shoulder and the long level finish out to the right both read (measured blade at the finish: 97% to the right). The only thing found: the hips trailed the chest through the cut instead of leading it",
                     "changed":  "hips turned 8-10 deg further at the hit and the finish so they lead the chest",
                     "result":  "no visible difference on the sheets at this size; kept (harmless: all numbers unchanged, scan clean, leg 0 cm). The still sheets are no longer showing faults on this swing; what is left to judge is how it feels in play"
+                },
+                {
+                    "pass":  3,
+                    "id":  "rising",
+                    "seen":  "open fault from round 2 confirmed by the bake report: blade through the shield\u0027s edge at frames 4-5, as the sword tips over to the left on its way down to the wind-up; in the front view it crossed in front of the shield. Rest holds (deep load, rising finish out to the right)",
+                    "changed":  "added a passing pose: the blade tips back over the shoulder first, so it goes down to the left hip behind the lifted shield",
+                    "result":  "fixed: 0 blade-through-shield frames; front view shows the blade behind the shield at that moment; scan clean; leg 0 cm; strike unchanged. No one-handed swing now touches the shield by this check"
                 }
             ],
     "pass":  3,
-    "next":  2,
+    "next":  3,
     "order":  [
                   "slashA",
                   "slashB",
