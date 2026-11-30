@@ -314,10 +314,17 @@
                     "seen":  "weight and the flatter finish out to the right from round 1 hold; the cocked blade stood fairly upright beside the head, a short fall for a heavy cut",
                     "changed":  "coil blade laid about 45 deg back over the left shoulder (as on thCutA)",
                     "result":  "better: cocked-back wind-up reads from the side, longer arc (blade peak 33 -\u003e 37 deg/frame); scan clean; no blade-vs-body problems; leg 0 cm. In the side view the held blade is foreshortened toward the camera and looks as if it goes past the ground line; the tip check says it does not"
+                },
+                {
+                    "pass":  2,
+                    "id":  "thCutB",
+                    "seen":  "flag confirmed: the finish read short from the front because the blade ended pointing back behind the hero (side view: up and backward). Cause: the finish direction was given relative to a chest turned 52 deg to the right",
+                    "changed":  "finish re-stated in world terms: blade ends out to the hero\u0027s right, a little forward and up, hands in front of the right hip",
+                    "result":  "better: from the front the held finish is a long blade out to the right with the arms extended (measured blade direction: 94% to the right, 11% forward, 32% up); scan clean; no blade-vs-body problems; leg 0 cm"
                 }
             ],
     "pass":  2,
-    "next":  20,
+    "next":  21,
     "order":  [
                   "slashA",
                   "slashB",
@@ -346,7 +353,6 @@
                   "thSweep"
               ],
     "todo":  [
-                 "thCutB: finish reads short from the front (blade points back)",
                  "thRising: finish still upright with the hands by the head",
                  "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
                  "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge",

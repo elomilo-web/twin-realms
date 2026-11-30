@@ -294,7 +294,10 @@ add("thCutB", "TH_Cut_B", swing(        # level and rising from the left hip out
     # (it stopped with the hands by the cheek and the blade upright, like a guard); the body sinks and steps through the cut
     P(56, 20, 6, (-0.05, -0.10, -0.05), (-0.13, 0.20, -0.22), (-0.45, -0.80, 0.05)),
     P(-8, -4, 16, (0.0, 0.09, -0.11), (0.0, 0.43, -0.16), (0.10, 0.98, 0.08)),
-    P(-52, -22, 14, (0.03, 0.10, -0.11), (0.17, 0.28, -0.10), (0.90, 0.20, 0.38)), 1.76, 0.48, two=True, hang=0.36, step=0.12,
+    # round 2: with the chest turned 52 deg right, "blade out to the chest's right" was really pointing back behind the hero (seen in
+    # the side view) and it read short from the front: the finish is now given so the blade ends out to the hero's right in world
+    # terms, a little forward and up, with the hands in front of the right hip
+    P(-52, -22, 14, (0.03, 0.10, -0.11), (0.05, 0.34, -0.10), (0.55, 0.76, 0.32)), 1.76, 0.48, two=True, hang=0.36, step=0.12,
     via=P(22, 8, 11, (-0.02, 0.0, -0.08), (-0.08, 0.36, -0.19), (-0.92, 0.30, 0.05))))
 add("thRising", "TH_Rising", swing(     # from low behind the right hip, up through the middle
     # loop pass 1: the legs drive it: a deep crouch with the blade trailing low behind the right hip, then the body rises through the
