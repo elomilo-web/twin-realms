@@ -135,9 +135,11 @@ def add(anim_id, clip, sw):
 
 # ---- one-handed (sword, katana, axe, mace, dagger, rapier, scimitar, flail, whip, the odd weapons; fists and claws use the punches)
 add("slashA", "AT_Slash_A", swing(      # from the right shoulder down across to the left hip
-    P(-52, -28, 0, (0.04, -0.08, -0.01), (0.32, 0.04, 0.12), (0.35, -0.60, 0.72)),
-    P(12, 8, 12, (-0.01, 0.06, -0.05), (0.10, 0.46, -0.14), (-0.20, 0.97, -0.05)),
-    P(44, 16, 16, (-0.03, 0.08, -0.07), (-0.10, 0.30, -0.38), (-0.78, 0.30, -0.55)), 1.26, 0.44))
+    # loop pass 1: the weight goes back on the coil and drops into the blow (deeper knees, a short step, more lean), and the shield
+    # arm swings back to the left side as the body turns instead of standing in front of the swing
+    P(-60, -32, -4, (0.05, -0.10, -0.02), (0.32, 0.02, 0.14), (0.38, -0.62, 0.68), lhand=(-0.10, 0.42, -0.06)),
+    P(14, 10, 18, (-0.02, 0.10, -0.10), (0.10, 0.46, -0.16), (-0.22, 0.97, -0.08), lhand=(-0.24, 0.24, -0.22)),
+    P(48, 18, 24, (-0.04, 0.12, -0.13), (-0.08, 0.32, -0.38), (-0.72, 0.42, -0.55), lhand=(-0.27, 0.10, -0.28)), 1.27, 0.44, step=0.10))
 add("slashB", "AT_Slash_B", swing(      # backhand from over the left shoulder, out and up to the right
     P(40, 16, 4, (-0.03, -0.05, -0.01), (-0.10, 0.22, 0.02), (-0.65, -0.45, 0.60)),
     P(-8, -2, 10, (0, 0.05, -0.04), (0.16, 0.46, -0.10), (0.25, 0.96, 0.05)),

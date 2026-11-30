@@ -375,10 +375,11 @@ void fragment(){
                 GD.Print($"[ANIMETOOL] scan {c} ({len:0.00}s) fast spots (frac:deg/frame): " + string.Join(" ", peaks));
             }
             var tiles = new List<Image>(); var log = new StringBuilder();
-            for (int i = 0; i < 12; i++)
+            // two rows of 16 poses: from the side, then from the front three-quarter (the silhouette the player sees)
+            for (int i = 0; i < 32; i++)
             {
-                av.PoseAt(c, i / 11f); await Frames(2);
-                var at = av.GlobalPosition + new Vector3(0, .95f, 0); _cam.GlobalPosition = at + new Vector3(3.6f, .15f, 0); _cam.LookAt(at, Vector3.Up);
+                av.PoseAt(c, (i % 16) / 15f); await Frames(2);
+                var at = av.GlobalPosition + new Vector3(0, .95f, 0); _cam.GlobalPosition = at + (i < 16 ? new Vector3(3.6f, .15f, 0) : new Vector3(-2.2f, .35f, -2.9f)); _cam.LookAt(at, Vector3.Up);
                 var img = await Grab(); var sz = img.GetSize(); int w = (int)(sz.Y * .82f), x = (sz.X - w) / 2;
                 var r = img.GetRegion(new Rect2I(x, 0, w, sz.Y)); r.Convert(Image.Format.Rgb8); r.Resize(w * 2 / 5, sz.Y * 2 / 5, Image.Interpolation.Bilinear); tiles.Add(r);
             }

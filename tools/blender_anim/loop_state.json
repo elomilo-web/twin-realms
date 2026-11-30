@@ -1,0 +1,40 @@
+{
+    "log":  [
+                {
+                    "changed":  "coil leans back with weight on the rear leg; blow drops 10 cm with an 0.10 m step and 18-24 deg lean; shield arm swings back to the left side through the strike",
+                    "seen":  "body upright with no weight shift or knee bend; shield held rigidly in front hiding the swing; carry-through did not lean into the blow",
+                    "pass":  1,
+                    "id":  "slashA",
+                    "result":  "better: crouched, committed hang with the blade and arm readable from the front; scan clean"
+                }
+            ],
+    "pass":  1,
+    "next":  1,
+    "order":  [
+                  "slashA",
+                  "slashB",
+                  "rising",
+                  "backhand",
+                  "thrust",
+                  "combo1",
+                  "combo2",
+                  "combo3",
+                  "bigSwing",
+                  "dashSlash",
+                  "hook",
+                  "chop",
+                  "slam",
+                  "claw",
+                  "jab",
+                  "bash",
+                  "charge",
+                  "riposte",
+                  "thCutA",
+                  "thCleave",
+                  "thCutB",
+                  "thRising",
+                  "thThrust",
+                  "thOverhead",
+                  "thSweep"
+              ]
+}
