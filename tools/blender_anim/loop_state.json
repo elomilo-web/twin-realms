@@ -342,10 +342,17 @@
                     "seen":  "body work from round 1 holds (stretch and arch, drop almost to a kneel); but the heaviest blow had the slowest blade of all the cuts (peak 20 deg/frame against 34-40): the raised blade only went from a little behind upright to in front",
                     "changed":  "raised blade hangs about 50 deg back behind the head in the wind-up",
                     "result":  "better: a clearly cocked-back raise from the side and half as fast again through the fall (peak 20 -\u003e 30 deg/frame); scan clean; no blade-vs-head problems; leg 0 cm. Still the slowest of the two-handed cuts, which suits its weight"
+                },
+                {
+                    "pass":  2,
+                    "id":  "thSweep",
+                    "seen":  "reads well from both angles: wound behind the right hip, level through the middle, long blade out to the left in the front view and carried round behind in the side view; no faults found by eye or by the checks. Wind-up crouch was shallow (8 cm)",
+                    "changed":  "wind-up 4 cm deeper onto the rear leg, 2 deg more lean",
+                    "result":  "no visible difference on the sheets; kept because it is harmless (scan clean, leg 0 cm, no blade-vs-body problems). This swing needed nothing this round. ROUND 2 COMPLETE (25/25)"
                 }
             ],
-    "pass":  2,
-    "next":  24,
+    "pass":  3,
+    "next":  0,
     "order":  [
                   "slashA",
                   "slashB",
