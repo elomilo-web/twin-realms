@@ -377,10 +377,17 @@
                     "seen":  "measured: the finished blade pointed 45 deg behind the hero\u0027s left side with the arm wrapped across the chest (chest turned 60 deg, aim in its frame); from the front it was a thin line passing behind the shield, from the side the tip stuck out behind the back",
                     "changed":  "finish re-stated in world terms: blade straight out to the left, hand 40 cm in front of the body",
                     "result":  "better: from the front the held blade is clearly visible in front of the shield with the arm extended (measured direction: 100% left, 8% forward); no blade-through-shield frames; scan clean; leg 0 cm. Carry-through is shorter than before (it no longer wraps round)"
+                },
+                {
+                    "pass":  3,
+                    "id":  "thrust",
+                    "seen":  "side-on draw-back behind the shield, long low lunge with the arm straight, shield pulled back; measured blade at the hit and the hold: 100% forward, 0-4% sideways; no faults on any check",
+                    "changed":  "nothing",
+                    "result":  "left as it is: nothing found to fix by eye or by measurement. Tooling this pass: measured the world blade direction at the hit and at the hold for all 25 swings. Every swing is roughly forward at the hit. Holds that point behind the hero: bigSwing (88% backward, 46% left: the round-2 \u0027carried right round\u0027 went too far), thSweep (61% back, a sweep, acceptable), dashSlash (32% back), hook and slashA (25-42% back, rising/falling diagonals)"
                 }
             ],
     "pass":  3,
-    "next":  4,
+    "next":  5,
     "order":  [
                   "slashA",
                   "slashB",
@@ -411,6 +418,6 @@
     "todo":  [
                  "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge",
                  "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return",
-                 "check every finish pose for the turned-chest aiming error: measure world blade direction at the hold (found so far: jab, thThrust, thCutB, backhand)"
+                 "bigSwing: held finish points 88% backward (over-carried in round 2); bring it round to the left / left-back so it reads from the front"
              ]
 }
