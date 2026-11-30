@@ -412,10 +412,17 @@
                     "seen":  "open fault from the measurements: the held blade pointed 88% backward, 46% left (round 2 carried it too far round), so from the front it read short. Low loaded wind-up and the step are good",
                     "changed":  "finish blade direction turned about 30 deg back toward the front",
                     "result":  "better: measured hold now 81% left, 58% back (about 36 deg behind the left side), and in the front view the held blade is long and clear out to the left; scan clean; leg 0 cm; no shield clipping"
+                },
+                {
+                    "pass":  3,
+                    "id":  "dashSlash",
+                    "seen":  "open fault from round 2: from the side the finished sword was hidden behind the body (it sat level at chest height on the far side); a nudge did nothing last round",
+                    "changed":  "a different finish shape: the drawing cut carries on up, hand ending at shoulder height and the blade rising over the left shoulder (measured hold: 66% left, 71% up, 24% back)",
+                    "result":  "better: from the side the blade now shows above the shoulder through the hold, and from the front the finish is a long rising diagonal; scan clean; leg 0 cm; no shield clipping. From the side it is still partly behind the head, so shorter-looking than from the front"
                 }
             ],
     "pass":  3,
-    "next":  9,
+    "next":  10,
     "order":  [
                   "slashA",
                   "slashB",
@@ -444,7 +451,6 @@
                   "thSweep"
               ],
     "todo":  [
-                 "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge",
                  "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return"
              ]
 }

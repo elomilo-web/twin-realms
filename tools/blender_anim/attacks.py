@@ -211,7 +211,9 @@ add("dashSlash", "AT_Lunge", swing(     # a long lunge that ends in a drawing cu
     # round 2: the rear leg was up to 3 cm short of its foot through the whole held finish, and from the side the finished sword
     # was hidden behind the body: the lunge sits 3 cm lower and a little less far forward, and the cut ends further out in front
     P(24, 12, 24, (-0.02, 0.20, -0.17), (0.10, 0.50, -0.14), (-0.30, 0.95, 0.05), lhand=(-0.26, 0.14, -0.22)),
-    P(52, 20, 22, (-0.03, 0.21, -0.17), (-0.08, 0.42, -0.06), (-0.78, 0.52, 0.34), lhand=(-0.28, 0.04, -0.28)), 1.38, 0.46, step=0.28,
+    # round 3: a different finish shape, since nudging it did nothing: the draw carries on UP, the hand ending at shoulder height and the
+    # blade rising over the left shoulder, so it shows above the body from the side instead of hiding behind it
+    P(52, 20, 22, (-0.03, 0.21, -0.17), (-0.08, 0.40, 0.10), (-0.58, 0.38, 0.72), lhand=(-0.28, 0.04, -0.28)), 1.38, 0.46, step=0.28,
     via=P(-10, -2, 20, (0.0, 0.06, -0.14), (0.32, 0.28, -0.22), (0.85, 0.48, -0.10), lhand=(-0.18, 0.32, -0.16))))
 add("hook", "AT_Hook", swing(           # from low and wide on the right, hooking up across
     # loop pass 1: the hook is driven by the legs: loaded in a crouch, it comes up with the hips and finishes high on the left with
