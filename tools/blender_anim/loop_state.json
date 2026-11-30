@@ -545,10 +545,17 @@
                     "seen":  "filmed with the new timing: blade goes down behind the lifted shield (round-3 fix holds, 0 shield frames), deep load, rising cut to a long diagonal out to the right (reads upright from the side because it points away from that camera; measured 83% right, 52% up), hold five tiles, short return; scan clean",
                     "changed":  "nothing",
                     "result":  "left as it is"
+                },
+                {
+                    "pass":  4,
+                    "id":  "backhand",
+                    "seen":  "filmed with the new timing: wide wind-up on the right, level cut with a step, blade held out to the left in front of the shield (round-3 fix holds), hold five tiles, short return; scan clean",
+                    "changed":  "nothing",
+                    "result":  "left as it is"
                 }
             ],
     "pass":  4,
-    "next":  3,
+    "next":  4,
     "order":  [
                   "slashA",
                   "slashB",
