@@ -111,10 +111,17 @@
                     "seen":  "same faults the jab had (weak poke at chest height, other arm in the shield pose); nothing marked it as the heavier punch",
                     "changed":  "wound right back with the elbow behind the body; rear hip and shoulder come all the way through (hips 24 deg, chest 36 deg past square), body drops 8 cm into an 0.12 m step, carries past and holds; leading fist pulls back to the chin. First try landed the fist by the hero\u0027s own face (placed dead ahead of a chest turned 36 deg): re-aimed in world terms and filmed again; hit 0.388 -\u003e 0.402",
                     "result":  "better after the second fix: full-body cross with the fist out at the target. TODO next round: the jab has the same aiming error in a milder form (chest turned 30 deg)"
+                },
+                {
+                    "pass":  1,
+                    "id":  "charge",
+                    "seen":  "read as a shield charge already, but no load before it (the body tipped forward gradually), the shield rode up at head height, the drive was not low or aggressive",
+                    "changed":  "the body sits back and down over the rear leg (hips 12 cm down), then drives forward low (30 deg lean, 0.28 m step) with the left shoulder leading and the shield square in front of the chest; the sword trails behind; hit 0.357 -\u003e 0.375",
+                    "result":  "better: clear load then a low committed drive behind the shield; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  16,
+    "next":  17,
     "order":  [
                   "slashA",
                   "slashB",

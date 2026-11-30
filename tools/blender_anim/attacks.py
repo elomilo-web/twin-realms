@@ -241,9 +241,11 @@ add("bash", "AT_Cross", swing(          # the heavy cross, hips all the way thro
     P(36, 24, 16, (-0.02, 0.14, -0.08), (0.30, 0.44, 0.02), (0.45, 0.25, 0.86), lhand=(-0.16, 0.16, -0.04), **FISTS),
     P(48, 30, 18, (-0.03, 0.15, -0.09), (0.26, 0.40, -0.02), (0.50, 0.25, 0.83), lhand=(-0.16, 0.14, -0.04), **FISTS), 1.05, 0.44, step=0.12, hang=0.26, snap=0.10, guard=GF))
 add("charge", "AT_Charge", swing(       # the shoulder and the shield arm driven forward, the weapon tucked
-    P(-20, -10, 12, (0, -0.12, -0.08), (0.28, 0.04, -0.26), (0.05, 0.60, 0.80), lhand=(-0.10, 0.30, -0.14)),
-    P(-34, -16, 22, (0, 0.22, -0.12), (0.30, -0.02, -0.28), (0.10, 0.70, 0.70), lhand=(-0.06, 0.44, -0.08)),
-    P(-36, -16, 22, (0, 0.23, -0.12), (0.30, -0.02, -0.28), (0.10, 0.70, 0.70), lhand=(-0.06, 0.44, -0.08)), 1.16, 0.40, step=0.24))
+    # loop pass 1: a real load before the drive: the body sits back and down over the rear leg, then explodes forward low with the
+    # left shoulder leading and the shield square in front of the chest (it rode up at head height), the sword trailing low behind
+    P(-10, -6, 14, (0.0, -0.14, -0.12), (0.28, 0.02, -0.30), (0.10, 0.20, 0.95), lhand=(-0.12, 0.32, -0.12)),
+    P(-38, -18, 30, (0.0, 0.24, -0.14), (0.32, -0.06, -0.30), (0.25, -0.45, 0.86), lhand=(-0.26, 0.36, -0.06)),
+    P(-40, -18, 30, (0.0, 0.26, -0.14), (0.32, -0.06, -0.30), (0.25, -0.45, 0.86), lhand=(-0.26, 0.36, -0.06)), 1.16, 0.42, step=0.28, hang=0.32))
 add("riposte", "AT_Riposte", swing(     # the critical blow: a long, committed thrust
     P(-55, -28, 0, (0.04, -0.12, -0.02), (0.32, -0.06, -0.06), (-0.15, 0.98, 0.05)),
     P(26, 12, 20, (-0.02, 0.19, -0.12), (0.10, 0.50, -0.14), (0.0, 0.99, -0.12)),
