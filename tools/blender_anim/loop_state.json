@@ -391,10 +391,17 @@
                     "seen":  "compact snap from the shoulder into a short downward cut that stops in front of the body with the shield kept up in front of the chest (sensible for a quick guard-keeping cut); measured hold: blade forward-left and down, hand 49 cm ahead; strike faster than the return (47 vs 36 deg/frame); no faults on any check. The wind-up is small (blade only tips back at the shoulder), which is the point of a quick cut",
                     "changed":  "nothing",
                     "result":  "left as it is; nothing found that a pose change would clearly improve"
+                },
+                {
+                    "pass":  3,
+                    "id":  "combo2",
+                    "seen":  "poses hold from round 2 (blade under the lifted shield, level open finish to the right, no shield clipping); the cost noted then was length: 1.33 s against 1.16 s for the other quick cut",
+                    "changed":  "tried shortening the clip (base 1.24 -\u003e 1.13, then 1.19)",
+                    "result":  "NOT better: both shorter versions put three frames of the strike over the scan limit (26-28 deg per 1/60 s); the arc that clears the shield is long, so it needs the time. Reverted to 1.24 (clip 1.33 s, scan clean). Swing unchanged this round. To make it quicker the arc itself would have to be shorter"
                 }
             ],
     "pass":  3,
-    "next":  6,
+    "next":  7,
     "order":  [
                   "slashA",
                   "slashB",
