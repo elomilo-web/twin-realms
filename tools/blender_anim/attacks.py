@@ -274,10 +274,13 @@ add("thCutB", "TH_Cut_B", swing(        # level and rising from the left hip out
     P(-52, -22, 14, (0.03, 0.10, -0.11), (0.17, 0.28, -0.10), (0.90, 0.20, 0.38)), 1.76, 0.48, two=True, hang=0.36, step=0.12,
     via=P(22, 8, 11, (-0.02, 0.0, -0.08), (-0.08, 0.36, -0.19), (-0.92, 0.30, 0.05))))
 add("thRising", "TH_Rising", swing(     # from low behind the right hip, up through the middle
-    P(-50, -28, 12, (0.05, -0.08, -0.06), (0.20, 0.14, -0.24), (0.72, -0.50, -0.48)),
-    P(4, 0, 6, (0, 0.04, -0.05), (0.02, 0.44, -0.12), (-0.05, 0.95, 0.30)),
-    P(40, 14, -4, (-0.02, 0.04, -0.03), (-0.10, 0.24, 0.20), (-0.45, 0.10, 0.89)), 1.76, 0.50, two=True, hang=0.36,
-    via=P(-22, -12, 10, (0.02, -0.01, -0.05), (0.12, 0.34, -0.22), (0.58, 0.66, -0.48))))
+    # loop pass 1: the legs drive it: a deep crouch with the blade trailing low behind the right hip, then the body rises through the
+    # cut and the finish goes on up and over the left shoulder with the arms high and the back arched (it stood upright throughout
+    # and ended with the hands at the chin and the blade vertical, like a salute)
+    P(-54, -30, 18, (0.06, -0.10, -0.14), (0.20, 0.14, -0.26), (0.72, -0.50, -0.48)),
+    P(6, 2, 8, (0.0, 0.07, -0.07), (0.02, 0.44, -0.10), (-0.05, 0.93, 0.36)),
+    P(46, 18, -8, (-0.03, 0.06, -0.06), (-0.12, 0.24, 0.26), (-0.62, -0.10, 0.78)), 1.76, 0.50, two=True, hang=0.36, step=0.10,
+    via=P(-22, -12, 14, (0.02, -0.01, -0.12), (0.12, 0.34, -0.22), (0.58, 0.66, -0.48))))
 add("thThrust", "TH_Thrust", swing(     # both hands drawn back to the ribs, driven out with a step
     P(-54, -32, 4, (0.04, -0.12, -0.03), (0.22, 0.06, -0.20), (-0.25, 0.95, 0.10)),
     P(18, 6, 18, (-0.02, 0.14, -0.09), (-0.02, 0.46, -0.12), (0.02, 1.0, 0.02)),

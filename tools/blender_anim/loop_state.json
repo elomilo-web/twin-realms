@@ -146,10 +146,17 @@
                     "seen":  "upright, no weight; the finish stopped with the hands by the cheek and the blade upright, like a guard, not a cut carried through",
                     "changed":  "finish carries out to the right at chest height with the arms long and the blade a little above level; the body sinks 11 cm and steps 0.12 m through the cut",
                     "result":  "better: deeper stance and a full carry-through in the side view. From the front the finished blade points back past the right shoulder and reads short (foreshortened): consider ending it more sideways next round; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "thRising",
+                    "seen":  "upright throughout, no crouch to load it; finish with the hands at the chin and the blade vertical, like a salute",
+                    "changed":  "deep crouch in the coil (hips 14 cm down, 18 deg lean) with the blade trailing low behind the right hip; the body rises through the cut; finish up and over the left shoulder with the back arched; 0.10 m step",
+                    "result":  "somewhat better: visible crouch-and-rise and a diagonal finish, but the hands still end close to the head (the rig\u0027s arms are short) and the finish pose stays upright; revisit next round"
                 }
             ],
     "pass":  1,
-    "next":  21,
+    "next":  22,
     "order":  [
                   "slashA",
                   "slashB",
