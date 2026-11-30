@@ -153,10 +153,17 @@
                     "seen":  "upright throughout, no crouch to load it; finish with the hands at the chin and the blade vertical, like a salute",
                     "changed":  "deep crouch in the coil (hips 14 cm down, 18 deg lean) with the blade trailing low behind the right hip; the body rises through the cut; finish up and over the left shoulder with the back arched; 0.10 m step",
                     "result":  "somewhat better: visible crouch-and-rise and a diagonal finish, but the hands still end close to the head (the rig\u0027s arms are short) and the finish pose stays upright; revisit next round"
+                },
+                {
+                    "pass":  1,
+                    "id":  "thThrust",
+                    "seen":  "already read well as a two-handed thrust; the draw-back stood upright and the lunge could be lower and longer",
+                    "changed":  "draw-back sits 8 cm down on the rear leg with the trunk side-on; lunge 14-15 cm down with an 0.24 m step and 24-26 deg lean; longer hold",
+                    "result":  "modestly better: lower draw-back and a longer, lower lunge; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  22,
+    "next":  23,
     "order":  [
                   "slashA",
                   "slashB",

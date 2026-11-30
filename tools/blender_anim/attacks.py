@@ -282,9 +282,11 @@ add("thRising", "TH_Rising", swing(     # from low behind the right hip, up thro
     P(46, 18, -8, (-0.03, 0.06, -0.06), (-0.12, 0.24, 0.26), (-0.62, -0.10, 0.78)), 1.76, 0.50, two=True, hang=0.36, step=0.10,
     via=P(-22, -12, 14, (0.02, -0.01, -0.12), (0.12, 0.34, -0.22), (0.58, 0.66, -0.48))))
 add("thThrust", "TH_Thrust", swing(     # both hands drawn back to the ribs, driven out with a step
-    P(-54, -32, 4, (0.04, -0.12, -0.03), (0.22, 0.06, -0.20), (-0.25, 0.95, 0.10)),
-    P(18, 6, 18, (-0.02, 0.14, -0.09), (-0.02, 0.46, -0.12), (0.02, 1.0, 0.02)),
-    P(22, 8, 20, (-0.02, 0.15, -0.10), (-0.03, 0.46, -0.13), (0.03, 1.0, 0.0)), 1.65, 0.48, two=True, step=0.18))
+    # loop pass 1: the draw-back sits down on the rear leg with the trunk turned side-on and the point held level at the foe (it
+    # stood upright); the drive is a longer, lower lunge with the whole trunk behind the point, held before the recovery
+    P(-60, -36, 8, (0.05, -0.15, -0.08), (0.22, 0.04, -0.22), (-0.28, 0.95, 0.06)),
+    P(22, 8, 24, (-0.02, 0.19, -0.14), (-0.02, 0.46, -0.12), (0.02, 1.0, 0.0)),
+    P(26, 10, 26, (-0.02, 0.20, -0.15), (-0.03, 0.46, -0.13), (0.03, 1.0, -0.02)), 1.65, 0.48, two=True, step=0.24, hang=0.36))
 add("thOverhead", "TH_Overhead", swing(  # both hands over the head, straight down the middle
     P(-8, -6, -8, (0, -0.08, 0.03), (0.03, 0.10, 0.34), (0.05, -0.62, 0.78)),
     P(0, -2, 20, (0, 0.07, -0.08), (0.0, 0.46, -0.06), (0.0, 0.98, 0.20)),
