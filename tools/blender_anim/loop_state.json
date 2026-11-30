@@ -405,10 +405,17 @@
                     "seen":  "no faults on the checks, but put next to the diagonal cut (slashA) it was the same swing a little bigger: same wind-up side, same path, same finish pose",
                     "changed":  "the step is half as long again (0.20 -\u003e 0.32 m) and the body drops 23 cm with the trunk 34 deg forward at the finish (was 16 cm, 30 deg); hold a touch longer; clip 1.67 -\u003e 1.73 s; hit 0.440 -\u003e 0.441",
                     "result":  "better: from the side the finish is now a long, low lunge with the head well below guard height, clearly a heavier blow than the diagonal cut; scan clean; leg 0 cm; no shield clipping. The blade path itself is still the diagonal cut\u0027s"
+                },
+                {
+                    "pass":  3,
+                    "id":  "bigSwing",
+                    "seen":  "open fault from the measurements: the held blade pointed 88% backward, 46% left (round 2 carried it too far round), so from the front it read short. Low loaded wind-up and the step are good",
+                    "changed":  "finish blade direction turned about 30 deg back toward the front",
+                    "result":  "better: measured hold now 81% left, 58% back (about 36 deg behind the left side), and in the front view the held blade is long and clear out to the left; scan clean; leg 0 cm; no shield clipping"
                 }
             ],
     "pass":  3,
-    "next":  8,
+    "next":  9,
     "order":  [
                   "slashA",
                   "slashB",
@@ -438,7 +445,6 @@
               ],
     "todo":  [
                  "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge",
-                 "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return",
-                 "bigSwing: held finish points 88% backward (over-carried in round 2); bring it round to the left / left-back so it reads from the front"
+                 "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return"
              ]
 }

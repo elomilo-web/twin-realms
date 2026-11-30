@@ -202,7 +202,7 @@ add("bigSwing", "AT_Sweep", swing(      # wound far round, then a wide level swe
     # trailing behind, sunk low on the way in, a longer step, and the trunk carried right round at the finish.
     P(-78, -44, 6, (0.06, -0.12, -0.08), (0.36, -0.04, -0.08), (0.35, -0.92, 0.10), lhand=(-0.06, 0.44, -0.04)),
     P(10, 8, 18, (-0.02, 0.10, -0.14), (0.12, 0.47, -0.14), (-0.10, 0.99, 0.0), lhand=(-0.27, 0.16, -0.24)),
-    P(76, 34, 18, (-0.04, 0.12, -0.16), (-0.02, 0.38, -0.12), (-0.96, -0.05, 0.10), lhand=(-0.28, 0.0, -0.30)), 1.74, 0.50, hang=0.36, step=0.16, coil=0.64,
+    P(76, 34, 18, (-0.04, 0.12, -0.16), (-0.02, 0.38, -0.12), (-0.87, 0.48, 0.10), lhand=(-0.28, 0.0, -0.30)), 1.74, 0.50, hang=0.36, step=0.16, coil=0.64,   # round 3: measured, the held blade pointed 88% BACKWARD (round 2 carried it too far round): it now stops about 30 deg behind the left side
     via=P(-30, -8, 12, (0.02, 0.0, -0.11), (0.34, 0.26, -0.10), (0.95, 0.28, 0.08), lhand=(-0.20, 0.30, -0.18))))
 add("dashSlash", "AT_Lunge", swing(     # a long lunge that ends in a drawing cut
     # loop pass 1: its own shape, not the thrust again: the body crouches low over the rear leg with the sword cocked back behind
