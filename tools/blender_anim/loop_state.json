@@ -496,10 +496,17 @@
                     "seen":  "filmed with the new timing: wound back on the left, level through the middle, long blade held out to the right (round-2 fix holds), hold now five to six tiles; scan clean. New check for the two-handed set, since the engine\u0027s body check also assumes a short blade: measured how close the blade (0.25-1.40 m from the grip) comes to the head, neck, spine, pelvis, thighs, calves and feet in every frame of all seven two-handed swings",
                     "changed":  "nothing",
                     "result":  "left as it is. No two-handed swing brings the full-length blade within 16 cm of any of those body points"
+                },
+                {
+                    "pass":  3,
+                    "id":  "thRising",
+                    "seen":  "the trade-off left in round 2: from the front the raised hands sat right in front of the face through the whole hold",
+                    "changed":  "finishing hands 13 cm further to the left and a touch lower (measured hold: 20 cm left of the head, 27 cm in front, 1.54 m up)",
+                    "result":  "better: from the front the face is now clear and the hands sit beside it, the forearms still cross the neck; from the side the sword and arms are still thrown up in front of the body. Scan clean; no blade-vs-body problems; leg 0 cm"
                 }
             ],
     "pass":  3,
-    "next":  21,
+    "next":  22,
     "order":  [
                   "slashA",
                   "slashB",
