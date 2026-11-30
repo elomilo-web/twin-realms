@@ -395,7 +395,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (_stepPerfect) SpellFx.Play("hit_spark", _trail.Tip?.GlobalPosition ?? GlobalPosition + Vector3.Up, .5f);   // faint gold glint at the blade
         _hitDone = false; _atkSerial++; _rmPrev = 0; _hpT = 0;   // (devloop #18 swallowed this line into the comment above: every attack after the first never landed)
         _recPending = Mathf.Max(Tune.F("attack.minRecover", .1f), (_step?.Recover ?? (power ? .7f : .28f)) / aspd); _stepTotal = _atkDur + _recPending; _comboT = _stepTotal + Tune.F("player.chainWindow", 1.3f);   // recovery counts toward keeping the chain going; then this long to press again before it starts over
-        NetAtkAnim = _step != null && _step.Anim != "" ? Avatar.AttackIndex(_step.Anim) : 0; NetAtkHit = _atk.Hit * _atkDur;
+        NetAtkAnim = _step != null && _step.Anim != "" ? Avatar.AttackIndex(AtkAnim(_step.Anim)) : 0; NetAtkHit = _atk.Hit * _atkDur;
         float camYaw = Rig?.Yaw ?? _modelYaw; float face = camYaw;
         var tgt = Targeting.Aim; _magnet = null;
         if (tgt != null) { var d = tgt.GlobalPosition - GlobalPosition; face = Util.YawTo(d.X, d.Z); if (!ranged) _magnet = tgt; }
@@ -974,7 +974,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (_stagger > 0) { bool fresh = _hurtSerial != _avHurt; _avHurt = _hurtSerial; a.Play(a.HasClip(_hurtKind) ? _hurtKind : "hit", Avatar.Blend("toHit", .06f), 0, fresh); return; }   // every blow restarts the flinch: Hit_Chest / Hit_Head / Hit_Knockback / Idle_Shield_Break
         if (BuildSwing(a)) return;   // build mode: the pickaxe swing (PlayerBlocks.cs)
         // the heavy press gathers (HeavyGather) before the swing: its wind-up starts now, so the body coils instead of standing still
-        if (_heavyT > 0 && !atk && !w.Ranged && Attacks.PowerAnimOf(w.Id) is { Length: > 0 } pa && a.PlayAttack(pa, _heavyT + Tune.F("attack.heavyPreHit", .45f), _heavyFresh)) { _heavyFresh = false; _preHeavy = pa; return; }
+        if (_heavyT > 0 && !atk && !w.Ranged && Attacks.PowerAnimOf(w.Id) is { Length: > 0 } pa0 && AtkAnim(pa0) is { } pa && a.PlayAttack(pa, _heavyT + Tune.F("attack.heavyPreHit", .45f), _heavyFresh)) { _heavyFresh = false; _preHeavy = pa; return; }
         if (!atk && _heavyT <= 0) _preHeavy = "";
         if (atk)
         {
@@ -995,17 +995,18 @@ public partial class Player : CharacterBody3D, IDamageable
             // the step's own animation (data/attacks.json "anim"), timed so its blow lands when the damage does; else the old clips
             if (_step != null && _step.Anim != "" && _atk != null)
             {   // once the swing's follow-through has played, its recovery clip carries on to the end (no held last frame, no snap)
+                string an = AtkAnim(_step.Anim); bool th = an != _step.Anim;   // two-handed style: the authored TH_ clip, which carries its own follow-through (no one-handed recovery clip after it)
                 if (!fresh && a.Cur.StartsWith("atk_rec")) return;
-                if (!fresh && a.Cur == Avatar.AtkName(_step.Anim) && a.AttackDone && _step.Rec != "") { a.PlayRecovery(_step.Rec, _atkT + _recPending); return; }
-                if (fresh && _atkPower && _preHeavy == _step.Anim && a.Cur == Avatar.AtkName(_step.Anim) && !a.AttackDone) { _preHeavy = ""; a.RetimeAttack(_atk.Hit * _atkDur); return; }   // the gathered wind-up carries on into the swing
-                if (a.PlayAttack(_step.Anim, _atk.Hit * _atkDur, fresh)) return;
+                if (!fresh && a.Cur == Avatar.AtkName(an) && a.AttackDone && _step.Rec != "" && !th) { a.PlayRecovery(_step.Rec, _atkT + _recPending); return; }
+                if (fresh && _atkPower && _preHeavy == an && a.Cur == Avatar.AtkName(an) && !a.AttackDone) { _preHeavy = ""; a.RetimeAttack(_atk.Hit * _atkDur); return; }   // the gathered wind-up carries on into the swing
+                if (a.PlayAttack(an, _atk.Hit * _atkDur, fresh)) return;
             }
             string shootKey = wa is { } sw && Avatar.Str(sw, "shoot") != "" ? Avatar.Str(sw, "shoot") : w.LeftHand ? "shoot" : "cast";
             string key = w.Ranged ? shootKey : _atkPower ? (w.Hands > 1 ? "powerHeavy" : "power") : w.Hands > 1 ? "heavy" : "melee";
             a.Play(key, .06f, _atkDur, fresh, _step != null ? _step.AnimStep : Mathf.Max(0, _combo - 1)); return;
         }
         // the follow-through of a heavy swing or finisher, while standing (moving hands the legs back at once)
-        if (_recT > 0 && _recDur > Tune.F("attack.recClipMin", .4f) && _recClip != "" && hv < .8f && floor) { a.PlayRecovery(_recClip, _recT + .15f); return; }
+        if (_recT > 0 && _recDur > Tune.F("attack.recClipMin", .4f) && _recClip != "" && !TwoHandStyle && hv < .8f && floor) { a.PlayRecovery(_recClip, _recT + .15f); return; }
         if (_castT > 0) { bool fresh = _castSerial != _avCast; _avCast = _castSerial; a.Play("cast", Avatar.Blend("toCast", .12f), _castDur, fresh); return; }
         if (_blocking)
         {   // Sword_Block is a one-shot that stands back up after ~0.7 s: hold its guard while the key is held; a blocked blow knocks it back a little
@@ -1016,6 +1017,7 @@ public partial class Player : CharacterBody3D, IDamageable
         // let a finished swing play out only while standing still; once the hero moves, the legs take over at once (no sliding)
         if (hv < .8f && a.Busy && floor && (a.Cur.Contains("Sword") || a.Cur.Contains("Spell") || a.Cur.Contains("Punch") || a.Cur.Contains("Melee") || a.Cur.StartsWith("atk_"))) return;
         // standing still: a relaxed idle out of combat; the guarded weapon / shield stance only while fighting
+        a.TwoHanded = TwoHandStyle;
         a.Move(hv, floor, Game.D.Weapon != null && InCombat, HasShield && InCombat, _backpedal, _sprinting && hv > SprintSpeed * .6f);   // A-02: the sprint clip only while sprinting (a fast jog is still a jog)
     }
 }

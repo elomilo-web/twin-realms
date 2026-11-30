@@ -281,6 +281,11 @@ public partial class Player
     /// swing meets it with the blade's percussion point (the last third), not the hilt. AnimeTool measured: a sword at 0.94 m met with
     /// 88 % of its length, a greatsword's wide swing at 1.24 m with 65 %, a spear's thrust at 1.27 m with 63 %.
     /// </summary>
+    /// <summary>A two-handed melee weapon with the off hand free, and the authored two-handed clips in the library: swings and the guard
+    /// use the TH_ clips (data/avatar.json "twoHandAnims" / clips.idleTwoHand) instead of the one-handed sword clips.</summary>
+    bool TwoHandStyle => _av != null && Game.D.Weapon != null && !W.Ranged && W.Hands > 1 && Game.D.Eq.GetValueOrDefault("shield") == null && !OffNow && _av.HasAtk("thCutA");
+    /// <summary>The attack animation a step really plays: its two-handed counterpart in the two-handed style.</summary>
+    string AtkAnim(string id) => TwoHandStyle ? Avatar.TwoHandAnim(id) : id;
     float MeasureGap()
     {
         float len = 0;
@@ -319,11 +324,11 @@ public partial class Player
         // the tucked roll and the arms in the air (HeroPose.TuckRoll / AirArms)
         pl.Roll = _rollT > 0 && _av.HasClip("rollBase") ? Mathf.Clamp(_rollEl / Mathf.Max(.05f, RollTime), 0, 1) : -1f;
         pl.Armed = Game.D.Weapon != null && !W.Ranged && W.Id != "unarmed";
-        // both hands on the weapon when the off hand is free (no shield, no second weapon), fighting, on the ground and not running hard
-        bool freeOff = Game.D.Eq.GetValueOrDefault("shield") == null && !OffNow;
-        bool twoOk = pl.Armed && freeOff && _av.OffGrip != null && IsOnFloor() && _rollT <= 0 && _bsT <= 0 && _stagger <= 0 && !Mounted && !Swimming && _castT <= 0 && (InCombat || _recT > 0);
-        float run = new Vector2(Velocity.X, Velocity.Z).Length();
-        pl.OffGrip = _av.OffGrip; pl.TwoHand = twoOk ? Mathf.Clamp(1f - (run - Tune.F("anim.twoHandRunFrom", 1.5f)) / 2f, 0, 1) : 0f;
+        // both hands on the weapon: only while one of the authored two-handed clips plays (TH_*, tools/blender_anim/twohand.py). Those
+        // already hold the handle with both hands; HeroPose.TwoHands only settles the left hand onto this weapon's own handle. It used to
+        // run over the one-handed library clips for every free off hand and dragged the sword through the body (2026-11-27).
+        bool twoOk = TwoHandStyle && _av.OffGrip != null && (_av.Cur.StartsWith("atk_th") || _av.Cur == Avatar.Clip("idleTwoHand"));
+        pl.OffGrip = _av.OffGrip; pl.TwoHand = twoOk ? 1f : 0f;
         pl.Air = !IsOnFloor() && _airT > .06f && !Flying && !Swimming && !Mounted && _rollT <= 0 && _atkT <= 0 && _castT <= 0 ? 1f : 0f;
     }
 

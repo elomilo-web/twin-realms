@@ -129,7 +129,7 @@ public partial class Avatar
                 if (_gait != g && Array.IndexOf(order, _gait) >= 0 && speed >= StrideOf(_gait) * lo * (1 - hy) && speed <= StrideOf(_gait) * hi * (1 + hy)) g = _gait;
             }
         }
-        string idleKey = crouch ? "crouchIdle" : shield ? "idleShield" : armed ? "idleArmed" : "idle";
+        string idleKey = crouch ? "crouchIdle" : shield ? "idleShield" : armed ? (TwoHanded && HasClip("idleTwoHand") ? "idleTwoHand" : "idleArmed") : "idle";
         string want = Clip(g != "" ? g : idleKey);
         bool wasLoco = _gait != "" && Cur == Clip(_gait), wasOneShot = _ap.HasAnimation(Cur) && _ap.GetAnimation(Cur).LoopMode == Animation.LoopModeEnum.None;
         if (want != Cur || (back && moving) != _rev)

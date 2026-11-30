@@ -95,24 +95,34 @@ public partial class HeroPose : SkeletonModifier3D
         // shoulder for a 0.52 m arm), so the sword hand comes in toward the left shoulder first (the blade keeps its angle), as in a real
         // two-handed cut, then the left hand closes on the handle
         float need = SL.DistanceTo(gripNow) - lenL * Tune.F("anim.twoHandReach", .9f);
-        if (need > 0)
+        // 2026-11-29: this now runs only over the authored two-handed clips (TH_*, tools/blender_anim/twohand.py), which already place
+        // both hands. The sword hand is no longer pulled toward the left shoulder and the left hand is no longer re-wrapped (that dragged
+        // the blade through the body over the one-handed clips); anim.twoHandPullMax / anim.twoHandWrap above 0 bring those back.
+        float pullMax = Tune.F("anim.twoHandPullMax", 0f), wrap = Tune.F("anim.twoHandWrap", 0f);
+        if (need > 0 && pullMax > 0)
         {
-            var shift = (SL - gripNow).Normalized() * Mathf.Min(need, Tune.F("anim.twoHandPullMax", .45f)) * e;
+            var shift = (SL - gripNow).Normalized() * Mathf.Min(need, pullMax) * e;
             var gR = sk.GetBoneGlobalPose(_hr);
             ArmIK(sk, ur, lr, _hr, gR.Origin + shift, new Vector3(-Tune.F("anim.twoHandPoleOut", .55f), -1f, -.25f));
             SetGlobal(sk, _hr, gR.Basis);   // the sword keeps its angle
         }
-        var target = sk.GetBoneGlobalPose(_hr) * rel.Origin;
+        var gH = sk.GetBoneGlobalPose(_hl);
+        // the palm closes on the handle, so the wrist sits beside it: the grip point less the palm's place from the wrist (data/avatar.json
+        // hold.left), in the hand's authored orientation, which is kept
+        var palm = sk.GetBoneGlobalRest(_hl).Basis.Orthonormalized().Inverse() * new Vector3(.08f, -.025f, 0f);
+        var target = sk.GetBoneGlobalPose(_hr) * rel.Origin - gH.Basis.Orthonormalized() * palm;
         Vector3 W = G(sk, _hl);
         float far = SL.DistanceTo(target), w = e * Mathf.Clamp((lenL * 1.1f - far) / (lenL * .15f), 0, 1);
-        if (Debug) TwoDebug += $" far {far:0.00} len {lenL:0.00} w {w:0.00}";
+        if (Debug) TwoDebug += $" far {far:0.00} len {lenL:0.00} w {w:0.00} move {W.DistanceTo(target):0.00}";
         if (w < .01f) return;
-        var gH = sk.GetBoneGlobalPose(_hl);
         ArmIK(sk, _ua1, _la, _hl, W.Lerp(target, w), new Vector3(Tune.F("anim.twoHandPoleOut", .55f), -1f, -.25f));
-        // the hand wraps the handle the same way round as the sword hand (blended in), so the two fists stack on the grip
-        var cur = sk.GetBoneGlobalPose(_hl).Basis.Orthonormalized();
-        var want = (sk.GetBoneGlobalPose(_hr).Basis * new Basis(new Vector3(0, 0, 1), Mathf.Pi)).Orthonormalized();
-        SetGlobal(sk, _hl, new Basis(new Quaternion(cur).Slerp(new Quaternion(want), w * Tune.F("anim.twoHandWrap", .6f))));
+        if (wrap > 0)
+        {   // the hand wraps the handle the same way round as the sword hand (blended in), so the two fists stack on the grip
+            var cur = sk.GetBoneGlobalPose(_hl).Basis.Orthonormalized();
+            var want = (sk.GetBoneGlobalPose(_hr).Basis * new Basis(new Vector3(0, 0, 1), Mathf.Pi)).Orthonormalized();
+            SetGlobal(sk, _hl, new Basis(new Quaternion(cur).Slerp(new Quaternion(want), w * wrap)));
+        }
+        else SetGlobal(sk, _hl, gH.Basis);
     }
 
     /// <summary>Two-bone arm IK in skeleton space: upper arm and forearm turn so the hand reaches T, the elbow toward pole (a direction).</summary>

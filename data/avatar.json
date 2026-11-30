@@ -38,7 +38,9 @@
 	"halfling": { "targets": { "pointed": 0.7, "big": 0.5 }, "helm": 1.0 },
 	"dwarf": { "targets": { "big": 0.4, "wing": 0.3 }, "helm": 1.0 }
   },
-  "anims": ["res://assets/models/anim/UAL2_Standard.glb", "res://assets/models/anim/AL_Standard.fbx"],
+  "anims": ["res://assets/models/anim/TR_TwoHand.glb", "res://assets/models/anim/UAL2_Standard.glb", "res://assets/models/anim/AL_Standard.fbx"],
+  "_twoHandHelp": "TR_TwoHand.glb: the game's own two-handed sword clips (TH_Idle, TH_Cut_A, TH_Cut_B, TH_Thrust, TH_Overhead, TH_Sweep), authored in Blender on the same rig by tools/blender_anim/twohand.py (the sword leads, both arms are solved onto its handle, feet planted). twoHandAnims: with a two-handed melee weapon and a free off hand, a step's attack animation is replaced by its two-handed counterpart (Player AtkAnim); the guard is clips.idleTwoHand. After changing the clips: re-export from Blender, then godot --headless --path . -- --bake-anims.",
+  "twoHandAnims": { "slashA": "thCutA", "combo1": "thCutA", "claw": "thCutA", "slashB": "thCutB", "backhand": "thCutB", "rising": "thCutB", "combo2": "thCutB", "thrust": "thThrust", "dashSlash": "thThrust", "charge": "thThrust", "bigSwing": "thSweep", "combo3": "thSweep", "hook": "thOverhead", "chop": "thOverhead", "slam": "thOverhead", "riposte": "thOverhead" },
   "_animsHelp": "The game loads assets/models/anim/clips.res (only the clips listed under 'clips'). After changing 'clips', rebuild it: godot --headless --path . -- --bake-anims. The source files above are not exported. animPelvis = hip height of the animation rig.",
   "animPelvis": 0.9167,
   "_gothicOutfitHelp": "TR_{s}_*.glb: gothic garments lifted off the realistic bodies (tools/blender_gothic/humans.py build_outfits), skinned like the body. clothUvScale = cloth texture repeats over the body UVs. The _stylized* lists are the old Quaternius parts.",
@@ -156,7 +158,7 @@
   },
   "clips": {
 	"_help": "Animation clip names (from the two Universal Animation Libraries) used for each action. A list = combo steps in order.",
-	"idle": "Idle", "idleArmed": "Sword_Idle", "idleShield": "Idle_Shield", "walk": "Walk", "run": "Jog_Fwd", "sprint": "Sprint",
+	"idle": "Idle", "idleArmed": "Sword_Idle", "idleTwoHand": "TH_Idle", "idleShield": "Idle_Shield", "walk": "Walk", "run": "Jog_Fwd", "sprint": "Sprint",
 	"jump": "Jump", "fall": "Jump", "land": "Jump_Land", "roll": "Roll", "die": "Death01", "hit": "Hit_Chest", "block": "Sword_Block",
 	"cast": "Spell_Simple_Shoot", "channel": "Spell_Simple_Idle", "shoot": "Pistol_Shoot", "aim": "Pistol_Aim_Neutral",
 	"melee": ["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C"], "heavy": ["Sword_Attack", "Sword_Regular_B", "Sword_Regular_C"],
@@ -206,7 +208,13 @@
 	"recHook":   { "clip": "Melee_Hook_Rec" },
 	"_dsHelp": "Dark Souls pass (added last: these are numbered over the network): backstep = Shield_Dash_RM played backwards (the guarded charge reversed reads as a quick hop back; Roll reversed reads as a back roll, Slide_Start is a forward slide); riposte = the critical blow (riposte and backstab).",
 	"backstep":  { "clip": "Shield_Dash_RM", "from": 0.0, "to": 0.45, "reverse": true, "hit": 0.5 },
-	"riposte":   { "clip": "Melee_Hook", "hit": 0.54 }
+	"riposte":   { "clip": "Melee_Hook", "hit": 0.54 },
+	"_thHelp": "Two-handed clips (2026-11-29, added last: numbered over the network). hit = the frame the blow lands in tools/blender_anim/twohand.py.",
+	"thCutA":    { "clip": "TH_Cut_A", "hit": 0.5 },
+	"thCutB":    { "clip": "TH_Cut_B", "hit": 0.5 },
+	"thThrust":  { "clip": "TH_Thrust", "hit": 0.52 },
+	"thOverhead":{ "clip": "TH_Overhead", "hit": 0.52 },
+	"thSweep":   { "clip": "TH_Sweep", "hit": 0.52 }
   },
   "npcs": {
 	"_help": "Role -> outfit (as item-like names, matched like gear) and idle clip.",

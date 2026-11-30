@@ -954,6 +954,12 @@ public partial class Avatar : Node3D
     public static string AttackIdAt(int i) { _atkOrder ??= AttackDefs().Keys.ToList(); return i >= 1 && i <= _atkOrder.Count ? _atkOrder[i - 1] : ""; }
     /// <summary>Animation name of an attack animation in the library.</summary>
     public static string AtkName(string id) => "atk_" + id;
+    /// <summary>Set by the owner: a two-handed weapon held with both hands (the guard is clips.idleTwoHand).</summary>
+    public bool TwoHanded;
+    public bool HasAtk(string id) => _ap != null && _ap.HasAnimation(AtkName(id));
+    /// <summary>The two-handed counterpart of an attack animation (data/avatar.json "twoHandAnims"), or the animation itself when it has none.</summary>
+    public static string TwoHandAnim(string id) =>
+        Cfg.TryGetProperty("twoHandAnims", out var m) && S(m, id) is { Length: > 0 } t && AttackDefs().ContainsKey(t) ? t : id;
     /// <summary>Cuts every attack animation out of its source clip (sampled at 30 frames a second) and adds it to the library.</summary>
     static void AddAttackAnims(AnimationLibrary lib)
     {

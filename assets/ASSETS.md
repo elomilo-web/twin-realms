@@ -10,6 +10,7 @@ All by Quaternius (quaternius.com), CC0 1.0 (licence text kept next to the files
 | `models/hair/` | Universal Base Characters [Standard] â€” hairstyles rigged to the head bone | |
 | `models/outfit/` | Modular Character Outfits â€“ Fantasy [Standard] | Peasant + Ranger parts (body, legs, arms, feet, hood, pauldron), male/female |
 | `models/weapons/` | Medieval Weapons Pack (FBX) â€” CC0 per quaternius.com/packs/medievalweapons.html | swords, axes, hammers, daggers, spear, bows, shields |
+| `models/anim/TR_TwoHand.glb` | original (this project): two-handed sword clips TH_Idle, TH_Cut_A, TH_Cut_B, TH_Thrust, TH_Overhead, TH_Sweep on the library's rig and mannequin (CC0), authored in Blender by `tools/blender_anim/twohand.py` | a source for `clips.res` like the two libraries; re-export from Blender, then `-- --bake-anims` |
 | `models/anim/clips.res` | baked from Universal Animation Library 1 (`AL_Standard.fbx`) + 2 (`UAL2_Standard.glb`), both CC0, from OpenGameArt | only the clips the game plays; the two source files stay in the folder for rebuilding (`-- --bake-anims`) and are excluded from exports |
 
 ## Hair, ears and face skin (A-34, added 2026-11-27): MakeHuman CC0 assets
