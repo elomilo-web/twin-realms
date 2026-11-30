@@ -253,7 +253,9 @@ add("claw", "AT_Rake", swing(           # a raking swipe down and in
     # return to guard, not the rake: the blade is now laid out wide and back so the rake has an arc to travel, and the return is slower
     P(-42, -22, 10, (0.02, -0.05, -0.06), (0.38, 0.12, 0.12), (0.84, -0.34, 0.42), lhand=(-0.16, 0.36, -0.14)),
     P(12, 6, 20, (0.0, 0.08, -0.10), (0.12, 0.46, -0.12), (-0.40, 0.88, 0.25), lhand=(-0.26, 0.16, -0.22)),
-    P(34, 12, 26, (-0.02, 0.09, -0.13), (0.00, 0.36, -0.36), (-0.72, 0.60, -0.34), lhand=(-0.28, 0.04, -0.26)), 1.24, 0.40, hang=0.24, step=0.08, snap=0.13))
+    # round 3: its finish was the diagonal cut's again (down to the left hip). A rake pulls across and IN: it now stays at chest height
+    # and hooks in toward the left shoulder with the blade ending forward-left and slightly up; (tried 0.1 s shorter as well: the wind-up to hit arc is unchanged, so the strike went over the scan limit)
+    P(34, 12, 20, (-0.02, 0.09, -0.11), (0.04, 0.33, -0.06), (-0.38, 0.86, 0.15), lhand=(-0.28, 0.04, -0.26)), 1.28, 0.40, hang=0.24, step=0.08, snap=0.13))
 # the punches start from and return to a boxer's guard: both fists up by the chin, the left one leading
 FISTS = dict(lroll=0.0, lcurl=1.0, poleL=(-0.5, -0.2, -1.0))
 GF = P(-28, -16, 6, (0, -0.02, -0.02), (0.22, 0.22, -0.06), (0.0, 0.30, 0.95), lhand=(-0.12, 0.28, -0.02), **FISTS)

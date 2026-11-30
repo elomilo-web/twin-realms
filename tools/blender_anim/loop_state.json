@@ -440,10 +440,17 @@
                     "seen":  "slam poses hold from round 2 (point planted at the ground, near-kneel). New measurement, phase lengths for all 25 swings: the return to guard took 0.33-0.45 s on every swing, longer than the held beat before it (0.10-0.38 s) and often longer than the blow itself. That is the opposite of the style asked for (hold, then a snappy recovery)",
                     "changed":  "ENGINE (all swings): attacks.py swing() moves a fifth of the return\u0027s time into the hold (RETURN_TO_HOLD = 0.20); clip lengths and hit moments unchanged. Typical one-handed cut: held 0.23 -\u003e 0.32 s, return 0.42 -\u003e 0.33 s; slam: held 0.31 -\u003e 0.39 s, return 0.37 -\u003e 0.30 s",
                     "result":  "on the slam sheet the hold now fills six tiles and the return two (was five and three). All 25 rebuilt: no leg, shield or body faults, fastest return 46 deg/frame (limit 50). Blade scan read on the six swings with the fastest returns (slashA, combo1, charge, claw, bigSwing, combo3) and the slam: clean, except claw\u0027s one frame at the limit in its strike, which was there before. The other 18 were not filmed after this change. Whether 0.3 s feels snappy enough is a play-test question; the number is one line to change"
+                },
+                {
+                    "pass":  3,
+                    "id":  "claw",
+                    "seen":  "its finish was the diagonal cut\u0027s again (down to the left hip, measured blade 94% left and down): a third copy of the same right-to-left diagonal after slashA and combo3",
+                    "changed":  "the rake stays at chest height and hooks in toward the left shoulder, blade ending forward-left and slightly up (measured 85% left, 50% forward, 16% up); less forward hunch. Tried 0.1 s shorter: strike over the scan limit, so kept its length and added 0.04 s",
+                    "result":  "distinct now: a level, hooking swipe that ends with the arm across the chest. But the finish silhouette is smaller than before: the blade is foreshortened in both camera views and sits in front of the shield. Kept as the more distinct shape; whether it reads in play needs a look. See the scan line printed with this entry\u0027s commit"
                 }
             ],
     "pass":  3,
-    "next":  13,
+    "next":  14,
     "order":  [
                   "slashA",
                   "slashB",
