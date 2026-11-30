@@ -194,7 +194,7 @@
 	"combo1": { "clip": "AT_Quick_A", "hit": 0.375 },
 	"combo2": { "clip": "AT_Quick_B", "hit": 0.398 },
 	"combo3": { "clip": "AT_Cleave", "hit": 0.44 },
-	"bigSwing": { "clip": "AT_Sweep", "hit": 0.452 },
+	"bigSwing": { "clip": "AT_Sweep", "hit": 0.463 },
 	"dashSlash": { "clip": "AT_Lunge", "hit": 0.418 },
 	"hook": { "clip": "AT_Hook", "hit": 0.437 },
 	"chop": { "clip": "AT_Chop", "hit": 0.434 },

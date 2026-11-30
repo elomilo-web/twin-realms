@@ -230,10 +230,17 @@
                     "seen":  "poses hold up from round 1; flagged: a leg up to 2.7 cm short of its foot",
                     "changed":  "the short leg was the FRONT one during the coil (frames 11-16, the body risen and leaning back), not the back leg at the finish as noted in round 1: coil 2.5 cm lower and 2 cm less far back. Tooling: every bake now reports blade-through-shield frames (0 here) and which leg is short and when",
                     "result":  "fixed by measurement (0 cm); on film the swing looks the same as before, as intended; scan clean"
+                },
+                {
+                    "pass":  2,
+                    "id":  "bigSwing",
+                    "seen":  "almost the same swing as the level cut (backhand): two near-duplicates in the set",
+                    "changed":  "wound further round with the blade trailing behind and the body already sunk (8 cm) in the coil; cut travels 14-16 cm down with an 0.16 m step; trunk carried round to 76 deg at the finish; longer coil hold; clip 1.79 -\u003e 1.88 s; hit 0.452 -\u003e 0.463",
+                    "result":  "better: a visibly bigger, lower sweep than the level cut (crouched wind-up, body turned right through). From the front the finished blade points away and reads short; no blade-through-shield frames; scan clean"
                 }
             ],
     "pass":  2,
-    "next":  8,
+    "next":  9,
     "order":  [
                   "slashA",
                   "slashB",

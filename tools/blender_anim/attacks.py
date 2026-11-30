@@ -192,11 +192,13 @@ add("combo3", "AT_Cleave", swing(       # a heavy stepping diagonal from high be
     P(50, 20, 30, (-0.04, 0.16, -0.16), (-0.08, 0.32, -0.42), (-0.55, 0.62, -0.56), lhand=(-0.28, 0.06, -0.30)), 1.54, 0.48, step=0.20, hang=0.36, coil=0.64))
 add("bigSwing", "AT_Sweep", swing(      # wound far round, then a wide level sweep
     # loop pass 1: the finish stays out to the left with the arm long (it wrapped across the chest and sent the blade behind the
-    # body, through the shield); the shield is swept back behind the left hip; the sweep sinks and steps so the whole body turns it
-    P(-72, -40, 0, (0.06, -0.11, -0.03), (0.36, -0.02, -0.04), (0.60, -0.78, 0.15), lhand=(-0.08, 0.44, -0.06)),
-    P(10, 8, 14, (-0.02, 0.09, -0.10), (0.12, 0.47, -0.12), (-0.10, 0.99, 0.0), lhand=(-0.27, 0.16, -0.24)),
-    P(66, 28, 14, (-0.04, 0.10, -0.11), (-0.04, 0.36, -0.10), (-0.95, 0.05, 0.10), lhand=(-0.28, 0.02, -0.30)), 1.65, 0.49, hang=0.34, step=0.10,
-    via=P(-28, -6, 9, (0.02, 0.0, -0.07), (0.34, 0.26, -0.07), (0.95, 0.28, 0.08), lhand=(-0.20, 0.30, -0.18))))
+    # body, through the shield); the shield is swept back behind the left hip; the sweep sinks and steps so the whole body turns it.
+    # round 2: it looked almost the same as the level cut ("backhand"). This is the big one: wound further round with the blade
+    # trailing behind, sunk low on the way in, a longer step, and the trunk carried right round at the finish.
+    P(-78, -44, 6, (0.06, -0.12, -0.08), (0.36, -0.04, -0.08), (0.35, -0.92, 0.10), lhand=(-0.06, 0.44, -0.04)),
+    P(10, 8, 18, (-0.02, 0.10, -0.14), (0.12, 0.47, -0.14), (-0.10, 0.99, 0.0), lhand=(-0.27, 0.16, -0.24)),
+    P(76, 34, 18, (-0.04, 0.12, -0.16), (-0.02, 0.38, -0.12), (-0.96, -0.05, 0.10), lhand=(-0.28, 0.0, -0.30)), 1.74, 0.50, hang=0.36, step=0.16, coil=0.64,
+    via=P(-30, -8, 12, (0.02, 0.0, -0.11), (0.34, 0.26, -0.10), (0.95, 0.28, 0.08), lhand=(-0.20, 0.30, -0.18))))
 add("dashSlash", "AT_Lunge", swing(     # a long lunge that ends in a drawing cut
     # loop pass 1: its own shape, not the thrust again: the body crouches low over the rear leg with the sword cocked back behind
     # the right hip, drives out in a long low step, and the cut is drawn level across and up to the left where it can be seen
