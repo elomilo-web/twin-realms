@@ -313,8 +313,11 @@ add("thThrust", "TH_Thrust", swing(     # both hands drawn back to the ribs, dri
     # loop pass 1: the draw-back sits down on the rear leg with the trunk turned side-on and the point held level at the foe (it
     # stood upright); the drive is a longer, lower lunge with the whole trunk behind the point, held before the recovery
     P(-60, -36, 8, (0.05, -0.15, -0.08), (0.22, 0.04, -0.22), (-0.28, 0.95, 0.06)),
-    P(22, 8, 24, (-0.02, 0.19, -0.14), (-0.02, 0.46, -0.12), (0.02, 1.0, 0.0)),
-    P(26, 10, 26, (-0.02, 0.20, -0.15), (-0.03, 0.46, -0.13), (0.03, 1.0, -0.02)), 1.65, 0.48, two=True, step=0.24, hang=0.36))
+    # round 2: measured, the point landed 43-67 cm to the left of the centre line (blade 14-20 deg left: the chest is turned at the
+    # hit and the aim was given in its frame). The trunk now turns less (10-12 deg) and the grip and blade are given so the point
+    # goes straight ahead in world terms
+    P(10, 4, 24, (-0.02, 0.19, -0.14), (0.08, 0.45, -0.12), (0.08, 0.997, 0.0)),
+    P(12, 5, 26, (-0.02, 0.20, -0.15), (0.09, 0.45, -0.13), (0.11, 0.994, -0.02)), 1.65, 0.48, two=True, step=0.24, hang=0.36))
 add("thOverhead", "TH_Overhead", swing(  # both hands over the head, straight down the middle
     # loop pass 1: the heaviest blow in the game: the body stretches up and arches back under the raised blade and hangs there, then
     # drops with a step almost to a kneel, trunk over the front thigh, the blade driven down in front (it stood upright in the coil

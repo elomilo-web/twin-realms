@@ -328,10 +328,17 @@
                     "seen":  "flag confirmed: the low trailing wind-up is good, but the finish stood upright with the hands tucked beside the head (measured: 8 cm ahead of it, 25 cm to the left) and the blade tipped back, like a raised guard",
                     "changed":  "finish placed in world terms: hands high and 26 cm in front of the head with the arms long, blade carried up and over to the left; body 1.5 cm lower so the rear leg reaches (first try left it 1 cm short)",
                     "result":  "better from the side: the sword and both arms are clearly thrown up in front of the body at the end of the rise. From the front camera the raised hands now sit in front of the face in the picture. Scan clean; no blade-vs-body problems; leg 0 cm"
+                },
+                {
+                    "pass":  2,
+                    "id":  "thThrust",
+                    "seen":  "flag confirmed by measurement: the point landed 43 cm left of the centre line at the hit and 67 cm at the end of the hold (blade 14-20 deg left), because the chest is turned 22-26 deg and the aim was in its frame; the sit-back and lunge from round 1 hold",
+                    "changed":  "trunk turns less at the hit (10-12 deg) and grip + blade are set so the point goes straight ahead; first try over-corrected 5 deg to the right, trimmed",
+                    "result":  "fixed: tip 4 cm from the centre line at the hit, 9 cm at the end of the hold; from the side both arms are long behind a level blade; scan clean; no blade-vs-body problems; leg 0 cm"
                 }
             ],
     "pass":  2,
-    "next":  22,
+    "next":  23,
     "order":  [
                   "slashA",
                   "slashB",
@@ -360,7 +367,6 @@
                   "thSweep"
               ],
     "todo":  [
-                 "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
                  "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge",
                  "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return"
              ]
