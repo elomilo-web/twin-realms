@@ -489,10 +489,17 @@
                     "seen":  "filmed with the new timing; poses as left in round 2. Followed up the side view, where the held blade looks as if it goes past the ground line. Found that the engine\u0027s tip-vs-ground check measures the blade as 1.05 m from the grip for every weapon, while the greatsword is 1.4 m long in data/avatar.json. Re-measured all seven two-handed swings at 1.20 m and 1.40 m",
                     "changed":  "nothing",
                     "result":  "no two-handed swing puts the tip in the ground even at 1.40 m: lowest tips thCutA 0.09 m, thOverhead 0.14 m, thRising 0.24 m, thCleave 0.53 m, the rest about 0.9-1.0 m. So the thCleave side view is foreshortening, confirmed. thCutA and thOverhead have little room left (9-14 cm): a longer colossal weapon on these clips would touch the ground. The check\u0027s fixed 1.05 m length is a known gap, not changed"
+                },
+                {
+                    "pass":  3,
+                    "id":  "thCutB",
+                    "seen":  "filmed with the new timing: wound back on the left, level through the middle, long blade held out to the right (round-2 fix holds), hold now five to six tiles; scan clean. New check for the two-handed set, since the engine\u0027s body check also assumes a short blade: measured how close the blade (0.25-1.40 m from the grip) comes to the head, neck, spine, pelvis, thighs, calves and feet in every frame of all seven two-handed swings",
+                    "changed":  "nothing",
+                    "result":  "left as it is. No two-handed swing brings the full-length blade within 16 cm of any of those body points"
                 }
             ],
     "pass":  3,
-    "next":  20,
+    "next":  21,
     "order":  [
                   "slashA",
                   "slashB",
