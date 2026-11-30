@@ -286,10 +286,17 @@
                     "seen":  "the cross was meant to land at head height but the fist was 14 cm below the hero\u0027s own head (chest height); rear (right) leg up to 1.9 cm short for 13 frames; aim on the centre line is right (kept from round 1)",
                     "changed":  "fist target raised at the hit and the held finish; body 3 cm lower and 2 cm less far forward",
                     "result":  "better: fist at the hit is 2 cm below head height by measurement and reads at chin height from the side; leg 0 cm. From the front the held fist now sits in front of the hero\u0027s face in the picture (camera angle, it is 0.5 m ahead of the head)"
+                },
+                {
+                    "pass":  2,
+                    "id":  "charge",
+                    "seen":  "at the hit the shield still rode in front of the face (front view), and the sword stood upright behind the back instead of trailing; the load before the drive was shallow",
+                    "changed":  "shield hand 10 cm lower at the hit and the hold; sword direction changed from up-and-back to back and slightly down; load 3 cm deeper",
+                    "result":  "better: the face shows over the shield rim from the front, and from the side the sword trails out level behind the body, a long forward-driving silhouette. The sword sweeps from guard to trailing in the drive (peak 47 deg/frame) with a clean scan; leg 0 cm; no shield clipping"
                 }
             ],
     "pass":  2,
-    "next":  16,
+    "next":  17,
     "order":  [
                   "slashA",
                   "slashB",

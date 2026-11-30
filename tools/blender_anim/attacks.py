@@ -260,9 +260,11 @@ add("bash", "AT_Cross", swing(          # the heavy cross, hips all the way thro
 add("charge", "AT_Charge", swing(       # the shoulder and the shield arm driven forward, the weapon tucked
     # loop pass 1: a real load before the drive: the body sits back and down over the rear leg, then explodes forward low with the
     # left shoulder leading and the shield square in front of the chest (it rode up at head height), the sword trailing low behind
-    P(-10, -6, 14, (0.0, -0.14, -0.12), (0.28, 0.02, -0.30), (0.10, 0.20, 0.95), lhand=(-0.12, 0.32, -0.12)),
-    P(-38, -18, 30, (0.0, 0.24, -0.14), (0.32, -0.06, -0.30), (0.25, -0.45, 0.86), lhand=(-0.26, 0.36, -0.06)),
-    P(-40, -18, 30, (0.0, 0.26, -0.14), (0.32, -0.06, -0.30), (0.25, -0.45, 0.86), lhand=(-0.26, 0.36, -0.06)), 1.16, 0.42, step=0.28, hang=0.32))
+    # round 2: on film the shield still rode in front of the face and the sword stood upright behind the back: the shield is 10 cm
+    # lower, the sword really trails low and back, and the load sits a little deeper
+    P(-10, -6, 14, (0.0, -0.14, -0.15), (0.28, 0.02, -0.30), (0.10, 0.20, 0.95), lhand=(-0.12, 0.32, -0.12)),
+    P(-38, -18, 30, (0.0, 0.24, -0.14), (0.32, -0.06, -0.30), (0.30, -0.90, -0.30), lhand=(-0.26, 0.36, -0.16)),
+    P(-40, -18, 30, (0.0, 0.26, -0.14), (0.32, -0.06, -0.30), (0.30, -0.90, -0.30), lhand=(-0.26, 0.36, -0.16)), 1.16, 0.42, step=0.28, hang=0.32))
 add("riposte", "AT_Riposte", swing(     # the critical blow: a long, committed thrust
     # loop pass 1: no longer the plain thrust: the sword is drawn far back and high by the right ear with the point already tipped
     # down at the foe and held there, then the whole body drives over the front leg and plunges the point down and in (aimed straight
