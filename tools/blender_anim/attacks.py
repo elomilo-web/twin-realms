@@ -261,9 +261,11 @@ add("thCutA", "TH_Cut_A", swing(        # from the right shoulder down to the le
     P(6, -2, 22, (-0.01, 0.10, -0.12), (0.02, 0.43, -0.18), (-0.12, 0.97, 0.02)),
     P(38, 14, 28, (-0.03, 0.12, -0.16), (-0.10, 0.25, -0.36), (-0.78, 0.44, -0.44)), 1.76, 0.48, two=True, hang=0.36, step=0.16, coil=0.64))
 add("thCleave", "TH_Cleave", swing(     # the mirror: from the left shoulder down to the right hip
-    P(50, 20, -2, (-0.05, -0.10, -0.02), (-0.12, 0.14, 0.10), (-0.35, -0.55, 0.76)),
-    P(-4, 0, 16, (0.01, 0.06, -0.06), (0.02, 0.43, -0.16), (0.12, 0.97, 0.05)),
-    P(-40, -16, 18, (0.03, 0.08, -0.07), (0.16, 0.24, -0.30), (0.75, 0.40, -0.52)), 1.76, 0.48, two=True, hang=0.34))
+    # loop pass 1: weight, as in the cut from the right (arched coil, long step, hips 12-15 cm down, trunk forward); the finish is
+    # flatter and out to the right so the point stays off the floor (it pointed down the front leg and reached the ground)
+    P(54, 22, -6, (-0.06, -0.12, 0.0), (-0.12, 0.12, 0.12), (-0.38, -0.60, 0.70)),
+    P(-6, -2, 22, (0.01, 0.10, -0.12), (0.02, 0.43, -0.18), (0.12, 0.97, 0.02)),
+    P(-42, -18, 26, (0.03, 0.12, -0.15), (0.16, 0.26, -0.30), (0.80, 0.50, -0.34)), 1.76, 0.48, two=True, hang=0.36, step=0.14, coil=0.64))
 add("thCutB", "TH_Cut_B", swing(        # level and rising from the left hip out to the right
     P(52, 18, 4, (-0.04, -0.08, -0.02), (-0.13, 0.20, -0.20), (-0.45, -0.80, 0.05)),
     P(-6, -2, 12, (0, 0.05, -0.05), (0.0, 0.43, -0.14), (0.10, 0.98, 0.08)),
