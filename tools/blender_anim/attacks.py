@@ -171,9 +171,9 @@ add("thrust", "AT_Thrust", swing(       # drawn back to the ribs, then straight 
 add("combo1", "AT_Quick_A", swing(      # a short, quick cut
     # loop pass 1: its own shape, not a small copy of the big diagonal: a compact snap from the guard (the point only tips back, the
     # elbow does the work), a short weight pulse forward, and a finish that stops in front of the body instead of tucking under the shield
-    P(-34, -18, 0, (0.02, -0.05, -0.01), (0.30, 0.16, 0.02), (0.20, -0.10, 0.97), lhand=(-0.12, 0.40, -0.10)),
+    P(-30, -16, 2, (0.02, -0.05, -0.02), (0.28, 0.08, -0.02), (0.25, -0.50, 0.83), lhand=(-0.12, 0.40, -0.10)),   # round 2: cocked at the shoulder with the blade tipped back over it, a short arc (it was lifted upright like the big diagonal cut; laid right back, the arc was too long for a quick cut)
     P(6, 4, 10, (0.0, 0.06, -0.05), (0.16, 0.46, -0.10), (-0.12, 0.97, 0.12), lhand=(-0.18, 0.34, -0.18)),
-    P(20, 8, 12, (-0.01, 0.07, -0.06), (0.06, 0.38, -0.26), (-0.42, 0.80, -0.42), lhand=(-0.20, 0.30, -0.20)), 1.0, 0.40, hang=0.22, step=0.05, snap=0.10))
+    P(20, 8, 12, (-0.01, 0.07, -0.06), (0.06, 0.38, -0.26), (-0.42, 0.80, -0.42), lhand=(-0.20, 0.30, -0.20)), 1.06, 0.41, hang=0.22, step=0.05, snap=0.10))
 add("combo2", "AT_Quick_B", swing(      # the quick return
     # loop pass 1: its own shape: a flick from the left hip at waist height (not the big backhand made small), a short weight pulse,
     # and a finish level and in front, out to the right, instead of up behind the head

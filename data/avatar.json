@@ -191,7 +191,7 @@
 	"rising": { "clip": "AT_Rising", "hit": 0.417 },
 	"backhand": { "clip": "AT_Backhand", "hit": 0.416 },
 	"thrust": { "clip": "AT_Thrust", "hit": 0.417 },
-	"combo1": { "clip": "AT_Quick_A", "hit": 0.364 },
+	"combo1": { "clip": "AT_Quick_A", "hit": 0.375 },
 	"combo2": { "clip": "AT_Quick_B", "hit": 0.364 },
 	"combo3": { "clip": "AT_Cleave", "hit": 0.44 },
 	"bigSwing": { "clip": "AT_Sweep", "hit": 0.452 },

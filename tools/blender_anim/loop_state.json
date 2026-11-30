@@ -209,10 +209,17 @@
                     "seen":  "from the front the finished thrust pointed down and to the hero\u0027s left: it landed 24-28 degrees left of straight ahead (aimed along a chest that had turned), with the arm bent",
                     "changed":  "grip and blade re-aimed straight ahead in world terms; clip 1.41 -\u003e 1.50 s; hit 0.414 -\u003e 0.417",
                     "result":  "clearly better: the arm is level and extended and the point goes straight at the target from both angles; scan clean"
+                },
+                {
+                    "pass":  2,
+                    "id":  "combo1",
+                    "seen":  "flagged in round 1: the coil lifts the sword upright like the big diagonal cut",
+                    "changed":  "try 1: blade laid right back over the shoulder: looked different, but the longer arc put the strike over the scan\u0027s limit (25-27 deg per 1/60 s) even with a longer clip: rejected. Try 2: blade only tipped back, short arc, clip 1.16 s; hit 0.364 -\u003e 0.375",
+                    "result":  "NOT resolved: with the short arc the coil again looks much like the big cut\u0027s from the side; scan clean. A quick cut cannot both wind up differently and stay quick; what sets it apart is its length (1.16 s against 1.52 s) and the small finish"
                 }
             ],
     "pass":  2,
-    "next":  5,
+    "next":  6,
     "order":  [
                   "slashA",
                   "slashB",
@@ -242,11 +249,11 @@
               ],
     "todo":  [
                  "jab: re-aim the fist straight ahead in world terms (chest turned 30 deg)",
-                 "combo1 / claw: coil still resembles slashA from the side",
                  "combo2: check the blade does not cut the shield during the coil",
                  "thCutB: finish reads short from the front (blade points back)",
                  "thRising: finish still upright with the hands by the head",
                  "back leg a few cm short at the deepest frame: combo3, dashSlash, hook",
-                 "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms"
+                 "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
+                 "claw: coil still resembles slashA from the side (combo1 was tried in round 2 and left)"
              ]
 }
