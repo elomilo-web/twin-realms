@@ -573,10 +573,17 @@
                     "seen":  "filmed with the new timing: blade passes under the lifted shield into the low wind-up, level cut out to the right, hold four tiles and a short return; scan clean; 0 shield frames; nothing new found",
                     "changed":  "nothing",
                     "result":  "left as it is (still 1.33 s, the longer of the two quick cuts)"
+                },
+                {
+                    "pass":  4,
+                    "id":  "combo3",
+                    "seen":  "looked at the sheet filmed after the timing change: arched wind-up, long step and deep drop (round-3 change), hold six tiles; scan clean. The body comes back up from the deep lunge to guard in about two tiles (0.30 s), the largest body travel of any return",
+                    "changed":  "nothing",
+                    "result":  "left as it is; whether that recovery reads as snappy or as a pop needs a look in play (per-swing \u0027snap\u0027 can lengthen it)"
                 }
             ],
     "pass":  4,
-    "next":  7,
+    "next":  8,
     "order":  [
                   "slashA",
                   "slashB",
