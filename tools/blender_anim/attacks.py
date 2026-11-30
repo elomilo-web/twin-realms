@@ -176,10 +176,14 @@ add("combo1", "AT_Quick_A", swing(      # a short, quick cut
     P(20, 8, 12, (-0.01, 0.07, -0.06), (0.06, 0.38, -0.26), (-0.42, 0.80, -0.42), lhand=(-0.20, 0.30, -0.20)), 1.06, 0.41, hang=0.22, step=0.05, snap=0.10))
 add("combo2", "AT_Quick_B", swing(      # the quick return
     # loop pass 1: its own shape: a flick from the left hip at waist height (not the big backhand made small), a short weight pulse,
-    # and a finish level and in front, out to the right, instead of up behind the head
-    P(26, 10, 6, (-0.02, -0.03, -0.03), (-0.02, 0.28, -0.22), (-0.80, 0.10, 0.20), lhand=(-0.12, 0.42, -0.04)),
-    P(-6, -2, 10, (0.0, 0.05, -0.05), (0.18, 0.46, -0.14), (0.20, 0.97, 0.08), lhand=(-0.16, 0.38, -0.14)),
-    P(-26, -10, 8, (0.02, 0.06, -0.05), (0.36, 0.26, -0.08), (0.80, 0.52, 0.28), lhand=(-0.16, 0.38, -0.16)), 1.0, 0.40, hang=0.22, step=0.05, snap=0.10))
+    # and a finish level and in front, out to the right, instead of up behind the head.
+    # round 2: the blade went through the shield for seven frames of the wind-up (measured in Blender, and visible from the front): the
+    # sword now winds up low at the left hip pointing back past it, under a shield lifted up and out to the left; the shield then drops
+    # to the hip as the cut goes out
+    P(26, 10, 6, (-0.02, -0.03, -0.03), (-0.02, 0.22, -0.30), (-0.70, -0.55, -0.10), lhand=(-0.32, 0.24, 0.16)),
+    P(-6, -2, 10, (0.0, 0.05, -0.05), (0.18, 0.46, -0.14), (0.20, 0.97, 0.08), lhand=(-0.26, 0.22, -0.20)),
+    P(-26, -10, 8, (0.02, 0.06, -0.05), (0.36, 0.26, -0.08), (0.80, 0.52, 0.28), lhand=(-0.28, 0.10, -0.26)), 1.24, 0.43, hang=0.22, step=0.05, snap=0.10,
+    pre=P(0, -2, 5, (-0.01, -0.02, -0.02), (0.12, 0.16, -0.12), (-0.15, -0.60, 0.79), lhand=(-0.24, 0.34, 0.04))))   # on the way to the hip the blade tips back over the shoulder, so it travels behind the shield
 add("combo3", "AT_Cleave", swing(       # a heavy stepping diagonal from high behind the shoulder
     # loop pass 1: a heavy blow has to look heavy: the body rises and arches back on the rear leg with the shield out in front as a
     # counterweight, then falls into a long step, hips 16 cm down and the trunk well over the front knee; the shield is thrown back
