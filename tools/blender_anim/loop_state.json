@@ -69,10 +69,17 @@
                     "seen":  "the drawing cut tucked the blade down behind the shield; the start was nearly the thrust again; no crouch to load a dash",
                     "changed":  "crouched load over the rear leg (hips 12 cm down) with the sword cocked back behind the right hip; long low drive with an 0.28 m step; the cut drawn level across and up to the left; shield thrown back",
                     "result":  "better: distinct dash silhouette, finish in view; back leg 2.8 cm short at full extension (heel lift); scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "hook",
+                    "seen":  "finish crossed the sword arm behind the shield so the blade came out from behind it; upright static body in a cut that should drive up from a crouch",
+                    "changed":  "loaded in a crouch (hips 10 cm down, 14 deg lean), driven up with the hips, finish high on the left with the arm long; shield dropped back to the left hip; 0.08 m step",
+                    "result":  "better: arm passes in front of the shield, clear rising finish; back leg 2.9 cm short at one frame; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  10,
+    "next":  11,
     "order":  [
                   "slashA",
                   "slashB",
