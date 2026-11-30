@@ -510,10 +510,17 @@
                     "seen":  "the hit and hold are straight (round-2 fix). New measurement: where the point aims at the END OF THE DRAW-BACK. It aimed 37 deg to the right of the foe: the body is side-on there and the aim was given in the chest\u0027s frame. The side camera cannot show a sideways aim, so the sheets never revealed it. Same on the one-handed thrust (45 deg) and the riposte (54 deg)",
                     "changed":  "draw-back blade direction turned onto the target; grip moved 9 cm in and 7 cm forward so both hands reach and the blade clears the chest (first try: left hand 7 cm out of reach, blade 15 cm from the chest)",
                     "result":  "fixed: point 3 deg off the target line at the end of the draw-back, so it now travels straight in along its own line instead of swinging in from the right; no reach or body warnings; scan clean; leg 0 cm. In the front view the drawn-back blade now lies along the same line as the thrust"
+                },
+                {
+                    "pass":  3,
+                    "id":  "thOverhead",
+                    "seen":  "filmed with the new timing: blade hung back behind the head (round-2 change), stretch and arch, drop almost to a kneel with the blade driven down in front on the centre line, hold six tiles then a quick return; scan clean; blade clear of the body and 14 cm off the ground at full greatsword length; hands fixed on the grip; leg 0 cm",
+                    "changed":  "nothing",
+                    "result":  "left as it is"
                 }
             ],
     "pass":  3,
-    "next":  23,
+    "next":  24,
     "order":  [
                   "slashA",
                   "slashB",
