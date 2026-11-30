@@ -218,7 +218,9 @@ add("hook", "AT_Hook", swing(           # from low and wide on the right, hookin
 add("chop", "AT_Chop", swing(           # straight down from over the head
     # loop pass 1: the coil arches back and rises a little with the shield pushed forward; the chop sinks further into the front knee
     # with a short step; the shield tucks back to the left side instead of standing in front of the finish
-    P(-26, -14, -9, (0.01, -0.08, 0.03), (0.22, 0.04, 0.36), (0.10, -0.60, 0.80), lhand=(-0.08, 0.44, 0.00)),
+    # round 2: the cocked blade stood almost upright over the head; it is laid well back now so the chop has further to fall, and
+    # the body rises 2 cm less so the front foot stays down
+    P(-26, -14, -9, (0.01, -0.07, 0.01), (0.22, 0.02, 0.36), (0.10, -0.86, 0.50), lhand=(-0.08, 0.44, 0.00)),
     P(4, 2, 18, (0.0, 0.08, -0.09), (0.14, 0.46, -0.08), (0.0, 0.97, 0.22), lhand=(-0.24, 0.22, -0.22)),
     P(10, 4, 27, (0.0, 0.10, -0.15), (0.12, 0.38, -0.36), (0.0, 0.88, -0.47), lhand=(-0.27, 0.10, -0.28)), 1.32, 0.48, step=0.08))
 add("slam", "AT_Slam", swing(           # the whole body rises, then drops the blow to the ground

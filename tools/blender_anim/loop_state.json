@@ -251,10 +251,17 @@
                     "seen":  "shape holds up (crouched load, rising finish high on the left with a clear silhouette from the front); rear (right) leg up to 2.9 cm short for 19 frames of the finish",
                     "changed":  "body rises 2-3 cm less at the cut and the finish, 1-2 cm less far forward; finish grip 2 cm higher to keep the height of the blade",
                     "result":  "leg fixed by measurement (0 cm); swing looks the same on film, as intended; scan clean, no shield clipping"
+                },
+                {
+                    "pass":  2,
+                    "id":  "chop",
+                    "seen":  "cocked blade stood almost upright over the head, so the chop had little distance to fall; front (left) leg 1.2 cm short for 3 frames of the coil; rest holds up (deep sink into the front knee at the finish, shield tucked)",
+                    "changed":  "coil blade laid about 45 deg back; body rises 2 cm less in the coil",
+                    "result":  "better: the wind-up now reads as cocked back from the side and the chop travels a longer arc (blade peak 34 -\u003e 41 deg/frame, still clean on the scan); leg 0 cm; no shield clipping. On the way back the sword still swings out wide and level to the right for a frame or two"
                 }
             ],
     "pass":  2,
-    "next":  11,
+    "next":  12,
     "order":  [
                   "slashA",
                   "slashB",
