@@ -181,10 +181,17 @@
                     "seen":  "in good shape after round 1; the coil has less rise than the heavier cuts",
                     "changed":  "first try (more rise and arch in the coil) made no visible difference and pushed the strike to the scan\u0027s limit (25 deg per 1/60 s): reverted. Second try: clip 1.41 -\u003e 1.52 s so the strike peaks at 47 instead of 56 deg per frame; hit 0.396 -\u003e 0.399",
                     "result":  "poses unchanged from round 1 (filmed again); the strike is slower and the scan clean again"
+                },
+                {
+                    "pass":  2,
+                    "id":  "slashB",
+                    "seen":  "the shield stayed in front of the chest through the cut so the sword arm came out from behind it; the finished blade tipped upward",
+                    "changed":  "shield goes back to the left hip through the cut; finish flatter and a little further out; clip 1.41 -\u003e 1.50 s; hit 0.396 -\u003e 0.399",
+                    "result":  "better: from the front the sword arm and the whole blade are in view at the finish; scan clean"
                 }
             ],
     "pass":  2,
-    "next":  1,
+    "next":  2,
     "order":  [
                   "slashA",
                   "slashB",

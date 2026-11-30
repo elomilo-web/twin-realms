@@ -144,8 +144,9 @@ add("slashB", "AT_Slash_B", swing(      # backhand from over the left shoulder, 
     # loop pass 1: the finish stays in front and out to the right where it can be seen (it ended behind the back), the coil turns the
     # whole trunk to the left with the weight back, the blow sinks into the front leg with a short step, the shield drops out of the way
     P(48, 20, 2, (-0.04, -0.08, -0.02), (-0.12, 0.20, 0.04), (-0.60, -0.50, 0.62), lhand=(-0.16, 0.34, -0.14)),
-    P(-10, -4, 14, (0.0, 0.08, -0.09), (0.16, 0.46, -0.12), (0.28, 0.95, 0.06), lhand=(-0.18, 0.36, -0.22)),
-    P(-34, -14, 12, (0.03, 0.10, -0.10), (0.38, 0.22, -0.02), (0.84, 0.36, 0.40), lhand=(-0.16, 0.38, -0.24)), 1.27, 0.44, step=0.08))
+    P(-10, -4, 16, (0.0, 0.08, -0.10), (0.16, 0.46, -0.12), (0.28, 0.95, 0.06), lhand=(-0.24, 0.24, -0.24)),
+    # round 2: the shield goes back to the left hip through the cut (it stayed in front of the chest), and the finish is flatter and longer
+    P(-34, -14, 16, (0.03, 0.10, -0.12), (0.40, 0.24, -0.06), (0.90, 0.36, 0.22), lhand=(-0.28, 0.10, -0.28)), 1.36, 0.44, step=0.08))
 add("rising", "AT_Rising", swing(       # from low on the left, up through the middle
     # loop pass 1: the body loads low (a real crouch, the shield lifted over it) and rises with the cut; the finish is a long diagonal
     # up and out to the right with the back arched, not an arm held straight up; the blade starts outside the left leg, not across it
