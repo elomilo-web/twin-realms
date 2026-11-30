@@ -447,10 +447,17 @@
                     "seen":  "its finish was the diagonal cut\u0027s again (down to the left hip, measured blade 94% left and down): a third copy of the same right-to-left diagonal after slashA and combo3",
                     "changed":  "the rake stays at chest height and hooks in toward the left shoulder, blade ending forward-left and slightly up (measured 85% left, 50% forward, 16% up); less forward hunch. Tried 0.1 s shorter: strike over the scan limit, so kept its length and added 0.04 s",
                     "result":  "distinct now: a level, hooking swipe that ends with the arm across the chest. But the finish silhouette is smaller than before: the blade is foreshortened in both camera views and sits in front of the shield. Kept as the more distinct shape; whether it reads in play needs a look. See the scan line printed with this entry\u0027s commit"
+                },
+                {
+                    "pass":  3,
+                    "id":  "jab",
+                    "seen":  "filmed with the new hold/return timing (held 0.16 s, return 0.25 s): straight punch at shoulder-to-chin height on the centre line (measured 2 cm off at the hold), shoulder turned in behind it, other fist kept at the chin, short step, rear foot down; no faults on any check",
+                    "changed":  "nothing",
+                    "result":  "left as it is. The arm never looks fully straight at the hit because the rig\u0027s arms are short (0.55 m) and the fist is already 0.6 m out"
                 }
             ],
     "pass":  3,
-    "next":  14,
+    "next":  15,
     "order":  [
                   "slashA",
                   "slashB",
