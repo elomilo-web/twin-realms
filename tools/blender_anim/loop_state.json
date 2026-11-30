@@ -552,10 +552,17 @@
                     "seen":  "filmed with the new timing: wide wind-up on the right, level cut with a step, blade held out to the left in front of the shield (round-3 fix holds), hold five tiles, short return; scan clean",
                     "changed":  "nothing",
                     "result":  "left as it is"
+                },
+                {
+                    "pass":  4,
+                    "id":  "thrust",
+                    "seen":  "open item from round 3: at the end of the draw-back the point aimed 45 deg to the right of the foe (side-on chest, aim in its frame)",
+                    "changed":  "draw-back blade turned onto the target. That sent the blade through the shield for 8 frames (caught by the bake report), so the draw-back is now at chest height over a lowered shield (tried seven shield positions by measurement; kept the one that still covers the body)",
+                    "result":  "fixed: point 2 deg off the target line when drawn back, 0 blade-through-shield frames; on film the sword is drawn back level over the shield rim and goes straight out; scan clean; leg 0 cm; hit and hold unchanged"
                 }
             ],
     "pass":  4,
-    "next":  4,
+    "next":  5,
     "order":  [
                   "slashA",
                   "slashB",
@@ -584,6 +591,6 @@
                   "thSweep"
               ],
     "todo":  [
-                 "thrust (45 deg) and riposte (54 deg): the point aims to the right of the foe at the end of the draw-back; turn it onto the target as done for thThrust"
+                 "riposte (54 deg): the point aims to the right of the foe at the end of the draw-back; turn it onto the target as done for thThrust and thrust (watch the shield)"
              ]
 }
