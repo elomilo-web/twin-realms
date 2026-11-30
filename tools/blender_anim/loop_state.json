@@ -293,10 +293,17 @@
                     "seen":  "at the hit the shield still rode in front of the face (front view), and the sword stood upright behind the back instead of trailing; the load before the drive was shallow",
                     "changed":  "shield hand 10 cm lower at the hit and the hold; sword direction changed from up-and-back to back and slightly down; load 3 cm deeper",
                     "result":  "better: the face shows over the shield rim from the front, and from the side the sword trails out level behind the body, a long forward-driving silhouette. The sword sweeps from guard to trailing in the drive (peak 47 deg/frame) with a clean scan; leg 0 cm; no shield clipping"
+                },
+                {
+                    "pass":  2,
+                    "id":  "riposte",
+                    "seen":  "the critical thrust plunged to knee height (tip 0.62 m up, blade 28 deg down), not into a standing foe\u0027s body; rear leg 0.7 cm short for 2 frames; aim is straight ahead (measured); draw-back by the ear reads well",
+                    "changed":  "hand 10 cm higher and the blade only slightly down at the hit and the hold; body 1.5 cm lower at the hit",
+                    "result":  "better: tip at the hit 0.93 m up (belly height), blade 13 deg down, hand at chest height in the side view; leg 0 cm; scan clean; no shield clipping. On the way back the sword still swings out wide and level to the right for a frame (same as the chop)"
                 }
             ],
     "pass":  2,
-    "next":  17,
+    "next":  18,
     "order":  [
                   "slashA",
                   "slashB",
@@ -328,6 +335,7 @@
                  "thCutB: finish reads short from the front (blade points back)",
                  "thRising: finish still upright with the hands by the head",
                  "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
-                 "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge"
+                 "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge",
+                 "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return"
              ]
 }

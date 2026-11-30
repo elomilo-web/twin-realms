@@ -270,8 +270,10 @@ add("riposte", "AT_Riposte", swing(     # the critical blow: a long, committed t
     # down at the foe and held there, then the whole body drives over the front leg and plunges the point down and in (aimed straight
     # ahead although the chest has turned 30 degrees), the shield thrown wide; it stays buried for a long beat
     P(-66, -34, -4, (0.05, -0.14, 0.0), (0.30, -0.10, 0.10), (-0.20, 0.90, -0.38), lhand=(-0.06, 0.44, -0.02)),
-    P(30, 14, 26, (-0.02, 0.22, -0.14), (0.26, 0.42, -0.20), (0.44, 0.76, -0.47), lhand=(-0.28, 0.10, -0.20)),
-    P(34, 16, 30, (-0.02, 0.24, -0.17), (0.26, 0.40, -0.26), (0.44, 0.72, -0.53), lhand=(-0.28, 0.08, -0.22)), 1.52, 0.48, step=0.26, hang=0.42, coil=0.66))
+    # round 2: the point went in at knee height (tip 0.62 m up, blade 28 deg down): a killing thrust goes into the body, so the
+    # hand is 10 cm higher and the blade only slightly down
+    P(30, 14, 26, (-0.02, 0.22, -0.155), (0.26, 0.42, -0.10), (0.48, 0.84, -0.22), lhand=(-0.28, 0.10, -0.20)),
+    P(34, 16, 30, (-0.02, 0.24, -0.17), (0.26, 0.40, -0.16), (0.48, 0.82, -0.28), lhand=(-0.28, 0.08, -0.22)), 1.52, 0.48, step=0.26, hang=0.42, coil=0.66))
 # ---- two-handed (greatsword, greataxe, warhammer, halberd, spear, scythe, the colossal weapons); data/avatar.json twoHandAnims maps to these
 add("thCutA", "TH_Cut_A", swing(        # from the right shoulder down to the left hip
     # loop pass 1: weight. The coil rises and arches back over the rear leg; the cut falls into a long step with the hips 12-16 cm
