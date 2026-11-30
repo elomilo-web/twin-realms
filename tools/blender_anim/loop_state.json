@@ -349,10 +349,17 @@
                     "seen":  "reads well from both angles: wound behind the right hip, level through the middle, long blade out to the left in the front view and carried round behind in the side view; no faults found by eye or by the checks. Wind-up crouch was shallow (8 cm)",
                     "changed":  "wind-up 4 cm deeper onto the rear leg, 2 deg more lean",
                     "result":  "no visible difference on the sheets; kept because it is harmless (scan clean, leg 0 cm, no blade-vs-body problems). This swing needed nothing this round. ROUND 2 COMPLETE (25/25)"
+                },
+                {
+                    "pass":  3,
+                    "id":  "slashA",
+                    "seen":  "in good shape after two rounds (arched wind-up, step and sink into the cut, shield swept back, clean scan, no leg or shield faults). Only remaining weakness: from the side the finished sword is hidden behind the body, and measured it pointed left and slightly back",
+                    "changed":  "tried a finish with the blade pointing forward-left and down in front of the lead leg",
+                    "result":  "NOT better: from the front the blade turned nearly edge-on and read thinner, and from the side it was still hidden (the sword is on the far side of the body from that camera). Reverted to the round-2 poses; rebuild numbers identical to before. No change to this swing this round"
                 }
             ],
     "pass":  3,
-    "next":  0,
+    "next":  1,
     "order":  [
                   "slashA",
                   "slashB",

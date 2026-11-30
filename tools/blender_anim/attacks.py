@@ -139,7 +139,7 @@ add("slashA", "AT_Slash_A", swing(      # from the right shoulder down across to
     # arm swings back to the left side as the body turns instead of standing in front of the swing
     P(-60, -32, -4, (0.05, -0.10, -0.02), (0.32, 0.02, 0.14), (0.38, -0.62, 0.68), lhand=(-0.10, 0.42, -0.06)),
     P(14, 10, 18, (-0.02, 0.10, -0.10), (0.10, 0.46, -0.16), (-0.22, 0.97, -0.08), lhand=(-0.24, 0.24, -0.22)),
-    P(48, 18, 24, (-0.04, 0.12, -0.13), (-0.08, 0.32, -0.38), (-0.72, 0.42, -0.55), lhand=(-0.27, 0.10, -0.28)), 1.38, 0.44, step=0.10))   # round 2: a little longer, so the strike is not the fastest thing on screen
+    P(48, 18, 24, (-0.04, 0.12, -0.13), (-0.08, 0.32, -0.38), (-0.72, 0.42, -0.55), lhand=(-0.27, 0.10, -0.28)), 1.38, 0.44, step=0.10))   # round 3: tried ending with the blade forward-left in front of the lead leg; it read thinner from the front and was still hidden from the side, so reverted
 add("slashB", "AT_Slash_B", swing(      # backhand from over the left shoulder, out and up to the right
     # loop pass 1: the finish stays in front and out to the right where it can be seen (it ended behind the back), the coil turns the
     # whole trunk to the left with the weight back, the blow sinks into the front leg with a short step, the shield drops out of the way
