@@ -566,10 +566,17 @@
                     "seen":  "looked at the sheet filmed after the timing change: compact snap from the shoulder, short downward cut held in front with the shield kept up, hold four tiles (0.21 s) and a short return; scan clean; nothing new found",
                     "changed":  "nothing",
                     "result":  "left as it is"
+                },
+                {
+                    "pass":  4,
+                    "id":  "combo2",
+                    "seen":  "filmed with the new timing: blade passes under the lifted shield into the low wind-up, level cut out to the right, hold four tiles and a short return; scan clean; 0 shield frames; nothing new found",
+                    "changed":  "nothing",
+                    "result":  "left as it is (still 1.33 s, the longer of the two quick cuts)"
                 }
             ],
     "pass":  4,
-    "next":  6,
+    "next":  7,
     "order":  [
                   "slashA",
                   "slashB",
