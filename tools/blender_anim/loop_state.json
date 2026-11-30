@@ -160,10 +160,17 @@
                     "seen":  "already read well as a two-handed thrust; the draw-back stood upright and the lunge could be lower and longer",
                     "changed":  "draw-back sits 8 cm down on the rear leg with the trunk side-on; lunge 14-15 cm down with an 0.24 m step and 24-26 deg lean; longer hold",
                     "result":  "modestly better: lower draw-back and a longer, lower lunge; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "thOverhead",
+                    "seen":  "upright in the coil with no arch, only a bow at the end; no step; the finish could sink much further for the heaviest blow",
+                    "changed":  "body stretches up and arches 14 deg back under the raised blade and holds longer; drops with an 0.16 m step almost to a kneel (hips 23 cm down, 36 deg lean)",
+                    "result":  "better: a deep near-kneeling finish from both angles. The arch in the coil is still subtle on film (the raised arms hide it); scan clean"
                 }
             ],
     "pass":  1,
-    "next":  23,
+    "next":  24,
     "order":  [
                   "slashA",
                   "slashB",

@@ -288,10 +288,14 @@ add("thThrust", "TH_Thrust", swing(     # both hands drawn back to the ribs, dri
     P(22, 8, 24, (-0.02, 0.19, -0.14), (-0.02, 0.46, -0.12), (0.02, 1.0, 0.0)),
     P(26, 10, 26, (-0.02, 0.20, -0.15), (-0.03, 0.46, -0.13), (0.03, 1.0, -0.02)), 1.65, 0.48, two=True, step=0.24, hang=0.36))
 add("thOverhead", "TH_Overhead", swing(  # both hands over the head, straight down the middle
-    P(-8, -6, -8, (0, -0.08, 0.03), (0.03, 0.10, 0.34), (0.05, -0.62, 0.78)),
-    P(0, -2, 20, (0, 0.07, -0.08), (0.0, 0.46, -0.06), (0.0, 0.98, 0.20)),
-    P(0, -2, 28, (0, 0.09, -0.13), (0.0, 0.36, -0.30), (0.0, 0.92, -0.38)), 1.93, 0.50, two=True, hang=0.38, pre=P(-16, -12, 2, (0, -0.05, 0.0), (0.06, 0.30, 0.06), (0.0, 0.32, 0.95)),
-    via=P(-4, -4, 4, (0, -0.01, -0.01), (0.02, 0.30, 0.26), (0.0, 0.35, 0.94))))
+    # loop pass 1: the heaviest blow in the game: the body stretches up and arches back under the raised blade and hangs there, then
+    # drops with a step almost to a kneel, trunk over the front thigh, the blade driven down in front (it stood upright in the coil
+    # and only bowed at the end)
+    P(-8, -6, -14, (0, -0.10, 0.03), (0.03, 0.10, 0.34), (0.05, -0.66, 0.75)),
+    P(0, -2, 26, (0, 0.11, -0.15), (0.0, 0.46, -0.08), (0.0, 0.98, 0.18)),
+    P(0, -2, 36, (0, 0.13, -0.23), (0.0, 0.36, -0.32), (0.0, 0.94, -0.34)), 1.92, 0.50, two=True, hang=0.40, step=0.16, coil=0.66,
+    pre=P(-16, -12, 0, (0, -0.06, 0.0), (0.06, 0.30, 0.06), (0.0, 0.32, 0.95)),
+    via=P(-4, -4, 2, (0, -0.02, -0.02), (0.02, 0.30, 0.26), (0.0, 0.35, 0.94))))
 add("thSweep", "TH_Sweep", swing(       # wound far behind the right hip, level through the middle, round to the left
     P(-75, -45, 2, (0.06, -0.12, -0.04), (0.22, 0.12, -0.12), (0.55, -0.80, 0.15)),
     P(8, 0, 12, (-0.02, 0.05, -0.07), (0.0, 0.42, -0.16), (0.0, 1.0, 0.0)),
