@@ -164,8 +164,10 @@ add("thrust", "AT_Thrust", swing(       # drawn back to the ribs, then straight 
     # loop pass 1: the draw-back turns the body side-on and sits on the rear leg behind the shield; as the point goes out the shield
     # arm pulls back to the left side (it stood in the line of the thrust); the lunge is lower and longer
     P(-58, -30, 2, (0.04, -0.12, -0.05), (0.30, -0.06, -0.20), (-0.22, 0.97, 0.06), lhand=(-0.08, 0.44, -0.06)),
-    P(24, 10, 20, (-0.02, 0.17, -0.11), (0.12, 0.50, -0.10), (0.0, 1.0, 0.0), lhand=(-0.24, 0.16, -0.20)),
-    P(28, 12, 22, (-0.02, 0.18, -0.12), (0.11, 0.50, -0.11), (0.02, 1.0, -0.02), lhand=(-0.26, 0.12, -0.22)), 1.27, 0.46, step=0.20, hang=0.34))
+    # round 2: aimed straight ahead in world terms. The grip and blade are given in the chest's frame, and the chest has turned 24-28
+    # degrees to the left by the time the point lands, so "straight ahead of the chest" sent the thrust 24-28 degrees left of the foe.
+    P(24, 10, 20, (-0.02, 0.17, -0.11), (0.29, 0.42, -0.10), (0.41, 0.91, 0.0), lhand=(-0.24, 0.16, -0.20)),
+    P(28, 12, 22, (-0.02, 0.18, -0.12), (0.32, 0.39, -0.11), (0.47, 0.88, -0.02), lhand=(-0.26, 0.12, -0.22)), 1.36, 0.46, step=0.20, hang=0.34))
 add("combo1", "AT_Quick_A", swing(      # a short, quick cut
     # loop pass 1: its own shape, not a small copy of the big diagonal: a compact snap from the guard (the point only tips back, the
     # elbow does the work), a short weight pulse forward, and a finish that stops in front of the body instead of tucking under the shield

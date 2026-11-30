@@ -202,10 +202,17 @@
                     "seen":  "in good shape after round 1; the sword arm ended folded close across the chest",
                     "changed":  "the finish grip is 8 cm further forward so the arm ends longer",
                     "result":  "marginal: the arm reads slightly longer from the front, nothing else changed; kept (no harm, scan clean)"
+                },
+                {
+                    "pass":  2,
+                    "id":  "thrust",
+                    "seen":  "from the front the finished thrust pointed down and to the hero\u0027s left: it landed 24-28 degrees left of straight ahead (aimed along a chest that had turned), with the arm bent",
+                    "changed":  "grip and blade re-aimed straight ahead in world terms; clip 1.41 -\u003e 1.50 s; hit 0.414 -\u003e 0.417",
+                    "result":  "clearly better: the arm is level and extended and the point goes straight at the target from both angles; scan clean"
                 }
             ],
     "pass":  2,
-    "next":  4,
+    "next":  5,
     "order":  [
                   "slashA",
                   "slashB",
@@ -239,6 +246,7 @@
                  "combo2: check the blade does not cut the shield during the coil",
                  "thCutB: finish reads short from the front (blade points back)",
                  "thRising: finish still upright with the hands by the head",
-                 "back leg a few cm short at the deepest frame: combo3, dashSlash, hook"
+                 "back leg a few cm short at the deepest frame: combo3, dashSlash, hook",
+                 "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms"
              ]
 }
