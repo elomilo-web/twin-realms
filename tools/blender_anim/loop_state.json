@@ -174,10 +174,17 @@
                     "seen":  "upright, narrow stance with no weight; the finish wrapped the blade behind the back",
                     "changed":  "wind-up sinks 8 cm onto the rear leg; the cut travels low (hips 13-15 cm down, 18 deg lean) with an 0.14 m step; finish with the blade level out to the left at arm\u0027s length",
                     "result":  "better: low crouched finish with the whole blade visible from the front; scan clean"
+                },
+                {
+                    "pass":  2,
+                    "id":  "slashA",
+                    "seen":  "in good shape after round 1; the coil has less rise than the heavier cuts",
+                    "changed":  "first try (more rise and arch in the coil) made no visible difference and pushed the strike to the scan\u0027s limit (25 deg per 1/60 s): reverted. Second try: clip 1.41 -\u003e 1.52 s so the strike peaks at 47 instead of 56 deg per frame; hit 0.396 -\u003e 0.399",
+                    "result":  "poses unchanged from round 1 (filmed again); the strike is slower and the scan clean again"
                 }
             ],
     "pass":  2,
-    "next":  0,
+    "next":  1,
     "order":  [
                   "slashA",
                   "slashB",
