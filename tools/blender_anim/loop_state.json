@@ -279,10 +279,17 @@
                     "seen":  "flag confirmed by arithmetic: with the chest turned 30 deg at the hit the fist landed about 20 cm left of centre; rear (right) leg 1 cm short for 9 frames",
                     "changed":  "fist target re-aimed in world terms at the hit and the held finish; body 2 cm lower and 1 cm less far forward",
                     "result":  "fixed by measurement: fist at the hit is 3 cm from the centre line (head is at 5 cm the other way), leg 0 cm. On film the arm reaches visibly further straight ahead from the side; no sword, so no blade scan"
+                },
+                {
+                    "pass":  2,
+                    "id":  "bash",
+                    "seen":  "the cross was meant to land at head height but the fist was 14 cm below the hero\u0027s own head (chest height); rear (right) leg up to 1.9 cm short for 13 frames; aim on the centre line is right (kept from round 1)",
+                    "changed":  "fist target raised at the hit and the held finish; body 3 cm lower and 2 cm less far forward",
+                    "result":  "better: fist at the hit is 2 cm below head height by measurement and reads at chin height from the side; leg 0 cm. From the front the held fist now sits in front of the hero\u0027s face in the picture (camera angle, it is 0.5 m ahead of the head)"
                 }
             ],
     "pass":  2,
-    "next":  15,
+    "next":  16,
     "order":  [
                   "slashA",
                   "slashB",

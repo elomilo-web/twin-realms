@@ -255,8 +255,8 @@ add("bash", "AT_Cross", swing(          # the heavy cross, hips all the way thro
     # the leading fist pulls back to the chin. (The fist is placed in the chest's frame: with the chest turned 36-48 degrees past
     # square, straight ahead is to the right of it; placed dead ahead of the chest the punch landed by the hero's own face.)
     P(-62, -34, 2, (0.04, -0.09, -0.03), (0.30, -0.02, -0.06), (0.10, 0.30, 0.95), lhand=(-0.10, 0.30, 0.00), **FISTS),
-    P(36, 24, 16, (-0.02, 0.14, -0.08), (0.30, 0.44, 0.02), (0.45, 0.25, 0.86), lhand=(-0.16, 0.16, -0.04), **FISTS),
-    P(48, 30, 18, (-0.03, 0.15, -0.09), (0.26, 0.40, -0.02), (0.50, 0.25, 0.83), lhand=(-0.16, 0.14, -0.04), **FISTS), 1.05, 0.44, step=0.12, hang=0.26, snap=0.10, guard=GF))
+    P(36, 24, 16, (-0.02, 0.12, -0.11), (0.30, 0.42, 0.14), (0.45, 0.25, 0.86), lhand=(-0.16, 0.16, -0.04), **FISTS),
+    P(48, 30, 18, (-0.03, 0.13, -0.12), (0.26, 0.39, 0.09), (0.50, 0.25, 0.83), lhand=(-0.16, 0.14, -0.04), **FISTS), 1.05, 0.44, step=0.12, hang=0.26, snap=0.10, guard=GF))
 add("charge", "AT_Charge", swing(       # the shoulder and the shield arm driven forward, the weapon tucked
     # loop pass 1: a real load before the drive: the body sits back and down over the rear leg, then explodes forward low with the
     # left shoulder leading and the shield square in front of the chest (it rode up at head height), the sword trailing low behind
