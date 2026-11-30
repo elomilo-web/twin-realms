@@ -247,10 +247,12 @@ add("charge", "AT_Charge", swing(       # the shoulder and the shield arm driven
     P(-38, -18, 30, (0.0, 0.24, -0.14), (0.32, -0.06, -0.30), (0.25, -0.45, 0.86), lhand=(-0.26, 0.36, -0.06)),
     P(-40, -18, 30, (0.0, 0.26, -0.14), (0.32, -0.06, -0.30), (0.25, -0.45, 0.86), lhand=(-0.26, 0.36, -0.06)), 1.16, 0.42, step=0.28, hang=0.32))
 add("riposte", "AT_Riposte", swing(     # the critical blow: a long, committed thrust
-    P(-55, -28, 0, (0.04, -0.12, -0.02), (0.32, -0.06, -0.06), (-0.15, 0.98, 0.05)),
-    P(26, 12, 20, (-0.02, 0.19, -0.12), (0.10, 0.50, -0.14), (0.0, 0.99, -0.12)),
-    P(28, 12, 22, (-0.02, 0.20, -0.13), (0.09, 0.50, -0.15), (0.0, 0.99, -0.14)), 1.49, 0.48, step=0.26, hang=0.38))
-
+    # loop pass 1: no longer the plain thrust: the sword is drawn far back and high by the right ear with the point already tipped
+    # down at the foe and held there, then the whole body drives over the front leg and plunges the point down and in (aimed straight
+    # ahead although the chest has turned 30 degrees), the shield thrown wide; it stays buried for a long beat
+    P(-66, -34, -4, (0.05, -0.14, 0.0), (0.30, -0.10, 0.10), (-0.20, 0.90, -0.38), lhand=(-0.06, 0.44, -0.02)),
+    P(30, 14, 26, (-0.02, 0.22, -0.14), (0.26, 0.42, -0.20), (0.44, 0.76, -0.47), lhand=(-0.28, 0.10, -0.20)),
+    P(34, 16, 30, (-0.02, 0.24, -0.17), (0.26, 0.40, -0.26), (0.44, 0.72, -0.53), lhand=(-0.28, 0.08, -0.22)), 1.52, 0.48, step=0.26, hang=0.42, coil=0.66))
 # ---- two-handed (greatsword, greataxe, warhammer, halberd, spear, scythe, the colossal weapons); data/avatar.json twoHandAnims maps to these
 add("thCutA", "TH_Cut_A", swing(        # from the right shoulder down to the left hip
     P(-62, -36, -2, (0.06, -0.11, -0.02), (0.24, 0.16, 0.06), (0.30, -0.55, 0.78)),

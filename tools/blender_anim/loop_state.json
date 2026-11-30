@@ -118,10 +118,17 @@
                     "seen":  "read as a shield charge already, but no load before it (the body tipped forward gradually), the shield rode up at head height, the drive was not low or aggressive",
                     "changed":  "the body sits back and down over the rear leg (hips 12 cm down), then drives forward low (30 deg lean, 0.28 m step) with the left shoulder leading and the shield square in front of the chest; the sword trails behind; hit 0.357 -\u003e 0.375",
                     "result":  "better: clear load then a low committed drive behind the shield; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "riposte",
+                    "seen":  "the plain thrust again, for the game\u0027s most dramatic single strike",
+                    "changed":  "sword drawn far back and high by the right ear with the point tipped down at the foe and held longer; the body drives over the front leg (hips 14-17 cm down, 26-30 deg lean, 0.26 m step) and plunges the point down and in, aimed straight ahead in world terms; shield thrown wide; longer hang; hit 0.439 -\u003e 0.440",
+                    "result":  "better: a plunging critical stab that reads from both angles; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  17,
+    "next":  18,
     "order":  [
                   "slashA",
                   "slashB",
