@@ -27,10 +27,17 @@
                     "seen":  "at the finish the blade came out from behind the shield as if through it; upright body with no weight; sword arm jammed across the chest",
                     "changed":  "shield arm swept back to the left hip before the blade arrives; cut sinks 9-11 cm with an 0.08 m step; finish reaches past the left side with the trunk turned 60 deg; hit moment 0.376 -\u003e 0.416",
                     "result":  "better: blade and arm pass in front of the shield, crouched finish; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "thrust",
+                    "seen":  "draw-back upright with no coil onto the rear leg; shield stood in the line of the thrust; lunge could commit lower and longer",
+                    "changed":  "draw-back turns side-on and sits on the rear leg behind the shield; shield arm pulls back to the left side as the point goes out; lunge 11-12 cm lower with an 0.20 m step and 20-22 deg lean; filming tool now forces sword + shield (the save had a greatsword) and no longer mistakes \u0027thrust\u0027 for a two-handed id",
+                    "result":  "better: long low lunge with the sword arm clear from the front; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  4,
+    "next":  5,
     "order":  [
                   "slashA",
                   "slashB",

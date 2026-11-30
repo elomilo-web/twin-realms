@@ -103,6 +103,7 @@ void fragment(){
             var parts = wa.Split('=', 2)[1].Split(':', 2); string wt = parts[0];
             Game.D.Eq["weapon"] = new Item { Name = parts.Length > 1 ? parts[1] : char.ToUpper(wt[0]) + wt[1..], Slot = "weapon", Wt = wt, Dmg = 10 };
             if (Weapons.Get(wt).Hands > 1 || OS.GetCmdlineUserArgs().Contains("--animetool-noshield")) Game.D.Eq["shield"] = null;
+            else if (OS.GetCmdlineUserArgs().Contains("--animetool-shield")) Game.D.Eq["shield"] = new Item { Name = "Round Shield", Slot = "shield" };   // whatever the save has equipped, film with a shield
         }
         Game.Notify();
         if (P.Rig != null) P.Rig.ProcessMode = ProcessModeEnum.Disabled;   // our camera drives the view and the rig's yaw
@@ -355,7 +356,8 @@ void fragment(){
         DisplayServer.WindowSetSize(new Vector2I(1280, 720)); _trace = false;
         P.Visible = false; _camLock = true;
         var av = new Avatar { Name = "ClipBody", Position = S + new Vector3(0, 0, -3) }; GetParent().AddChild(av);
-        av.Build(Races.Look(Game.D), "clips"); av.Dress(s => Game.D.Eq.GetValueOrDefault(s), Game.D.WType(), Classes.Get(Game.D.Class).Tunic);
+        av.Build(Races.Look(Game.D), "clips"); av.Dress(s => Game.D.Eq.GetValueOrDefault(s), Game.D.Eq.GetValueOrDefault("weapon")?.Wt ?? Game.D.WType(), Classes.Get(Game.D.Class).Tunic);   // the weapon in the slot now (--animetool-weapon), not the saved type
+        GD.Print($"[ANIMETOOL] clip body: weapon {Game.D.Eq.GetValueOrDefault("weapon")?.Name} ({Game.D.Eq.GetValueOrDefault("weapon")?.Wt}) shield {Game.D.Eq.GetValueOrDefault("shield")?.Name} saved type {Game.D.WType()}");
         await Frames(4);
         var names = new HashSet<string>(av.ClipNames);
         foreach (var c in clips)

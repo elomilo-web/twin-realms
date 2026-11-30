@@ -160,9 +160,11 @@ add("backhand", "AT_Backhand", swing(   # flat, level cut from the right
     P(60, 26, 16, (-0.04, 0.10, -0.11), (-0.06, 0.36, -0.12), (-0.92, 0.30, 0.05), lhand=(-0.28, 0.04, -0.30)), 1.32, 0.46, step=0.08,
     via=P(-18, 0, 9, (0.01, 0.01, -0.07), (0.30, 0.30, -0.09), (0.80, 0.58, 0.10), lhand=(-0.22, 0.28, -0.20))))
 add("thrust", "AT_Thrust", swing(       # drawn back to the ribs, then straight out with a step
-    P(-48, -26, 4, (0.03, -0.10, -0.03), (0.30, -0.04, -0.18), (-0.20, 0.97, 0.10)),
-    P(20, 8, 16, (-0.02, 0.14, -0.08), (0.12, 0.50, -0.10), (0.0, 1.0, 0.02)),
-    P(24, 10, 18, (-0.02, 0.15, -0.09), (0.11, 0.50, -0.11), (0.02, 1.0, 0.0)), 1.26, 0.46, step=0.16))
+    # loop pass 1: the draw-back turns the body side-on and sits on the rear leg behind the shield; as the point goes out the shield
+    # arm pulls back to the left side (it stood in the line of the thrust); the lunge is lower and longer
+    P(-58, -30, 2, (0.04, -0.12, -0.05), (0.30, -0.06, -0.20), (-0.22, 0.97, 0.06), lhand=(-0.08, 0.44, -0.06)),
+    P(24, 10, 20, (-0.02, 0.17, -0.11), (0.12, 0.50, -0.10), (0.0, 1.0, 0.0), lhand=(-0.24, 0.16, -0.20)),
+    P(28, 12, 22, (-0.02, 0.18, -0.12), (0.11, 0.50, -0.11), (0.02, 1.0, -0.02), lhand=(-0.26, 0.12, -0.22)), 1.27, 0.46, step=0.20, hang=0.34))
 add("combo1", "AT_Quick_A", swing(      # a short, quick cut
     P(-36, -18, 2, (0.02, -0.04, 0), (0.30, 0.14, 0.02), (0.30, -0.25, 0.92)),
     P(8, 4, 8, (0, 0.04, -0.03), (0.14, 0.44, -0.12), (-0.15, 0.95, 0.25)),
