@@ -188,7 +188,7 @@
 	"_help": "Attack animations the basic-attack steps use (data/attacks.json \"anim\" / \"rec\"). clip = a clip from the animation libraries; from / to = the part of it to play (fractions of its length); reverse = play backwards (a slash becomes a rising cut); hit = when the blow lands, as a fraction of the part (measured with: godot --headless --path . -- --measure-attacks, which writes bot_out/attack_clips.txt). The game times each animation so its blow lands exactly when the attack deals damage. After adding a new source clip, rebuild: godot --headless --path . -- --bake-anims.",
 	"slashA": { "clip": "AT_Slash_A", "hit": 0.399 },
 	"slashB": { "clip": "AT_Slash_B", "hit": 0.399 },
-	"rising": { "clip": "AT_Rising", "hit": 0.414 },
+	"rising": { "clip": "AT_Rising", "hit": 0.417 },
 	"backhand": { "clip": "AT_Backhand", "hit": 0.416 },
 	"thrust": { "clip": "AT_Thrust", "hit": 0.414 },
 	"combo1": { "clip": "AT_Quick_A", "hit": 0.364 },

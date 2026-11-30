@@ -188,10 +188,17 @@
                     "seen":  "the shield stayed in front of the chest through the cut so the sword arm came out from behind it; the finished blade tipped upward",
                     "changed":  "shield goes back to the left hip through the cut; finish flatter and a little further out; clip 1.41 -\u003e 1.50 s; hit 0.396 -\u003e 0.399",
                     "result":  "better: from the front the sword arm and the whole blade are in view at the finish; scan clean"
+                },
+                {
+                    "pass":  2,
+                    "id":  "rising",
+                    "seen":  "from the side the finish stood with the arm straight up and the sword held aloft; the shield stayed across the chest",
+                    "changed":  "finish reaches out and up to the right at shoulder height with the blade on a diagonal; shield back to the left hip; clip 1.41 -\u003e 1.50 s; hit 0.414 -\u003e 0.417",
+                    "result":  "better: open chest and an extended arm from the front, less of a salute from the side; scan clean"
                 }
             ],
     "pass":  2,
-    "next":  2,
+    "next":  3,
     "order":  [
                   "slashA",
                   "slashB",

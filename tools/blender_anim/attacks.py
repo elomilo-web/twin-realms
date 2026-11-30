@@ -152,7 +152,7 @@ add("rising", "AT_Rising", swing(       # from low on the left, up through the m
     # up and out to the right with the back arched, not an arm held straight up; the blade starts outside the left leg, not across it
     P(42, 18, 18, (-0.03, -0.05, -0.12), (-0.04, 0.28, -0.44), (-0.60, -0.55, -0.58), lhand=(-0.10, 0.40, 0.02)),
     P(-6, -2, 6, (0.0, 0.07, -0.04), (0.14, 0.46, -0.10), (0.15, 0.90, 0.42), lhand=(-0.16, 0.36, -0.16)),
-    P(-44, -18, -6, (0.02, 0.06, -0.02), (0.36, 0.24, 0.26), (0.62, 0.25, 0.74), lhand=(-0.18, 0.30, -0.22)), 1.27, 0.46, step=0.06))
+    P(-44, -18, -4, (0.02, 0.07, -0.03), (0.38, 0.30, 0.12), (0.72, 0.45, 0.52), lhand=(-0.28, 0.10, -0.26)), 1.36, 0.46, step=0.06))   # round 2: the finish reaches out and up to the right (it stood with the arm straight up, sword aloft); shield back to the hip
 add("backhand", "AT_Backhand", swing(   # flat, level cut from the right
     # loop pass 1: the shield arm is swept back to the left hip before the blade arrives (the blade came out from behind the shield as
     # if through it), the cut sinks into the front leg with a step, and the finish reaches out past the left side with the trunk turned
