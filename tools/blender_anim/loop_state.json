@@ -237,10 +237,17 @@
                     "seen":  "almost the same swing as the level cut (backhand): two near-duplicates in the set",
                     "changed":  "wound further round with the blade trailing behind and the body already sunk (8 cm) in the coil; cut travels 14-16 cm down with an 0.16 m step; trunk carried round to 76 deg at the finish; longer coil hold; clip 1.79 -\u003e 1.88 s; hit 0.452 -\u003e 0.463",
                     "result":  "better: a visibly bigger, lower sweep than the level cut (crouched wind-up, body turned right through). From the front the finished blade points away and reads short; no blade-through-shield frames; scan clean"
+                },
+                {
+                    "pass":  2,
+                    "id":  "dashSlash",
+                    "seen":  "rear (right) leg up to 2.8 cm short of its foot for 17 frames, the whole held finish; from the side the finished sword is hidden behind the body",
+                    "changed":  "lunge 3 cm lower and 2-3 cm less far forward at the cut and the finish; finish grip 4 cm further forward/left, blade aimed more forward",
+                    "result":  "leg fixed by measurement (0 cm). The side view of the finish is NOT improved: the sword is still hidden behind the body there (it reads well from the front); scan clean"
                 }
             ],
     "pass":  2,
-    "next":  9,
+    "next":  10,
     "order":  [
                   "slashA",
                   "slashB",
@@ -274,6 +281,7 @@
                  "thRising: finish still upright with the hands by the head",
                  "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
                  "claw: coil still resembles slashA from the side (combo1 was tried in round 2 and left)",
-                 "leg a few cm short: dashSlash, hook (check which leg and when with the new report)"
+                 "leg a few cm short: hook (check with the new report)",
+                 "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge"
              ]
 }
