@@ -255,9 +255,11 @@ add("riposte", "AT_Riposte", swing(     # the critical blow: a long, committed t
     P(34, 16, 30, (-0.02, 0.24, -0.17), (0.26, 0.40, -0.26), (0.44, 0.72, -0.53), lhand=(-0.28, 0.08, -0.22)), 1.52, 0.48, step=0.26, hang=0.42, coil=0.66))
 # ---- two-handed (greatsword, greataxe, warhammer, halberd, spear, scythe, the colossal weapons); data/avatar.json twoHandAnims maps to these
 add("thCutA", "TH_Cut_A", swing(        # from the right shoulder down to the left hip
-    P(-62, -36, -2, (0.06, -0.11, -0.02), (0.24, 0.16, 0.06), (0.30, -0.55, 0.78)),
-    P(4, -4, 16, (-0.01, 0.06, -0.06), (0.02, 0.43, -0.16), (-0.12, 0.97, 0.05)),
-    P(36, 12, 18, (-0.03, 0.08, -0.07), (-0.10, 0.25, -0.34), (-0.78, 0.44, -0.44)), 1.76, 0.48, two=True, hang=0.34))
+    # loop pass 1: weight. The coil rises and arches back over the rear leg; the cut falls into a long step with the hips 12-16 cm
+    # down and the trunk well forward, so the body, not the arms, brings the blade down; it hangs low before it recovers
+    P(-66, -38, -6, (0.07, -0.13, 0.0), (0.24, 0.14, 0.08), (0.32, -0.60, 0.73)),
+    P(6, -2, 22, (-0.01, 0.10, -0.12), (0.02, 0.43, -0.18), (-0.12, 0.97, 0.02)),
+    P(38, 14, 28, (-0.03, 0.12, -0.16), (-0.10, 0.25, -0.36), (-0.78, 0.44, -0.44)), 1.76, 0.48, two=True, hang=0.36, step=0.16, coil=0.64))
 add("thCleave", "TH_Cleave", swing(     # the mirror: from the left shoulder down to the right hip
     P(50, 20, -2, (-0.05, -0.10, -0.02), (-0.12, 0.14, 0.10), (-0.35, -0.55, 0.76)),
     P(-4, 0, 16, (0.01, 0.06, -0.06), (0.02, 0.43, -0.16), (0.12, 0.97, 0.05)),

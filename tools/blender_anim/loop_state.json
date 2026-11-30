@@ -125,10 +125,17 @@
                     "seen":  "the plain thrust again, for the game\u0027s most dramatic single strike",
                     "changed":  "sword drawn far back and high by the right ear with the point tipped down at the foe and held longer; the body drives over the front leg (hips 14-17 cm down, 26-30 deg lean, 0.26 m step) and plunges the point down and in, aimed straight ahead in world terms; shield thrown wide; longer hang; hit 0.439 -\u003e 0.440",
                     "result":  "better: a plunging critical stab that reads from both angles; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "thCutA",
+                    "seen":  "filmed with a greatsword: both hands on the grip and the blade clear, but no weight: narrow upright stance, no arch in the coil, the finish barely sank",
+                    "changed":  "coil rises and arches 6 deg back over the rear leg and holds a little longer; the cut falls into an 0.16 m step with the hips 12-16 cm down and the trunk 22-28 deg forward",
+                    "result":  "better: a deep heavy lunge under the blade from both angles; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  18,
+    "next":  19,
     "order":  [
                   "slashA",
                   "slashB",
