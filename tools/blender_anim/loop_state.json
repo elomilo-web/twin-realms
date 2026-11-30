@@ -55,10 +55,17 @@
                     "seen":  "a heavy blow with no load: no arch back or rise in the coil, small step and drop, shield in front of the finish",
                     "changed":  "coil rises and arches back on the rear leg with the shield out front as a counterweight and holds a little longer; the blow falls into an 0.20 m step, hips 16 cm down, trunk 22-30 deg over the front knee; shield thrown back",
                     "result":  "better: reads as a heavy committed blow from both angles; back leg 2.7 cm short at the deepest frame (slight heel lift); scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "bigSwing",
+                    "seen":  "finish wrapped the sword arm across the chest and sent the blade behind the body, through the shield; upright body in the widest one-handed cut",
+                    "changed":  "finish stays out to the left with the arm long and the blade level; shield swept back behind the left hip; sweep sinks 10-11 cm with an 0.10 m step",
+                    "result":  "better: arm and blade pass in front of the shield, crouched turning finish; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  8,
+    "next":  9,
     "order":  [
                   "slashA",
                   "slashB",
