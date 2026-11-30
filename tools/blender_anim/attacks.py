@@ -333,7 +333,9 @@ add("thRising", "TH_Rising", swing(     # from low behind the right hip, up thro
 add("thThrust", "TH_Thrust", swing(     # both hands drawn back to the ribs, driven out with a step
     # loop pass 1: the draw-back sits down on the rear leg with the trunk turned side-on and the point held level at the foe (it
     # stood upright); the drive is a longer, lower lunge with the whole trunk behind the point, held before the recovery
-    P(-60, -36, 8, (0.05, -0.15, -0.08), (0.22, 0.04, -0.22), (-0.28, 0.95, 0.06)),
+    # round 3: measured, at the end of the draw-back the point aimed 37 deg to the RIGHT of the foe (the body is side-on there and the
+    # aim was given in the chest's frame; the side view cannot show it). The point now stays on the target through the draw-back.
+    P(-60, -36, 8, (0.05, -0.15, -0.08), (0.13, 0.13, -0.22), (-0.80, 0.60, 0.06)),
     # round 2: measured, the point landed 43-67 cm to the left of the centre line (blade 14-20 deg left: the chest is turned at the
     # hit and the aim was given in its frame). The trunk now turns less (10-12 deg) and the grip and blade are given so the point
     # goes straight ahead in world terms
