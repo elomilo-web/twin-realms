@@ -187,7 +187,7 @@ add("combo2", "AT_Quick_B", swing(      # the quick return
 add("combo3", "AT_Cleave", swing(       # a heavy stepping diagonal from high behind the shoulder
     # loop pass 1: a heavy blow has to look heavy: the body rises and arches back on the rear leg with the shield out in front as a
     # counterweight, then falls into a long step, hips 16 cm down and the trunk well over the front knee; the shield is thrown back
-    P(-64, -34, -10, (0.05, -0.12, 0.03), (0.26, -0.02, 0.30), (0.25, -0.82, 0.52), lhand=(-0.06, 0.44, 0.00)),
+    P(-64, -34, -10, (0.05, -0.10, 0.005), (0.26, -0.02, 0.30), (0.25, -0.82, 0.52), lhand=(-0.06, 0.44, 0.00)),
     P(16, 10, 22, (-0.02, 0.14, -0.11), (0.08, 0.46, -0.14), (-0.15, 0.97, -0.18), lhand=(-0.26, 0.20, -0.24)),
     P(50, 20, 30, (-0.04, 0.16, -0.16), (-0.08, 0.32, -0.42), (-0.55, 0.62, -0.56), lhand=(-0.28, 0.06, -0.30)), 1.54, 0.48, step=0.20, hang=0.36, coil=0.64))
 add("bigSwing", "AT_Sweep", swing(      # wound far round, then a wide level sweep
@@ -311,6 +311,25 @@ add("thSweep", "TH_Sweep", swing(       # wound far behind the right hip, level 
     P(64, 30, 18, (-0.04, 0.10, -0.15), (-0.10, 0.26, -0.16), (-0.98, 0.10, 0.08)), 2.04, 0.50, two=True, hang=0.36, step=0.14,
     via=P(-35, -24, 12, (0.03, -0.03, -0.11), (0.16, 0.30, -0.16), (0.95, 0.25, 0.05))))
 
+def shield_frames(anim_id):
+    """Frames in which a one-handed swing's blade passes through the shield on the left forearm (data/avatar.json hold.shield: 0.13 m
+    out and 0.07 m up from the forearm at rest, facing up at rest, about 0.62 m across). Found by eye first (round 2, combo2)."""
+    clip, secs, keys, hit = ATTACKS[anim_id]
+    if keys[0].get("mode") != "one" or keys[0].get("lcurl", 0) >= 1.0: return []          # two-handed, or bare fists: no shield
+    restL = REST["lowerarm_l"]; off = restL.inverted() @ (restL.translation + Vector((0.13, 0.0, 0.07)))
+    nrm = restL.inverted().to_3x3() @ Vector((0, 0, 1))
+    n = max(2, int(round(secs * FPS))); out = []
+    ROLL["prev"] = None; BEND.clear(); TWIST.clear()
+    for f in range(n + 1):
+        pose = build_pose(sample(keys, f / n)); ROLL["prev"] = ROLL["pending"]
+        Ml = pose.world("lowerarm_l"); c = Ml @ off; nn = (Ml.to_3x3() @ nrm).normalized()
+        Fm = pose.world("hand_r") @ S_R1; g = Fm.translation; b = Fm.col[1].to_3d().normalized(); den = b.dot(nn)
+        if abs(den) > 1e-4:
+            tt = (c - g).dot(nn) / den
+            if 0.1 < tt < 1.05 and ((g + b * tt) - c).length < 0.31: out.append(f)
+    return out
+
+
 def build_attacks(only=None):
     """Bakes every swing and checks it frame by frame: the engine's reach / body / ground checks, plus how far the blade turns per
     frame (a strike is fast; anything fast outside the strike is a jerk) and how hard any joint's speed changes between frames."""
@@ -332,5 +351,5 @@ def build_attacks(only=None):
         outside = max((s for f, s in enumerate(steps, 1) if f not in strike), default=0.0)
         jerk = max((abs(steps[i + 1] - steps[i]) for i in range(len(steps) - 1) if (i + 1) not in strike and (i + 2) not in strike), default=0.0)
         report[anim_id] = dict(clip=clip, frames=n + 1, hit_frame=hf, peak=round(peak, 1), peak_frame=peak_f,
-                               fastest_outside_strike=round(outside, 1), hand_turn=round(hand_peak[0], 1), hand_turn_frame=hand_peak[1], jerk_outside_strike=round(jerk, 1), problems=log)
+                               fastest_outside_strike=round(outside, 1), hand_turn=round(hand_peak[0], 1), hand_turn_frame=hand_peak[1], shield_frames=shield_frames(anim_id), jerk_outside_strike=round(jerk, 1), problems=log)
     return report

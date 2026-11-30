@@ -223,10 +223,17 @@
                     "seen":  "flag confirmed: measured in Blender, the blade passed through the shield for 7 frames of the wind-up, and from the front it could be seen coming out of the shield\u0027s face",
                     "changed":  "sword winds up low at the left hip under a shield lifted up and out to the left; on the way there the blade tips back over the shoulder so it travels behind the shield (two earlier routes still cut it for 2-3 frames); shield drops to the hip as the cut goes out; clip 1.16 -\u003e 1.34 s; hit 0.364 -\u003e 0.398",
                     "result":  "fixed: 0 frames through the shield by measurement, and the front view shows the blade passing under the raised shield into an open finish. Cost: it is now longer than the other quick cut (1.34 s against 1.16 s); scan clean"
+                },
+                {
+                    "pass":  2,
+                    "id":  "combo3",
+                    "seen":  "poses hold up from round 1; flagged: a leg up to 2.7 cm short of its foot",
+                    "changed":  "the short leg was the FRONT one during the coil (frames 11-16, the body risen and leaning back), not the back leg at the finish as noted in round 1: coil 2.5 cm lower and 2 cm less far back. Tooling: every bake now reports blade-through-shield frames (0 here) and which leg is short and when",
+                    "result":  "fixed by measurement (0 cm); on film the swing looks the same as before, as intended; scan clean"
                 }
             ],
     "pass":  2,
-    "next":  7,
+    "next":  8,
     "order":  [
                   "slashA",
                   "slashB",
@@ -258,9 +265,8 @@
                  "jab: re-aim the fist straight ahead in world terms (chest turned 30 deg)",
                  "thCutB: finish reads short from the front (blade points back)",
                  "thRising: finish still upright with the hands by the head",
-                 "back leg a few cm short at the deepest frame: combo3, dashSlash, hook",
                  "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
                  "claw: coil still resembles slashA from the side (combo1 was tried in round 2 and left)",
-                 "add the blade-through-shield measurement to build_attacks for every one-handed swing (rising showed 2 edge frames)"
+                 "leg a few cm short: dashSlash, hook (check which leg and when with the new report)"
              ]
 }
