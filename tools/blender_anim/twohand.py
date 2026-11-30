@@ -169,6 +169,10 @@ def _turn(M, q, pivot):
     return Matrix.Translation(pivot) @ q.to_matrix().to_4x4() @ Matrix.Translation(-pivot) @ M
 
 
+BEND = {}
+TWIST = {}
+
+
 def two_bone(pose, up, low, end, target, pole, end_M=None, twist=0.5):
     """Upper and lower bone turn so `end` reaches target, the middle joint toward `pole` (a direction). Returns how far short it fell."""
     U0 = pose.base(up); S = U0.translation.copy()
@@ -180,7 +184,21 @@ def two_bone(pose, up, low, end, target, pole, end_M=None, twist=0.5):
     cos_a = max(-1.0, min(1.0, (a * a + d * d - b * b) / (2 * a * d))); sin_a = math.sqrt(max(0.0, 1 - cos_a * cos_a))
     bend = pole - dirn * pole.dot(dirn)
     if bend.length < 1e-5: bend = (E0 - S) - dirn * (E0 - S).dot(dirn)
+    # the middle joint keeps to its side: where the limb points almost along the pole (a hand drawn back to the ribs) the bend direction
+    # is ill defined and used to jump to the other side between two frames; the engine blends the bones between frames, so the hand
+    # whirled for that one frame. It now leans on the frame before and turns at most 30 degrees a frame about the limb.
+    pb = BEND.get(up)
+    if pb is not None:
+        pb = pb - dirn * pb.dot(dirn)
+        if pb.length > 1e-4:
+            pb.normalize(); w = min(1.0, bend.length / (0.5 * max(pole.length, 1e-6)))
+            mixed = bend.normalized() * w + pb * (1.0 - w); mixed = mixed - dirn * mixed.dot(dirn)
+            bend = mixed if mixed.length > 1e-5 else pb
+            bend.normalize()
+            ang = math.atan2(dirn.dot(pb.cross(bend)), pb.dot(bend)); lim = math.radians(30)
+            if abs(ang) > lim: bend = Quaternion(dirn, lim if ang > 0 else -lim) @ pb
     bend.normalize()
+    BEND[up] = bend.copy()
     E2 = S + dirn * a * cos_a + bend * a * sin_a; W2 = S + dirn * d
     q1 = (E0 - S).rotation_difference(E2 - S)
     U = _turn(U0, q1, S)
@@ -197,7 +215,13 @@ def two_bone(pose, up, low, end, target, pole, end_M=None, twist=0.5):
         ang = 2 * math.atan2(Vector((q.x, q.y, q.z)).dot(ax), q.w)
         if ang > math.pi: ang -= 2 * math.pi
         if ang < -math.pi: ang += 2 * math.pi
-        ang = max(-1.2, min(1.2, ang * twist))
+        ang = ang * twist
+        pt = TWIST.get(low)       # continuous from frame to frame: the roll angle wraps at half a turn, which used to throw the forearm over
+        if pt is not None:
+            while ang - pt > math.pi * twist: ang -= 2 * math.pi * twist
+            while ang - pt < -math.pi * twist: ang += 2 * math.pi * twist
+            ang = max(pt - 0.4, min(pt + 0.4, ang))
+        ang = max(-1.2, min(1.2, ang)); TWIST[low] = ang
         L = _turn(L, Quaternion(ax, ang), E2)
     pose.set_world(low, L)
     if end_M is not None:
@@ -209,6 +233,26 @@ def two_bone(pose, up, low, end, target, pole, end_M=None, twist=0.5):
 ARM_LEN = (REST["lowerarm_r"].translation - REST["upperarm_r"].translation).length + (REST["hand_r"].translation - REST["lowerarm_r"].translation).length
 ANKLE_Z = REST["foot_l"].translation.z
 PELVIS_REST = REST["pelvis"].translation.copy()
+
+
+ROLL = {"prev": None, "pending": None}
+
+
+def _steady(k, blade):
+    """The handle's roll (which way the knuckles face) follows the forearms, but steadily: where the forearm runs nearly along the
+    blade (a thrust) that direction is ill defined and used to flip from frame to frame, spinning the wrist. It now leans on the frame
+    before in proportion to how ill defined it is, and never turns more than 22 degrees in a frame."""
+    prev = ROLL["prev"]; out = k.normalized()
+    if prev is not None:
+        pk = prev - blade * prev.dot(blade)
+        if pk.length > 1e-4:
+            pk.normalize(); w = min(1.0, k.length / 0.45)
+            out = out * w + pk * (1.0 - w); out = out - blade * out.dot(blade)
+            out = out.normalized() if out.length > 1e-5 else pk
+            ang = math.atan2(blade.dot(pk.cross(out)), pk.dot(out)); lim = math.radians(22)      # signed, about the blade
+            if abs(ang) > lim: out = (Quaternion(blade, lim if ang > 0 else -lim) @ pk).normalized()
+    ROLL["pending"] = out.copy()
+    return out
 
 
 def build_pose(v, log=None, tag=""):
@@ -258,7 +302,7 @@ def build_pose(v, log=None, tag=""):
             el = shR + dn * a * ca + (pole_r - dn * pole_r.dot(dn)).normalized() * a * sa
             k = (wr - el).normalized(); k = k - blade * k.dot(blade)
             if k.length < 1e-4: k = Qc @ hv(0, 1, 0); k = k - blade * k.dot(blade)
-            k.normalize()
+            k = _steady(k, blade)
             if v.get("roll", 0.0): k = Quaternion(blade, math.radians(v["roll"])) @ k
             across = Quaternion(blade, -math.atan2(KNUCKLE1.z, KNUCKLE1.x)) @ k
             F = Matrix.Identity(4)
@@ -303,7 +347,7 @@ def build_pose(v, log=None, tag=""):
         uR = (wr - elbow(shR, wr, pole_r)).normalized(); uL = (wl - elbow(shL, wl, pole_l)).normalized()
         k = uR + uL; k = k - blade * k.dot(blade)
         if k.length < 1e-4: k = Qc @ hv(0, 1, 0); k = k - blade * k.dot(blade)
-        k.normalize()
+        k = _steady(k * 0.5, blade)
         roll = v.get("roll", 0.0)
         if roll: k = Quaternion(blade, math.radians(roll)) @ k
         # frame with KNUCKLE (in the across/side plane) mapped onto k
@@ -346,9 +390,17 @@ def bake(name, seconds, keys, loop=False):
     for pb in ARM.pose.bones:
         pb.rotation_mode = "QUATERNION"
     prev = {}
+    ROLL["prev"] = None; ROLL["hand_peak"] = (0.0, 0); BEND.clear(); TWIST.clear()
     for f in range(n + 1):
         t = f / n
         P = build_pose(sample(keys, t), log, f"{name} f{f}")
+        ROLL["prev"] = ROLL["pending"]
+        hq = P.world("hand_r").to_quaternion()                      # how far the sword hand turns in one frame (wrist flips show here)
+        if f > 0:
+            turn = math.degrees(ROLL["hq"].rotation_difference(hq).angle)
+            if turn > 180: turn = 360 - turn
+            if turn > ROLL.get("hand_peak", (0, 0))[0]: ROLL["hand_peak"] = (turn, f)
+        ROLL["hq"] = hq
         for bn in ORDER:
             pb = ARM.pose.bones[bn]
             b = P.basis.get(bn)

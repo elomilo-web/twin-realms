@@ -1,0 +1,270 @@
+"""
+Every attack animation of the hero, authored on the rig (2026-11-30). Replaces the library's sword clips for all attack styles.
+
+Run inside Blender with assets/models/anim/UAL2_Standard.glb imported (the same scene as twohand.py):
+    exec(open(r"<repo>/tools/blender_anim/twohand.py").read()); exec(open(r"<repo>/tools/blender_anim/attacks.py").read())
+    report = build_attacks(); export(r"<repo>/assets/models/anim/TR_TwoHand.glb")
+Then: godot --headless --path . --import ; godot --headless --path . -- --bake-anims   (data/avatar.json attackAnims name the clips)
+
+The feel asked for: flowing swings that hang for a beat and then snap back (Elden Ring). Every swing has the same phrase:
+  coil      the body winds up away from the blow, slowly, and settles at the top
+  strike    the hips turn first, the chest follows, the blade comes last and fastest; it lands at `hit`
+  carry     the blade runs on past the target and overshoots a little
+  hang      the pose is held: the weight of the blow (the delay)
+  snap      a quick return to the guard
+A swing is given as three poses (W = wound up, H = the blow landing, F = carried through) and its timing; the in-between keys are
+made from them. Motion between keys is a cubic curve through all of them (no stop at each key, as the first clips had); it stops only
+where a key says so (the top of the coil, the hang).
+"""
+import math
+from mathutils import Vector
+
+
+# ----------------------------------------------------------------------------------------------- smooth sampling (replaces twohand.sample)
+def sample(keys, t):
+    """Cubic Hermite through the keys in time: tangents from the neighbours, zero at keys marked stop and at both ends."""
+    n = len(keys)
+    if t <= keys[0]["t"]: i = 0; s = 0.0
+    elif t >= keys[-1]["t"]: i = n - 2; s = 1.0
+    else:
+        i = max(j for j in range(n - 1) if keys[j]["t"] <= t)
+        s = (t - keys[i]["t"]) / (keys[i + 1]["t"] - keys[i]["t"])
+    k0, k1 = keys[i], keys[i + 1]; h = k1["t"] - k0["t"]
+
+    def val(k, name): return k.get(name, keys[0][name])
+
+    def tangent(j, name):
+        if keys[j].get("stop") or j == 0 or j == n - 1: return None
+        a, b, c = val(keys[j - 1], name), val(keys[j], name), val(keys[j + 1], name)
+        da, db = keys[j]["t"] - keys[j - 1]["t"], keys[j + 1]["t"] - keys[j]["t"]
+        if isinstance(b, (tuple, list, Vector)):
+            a, b, c = Vector(a), Vector(b), Vector(c)
+        return ((b - a) / da + (c - b) / db) * 0.5
+
+    h00 = 2 * s ** 3 - 3 * s ** 2 + 1; h10 = s ** 3 - 2 * s ** 2 + s; h01 = -2 * s ** 3 + 3 * s ** 2; h11 = s ** 3 - s ** 2
+    out = {}
+    for name in keys[0]:
+        if name in ("t", "e", "stop"): continue
+        a, b = val(k0, name), val(k1, name)
+        if isinstance(a, str): out[name] = a; continue
+        vec = isinstance(a, (tuple, list, Vector))
+        if vec: a, b = Vector(a), Vector(b)
+        m0, m1 = tangent(i, name), tangent(i + 1, name)
+        zero = (a * 0.0) if vec else 0.0
+        v = a * h00 + (m0 if m0 is not None else zero) * (h10 * h) + b * h01 + (m1 if m1 is not None else zero) * (h11 * h)
+        out[name] = v.normalized() if name == "blade" else v
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- poses and the phrase
+def P(cyaw, pyaw, lean, pel, grip, blade, **kw):
+    """A pose: chest yaw, hip yaw, lean (degrees); pel = hips (right, forward, up) from the stance; grip and blade in the chest's frame."""
+    d = dict(cyaw=float(cyaw), pyaw=float(pyaw), lean=float(lean), pel=tuple(pel), grip=tuple(grip), blade=tuple(blade)); d.update(kw)
+    return d
+
+
+def mix(a, b, u, **over):
+    out = {}
+    for k in set(a) | set(b):
+        x, y = a.get(k, b.get(k)), b.get(k, a.get(k)); w = over.get(k, u)
+        if isinstance(x, str): out[k] = x
+        elif k == "blade": out[k] = tuple(_slerp_dir(Vector(x), Vector(y), max(0.0, min(1.0, w))))
+        elif isinstance(x, (tuple, list)): out[k] = tuple(Vector(x).lerp(Vector(y), w))
+        else: out[k] = x + (y - x) * w
+    return out
+
+
+STANCE1 = dict(hip=0.865, footL=(-0.15, 0.20, 8.0, 0.0), footR=(0.17, -0.24, 45.0, 0.0))
+STANCE2 = dict(hip=0.83, footL=(-0.17, 0.24, 8.0, 0.0), footR=(0.19, -0.30, 50.0, 0.0))
+G1 = P(-22, -14, 5, (0, -0.02, 0), (0.26, 0.14, -0.24), (0.08, 0.38, 0.92))          # one-handed guard (TR_Guard_Shield)
+G2 = P(-24, -18, 6, (0, -0.03, 0), (0.08, 0.28, -0.30), (-0.10, 0.62, 0.78))         # two-handed guard (TH_Idle)
+LEFT1 = dict(lhand=(-0.12, 0.40, -0.10), lcurl=0.9, lroll=-45.0, poleL=(-0.8, -0.2, -0.8))
+
+
+def _key(t, pose, st, two, stop=False, footL=None, footR=None):
+    k = dict(t=t, cyaw=pose["cyaw"], pyaw=pose["pyaw"], lean=pose["lean"], hyaw=pose["cyaw"] * 0.15,
+             pel=(pose["pel"][0], pose["pel"][1], st["hip"] + pose["pel"][2]), grip=pose["grip"], blade=pose["blade"])
+    fr = list(st["footR"]); fr[2] = st["footR"][2] - max(0.0, pose["pyaw"]) * 0.8       # the back foot turns in as the hips come round
+    k["footL"] = tuple(footL or st["footL"]); k["footR"] = tuple(footR or fr)
+    if not two:
+        k["mode"] = "one"
+        for n, v in LEFT1.items(): k[n] = pose.get(n, v)
+    if stop: k["stop"] = True
+    return k
+
+
+def swing(W, H, F, secs, hit, two=False, via=None, step=0.0, hang=0.30, coil=0.60, pre=None, snap=0.14):
+    """The phrase from three poses. hit = when the blow lands (fraction of the clip). via = a pose the strike passes through (wide
+    sweeps). step = metres the front foot goes forward with the blow. hang = share of the time after the blow that the pose is held."""
+    st = STANCE2 if two else STANCE1; G = G2 if two else G1
+    fl = st["footL"]; fwd = (fl[0], fl[1] + step, fl[2], 0.0); mid = (fl[0], fl[1] + step * 0.55, fl[2], 0.055 if step else 0.0)
+    after = 1.0 - hit
+    dip = pre or mix(G, W, 0.5)
+    if not pre: dip["lean"] += 3.0; dip["pel"] = (dip["pel"][0], dip["pel"][1], dip["pel"][2] - 0.012)     # a small sink before the rise
+    lead = via or mix(W, H, 0.5, pyaw=0.85, pel=0.75, cyaw=0.6, blade=0.42, grip=0.45)        # hips first, the blade last
+    over = mix(H, F, 1.1); over["blade"] = F["blade"]
+    keys = [
+        _key(0.0, G, st, two),
+        _key(hit * 0.30, dip, st, two),
+        _key(hit * coil, W, st, two, stop=True),
+        _key(hit * (coil + 0.08), mix(W, H, 0.05), st, two),
+        _key(hit * 0.86, lead, st, two, footL=mid if step else None),
+        _key(hit, H, st, two, footL=fwd if step else None),
+        _key(hit + after * 0.15, mix(H, F, 0.66), st, two, footL=fwd if step else None),
+        _key(hit + after * 0.34, over, st, two, stop=True, footL=fwd if step else None),
+        _key(hit + after * (0.34 + hang), mix(over, F, 1.0, lean=0.6), st, two, stop=True, footL=fwd if step else None),
+        _key(hit + after * (0.34 + hang + 0.18), mix(F, G, 0.82), st, two, footL=(fl[0], fl[1] + step * 0.4, fl[2], 0.03) if step else None),
+        _key(1.0, G, st, two),
+    ]
+    # the snap back gets `snap` more seconds than its share (quick, but a return you can follow, not a jump); the rest keeps its timing
+    th = hit + after * (0.34 + hang); total = secs + snap
+    for k in keys:
+        k["t"] = k["t"] * secs / total if k["t"] <= th + 1e-6 else (th * secs + (k["t"] - th) / (1.0 - th) * ((1.0 - th) * secs + snap)) / total
+    return total, keys, hit * secs / total
+
+
+# ----------------------------------------------------------------------------------------------- the swings
+ATTACKS = {}     # attackAnims id -> (clip name, secs, keys, hit)
+
+
+def add(anim_id, clip, sw):
+    secs, keys, hit = sw
+    ATTACKS[anim_id] = (clip, secs, keys, hit)
+    CLIPS[clip] = (secs, keys, False)
+
+
+# ---- one-handed (sword, katana, axe, mace, dagger, rapier, scimitar, flail, whip, the odd weapons; fists and claws use the punches)
+add("slashA", "AT_Slash_A", swing(      # from the right shoulder down across to the left hip
+    P(-52, -28, 0, (0.04, -0.08, -0.01), (0.32, 0.04, 0.12), (0.35, -0.60, 0.72)),
+    P(12, 8, 12, (-0.01, 0.06, -0.05), (0.10, 0.46, -0.14), (-0.20, 0.97, -0.05)),
+    P(44, 16, 16, (-0.03, 0.08, -0.07), (-0.10, 0.30, -0.38), (-0.78, 0.30, -0.55)), 1.26, 0.44))
+add("slashB", "AT_Slash_B", swing(      # backhand from over the left shoulder, out and up to the right
+    P(40, 16, 4, (-0.03, -0.05, -0.01), (-0.10, 0.22, 0.02), (-0.65, -0.45, 0.60)),
+    P(-8, -2, 10, (0, 0.05, -0.04), (0.16, 0.46, -0.10), (0.25, 0.96, 0.05)),
+    P(-50, -20, 8, (0.03, 0.06, -0.04), (0.36, 0.16, 0.02), (0.92, -0.10, 0.38)), 1.26, 0.44))
+add("rising", "AT_Rising", swing(       # from low on the left, up through the middle
+    P(34, 14, 14, (-0.02, -0.04, -0.06), (-0.04, 0.26, -0.42), (-0.55, -0.25, -0.80)),
+    P(-4, 0, 8, (0, 0.05, -0.03), (0.14, 0.46, -0.16), (0.10, 0.95, 0.30)),
+    P(-40, -16, -2, (0.02, 0.05, 0.01), (0.34, 0.20, 0.22), (0.55, 0.05, 0.83)), 1.26, 0.46))
+add("backhand", "AT_Backhand", swing(   # flat, level cut from the right
+    P(-58, -30, 2, (0.04, -0.08, -0.02), (0.36, 0.02, -0.06), (0.75, -0.62, 0.20)),
+    P(10, 6, 10, (-0.01, 0.05, -0.04), (0.12, 0.47, -0.10), (-0.15, 0.98, 0.02)),
+    P(52, 20, 10, (-0.03, 0.07, -0.05), (-0.10, 0.32, -0.10), (-0.90, 0.40, 0.05)), 1.2, 0.42,
+    via=P(-20, -2, 7, (0.01, 0.0, -0.03), (0.30, 0.30, -0.08), (0.80, 0.58, 0.10))))
+add("thrust", "AT_Thrust", swing(       # drawn back to the ribs, then straight out with a step
+    P(-48, -26, 4, (0.03, -0.10, -0.03), (0.30, -0.04, -0.18), (-0.20, 0.97, 0.10)),
+    P(20, 8, 16, (-0.02, 0.14, -0.08), (0.12, 0.50, -0.10), (0.0, 1.0, 0.02)),
+    P(24, 10, 18, (-0.02, 0.15, -0.09), (0.11, 0.50, -0.11), (0.02, 1.0, 0.0)), 1.26, 0.46, step=0.16))
+add("combo1", "AT_Quick_A", swing(      # a short, quick cut
+    P(-36, -18, 2, (0.02, -0.04, 0), (0.30, 0.14, 0.02), (0.30, -0.25, 0.92)),
+    P(8, 4, 8, (0, 0.04, -0.03), (0.14, 0.44, -0.12), (-0.15, 0.95, 0.25)),
+    P(28, 10, 10, (-0.02, 0.05, -0.04), (-0.02, 0.34, -0.28), (-0.60, 0.60, -0.50)), 0.99, 0.42, hang=0.26))
+add("combo2", "AT_Quick_B", swing(      # the quick return
+    P(30, 12, 4, (-0.02, -0.03, 0), (-0.06, 0.24, -0.06), (-0.70, -0.20, 0.65)),
+    P(-6, -2, 8, (0, 0.04, -0.03), (0.16, 0.45, -0.10), (0.20, 0.97, 0.10)),
+    P(-36, -14, 6, (0.02, 0.05, -0.03), (0.34, 0.20, -0.04), (0.85, 0.20, 0.48)), 0.99, 0.42, hang=0.26))
+add("combo3", "AT_Cleave", swing(       # a heavy stepping diagonal from high behind the shoulder
+    P(-60, -32, -4, (0.04, -0.10, 0.01), (0.26, 0.00, 0.26), (0.20, -0.80, 0.56)),
+    P(14, 8, 16, (-0.01, 0.10, -0.07), (0.08, 0.46, -0.12), (-0.15, 0.97, -0.15)),
+    P(48, 18, 22, (-0.03, 0.12, -0.11), (-0.10, 0.30, -0.42), (-0.60, 0.55, -0.58)), 1.54, 0.48, step=0.12, hang=0.34))
+add("bigSwing", "AT_Sweep", swing(      # wound far round, then a wide level sweep
+    P(-70, -38, 2, (0.05, -0.10, -0.02), (0.36, -0.02, -0.04), (0.60, -0.78, 0.15)),
+    P(8, 6, 12, (-0.01, 0.06, -0.05), (0.12, 0.47, -0.10), (-0.10, 0.99, 0.0)),
+    P(60, 24, 10, (-0.03, 0.07, -0.05), (-0.10, 0.30, -0.08), (-0.80, -0.55, 0.10)), 1.65, 0.49, hang=0.34,
+    via=P(-30, -8, 8, (0.02, -0.02, -0.04), (0.34, 0.26, -0.06), (0.95, 0.28, 0.08))))
+add("dashSlash", "AT_Lunge", swing(     # a long lunge that ends in a drawing cut
+    P(-44, -24, 8, (0.03, -0.12, -0.06), (0.30, 0.00, -0.22), (0.10, 0.90, 0.40)),
+    P(22, 10, 20, (-0.02, 0.20, -0.10), (0.10, 0.50, -0.14), (-0.05, 1.0, 0.0)),
+    P(34, 14, 22, (-0.02, 0.21, -0.11), (0.02, 0.42, -0.26), (-0.45, 0.80, -0.38)), 1.38, 0.46, step=0.24))
+add("hook", "AT_Hook", swing(           # from low and wide on the right, hooking up across
+    P(-62, -32, 10, (0.05, -0.08, -0.06), (0.36, 0.00, -0.26), (0.70, -0.55, -0.45)),
+    P(10, 6, 8, (-0.01, 0.05, -0.05), (0.12, 0.46, -0.06), (-0.10, 0.97, 0.22)),
+    P(50, 20, 2, (-0.03, 0.05, -0.04), (-0.08, 0.30, 0.14), (-0.70, 0.20, 0.68)), 1.43, 0.48, hang=0.36,
+    via=P(-24, -4, 9, (0.01, 0.0, -0.04), (0.32, 0.28, -0.18), (0.78, 0.60, -0.15))))
+add("chop", "AT_Chop", swing(           # straight down from over the head
+    P(-24, -12, -6, (0.01, -0.06, 0.02), (0.22, 0.06, 0.34), (0.10, -0.55, 0.83)),
+    P(4, 2, 16, (0, 0.06, -0.06), (0.14, 0.46, -0.06), (0.0, 0.97, 0.22)),
+    P(10, 4, 24, (0, 0.08, -0.11), (0.12, 0.38, -0.34), (0.0, 0.88, -0.47)), 1.32, 0.48))
+add("slam", "AT_Slam", swing(           # the whole body rises, then drops the blow to the ground
+    P(-30, -14, -10, (0.01, -0.08, 0.04), (0.20, 0.02, 0.38), (0.12, -0.72, 0.68)),
+    P(6, 2, 22, (0, 0.08, -0.10), (0.12, 0.46, -0.14), (0.0, 0.99, 0.05)),
+    P(10, 4, 32, (0, 0.10, -0.17), (0.10, 0.36, -0.40), (0.0, 0.85, -0.52)), 1.65, 0.50, hang=0.36))
+add("claw", "AT_Rake", swing(           # a raking swipe down and in
+    P(-40, -20, 2, (0.02, -0.05, 0), (0.34, 0.12, 0.14), (0.55, 0.20, 0.80)),
+    P(10, 4, 12, (0, 0.05, -0.04), (0.12, 0.44, -0.08), (-0.35, 0.90, 0.25)),
+    P(36, 12, 16, (-0.02, 0.06, -0.06), (-0.06, 0.32, -0.32), (-0.80, 0.45, -0.40)), 1.04, 0.42, hang=0.28))
+add("jab", "AT_Jab", swing(             # a straight punch (the blade's direction only turns the fist)
+    P(-30, -16, 4, (0.02, -0.04, -0.01), (0.26, 0.06, -0.12), (0.0, 0.35, 0.94)),
+    P(16, 6, 10, (-0.01, 0.08, -0.04), (0.14, 0.50, -0.08), (0.0, 0.30, 0.95)),
+    P(18, 6, 10, (-0.01, 0.08, -0.04), (0.14, 0.47, -0.09), (0.0, 0.30, 0.95)), 0.82, 0.40, hang=0.22))
+add("bash", "AT_Cross", swing(          # the heavy cross, hips all the way through
+    P(-52, -28, 4, (0.03, -0.08, -0.02), (0.30, -0.02, -0.10), (0.10, 0.30, 0.95)),
+    P(26, 12, 12, (-0.02, 0.12, -0.05), (0.10, 0.50, -0.06), (-0.10, 0.30, 0.95)),
+    P(30, 14, 12, (-0.02, 0.12, -0.05), (0.08, 0.46, -0.08), (-0.10, 0.30, 0.95)), 1.04, 0.44, step=0.08, hang=0.26))
+add("charge", "AT_Charge", swing(       # the shoulder and the shield arm driven forward, the weapon tucked
+    P(-20, -10, 12, (0, -0.12, -0.08), (0.28, 0.04, -0.26), (0.05, 0.60, 0.80), lhand=(-0.10, 0.30, -0.14)),
+    P(-34, -16, 22, (0, 0.22, -0.12), (0.30, -0.02, -0.28), (0.10, 0.70, 0.70), lhand=(-0.06, 0.44, -0.08)),
+    P(-36, -16, 22, (0, 0.23, -0.12), (0.30, -0.02, -0.28), (0.10, 0.70, 0.70), lhand=(-0.06, 0.44, -0.08)), 1.16, 0.40, step=0.24))
+add("riposte", "AT_Riposte", swing(     # the critical blow: a long, committed thrust
+    P(-55, -28, 0, (0.04, -0.12, -0.02), (0.32, -0.06, -0.06), (-0.15, 0.98, 0.05)),
+    P(26, 12, 20, (-0.02, 0.19, -0.12), (0.10, 0.50, -0.14), (0.0, 0.99, -0.12)),
+    P(28, 12, 22, (-0.02, 0.20, -0.13), (0.09, 0.50, -0.15), (0.0, 0.99, -0.14)), 1.49, 0.48, step=0.26, hang=0.38))
+
+# ---- two-handed (greatsword, greataxe, warhammer, halberd, spear, scythe, the colossal weapons); data/avatar.json twoHandAnims maps to these
+add("thCutA", "TH_Cut_A", swing(        # from the right shoulder down to the left hip
+    P(-62, -36, -2, (0.06, -0.11, -0.02), (0.24, 0.16, 0.06), (0.30, -0.55, 0.78)),
+    P(4, -4, 16, (-0.01, 0.06, -0.06), (0.02, 0.43, -0.16), (-0.12, 0.97, 0.05)),
+    P(36, 12, 18, (-0.03, 0.08, -0.07), (-0.10, 0.25, -0.34), (-0.78, 0.44, -0.44)), 1.76, 0.48, two=True, hang=0.34))
+add("thCleave", "TH_Cleave", swing(     # the mirror: from the left shoulder down to the right hip
+    P(50, 20, -2, (-0.05, -0.10, -0.02), (-0.12, 0.14, 0.10), (-0.35, -0.55, 0.76)),
+    P(-4, 0, 16, (0.01, 0.06, -0.06), (0.02, 0.43, -0.16), (0.12, 0.97, 0.05)),
+    P(-40, -16, 18, (0.03, 0.08, -0.07), (0.16, 0.24, -0.30), (0.75, 0.40, -0.52)), 1.76, 0.48, two=True, hang=0.34))
+add("thCutB", "TH_Cut_B", swing(        # level and rising from the left hip out to the right
+    P(52, 18, 4, (-0.04, -0.08, -0.02), (-0.13, 0.20, -0.20), (-0.45, -0.80, 0.05)),
+    P(-6, -2, 12, (0, 0.05, -0.05), (0.0, 0.43, -0.14), (0.10, 0.98, 0.08)),
+    P(-46, -18, 6, (0.02, 0.06, -0.04), (0.15, 0.26, 0.01), (0.70, 0.10, 0.70)), 1.76, 0.48, two=True, hang=0.36,
+    via=P(22, 8, 8, (-0.02, -0.02, -0.03), (-0.08, 0.36, -0.17), (-0.92, 0.30, 0.05))))
+add("thRising", "TH_Rising", swing(     # from low behind the right hip, up through the middle
+    P(-50, -28, 12, (0.05, -0.08, -0.06), (0.20, 0.14, -0.24), (0.72, -0.50, -0.48)),
+    P(4, 0, 6, (0, 0.04, -0.05), (0.02, 0.44, -0.12), (-0.05, 0.95, 0.30)),
+    P(40, 14, -4, (-0.02, 0.04, -0.03), (-0.10, 0.24, 0.20), (-0.45, 0.10, 0.89)), 1.76, 0.50, two=True, hang=0.36,
+    via=P(-22, -12, 10, (0.02, -0.01, -0.05), (0.12, 0.34, -0.22), (0.58, 0.66, -0.48))))
+add("thThrust", "TH_Thrust", swing(     # both hands drawn back to the ribs, driven out with a step
+    P(-54, -32, 4, (0.04, -0.12, -0.03), (0.22, 0.06, -0.20), (-0.25, 0.95, 0.10)),
+    P(18, 6, 18, (-0.02, 0.14, -0.09), (-0.02, 0.46, -0.12), (0.02, 1.0, 0.02)),
+    P(22, 8, 20, (-0.02, 0.15, -0.10), (-0.03, 0.46, -0.13), (0.03, 1.0, 0.0)), 1.65, 0.48, two=True, step=0.18))
+add("thOverhead", "TH_Overhead", swing(  # both hands over the head, straight down the middle
+    P(-8, -6, -8, (0, -0.08, 0.03), (0.03, 0.10, 0.34), (0.05, -0.62, 0.78)),
+    P(0, -2, 20, (0, 0.07, -0.08), (0.0, 0.46, -0.06), (0.0, 0.98, 0.20)),
+    P(0, -2, 28, (0, 0.09, -0.13), (0.0, 0.36, -0.30), (0.0, 0.92, -0.38)), 1.93, 0.50, two=True, hang=0.38, pre=P(-16, -12, 2, (0, -0.05, 0.0), (0.06, 0.30, 0.06), (0.0, 0.32, 0.95)),
+    via=P(-4, -4, 4, (0, -0.01, -0.01), (0.02, 0.30, 0.26), (0.0, 0.35, 0.94))))
+add("thSweep", "TH_Sweep", swing(       # wound far behind the right hip, level through the middle, round to the left
+    P(-75, -45, 2, (0.06, -0.12, -0.04), (0.22, 0.12, -0.12), (0.55, -0.80, 0.15)),
+    P(8, 0, 12, (-0.02, 0.05, -0.07), (0.0, 0.42, -0.16), (0.0, 1.0, 0.0)),
+    P(62, 28, 8, (-0.03, 0.05, -0.09), (-0.12, 0.22, -0.14), (-0.75, -0.55, 0.05)), 2.04, 0.50, two=True, hang=0.36,
+    via=P(-35, -24, 8, (0.03, -0.04, -0.05), (0.16, 0.30, -0.14), (0.95, 0.25, 0.05))))
+
+
+def build_attacks(only=None):
+    """Bakes every swing and checks it frame by frame: the engine's reach / body / ground checks, plus how far the blade turns per
+    frame (a strike is fast; anything fast outside the strike is a jerk) and how hard any joint's speed changes between frames."""
+    import bpy
+    report = {}
+    for anim_id, (clip, secs, keys, hit) in ATTACKS.items():
+        if only and anim_id not in only and clip not in only: continue
+        log = bake(clip, secs, keys, False); hand_peak = ROLL.get("hand_peak", (0.0, 0))
+        n = max(2, int(round(secs * FPS)))
+        dirs = []; prev = None
+        for f in range(n + 1):
+            v = sample(keys, f / n); dirs.append((Vector(v["blade"]).normalized(), v["cyaw"]))
+        steps = []
+        for f in range(1, n + 1):
+            a = math.degrees(dirs[f - 1][0].angle(dirs[f][0])) + abs(dirs[f][1] - dirs[f - 1][1])
+            steps.append(a)
+        hf = int(round(hit * n)); strike = range(max(1, hf - 3), min(n, hf + 3) + 1)
+        peak = max(steps); peak_f = steps.index(peak) + 1
+        outside = max((s for f, s in enumerate(steps, 1) if f not in strike), default=0.0)
+        jerk = max((abs(steps[i + 1] - steps[i]) for i in range(len(steps) - 1) if (i + 1) not in strike and (i + 2) not in strike), default=0.0)
+        report[anim_id] = dict(clip=clip, frames=n + 1, hit_frame=hf, peak=round(peak, 1), peak_frame=peak_f,
+                               fastest_outside_strike=round(outside, 1), hand_turn=round(hand_peak[0], 1), hand_turn_frame=hand_peak[1], jerk_outside_strike=round(jerk, 1), problems=log)
+    return report

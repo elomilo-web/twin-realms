@@ -1,0 +1,127 @@
+{
+ "slashA": [
+  "AT_Slash_A",
+  0.396,
+  1.4
+ ],
+ "slashB": [
+  "AT_Slash_B",
+  0.396,
+  1.4
+ ],
+ "rising": [
+  "AT_Rising",
+  0.414,
+  1.4
+ ],
+ "backhand": [
+  "AT_Backhand",
+  0.376,
+  1.34
+ ],
+ "thrust": [
+  "AT_Thrust",
+  0.414,
+  1.4
+ ],
+ "combo1": [
+  "AT_Quick_A",
+  0.368,
+  1.13
+ ],
+ "combo2": [
+  "AT_Quick_B",
+  0.368,
+  1.13
+ ],
+ "combo3": [
+  "AT_Cleave",
+  0.44,
+  1.68
+ ],
+ "bigSwing": [
+  "AT_Sweep",
+  0.452,
+  1.79
+ ],
+ "dashSlash": [
+  "AT_Lunge",
+  0.418,
+  1.52
+ ],
+ "hook": [
+  "AT_Hook",
+  0.437,
+  1.57
+ ],
+ "chop": [
+  "AT_Chop",
+  0.434,
+  1.46
+ ],
+ "slam": [
+  "AT_Slam",
+  0.461,
+  1.79
+ ],
+ "claw": [
+  "AT_Rake",
+  0.37,
+  1.18
+ ],
+ "jab": [
+  "AT_Jab",
+  0.342,
+  0.96
+ ],
+ "bash": [
+  "AT_Cross",
+  0.388,
+  1.18
+ ],
+ "charge": [
+  "AT_Charge",
+  0.357,
+  1.3
+ ],
+ "riposte": [
+  "AT_Riposte",
+  0.439,
+  1.63
+ ],
+ "thCutA": [
+  "TH_Cut_A",
+  0.445,
+  1.9
+ ],
+ "thCleave": [
+  "TH_Cleave",
+  0.445,
+  1.9
+ ],
+ "thCutB": [
+  "TH_Cut_B",
+  0.445,
+  1.9
+ ],
+ "thRising": [
+  "TH_Rising",
+  0.463,
+  1.9
+ ],
+ "thThrust": [
+  "TH_Thrust",
+  0.442,
+  1.79
+ ],
+ "thOverhead": [
+  "TH_Overhead",
+  0.466,
+  2.07
+ ],
+ "thSweep": [
+  "TH_Sweep",
+  0.468,
+  2.18
+ ]
+}
