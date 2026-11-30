@@ -300,10 +300,17 @@
                     "seen":  "the critical thrust plunged to knee height (tip 0.62 m up, blade 28 deg down), not into a standing foe\u0027s body; rear leg 0.7 cm short for 2 frames; aim is straight ahead (measured); draw-back by the ear reads well",
                     "changed":  "hand 10 cm higher and the blade only slightly down at the hit and the hold; body 1.5 cm lower at the hit",
                     "result":  "better: tip at the hit 0.93 m up (belly height), blade 13 deg down, hand at chest height in the side view; leg 0 cm; scan clean; no shield clipping. On the way back the sword still swings out wide and level to the right for a frame (same as the chop)"
+                },
+                {
+                    "pass":  2,
+                    "id":  "thCutA",
+                    "seen":  "weight from round 1 holds (deep step, trunk forward, long low hold); the cocked greatsword stood nearly upright so the cut had a short fall; from the side the finished blade is hidden behind the body (it is a cut to the left hip, reads well from the front)",
+                    "changed":  "coil blade laid about 45 deg back over the right shoulder",
+                    "result":  "better: the wind-up reads as cocked back from the side and the cut travels a longer arc (blade peak 34 -\u003e 39 deg/frame); scan clean; no blade-vs-body problems; leg 0 cm"
                 }
             ],
     "pass":  2,
-    "next":  18,
+    "next":  19,
     "order":  [
                   "slashA",
                   "slashB",

@@ -278,7 +278,8 @@ add("riposte", "AT_Riposte", swing(     # the critical blow: a long, committed t
 add("thCutA", "TH_Cut_A", swing(        # from the right shoulder down to the left hip
     # loop pass 1: weight. The coil rises and arches back over the rear leg; the cut falls into a long step with the hips 12-16 cm
     # down and the trunk well forward, so the body, not the arms, brings the blade down; it hangs low before it recovers
-    P(-66, -38, -6, (0.07, -0.13, 0.0), (0.24, 0.14, 0.08), (0.32, -0.60, 0.73)),
+    # round 2: the cocked greatsword stood nearly upright; it is laid back over the shoulder so the cut has a longer fall
+    P(-66, -38, -6, (0.07, -0.13, 0.0), (0.24, 0.12, 0.10), (0.36, -0.82, 0.45)),
     P(6, -2, 22, (-0.01, 0.10, -0.12), (0.02, 0.43, -0.18), (-0.12, 0.97, 0.02)),
     P(38, 14, 28, (-0.03, 0.12, -0.16), (-0.10, 0.25, -0.36), (-0.78, 0.44, -0.44)), 1.76, 0.48, two=True, hang=0.36, step=0.16, coil=0.64))
 add("thCleave", "TH_Cleave", swing(     # the mirror: from the left shoulder down to the right hip
