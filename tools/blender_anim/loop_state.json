@@ -517,10 +517,17 @@
                     "seen":  "filmed with the new timing: blade hung back behind the head (round-2 change), stretch and arch, drop almost to a kneel with the blade driven down in front on the centre line, hold six tiles then a quick return; scan clean; blade clear of the body and 14 cm off the ground at full greatsword length; hands fixed on the grip; leg 0 cm",
                     "changed":  "nothing",
                     "result":  "left as it is"
+                },
+                {
+                    "pass":  3,
+                    "id":  "thSweep",
+                    "seen":  "filmed with the new timing: loaded wind-up behind the right hip, level through the middle with a step, long blade out to the left in front and carried round behind in the side view, hold five to six tiles; scan clean; blade clear of the body and about 0.9 m off the ground; hands fixed on the grip; leg 0 cm",
+                    "changed":  "nothing",
+                    "result":  "left as it is. ROUND 3 COMPLETE (25/25): 9 swings changed and kept (rising, backhand, combo3, bigSwing, dashSlash, hook, claw, thRising, thThrust), 1 small unseen change kept (slashB), 3 changes tried and reverted (slashA, combo2, bash), 12 checked and left, plus the hold/return timing change on all 25"
                 }
             ],
-    "pass":  3,
-    "next":  24,
+    "pass":  4,
+    "next":  0,
     "order":  [
                   "slashA",
                   "slashB",
