@@ -307,10 +307,17 @@
                     "seen":  "weight from round 1 holds (deep step, trunk forward, long low hold); the cocked greatsword stood nearly upright so the cut had a short fall; from the side the finished blade is hidden behind the body (it is a cut to the left hip, reads well from the front)",
                     "changed":  "coil blade laid about 45 deg back over the right shoulder",
                     "result":  "better: the wind-up reads as cocked back from the side and the cut travels a longer arc (blade peak 34 -\u003e 39 deg/frame); scan clean; no blade-vs-body problems; leg 0 cm"
+                },
+                {
+                    "pass":  2,
+                    "id":  "thCleave",
+                    "seen":  "weight and the flatter finish out to the right from round 1 hold; the cocked blade stood fairly upright beside the head, a short fall for a heavy cut",
+                    "changed":  "coil blade laid about 45 deg back over the left shoulder (as on thCutA)",
+                    "result":  "better: cocked-back wind-up reads from the side, longer arc (blade peak 33 -\u003e 37 deg/frame); scan clean; no blade-vs-body problems; leg 0 cm. In the side view the held blade is foreshortened toward the camera and looks as if it goes past the ground line; the tip check says it does not"
                 }
             ],
     "pass":  2,
-    "next":  19,
+    "next":  20,
     "order":  [
                   "slashA",
                   "slashB",
