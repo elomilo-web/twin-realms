@@ -201,7 +201,7 @@
 	"slam": { "clip": "AT_Slam", "hit": 0.461 },
 	"claw": { "clip": "AT_Rake", "hit": 0.365 },
 	"bash": { "clip": "AT_Cross", "hit": 0.388 },
-	"jab": { "clip": "AT_Jab", "hit": 0.342 },
+	"jab": { "clip": "AT_Jab", "hit": 0.364 },
 	"charge": { "clip": "AT_Charge", "hit": 0.357 },
 	"castA":     { "clip": "Spell_Simple_Shoot", "hit": 0.17 },
 	"castB":     { "clip": "Pistol_Shoot", "hit": 0.1 },

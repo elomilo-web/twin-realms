@@ -93,10 +93,10 @@ def _key(t, pose, st, two, stop=False, footL=None, footR=None):
     return k
 
 
-def swing(W, H, F, secs, hit, two=False, via=None, step=0.0, hang=0.30, coil=0.60, pre=None, snap=0.14):
+def swing(W, H, F, secs, hit, two=False, via=None, step=0.0, hang=0.30, coil=0.60, pre=None, snap=0.14, guard=None):
     """The phrase from three poses. hit = when the blow lands (fraction of the clip). via = a pose the strike passes through (wide
     sweeps). step = metres the front foot goes forward with the blow. hang = share of the time after the blow that the pose is held."""
-    st = STANCE2 if two else STANCE1; G = G2 if two else G1
+    st = STANCE2 if two else STANCE1; G = guard or (G2 if two else G1)     # guard = the pose the swing starts from and returns to (fists up for the punches)
     fl = st["footL"]; fwd = (fl[0], fl[1] + step, fl[2], 0.0); mid = (fl[0], fl[1] + step * 0.55, fl[2], 0.055 if step else 0.0)
     after = 1.0 - hit
     dip = pre or mix(G, W, 0.5)
@@ -223,10 +223,15 @@ add("claw", "AT_Rake", swing(           # a raking swipe down and in
     P(-38, -20, 10, (0.02, -0.05, -0.06), (0.38, 0.14, 0.10), (0.70, 0.30, 0.65), lhand=(-0.16, 0.36, -0.14)),
     P(12, 6, 20, (0.0, 0.08, -0.10), (0.12, 0.46, -0.12), (-0.40, 0.88, 0.25), lhand=(-0.26, 0.16, -0.22)),
     P(34, 12, 26, (-0.02, 0.09, -0.13), (0.00, 0.36, -0.36), (-0.72, 0.60, -0.34), lhand=(-0.28, 0.04, -0.26)), 1.05, 0.40, hang=0.24, step=0.08, snap=0.10))
+# the punches start from and return to a boxer's guard: both fists up by the chin, the left one leading
+FISTS = dict(lroll=0.0, lcurl=1.0, poleL=(-0.5, -0.2, -1.0))
+GF = P(-28, -16, 6, (0, -0.02, -0.02), (0.22, 0.22, -0.06), (0.0, 0.30, 0.95), lhand=(-0.12, 0.28, -0.02), **FISTS)
 add("jab", "AT_Jab", swing(             # a straight punch (the blade's direction only turns the fist)
-    P(-30, -16, 4, (0.02, -0.04, -0.01), (0.26, 0.06, -0.12), (0.0, 0.35, 0.94)),
-    P(16, 6, 10, (-0.01, 0.08, -0.04), (0.14, 0.50, -0.08), (0.0, 0.30, 0.95)),
-    P(18, 6, 10, (-0.01, 0.08, -0.04), (0.14, 0.47, -0.09), (0.0, 0.30, 0.95)), 0.82, 0.40, hang=0.22))
+    # loop pass 1: a real punch: from the guard the fist is cocked at the cheek, then goes straight out at shoulder height with the
+    # shoulder turned in behind it and a short step, the other fist kept at the chin (it poked out at chest height with a bent arm)
+    P(-40, -22, 4, (0.02, -0.05, -0.02), (0.25, 0.12, -0.04), (0.0, 0.30, 0.95), lhand=(-0.12, 0.28, -0.02), **FISTS),
+    P(30, 12, 10, (-0.01, 0.10, -0.05), (0.08, 0.54, 0.00), (0.0, 0.25, 0.97), lhand=(-0.14, 0.20, -0.04), **FISTS),
+    P(30, 12, 10, (-0.01, 0.10, -0.05), (0.08, 0.48, -0.01), (0.0, 0.25, 0.97), lhand=(-0.14, 0.20, -0.04), **FISTS), 0.82, 0.40, hang=0.20, step=0.10, snap=0.08, guard=GF))
 add("bash", "AT_Cross", swing(          # the heavy cross, hips all the way through
     P(-52, -28, 4, (0.03, -0.08, -0.02), (0.30, -0.02, -0.10), (0.10, 0.30, 0.95)),
     P(26, 12, 12, (-0.02, 0.12, -0.05), (0.10, 0.50, -0.06), (-0.10, 0.30, 0.95)),

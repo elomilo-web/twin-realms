@@ -13,7 +13,7 @@ if ($Bake) {
   & $godot --headless --path . -- --bake-anims 2>&1 | Select-String "baked|ERROR" | Select-Object -First 3
 }
 # the kit is forced, so the pictures do not depend on what the saved hero has equipped
-$extra = @(); if ($Id -cmatch "^th[A-Z]") { $extra += "--animetool-weapon=greatsword" } else { $extra += "--animetool-weapon=sword"; $extra += "--animetool-shield" }
+$extra = @(); if ($Id -cmatch "^th[A-Z]") { $extra += "--animetool-weapon=greatsword" } elseif ($Id -in "jab", "bash") { $extra += "--animetool-weapon=unarmed"; $extra += "--animetool-noshield" } else { $extra += "--animetool-weapon=sword"; $extra += "--animetool-shield" }
 [IO.File]::WriteAllText((Join-Path (Get-Location) "override.cfg"), "[display]`n`nwindow/size/no_focus=true`nwindow/size/initial_position_type=0`nwindow/size/initial_position=Vector2i(12000, 12000)`n")
 try { & $godot --path . -- --animetool "--animetool-clips=atk_$Id" @extra 2>&1 | ForEach-Object { "$_" } | Out-File -Encoding utf8 animetool_log.txt } finally { Remove-Item override.cfg -ErrorAction SilentlyContinue }
 Get-Content animetool_log.txt | Select-String "SCRIPT ERROR|Unhandled|Exception|no clip" | Select-Object -First 5

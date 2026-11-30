@@ -97,10 +97,17 @@
                     "seen":  "another near-copy of the diagonal cut; finish tucked the blade behind the shield",
                     "changed":  "arm reaches wide out to the right, body hunches low and forward (hips 10-13 cm down, 20-26 deg lean, 0.08 m step) and rakes inward and down across the front; shield arm drawn back; shorter hang and snap; hit 0.370 -\u003e 0.365",
                     "result":  "better: hunched predatory finish with the blade in front; from the side the coil still resembles the other downward cuts (revisit next round); scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "jab",
+                    "seen":  "filmed bare-handed: fist poked forward at chest height with a bent arm; left arm hung in the shield pose; no shoulder snap or step",
+                    "changed":  "the punches get a boxer\u0027s guard to start from and return to (both fists by the chin); fist cocked at the cheek, then straight out at shoulder height with the shoulder turned in 30 deg and an 0.10 m step; other fist stays at the chin; clip 0.96 -\u003e 0.90 s; hit 0.342 -\u003e 0.364; filming tool films jab / bash unarmed",
+                    "result":  "better: reads as a boxing jab from both angles; the rig\u0027s short arms limit the reach; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  14,
+    "next":  15,
     "order":  [
                   "slashA",
                   "slashB",
