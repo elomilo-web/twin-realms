@@ -139,10 +139,17 @@
                     "seen":  "upright with little weight; in the coil the body turns its back so the grip is hidden from the side; the finish pointed the blade steeply down by the front leg",
                     "changed":  "arched coil held a little longer; the cut falls into an 0.14 m step, hips 12-15 cm down, trunk 22-26 deg forward; finish flatter and out to the right (tip about 0.25 m off the floor by the numbers)",
                     "result":  "better: deeper committed finish. In the side view the blade still looks as if it reaches the floor because it points toward the camera; the ground check passes. Coil still hides the grip from the right side (inherent to a wind-up to the left)"
+                },
+                {
+                    "pass":  1,
+                    "id":  "thCutB",
+                    "seen":  "upright, no weight; the finish stopped with the hands by the cheek and the blade upright, like a guard, not a cut carried through",
+                    "changed":  "finish carries out to the right at chest height with the arms long and the blade a little above level; the body sinks 11 cm and steps 0.12 m through the cut",
+                    "result":  "better: deeper stance and a full carry-through in the side view. From the front the finished blade points back past the right shoulder and reads short (foreshortened): consider ending it more sideways next round; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  20,
+    "next":  21,
     "order":  [
                   "slashA",
                   "slashB",

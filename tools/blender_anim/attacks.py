@@ -267,10 +267,12 @@ add("thCleave", "TH_Cleave", swing(     # the mirror: from the left shoulder dow
     P(-6, -2, 22, (0.01, 0.10, -0.12), (0.02, 0.43, -0.18), (0.12, 0.97, 0.02)),
     P(-42, -18, 26, (0.03, 0.12, -0.15), (0.16, 0.26, -0.30), (0.80, 0.50, -0.34)), 1.76, 0.48, two=True, hang=0.36, step=0.14, coil=0.64))
 add("thCutB", "TH_Cut_B", swing(        # level and rising from the left hip out to the right
-    P(52, 18, 4, (-0.04, -0.08, -0.02), (-0.13, 0.20, -0.20), (-0.45, -0.80, 0.05)),
-    P(-6, -2, 12, (0, 0.05, -0.05), (0.0, 0.43, -0.14), (0.10, 0.98, 0.08)),
-    P(-46, -18, 6, (0.02, 0.06, -0.04), (0.15, 0.26, 0.01), (0.70, 0.10, 0.70)), 1.76, 0.48, two=True, hang=0.36,
-    via=P(22, 8, 8, (-0.02, -0.02, -0.03), (-0.08, 0.36, -0.17), (-0.92, 0.30, 0.05))))
+    # loop pass 1: the finish carries on out to the right at chest height with the arms long and the blade only a little above level
+    # (it stopped with the hands by the cheek and the blade upright, like a guard); the body sinks and steps through the cut
+    P(56, 20, 6, (-0.05, -0.10, -0.05), (-0.13, 0.20, -0.22), (-0.45, -0.80, 0.05)),
+    P(-8, -4, 16, (0.0, 0.09, -0.11), (0.0, 0.43, -0.16), (0.10, 0.98, 0.08)),
+    P(-52, -22, 14, (0.03, 0.10, -0.11), (0.17, 0.28, -0.10), (0.90, 0.20, 0.38)), 1.76, 0.48, two=True, hang=0.36, step=0.12,
+    via=P(22, 8, 11, (-0.02, 0.0, -0.08), (-0.08, 0.36, -0.19), (-0.92, 0.30, 0.05))))
 add("thRising", "TH_Rising", swing(     # from low behind the right hip, up through the middle
     P(-50, -28, 12, (0.05, -0.08, -0.06), (0.20, 0.14, -0.24), (0.72, -0.50, -0.48)),
     P(4, 0, 6, (0, 0.04, -0.05), (0.02, 0.44, -0.12), (-0.05, 0.95, 0.30)),
