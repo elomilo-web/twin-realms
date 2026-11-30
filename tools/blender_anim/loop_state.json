@@ -461,10 +461,17 @@
                     "seen":  "filmed with the new timing. In the side view the punching arm looked bent upward at the hit, like a raised fist rather than a cross",
                     "changed":  "asked for 8-9 cm more reach, then measured: the arm is already at full reach (0.53 of 0.55 m), elbow at 1.27 m and fist at 1.36 m, i.e. nearly level; what reads as a bend is the fist held upright. The extra reach only moved the fist 7 cm further off the centre line",
                     "result":  "reverted before baking; swing unchanged (rebuild numbers identical). Fist lands on the centre line at head height as fixed in round 2. If the upright fist reads wrong in play, the fix is the fist\u0027s turn (knuckles forward), not the arm"
+                },
+                {
+                    "pass":  3,
+                    "id":  "charge",
+                    "seen":  "looked at the sheet filmed after the timing change: load, low drive with the left shoulder and the shield at chest height, face clear over the rim, sword trailing level behind, hold now five tiles; scan clean, no leg or shield faults. The sword comes back from trailing to guard in about one tile (42 deg/frame, under the limit of 50), the fastest return in the set",
+                    "changed":  "nothing",
+                    "result":  "left as it is. If the sword\u0027s return looks like a whip in play, give this swing a longer return (snap)"
                 }
             ],
     "pass":  3,
-    "next":  16,
+    "next":  17,
     "order":  [
                   "slashA",
                   "slashB",
