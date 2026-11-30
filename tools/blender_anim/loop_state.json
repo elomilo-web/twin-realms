@@ -398,10 +398,17 @@
                     "seen":  "poses hold from round 2 (blade under the lifted shield, level open finish to the right, no shield clipping); the cost noted then was length: 1.33 s against 1.16 s for the other quick cut",
                     "changed":  "tried shortening the clip (base 1.24 -\u003e 1.13, then 1.19)",
                     "result":  "NOT better: both shorter versions put three frames of the strike over the scan limit (26-28 deg per 1/60 s); the arc that clears the shield is long, so it needs the time. Reverted to 1.24 (clip 1.33 s, scan clean). Swing unchanged this round. To make it quicker the arc itself would have to be shorter"
+                },
+                {
+                    "pass":  3,
+                    "id":  "combo3",
+                    "seen":  "no faults on the checks, but put next to the diagonal cut (slashA) it was the same swing a little bigger: same wind-up side, same path, same finish pose",
+                    "changed":  "the step is half as long again (0.20 -\u003e 0.32 m) and the body drops 23 cm with the trunk 34 deg forward at the finish (was 16 cm, 30 deg); hold a touch longer; clip 1.67 -\u003e 1.73 s; hit 0.440 -\u003e 0.441",
+                    "result":  "better: from the side the finish is now a long, low lunge with the head well below guard height, clearly a heavier blow than the diagonal cut; scan clean; leg 0 cm; no shield clipping. The blade path itself is still the diagonal cut\u0027s"
                 }
             ],
     "pass":  3,
-    "next":  7,
+    "next":  8,
     "order":  [
                   "slashA",
                   "slashB",

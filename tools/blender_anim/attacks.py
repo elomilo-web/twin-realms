@@ -191,8 +191,10 @@ add("combo3", "AT_Cleave", swing(       # a heavy stepping diagonal from high be
     # loop pass 1: a heavy blow has to look heavy: the body rises and arches back on the rear leg with the shield out in front as a
     # counterweight, then falls into a long step, hips 16 cm down and the trunk well over the front knee; the shield is thrown back
     P(-64, -34, -10, (0.05, -0.10, 0.005), (0.26, -0.02, 0.30), (0.25, -0.82, 0.52), lhand=(-0.06, 0.44, 0.00)),
-    P(16, 10, 22, (-0.02, 0.14, -0.11), (0.08, 0.46, -0.14), (-0.15, 0.97, -0.18), lhand=(-0.26, 0.20, -0.24)),
-    P(50, 20, 30, (-0.04, 0.16, -0.16), (-0.08, 0.32, -0.42), (-0.55, 0.62, -0.56), lhand=(-0.28, 0.06, -0.30)), 1.54, 0.48, step=0.20, hang=0.36, coil=0.64))
+    # round 3: side by side with the diagonal cut (slashA) this was the same swing a little bigger. It is the stepping one: a much
+    # longer step and a drop most of the way to a kneel, so the whole body goes through with the blow
+    P(16, 10, 24, (-0.02, 0.18, -0.15), (0.08, 0.46, -0.14), (-0.15, 0.97, -0.18), lhand=(-0.26, 0.20, -0.24)),
+    P(50, 20, 34, (-0.04, 0.21, -0.23), (-0.08, 0.32, -0.40), (-0.55, 0.62, -0.56), lhand=(-0.28, 0.06, -0.30)), 1.58, 0.48, step=0.32, hang=0.38, coil=0.64))
 add("bigSwing", "AT_Sweep", swing(      # wound far round, then a wide level sweep
     # loop pass 1: the finish stays out to the left with the arm long (it wrapped across the chest and sent the blade behind the
     # body, through the shield); the shield is swept back behind the left hip; the sweep sinks and steps so the whole body turns it.
