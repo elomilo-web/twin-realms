@@ -258,10 +258,17 @@
                     "seen":  "cocked blade stood almost upright over the head, so the chop had little distance to fall; front (left) leg 1.2 cm short for 3 frames of the coil; rest holds up (deep sink into the front knee at the finish, shield tucked)",
                     "changed":  "coil blade laid about 45 deg back; body rises 2 cm less in the coil",
                     "result":  "better: the wind-up now reads as cocked back from the side and the chop travels a longer arc (blade peak 34 -\u003e 41 deg/frame, still clean on the scan); leg 0 cm; no shield clipping. On the way back the sword still swings out wide and level to the right for a frame or two"
+                },
+                {
+                    "pass":  2,
+                    "id":  "slam",
+                    "seen":  "strong shape (tall arched wind-up, near-kneel finish), but the point stopped at shin height pointing forward, so it did not read as a blow to the ground; front (left) leg 0.9 cm short for 3 frames of the wind-up",
+                    "changed":  "finish blade aimed steeply down so the point comes to the ground just ahead of the front foot (first try sank 1 cm into the ground, eased); body rises 1.5 cm less in the wind-up",
+                    "result":  "better: from the side the blade now ends planted at the ground in front of the lead foot; leg 0 cm; tip not in the ground; scan clean; no shield clipping"
                 }
             ],
     "pass":  2,
-    "next":  12,
+    "next":  13,
     "order":  [
                   "slashA",
                   "slashB",

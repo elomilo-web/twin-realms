@@ -227,9 +227,9 @@ add("slam", "AT_Slam", swing(           # the whole body rises, then drops the b
     # loop pass 1: no longer the chop again: the body stretches tall and arches right back with the blade hanging behind the head and
     # the shield arm thrown up in front, hangs there, then crashes down almost to a kneel with the trunk over the front thigh and the
     # point at the ground; the shield is flung back
-    P(-32, -16, -14, (0.01, -0.08, 0.025), (0.20, 0.00, 0.38), (0.10, -0.90, 0.40), lhand=(-0.04, 0.42, 0.14)),
+    P(-32, -16, -14, (0.01, -0.08, 0.01), (0.20, 0.00, 0.39), (0.10, -0.90, 0.40), lhand=(-0.04, 0.42, 0.14)),
     P(6, 2, 28, (0.0, 0.10, -0.16), (0.12, 0.46, -0.16), (0.0, 0.99, 0.0), lhand=(-0.24, 0.20, -0.20)),
-    P(10, 4, 36, (0.0, 0.12, -0.24), (0.10, 0.36, -0.44), (0.0, 0.90, -0.42), lhand=(-0.28, 0.06, -0.26)), 1.65, 0.50, hang=0.38, step=0.14, coil=0.66))
+    P(10, 4, 36, (0.0, 0.12, -0.24), (0.10, 0.36, -0.44), (0.0, 0.78, -0.625), lhand=(-0.28, 0.06, -0.26)), 1.65, 0.50, hang=0.38, step=0.14, coil=0.66))
 add("claw", "AT_Rake", swing(           # a raking swipe down and in
     # loop pass 1: its own shape, not the diagonal cut again: the arm reaches wide out to the right, the body hunches low and forward
     # and rakes inward and down across the front, the other arm drawn back for balance; the finish stays in front of the body
