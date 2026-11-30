@@ -83,10 +83,17 @@
                     "seen":  "already close; shield planted in front through the finish, coil a straight arm on an upright body, the drop could sink further",
                     "changed":  "coil arches back 9 deg and rises 3 cm with the shield pushed forward; chop sinks 15 cm with an 0.08 m step and 27 deg lean; shield tucks back to the left side",
                     "result":  "better: deep crouched finish with the body in view; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "slam",
+                    "seen":  "almost frame for frame the chop",
+                    "changed":  "the body stretches tall and arches 14 deg back with the blade hanging behind the head and the shield arm thrown up in front, hangs longer at the top, then crashes almost to a kneel (hips 24 cm down, 36 deg lean, 0.14 m step) with the point at the ground; shield flung back",
+                    "result":  "better: clearly its own move from both angles, the heaviest one-handed blow; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  12,
+    "next":  13,
     "order":  [
                   "slashA",
                   "slashB",

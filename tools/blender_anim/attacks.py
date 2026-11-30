@@ -211,9 +211,12 @@ add("chop", "AT_Chop", swing(           # straight down from over the head
     P(4, 2, 18, (0.0, 0.08, -0.09), (0.14, 0.46, -0.08), (0.0, 0.97, 0.22), lhand=(-0.24, 0.22, -0.22)),
     P(10, 4, 27, (0.0, 0.10, -0.15), (0.12, 0.38, -0.36), (0.0, 0.88, -0.47), lhand=(-0.27, 0.10, -0.28)), 1.32, 0.48, step=0.08))
 add("slam", "AT_Slam", swing(           # the whole body rises, then drops the blow to the ground
-    P(-30, -14, -10, (0.01, -0.08, 0.04), (0.20, 0.02, 0.38), (0.12, -0.72, 0.68)),
-    P(6, 2, 22, (0, 0.08, -0.10), (0.12, 0.46, -0.14), (0.0, 0.99, 0.05)),
-    P(10, 4, 32, (0, 0.10, -0.17), (0.10, 0.36, -0.40), (0.0, 0.85, -0.52)), 1.65, 0.50, hang=0.36))
+    # loop pass 1: no longer the chop again: the body stretches tall and arches right back with the blade hanging behind the head and
+    # the shield arm thrown up in front, hangs there, then crashes down almost to a kneel with the trunk over the front thigh and the
+    # point at the ground; the shield is flung back
+    P(-32, -16, -14, (0.01, -0.08, 0.025), (0.20, 0.00, 0.38), (0.10, -0.90, 0.40), lhand=(-0.04, 0.42, 0.14)),
+    P(6, 2, 28, (0.0, 0.10, -0.16), (0.12, 0.46, -0.16), (0.0, 0.99, 0.0), lhand=(-0.24, 0.20, -0.20)),
+    P(10, 4, 36, (0.0, 0.12, -0.24), (0.10, 0.36, -0.44), (0.0, 0.90, -0.42), lhand=(-0.28, 0.06, -0.26)), 1.65, 0.50, hang=0.38, step=0.14, coil=0.66))
 add("claw", "AT_Rake", swing(           # a raking swipe down and in
     P(-40, -20, 2, (0.02, -0.05, 0), (0.34, 0.12, 0.14), (0.55, 0.20, 0.80)),
     P(10, 4, 12, (0, 0.05, -0.04), (0.12, 0.44, -0.08), (-0.35, 0.90, 0.25)),
