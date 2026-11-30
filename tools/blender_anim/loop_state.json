@@ -76,10 +76,17 @@
                     "seen":  "finish crossed the sword arm behind the shield so the blade came out from behind it; upright static body in a cut that should drive up from a crouch",
                     "changed":  "loaded in a crouch (hips 10 cm down, 14 deg lean), driven up with the hips, finish high on the left with the arm long; shield dropped back to the left hip; 0.08 m step",
                     "result":  "better: arm passes in front of the shield, clear rising finish; back leg 2.9 cm short at one frame; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "chop",
+                    "seen":  "already close; shield planted in front through the finish, coil a straight arm on an upright body, the drop could sink further",
+                    "changed":  "coil arches back 9 deg and rises 3 cm with the shield pushed forward; chop sinks 15 cm with an 0.08 m step and 27 deg lean; shield tucks back to the left side",
+                    "result":  "better: deep crouched finish with the body in view; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  11,
+    "next":  12,
     "order":  [
                   "slashA",
                   "slashB",

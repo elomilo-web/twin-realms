@@ -205,9 +205,11 @@ add("hook", "AT_Hook", swing(           # from low and wide on the right, hookin
     P(54, 22, -2, (-0.03, 0.07, -0.03), (-0.04, 0.34, 0.18), (-0.70, 0.25, 0.66), lhand=(-0.28, 0.04, -0.30)), 1.43, 0.48, hang=0.36, step=0.08,
     via=P(-22, -2, 12, (0.01, 0.0, -0.09), (0.32, 0.28, -0.20), (0.78, 0.60, -0.15), lhand=(-0.20, 0.30, -0.18))))
 add("chop", "AT_Chop", swing(           # straight down from over the head
-    P(-24, -12, -6, (0.01, -0.06, 0.02), (0.22, 0.06, 0.34), (0.10, -0.55, 0.83)),
-    P(4, 2, 16, (0, 0.06, -0.06), (0.14, 0.46, -0.06), (0.0, 0.97, 0.22)),
-    P(10, 4, 24, (0, 0.08, -0.11), (0.12, 0.38, -0.34), (0.0, 0.88, -0.47)), 1.32, 0.48))
+    # loop pass 1: the coil arches back and rises a little with the shield pushed forward; the chop sinks further into the front knee
+    # with a short step; the shield tucks back to the left side instead of standing in front of the finish
+    P(-26, -14, -9, (0.01, -0.08, 0.03), (0.22, 0.04, 0.36), (0.10, -0.60, 0.80), lhand=(-0.08, 0.44, 0.00)),
+    P(4, 2, 18, (0.0, 0.08, -0.09), (0.14, 0.46, -0.08), (0.0, 0.97, 0.22), lhand=(-0.24, 0.22, -0.22)),
+    P(10, 4, 27, (0.0, 0.10, -0.15), (0.12, 0.38, -0.36), (0.0, 0.88, -0.47), lhand=(-0.27, 0.10, -0.28)), 1.32, 0.48, step=0.08))
 add("slam", "AT_Slam", swing(           # the whole body rises, then drops the blow to the ground
     P(-30, -14, -10, (0.01, -0.08, 0.04), (0.20, 0.02, 0.38), (0.12, -0.72, 0.68)),
     P(6, 2, 22, (0, 0.08, -0.10), (0.12, 0.46, -0.14), (0.0, 0.99, 0.05)),
