@@ -158,7 +158,8 @@
   },
   "clips": {
 	"_help": "Animation clip names (from the two Universal Animation Libraries) used for each action. A list = combo steps in order.",
-	"idle": "Idle", "idleArmed": "Sword_Idle", "idleTwoHand": "TH_Idle", "idleShield": "Idle_Shield", "walk": "Walk", "run": "Jog_Fwd", "sprint": "Sprint",
+	"_stances": "2026-11-29: idle / idleArmed / idleShield are the game's own clips from TR_TwoHand.glb (tools/blender_anim/twohand.py): the library's Idle is an A-pose with the arms held away from the body, its Sword_Idle a deep wide squat with the head down. The old ones: Idle, Sword_Idle, Idle_Shield.",
+	"idle": "TR_Idle", "idleArmed": "TR_Guard", "idleTwoHand": "TH_Idle", "idleShield": "TR_Guard_Shield", "walk": "Walk", "run": "Jog_Fwd", "sprint": "Sprint",
 	"jump": "Jump", "fall": "Jump", "land": "Jump_Land", "roll": "Roll", "die": "Death01", "hit": "Hit_Chest", "block": "Sword_Block",
 	"cast": "Spell_Simple_Shoot", "channel": "Spell_Simple_Idle", "shoot": "Pistol_Shoot", "aim": "Pistol_Aim_Neutral",
 	"melee": ["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C"], "heavy": ["Sword_Attack", "Sword_Regular_B", "Sword_Regular_C"],

@@ -33,7 +33,7 @@ public partial class AnimeTool : Node
     static string? ClipsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-clips="));
     /// <summary>--animetool-grips[=class,class]: every kit model of each melee class held in the guard pose: a close-up of the hand and the whole weapon, bot_out/animetool/grip_&lt;class&gt;.png.</summary>
     static string? GripsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-grips"));
-    static bool Batching => ShotsArg != null || ClipsArg != null || GripsArg != null;
+    static bool Batching => ShotsArg != null || ClipsArg != null || GripsArg != null || OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look"));
     public static readonly string[] Actions = { "idle", "run", "sprint", "light5", "light5foe", "heavy", "heavyfoe", "roll", "rollmove", "jump", "jumpmove", "block", "parry", "blockhit", "hit", "hitheavy" };
 
     /// <summary>Where the studio floats (above the village, well clear of any terrain).</summary>
@@ -104,6 +104,7 @@ void fragment(){
         Reset();
         await Secs(1f, true);
         _cam.Current = true;
+        if (LookArg is string la) { await LookSheets(la); GetTree().Quit(); return; }
         if (GripsArg is string ga) { await GripSheets(ga.Contains('=') ? ga.Split('=', 2)[1] : "all"); GetTree().Quit(); return; }
         if (ClipsArg is string ca) { await ClipSheets(ca.Split('=', 2)[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); GetTree().Quit(); return; }
         if (ShotsArg is string arg)
@@ -378,6 +379,39 @@ void fragment(){
             Sheet(tiles).SavePng(dir + $"clip_{c}.png"); GD.Print($"[ANIMETOOL] clip {c}: {av.ClipLength(c):0.00}s");
         }
         av.QueueFree(); P.Visible = true;
+    }
+
+    /// <summary>--animetool-look[=female]: the hero's body large and close, standing in the relaxed idle, the armed guard and the two-handed
+    /// guard: front, three-quarter, side, back and the face. bot_out/animetool/look_&lt;pose&gt;.png. For judging the model itself.</summary>
+    static string? LookArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-look"));
+    async Task LookSheets(string arg)
+    {
+        string dir = ProjectSettings.GlobalizePath("res://") + "bot_out/animetool/"; DirAccess.MakeDirRecursiveAbsolute(dir);
+        DisplayServer.WindowSetSize(new Vector2I(1280, 720)); _trace = false; P.Visible = false; _camLock = true;
+        var look = Races.Look(Game.D);
+        var av = new Avatar { Name = "LookBody", Position = S + new Vector3(0, 0, -3) }; GetParent().AddChild(av);
+        av.Build(look, "look"); av.Dress(s => Game.D.Eq.GetValueOrDefault(s), Game.D.WType(), Classes.Get(Game.D.Class).Tunic);
+        await Frames(6);
+        foreach (var pose in new[] { "idle", "idleArmed", "idleShield", "idleTwoHand", "block" })
+        {
+            if (!av.HasClip(pose)) continue;
+            av.PoseAt(pose, .3f); await Frames(3);
+            var sk = av.Skel!; var head = sk.GlobalTransform * sk.GetBoneGlobalPose(sk.FindBone("Head")).Origin + new Vector3(0, .08f, 0);
+            var at = av.GlobalPosition + new Vector3(0, .95f, 0); var tiles = new List<Image>();
+            foreach (var (from, target, fov) in new[] {
+                (at + new Vector3(0, .1f, -3.0f), at, 38f), (at + new Vector3(-1.9f, .25f, -2.3f), at, 38f), (at + new Vector3(3.0f, .1f, 0), at, 38f),
+                (at + new Vector3(0, .1f, 3.0f), at, 38f), (head + new Vector3(-.22f, .03f, -.8f), head, 30f), (head + new Vector3(.8f, .02f, -.1f), head, 30f) })
+            {
+                _cam.Fov = fov; _cam.GlobalPosition = from; _cam.LookAt(target, Vector3.Up);
+                var img = await Grab(); var sz = img.GetSize(); int w = (int)(sz.Y * .6f);
+                var r = img.GetRegion(new Rect2I((sz.X - w) / 2, 0, w, sz.Y)); r.Convert(Image.Format.Rgb8); tiles.Add(r);
+            }
+            int tw = tiles[0].GetWidth(), th = tiles[0].GetHeight();
+            var sheet = Image.CreateEmpty(tiles.Count * (tw + 3), th, false, Image.Format.Rgb8);
+            for (int i = 0; i < tiles.Count; i++) sheet.BlitRect(tiles[i], new Rect2I(0, 0, tw, th), new Vector2I(i * (tw + 3), 0));
+            sheet.SavePng(dir + $"look_{pose}.png"); GD.Print($"[ANIMETOOL] look {pose}");
+        }
+        _cam.Fov = 50; av.QueueFree(); P.Visible = true;
     }
 
     async Task GripSheets(string which)

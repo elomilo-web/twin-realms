@@ -63,6 +63,11 @@ S_L = REST["hand_l"].inverted() @ F_L                                # the same 
 # which way the knuckles point across the handle, in sword coordinates (both hands come at the handle from the body's side)
 _fr = (F_R.inverted().to_3x3() @ Vector((-1, 0, 0)))
 KNUCKLE = Vector((_fr.x, 0, _fr.z)).normalized()
+# the one-handed sword's hold (data/avatar.json weapons.sword rot)
+F_R1 = _hold_frame((14, -8, 34), (-0.08, -0.025, 0.0), "hand_r")
+S_R1 = REST["hand_r"].inverted() @ F_R1
+_fr1 = (F_R1.inverted().to_3x3() @ Vector((-1, 0, 0)))
+KNUCKLE1 = Vector((_fr1.x, 0, _fr1.z)).normalized()
 
 
 # ----------------------------------------------------------------------------------------------- finger curl from the library
@@ -119,7 +124,8 @@ def sample(keys, t):
     for name in k0:
         if name in ("t", "e"): continue
         a, b = k0[name], k1.get(name, k0[name])
-        if name == "blade": out[name] = _slerp_dir(Vector(a), Vector(b), u)
+        if isinstance(a, str): out[name] = a
+        elif name == "blade": out[name] = _slerp_dir(Vector(a), Vector(b), u)
         elif isinstance(a, (tuple, list)): out[name] = Vector(a).lerp(Vector(b), u)
         else: out[name] = a + (b - a) * u
     return out
@@ -238,8 +244,45 @@ def build_pose(v, log=None, tag=""):
     Qc = rz(cyaw).to_3x3()
     grip = C + Qc @ hv(*v["grip"])
     blade = (Qc @ hv(*v["blade"])).normalized()
-    back = v.get("back", 0.17)                     # how far behind the right hand the left hand holds
     pole_r = Qc @ hv(0.55, -0.25, -1.0); pole_l = Qc @ hv(-0.55, -0.25, -1.0)
+    if v.get("mode") == "one":
+        # one-handed: the sword in the right hand (rolled so the wrist sits straight), the left arm on its own (free, or carrying a shield)
+        if "poleR" in v: pole_r = Qc @ hv(*v["poleR"])
+        if "poleL" in v: pole_l = Qc @ hv(*v["poleL"])
+        wr = grip.copy(); MR = None
+        for it in range(4):
+            over = (wr - shR).length - ARM_LEN * 0.97
+            if over > 0: step = (shR - wr).normalized() * over; grip = grip + step; wr = wr + step
+            to = wr - shR; d = min(to.length, ARM_LEN * 0.999); dn = to.normalized()
+            a = ARM_LEN / 2; ca = max(-1, min(1, d / (2 * a))); sa = math.sqrt(max(0, 1 - ca * ca))
+            el = shR + dn * a * ca + (pole_r - dn * pole_r.dot(dn)).normalized() * a * sa
+            k = (wr - el).normalized(); k = k - blade * k.dot(blade)
+            if k.length < 1e-4: k = Qc @ hv(0, 1, 0); k = k - blade * k.dot(blade)
+            k.normalize()
+            if v.get("roll", 0.0): k = Quaternion(blade, math.radians(v["roll"])) @ k
+            across = Quaternion(blade, -math.atan2(KNUCKLE1.z, KNUCKLE1.x)) @ k
+            F = Matrix.Identity(4)
+            F.col[0][:3] = across; F.col[1][:3] = blade; F.col[2][:3] = across.cross(blade); F.translation = grip
+            MR = F @ S_R1.inverted(); wr = MR.translation.copy()
+        sR = two_bone(P, "upperarm_r", "lowerarm_r", "hand_r", wr, pole_r, end_M=MR)
+        lw = C + Qc @ hv(*v["lhand"])
+        over = (lw - shL).length - ARM_LEN * 0.97
+        if over > 0: lw = lw + (shL - lw).normalized() * over
+        sL = two_bone(P, "upperarm_l", "lowerarm_l", "hand_l", lw, pole_l)
+        if v.get("lroll", 0.0):
+            # the left hand turned about its forearm (how a shield on it faces)
+            Ml = P.world("hand_l"); ax = (Ml.translation - P.world("lowerarm_l").translation).normalized()
+            P.set_world("hand_l", _turn(Ml, Quaternion(ax, math.radians(v["lroll"])), Ml.translation))
+        if log is not None:
+            if sR > 0.004: log.append(f"{tag} right arm short by {sR:.3f}")
+            if sL > 0.004: log.append(f"{tag} left arm short by {sL:.3f}")
+            tip = grip + blade * 1.05
+            if tip.z < 0.04: log.append(f"{tag} tip {-tip.z + 0.04:.2f} m into the ground")
+        lc = v.get("lcurl", 0.55)
+        for n, q in CURL.items():
+            P.set_local_quat(n, Quaternion().slerp(q, lc) if n.endswith("_l") else q)
+        return P
+    back = v.get("back", 0.17)                     # how far behind the right hand the left hand holds
     across = None
     wr, wl = grip.copy(), grip - blade * back
     pulled = 0.0
@@ -414,6 +457,42 @@ CLIPS["TH_Sweep"] = (1.2, [
 ], False)
 
 
+# ----------------------------------------------------------------------------------------------- standing: the idle and the one-handed guards
+# The library's Idle is an A-pose with the arms held away from the body and its Sword_Idle a deep, wide squat with the head down.
+def K1(t, base, e="io", **kw):
+    d = dict(base); d.update(kw); d["t"] = t; d["e"] = e; d["mode"] = "one"
+    for f in ("footL", "footR"): d[f] = tuple(d[f]) + (0.0,) * (4 - len(d[f]))
+    return d
+
+
+# Relaxed: weight a little on the right leg, arms hanging close, the sword low at the side with its point forward and down.
+REST_POSE = {"pel": (0.02, 0.0, 0.905), "pyaw": -5, "cyaw": -8, "hyaw": 0, "lean": 1.0, "side": 1.5, "footL": (-0.11, 0.05, 9), "footR": (0.12, -0.04, 16),
+             "grip": (0.26, 0.05, -0.50), "blade": (0.10, 0.90, -0.42), "lhand": (-0.25, 0.05, -0.51), "lcurl": 0.45,
+             "poleR": (0.35, -0.9, -0.6), "poleL": (-0.35, -0.9, -0.6)}
+CLIPS["TR_Idle"] = (4.0, [
+    K1(0.0, REST_POSE),
+    K1(0.5, REST_POSE, pel=(0.022, 0.0, 0.899), lean=2.2, cyaw=-9, grip=(0.26, 0.055, -0.495), blade=(0.10, 0.91, -0.40), lhand=(-0.25, 0.055, -0.505)),
+    K1(1.0, REST_POSE),
+], True)
+
+# Guard with a one-handed sword: upright, left foot leading, the blade up between the hero and the foe, the free hand low in front.
+G1 = {"pel": (0.0, -0.02, 0.865), "pyaw": -14, "cyaw": -22, "hyaw": 0, "lean": 5, "footL": (-0.15, 0.20, 8), "footR": (0.17, -0.24, 45),
+      "grip": (0.22, 0.26, -0.30), "blade": (-0.22, 0.60, 0.77), "lhand": (-0.20, 0.24, -0.27), "lcurl": 0.5}
+CLIPS["TR_Guard"] = (2.4, [
+    K1(0.0, G1),
+    K1(0.5, G1, pel=(0.0, -0.02, 0.856), lean=6.5, grip=(0.22, 0.265, -0.305), blade=(-0.22, 0.62, 0.75), lhand=(-0.20, 0.245, -0.275)),
+    K1(1.0, G1),
+], True)
+
+# Guard with a shield: the shield arm forward across the body, the sword cocked upright at the right shoulder.
+G2 = dict(G1, grip=(0.26, 0.14, -0.24), blade=(0.08, 0.38, 0.92), lhand=(-0.12, 0.40, -0.10), lcurl=0.9, lroll=40, poleL=(-0.8, -0.2, -0.8))
+CLIPS["TR_Guard_Shield"] = (2.4, [
+    K1(0.0, G2),
+    K1(0.5, G2, pel=(0.0, -0.02, 0.856), lean=6.5, grip=(0.26, 0.145, -0.245), blade=(0.08, 0.40, 0.91), lhand=(-0.12, 0.405, -0.105)),
+    K1(1.0, G2),
+], True)
+
+
 def build_all(only=None):
     out = {}
     for name, (secs, keys, loop) in CLIPS.items():
@@ -427,7 +506,7 @@ def build_all(only=None):
 
 def export(path):
     """The rig with only the TH_ clips, for the game's clip bake (data/avatar.json 'anims')."""
-    names = sorted(a.name for a in bpy.data.actions if a.name.startswith("TH_"))
+    names = sorted(a.name for a in bpy.data.actions if a.name in CLIPS)
     ad = ARM.animation_data
     # one NLA track per clip, named like the clip: the exporter then writes exactly these and none of the library's own clips
     for tr in list(ad.nla_tracks): ad.nla_tracks.remove(tr)
