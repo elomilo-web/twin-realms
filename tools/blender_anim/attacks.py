@@ -233,9 +233,13 @@ add("jab", "AT_Jab", swing(             # a straight punch (the blade's directio
     P(30, 12, 10, (-0.01, 0.10, -0.05), (0.08, 0.54, 0.00), (0.0, 0.25, 0.97), lhand=(-0.14, 0.20, -0.04), **FISTS),
     P(30, 12, 10, (-0.01, 0.10, -0.05), (0.08, 0.48, -0.01), (0.0, 0.25, 0.97), lhand=(-0.14, 0.20, -0.04), **FISTS), 0.82, 0.40, hang=0.20, step=0.10, snap=0.08, guard=GF))
 add("bash", "AT_Cross", swing(          # the heavy cross, hips all the way through
-    P(-52, -28, 4, (0.03, -0.08, -0.02), (0.30, -0.02, -0.10), (0.10, 0.30, 0.95)),
-    P(26, 12, 12, (-0.02, 0.12, -0.05), (0.10, 0.50, -0.06), (-0.10, 0.30, 0.95)),
-    P(30, 14, 12, (-0.02, 0.12, -0.05), (0.08, 0.46, -0.08), (-0.10, 0.30, 0.95)), 1.04, 0.44, step=0.08, hang=0.26))
+    # loop pass 1: the heavy punch: wound right back with the elbow behind the body, then the rear hip and shoulder come all the way
+    # through, the fist crosses the centre line at head height, the body drops into the front leg and carries past before it holds;
+    # the leading fist pulls back to the chin. (The fist is placed in the chest's frame: with the chest turned 36-48 degrees past
+    # square, straight ahead is to the right of it; placed dead ahead of the chest the punch landed by the hero's own face.)
+    P(-62, -34, 2, (0.04, -0.09, -0.03), (0.30, -0.02, -0.06), (0.10, 0.30, 0.95), lhand=(-0.10, 0.30, 0.00), **FISTS),
+    P(36, 24, 16, (-0.02, 0.14, -0.08), (0.30, 0.44, 0.02), (0.45, 0.25, 0.86), lhand=(-0.16, 0.16, -0.04), **FISTS),
+    P(48, 30, 18, (-0.03, 0.15, -0.09), (0.26, 0.40, -0.02), (0.50, 0.25, 0.83), lhand=(-0.16, 0.14, -0.04), **FISTS), 1.05, 0.44, step=0.12, hang=0.26, snap=0.10, guard=GF))
 add("charge", "AT_Charge", swing(       # the shoulder and the shield arm driven forward, the weapon tucked
     P(-20, -10, 12, (0, -0.12, -0.08), (0.28, 0.04, -0.26), (0.05, 0.60, 0.80), lhand=(-0.10, 0.30, -0.14)),
     P(-34, -16, 22, (0, 0.22, -0.12), (0.30, -0.02, -0.28), (0.10, 0.70, 0.70), lhand=(-0.06, 0.44, -0.08)),

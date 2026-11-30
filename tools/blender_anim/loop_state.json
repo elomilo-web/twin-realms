@@ -104,10 +104,17 @@
                     "seen":  "filmed bare-handed: fist poked forward at chest height with a bent arm; left arm hung in the shield pose; no shoulder snap or step",
                     "changed":  "the punches get a boxer\u0027s guard to start from and return to (both fists by the chin); fist cocked at the cheek, then straight out at shoulder height with the shoulder turned in 30 deg and an 0.10 m step; other fist stays at the chin; clip 0.96 -\u003e 0.90 s; hit 0.342 -\u003e 0.364; filming tool films jab / bash unarmed",
                     "result":  "better: reads as a boxing jab from both angles; the rig\u0027s short arms limit the reach; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "bash",
+                    "seen":  "same faults the jab had (weak poke at chest height, other arm in the shield pose); nothing marked it as the heavier punch",
+                    "changed":  "wound right back with the elbow behind the body; rear hip and shoulder come all the way through (hips 24 deg, chest 36 deg past square), body drops 8 cm into an 0.12 m step, carries past and holds; leading fist pulls back to the chin. First try landed the fist by the hero\u0027s own face (placed dead ahead of a chest turned 36 deg): re-aimed in world terms and filmed again; hit 0.388 -\u003e 0.402",
+                    "result":  "better after the second fix: full-body cross with the fist out at the target. TODO next round: the jab has the same aiming error in a milder form (chest turned 30 deg)"
                 }
             ],
     "pass":  1,
-    "next":  15,
+    "next":  16,
     "order":  [
                   "slashA",
                   "slashB",
