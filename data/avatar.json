@@ -199,7 +199,7 @@
 	"hook": { "clip": "AT_Hook", "hit": 0.437 },
 	"chop": { "clip": "AT_Chop", "hit": 0.434 },
 	"slam": { "clip": "AT_Slam", "hit": 0.461 },
-	"claw": { "clip": "AT_Rake", "hit": 0.37 },
+	"claw": { "clip": "AT_Rake", "hit": 0.365 },
 	"bash": { "clip": "AT_Cross", "hit": 0.388 },
 	"jab": { "clip": "AT_Jab", "hit": 0.342 },
 	"charge": { "clip": "AT_Charge", "hit": 0.357 },

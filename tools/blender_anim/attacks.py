@@ -218,9 +218,11 @@ add("slam", "AT_Slam", swing(           # the whole body rises, then drops the b
     P(6, 2, 28, (0.0, 0.10, -0.16), (0.12, 0.46, -0.16), (0.0, 0.99, 0.0), lhand=(-0.24, 0.20, -0.20)),
     P(10, 4, 36, (0.0, 0.12, -0.24), (0.10, 0.36, -0.44), (0.0, 0.90, -0.42), lhand=(-0.28, 0.06, -0.26)), 1.65, 0.50, hang=0.38, step=0.14, coil=0.66))
 add("claw", "AT_Rake", swing(           # a raking swipe down and in
-    P(-40, -20, 2, (0.02, -0.05, 0), (0.34, 0.12, 0.14), (0.55, 0.20, 0.80)),
-    P(10, 4, 12, (0, 0.05, -0.04), (0.12, 0.44, -0.08), (-0.35, 0.90, 0.25)),
-    P(36, 12, 16, (-0.02, 0.06, -0.06), (-0.06, 0.32, -0.32), (-0.80, 0.45, -0.40)), 1.04, 0.42, hang=0.28))
+    # loop pass 1: its own shape, not the diagonal cut again: the arm reaches wide out to the right, the body hunches low and forward
+    # and rakes inward and down across the front, the other arm drawn back for balance; the finish stays in front of the body
+    P(-38, -20, 10, (0.02, -0.05, -0.06), (0.38, 0.14, 0.10), (0.70, 0.30, 0.65), lhand=(-0.16, 0.36, -0.14)),
+    P(12, 6, 20, (0.0, 0.08, -0.10), (0.12, 0.46, -0.12), (-0.40, 0.88, 0.25), lhand=(-0.26, 0.16, -0.22)),
+    P(34, 12, 26, (-0.02, 0.09, -0.13), (0.00, 0.36, -0.36), (-0.72, 0.60, -0.34), lhand=(-0.28, 0.04, -0.26)), 1.05, 0.40, hang=0.24, step=0.08, snap=0.10))
 add("jab", "AT_Jab", swing(             # a straight punch (the blade's direction only turns the fist)
     P(-30, -16, 4, (0.02, -0.04, -0.01), (0.26, 0.06, -0.12), (0.0, 0.35, 0.94)),
     P(16, 6, 10, (-0.01, 0.08, -0.04), (0.14, 0.50, -0.08), (0.0, 0.30, 0.95)),

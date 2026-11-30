@@ -90,10 +90,17 @@
                     "seen":  "almost frame for frame the chop",
                     "changed":  "the body stretches tall and arches 14 deg back with the blade hanging behind the head and the shield arm thrown up in front, hangs longer at the top, then crashes almost to a kneel (hips 24 cm down, 36 deg lean, 0.14 m step) with the point at the ground; shield flung back",
                     "result":  "better: clearly its own move from both angles, the heaviest one-handed blow; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "claw",
+                    "seen":  "another near-copy of the diagonal cut; finish tucked the blade behind the shield",
+                    "changed":  "arm reaches wide out to the right, body hunches low and forward (hips 10-13 cm down, 20-26 deg lean, 0.08 m step) and rakes inward and down across the front; shield arm drawn back; shorter hang and snap; hit 0.370 -\u003e 0.365",
+                    "result":  "better: hunched predatory finish with the blade in front; from the side the coil still resembles the other downward cuts (revisit next round); scan clean"
                 }
             ],
     "pass":  1,
-    "next":  13,
+    "next":  14,
     "order":  [
                   "slashA",
                   "slashB",
