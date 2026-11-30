@@ -13,10 +13,17 @@
                     "seen":  "finish ended with the blade behind the back, hidden from the front; coil had no trunk turn; no weight drop at the hit",
                     "changed":  "finish kept in front and out to the right; coil turns the trunk left with the weight back; blow sinks 9 cm with an 0.08 m step; shield lowered through the strike",
                     "result":  "better: finish readable from the front, deeper stance; shield still covers much of the torso from the front-left (inherent to the shield side); scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "rising",
+                    "seen":  "no crouch to load the cut and no rise with it; the coil crossed the sword arm under the shield and over the legs; the finish was a stiff arm held straight up",
+                    "changed":  "coil is a real crouch (hips 12 cm down, 18 deg lean) with the shield lifted over it and the blade outside the left leg; the body rises through the cut; finish is a diagonal up and out to the right with the back arched; 0.06 m step",
+                    "result":  "better: clear load-and-rise, readable diagonal finish from the front; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  2,
+    "next":  3,
     "order":  [
                   "slashA",
                   "slashB",
