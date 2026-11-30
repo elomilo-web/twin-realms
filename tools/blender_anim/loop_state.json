@@ -384,10 +384,17 @@
                     "seen":  "side-on draw-back behind the shield, long low lunge with the arm straight, shield pulled back; measured blade at the hit and the hold: 100% forward, 0-4% sideways; no faults on any check",
                     "changed":  "nothing",
                     "result":  "left as it is: nothing found to fix by eye or by measurement. Tooling this pass: measured the world blade direction at the hit and at the hold for all 25 swings. Every swing is roughly forward at the hit. Holds that point behind the hero: bigSwing (88% backward, 46% left: the round-2 \u0027carried right round\u0027 went too far), thSweep (61% back, a sweep, acceptable), dashSlash (32% back), hook and slashA (25-42% back, rising/falling diagonals)"
+                },
+                {
+                    "pass":  3,
+                    "id":  "combo1",
+                    "seen":  "compact snap from the shoulder into a short downward cut that stops in front of the body with the shield kept up in front of the chest (sensible for a quick guard-keeping cut); measured hold: blade forward-left and down, hand 49 cm ahead; strike faster than the return (47 vs 36 deg/frame); no faults on any check. The wind-up is small (blade only tips back at the shoulder), which is the point of a quick cut",
+                    "changed":  "nothing",
+                    "result":  "left as it is; nothing found that a pose change would clearly improve"
                 }
             ],
     "pass":  3,
-    "next":  5,
+    "next":  6,
     "order":  [
                   "slashA",
                   "slashB",
