@@ -189,7 +189,7 @@
 	"slashA": { "clip": "AT_Slash_A", "hit": 0.396 },
 	"slashB": { "clip": "AT_Slash_B", "hit": 0.396 },
 	"rising": { "clip": "AT_Rising", "hit": 0.414 },
-	"backhand": { "clip": "AT_Backhand", "hit": 0.376 },
+	"backhand": { "clip": "AT_Backhand", "hit": 0.416 },
 	"thrust": { "clip": "AT_Thrust", "hit": 0.414 },
 	"combo1": { "clip": "AT_Quick_A", "hit": 0.368 },
 	"combo2": { "clip": "AT_Quick_B", "hit": 0.368 },

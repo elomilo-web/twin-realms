@@ -20,10 +20,17 @@
                     "seen":  "no crouch to load the cut and no rise with it; the coil crossed the sword arm under the shield and over the legs; the finish was a stiff arm held straight up",
                     "changed":  "coil is a real crouch (hips 12 cm down, 18 deg lean) with the shield lifted over it and the blade outside the left leg; the body rises through the cut; finish is a diagonal up and out to the right with the back arched; 0.06 m step",
                     "result":  "better: clear load-and-rise, readable diagonal finish from the front; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "backhand",
+                    "seen":  "at the finish the blade came out from behind the shield as if through it; upright body with no weight; sword arm jammed across the chest",
+                    "changed":  "shield arm swept back to the left hip before the blade arrives; cut sinks 9-11 cm with an 0.08 m step; finish reaches past the left side with the trunk turned 60 deg; hit moment 0.376 -\u003e 0.416",
+                    "result":  "better: blade and arm pass in front of the shield, crouched finish; scan clean"
                 }
             ],
     "pass":  1,
-    "next":  3,
+    "next":  4,
     "order":  [
                   "slashA",
                   "slashB",
