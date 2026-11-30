@@ -321,10 +321,17 @@
                     "seen":  "flag confirmed: the finish read short from the front because the blade ended pointing back behind the hero (side view: up and backward). Cause: the finish direction was given relative to a chest turned 52 deg to the right",
                     "changed":  "finish re-stated in world terms: blade ends out to the hero\u0027s right, a little forward and up, hands in front of the right hip",
                     "result":  "better: from the front the held finish is a long blade out to the right with the arms extended (measured blade direction: 94% to the right, 11% forward, 32% up); scan clean; no blade-vs-body problems; leg 0 cm"
+                },
+                {
+                    "pass":  2,
+                    "id":  "thRising",
+                    "seen":  "flag confirmed: the low trailing wind-up is good, but the finish stood upright with the hands tucked beside the head (measured: 8 cm ahead of it, 25 cm to the left) and the blade tipped back, like a raised guard",
+                    "changed":  "finish placed in world terms: hands high and 26 cm in front of the head with the arms long, blade carried up and over to the left; body 1.5 cm lower so the rear leg reaches (first try left it 1 cm short)",
+                    "result":  "better from the side: the sword and both arms are clearly thrown up in front of the body at the end of the rise. From the front camera the raised hands now sit in front of the face in the picture. Scan clean; no blade-vs-body problems; leg 0 cm"
                 }
             ],
     "pass":  2,
-    "next":  21,
+    "next":  22,
     "order":  [
                   "slashA",
                   "slashB",
@@ -353,7 +360,6 @@
                   "thSweep"
               ],
     "todo":  [
-                 "thRising: finish still upright with the hands by the head",
                  "thThrust: same aim error (chest turned 22-26 deg, blade aimed along it): re-aim in world terms",
                  "dashSlash: finished sword hidden behind the body from the side; needs a different finish shape, not a nudge",
                  "return to guard swings the sword out wide and level to the right on chop and riposte (shared return path): look at the engine\u0027s return"

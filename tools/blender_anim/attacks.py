@@ -305,7 +305,9 @@ add("thRising", "TH_Rising", swing(     # from low behind the right hip, up thro
     # and ended with the hands at the chin and the blade vertical, like a salute)
     P(-54, -30, 18, (0.06, -0.10, -0.14), (0.20, 0.14, -0.26), (0.72, -0.50, -0.48)),
     P(6, 2, 8, (0.0, 0.07, -0.07), (0.02, 0.44, -0.10), (-0.05, 0.93, 0.36)),
-    P(46, 18, -8, (-0.03, 0.06, -0.06), (-0.12, 0.24, 0.26), (-0.62, -0.10, 0.78)), 1.76, 0.50, two=True, hang=0.36, step=0.10,
+    # round 2: the finish still stood upright with the hands tucked beside the head (8 cm in front of it, 25 cm to the left): placed in
+    # world terms now, the hands end high and 30 cm out in front with the arms long, the blade carried up and over to the left
+    P(46, 18, -8, (-0.03, 0.06, -0.075), (0.15, 0.28, 0.29), (-0.49, 0.22, 0.84)), 1.76, 0.50, two=True, hang=0.36, step=0.10,
     via=P(-22, -12, 14, (0.02, -0.01, -0.12), (0.12, 0.34, -0.22), (0.58, 0.66, -0.48))))
 add("thThrust", "TH_Thrust", swing(     # both hands drawn back to the ribs, driven out with a step
     # loop pass 1: the draw-back sits down on the rear leg with the trunk turned side-on and the point held level at the foe (it
