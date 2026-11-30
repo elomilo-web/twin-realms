@@ -356,10 +356,17 @@
                     "seen":  "in good shape after two rounds (arched wind-up, step and sink into the cut, shield swept back, clean scan, no leg or shield faults). Only remaining weakness: from the side the finished sword is hidden behind the body, and measured it pointed left and slightly back",
                     "changed":  "tried a finish with the blade pointing forward-left and down in front of the lead leg",
                     "result":  "NOT better: from the front the blade turned nearly edge-on and read thinner, and from the side it was still hidden (the sword is on the far side of the body from that camera). Reverted to the round-2 poses; rebuild numbers identical to before. No change to this swing this round"
+                },
+                {
+                    "pass":  3,
+                    "id":  "slashB",
+                    "seen":  "no faults on the checks; coil over the left shoulder and the long level finish out to the right both read (measured blade at the finish: 97% to the right). The only thing found: the hips trailed the chest through the cut instead of leading it",
+                    "changed":  "hips turned 8-10 deg further at the hit and the finish so they lead the chest",
+                    "result":  "no visible difference on the sheets at this size; kept (harmless: all numbers unchanged, scan clean, leg 0 cm). The still sheets are no longer showing faults on this swing; what is left to judge is how it feels in play"
                 }
             ],
     "pass":  3,
-    "next":  1,
+    "next":  2,
     "order":  [
                   "slashA",
                   "slashB",
