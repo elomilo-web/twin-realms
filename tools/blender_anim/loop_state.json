@@ -34,10 +34,17 @@
                     "seen":  "draw-back upright with no coil onto the rear leg; shield stood in the line of the thrust; lunge could commit lower and longer",
                     "changed":  "draw-back turns side-on and sits on the rear leg behind the shield; shield arm pulls back to the left side as the point goes out; lunge 11-12 cm lower with an 0.20 m step and 20-22 deg lean; filming tool now forces sword + shield (the save had a greatsword) and no longer mistakes \u0027thrust\u0027 for a two-handed id",
                     "result":  "better: long low lunge with the sword arm clear from the front; scan clean"
+                },
+                {
+                    "pass":  1,
+                    "id":  "combo1",
+                    "seen":  "a small copy of the big diagonal cut (sword lifted fully for a quick cut); finish tucked the blade under and behind the shield; stiff legs",
+                    "changed":  "compact snap from the guard (point only tips back), short forward weight pulse with an 0.05 m step, finish stops in front of the body; clip 1.13 -\u003e 1.10 s, shorter hang and snap; hit 0.368 -\u003e 0.364",
+                    "result":  "better: finish stays in front and visible, shorter phrase; the coil still reads close to slashA\u0027s from the side (revisit next round); scan clean"
                 }
             ],
     "pass":  1,
-    "next":  5,
+    "next":  6,
     "order":  [
                   "slashA",
                   "slashB",

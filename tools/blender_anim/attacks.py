@@ -166,9 +166,11 @@ add("thrust", "AT_Thrust", swing(       # drawn back to the ribs, then straight 
     P(24, 10, 20, (-0.02, 0.17, -0.11), (0.12, 0.50, -0.10), (0.0, 1.0, 0.0), lhand=(-0.24, 0.16, -0.20)),
     P(28, 12, 22, (-0.02, 0.18, -0.12), (0.11, 0.50, -0.11), (0.02, 1.0, -0.02), lhand=(-0.26, 0.12, -0.22)), 1.27, 0.46, step=0.20, hang=0.34))
 add("combo1", "AT_Quick_A", swing(      # a short, quick cut
-    P(-36, -18, 2, (0.02, -0.04, 0), (0.30, 0.14, 0.02), (0.30, -0.25, 0.92)),
-    P(8, 4, 8, (0, 0.04, -0.03), (0.14, 0.44, -0.12), (-0.15, 0.95, 0.25)),
-    P(28, 10, 10, (-0.02, 0.05, -0.04), (-0.02, 0.34, -0.28), (-0.60, 0.60, -0.50)), 0.99, 0.42, hang=0.26))
+    # loop pass 1: its own shape, not a small copy of the big diagonal: a compact snap from the guard (the point only tips back, the
+    # elbow does the work), a short weight pulse forward, and a finish that stops in front of the body instead of tucking under the shield
+    P(-34, -18, 0, (0.02, -0.05, -0.01), (0.30, 0.16, 0.02), (0.20, -0.10, 0.97), lhand=(-0.12, 0.40, -0.10)),
+    P(6, 4, 10, (0.0, 0.06, -0.05), (0.16, 0.46, -0.10), (-0.12, 0.97, 0.12), lhand=(-0.18, 0.34, -0.18)),
+    P(20, 8, 12, (-0.01, 0.07, -0.06), (0.06, 0.38, -0.26), (-0.42, 0.80, -0.42), lhand=(-0.20, 0.30, -0.20)), 1.0, 0.40, hang=0.22, step=0.05, snap=0.10))
 add("combo2", "AT_Quick_B", swing(      # the quick return
     P(30, 12, 4, (-0.02, -0.03, 0), (-0.06, 0.24, -0.06), (-0.70, -0.20, 0.65)),
     P(-6, -2, 8, (0, 0.04, -0.03), (0.16, 0.45, -0.10), (0.20, 0.97, 0.10)),
