@@ -220,7 +220,9 @@ add("hook", "AT_Hook", swing(           # from low and wide on the right, hookin
     # the arm long; the shield drops back to the left hip so the arm passes in front of it (it crossed behind the shield)
     P(-64, -34, 14, (0.05, -0.09, -0.10), (0.36, 0.00, -0.28), (0.70, -0.55, -0.45), lhand=(-0.08, 0.44, -0.02)),
     P(12, 8, 8, (-0.01, 0.06, -0.07), (0.12, 0.46, -0.06), (-0.10, 0.97, 0.22), lhand=(-0.26, 0.18, -0.26)),
-    P(54, 22, -2, (-0.03, 0.05, -0.06), (-0.04, 0.34, 0.20), (-0.70, 0.25, 0.66), lhand=(-0.28, 0.04, -0.30)), 1.43, 0.48, hang=0.36, step=0.08,
+    # round 3: measured, the finishing hand was only 19 cm in front of the body and the blade tipped 42% backward: it reaches 13 cm
+    # further out in front now and the blade stays nearly upright over the left
+    P(54, 22, -2, (-0.03, 0.05, -0.06), (0.11, 0.39, 0.20), (-0.47, 0.40, 0.78), lhand=(-0.28, 0.04, -0.30)), 1.43, 0.48, hang=0.36, step=0.08,
     via=P(-22, -2, 12, (0.01, 0.0, -0.09), (0.32, 0.28, -0.20), (0.78, 0.60, -0.15), lhand=(-0.20, 0.30, -0.18))))
 add("chop", "AT_Chop", swing(           # straight down from over the head
     # loop pass 1: the coil arches back and rises a little with the shield pushed forward; the chop sinks further into the front knee

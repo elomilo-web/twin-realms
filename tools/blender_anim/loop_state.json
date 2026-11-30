@@ -419,10 +419,17 @@
                     "seen":  "open fault from round 2: from the side the finished sword was hidden behind the body (it sat level at chest height on the far side); a nudge did nothing last round",
                     "changed":  "a different finish shape: the drawing cut carries on up, hand ending at shoulder height and the blade rising over the left shoulder (measured hold: 66% left, 71% up, 24% back)",
                     "result":  "better: from the side the blade now shows above the shoulder through the hold, and from the front the finish is a long rising diagonal; scan clean; leg 0 cm; no shield clipping. From the side it is still partly behind the head, so shorter-looking than from the front"
+                },
+                {
+                    "pass":  3,
+                    "id":  "hook",
+                    "seen":  "measured: the finishing hand was only 19 cm in front of the body at head height with the blade tipped 42% backward; from the side the hand was hidden beside the head and only the blade tip showed behind it",
+                    "changed":  "finish placed in world terms: hand 35 cm in front, blade nearly upright over the left (61% left, 77% up, 15% back)",
+                    "result":  "mixed, kept: from the side the raised hand and the whole sword are now in front of the face and readable; from the front the hand now sits in front of the chin where before the arm was clear of the face. Scan clean; leg 0 cm; no shield clipping"
                 }
             ],
     "pass":  3,
-    "next":  10,
+    "next":  11,
     "order":  [
                   "slashA",
                   "slashB",
