@@ -377,6 +377,13 @@ public partial class Enemy : CharacterBody3D, IDamageable
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
             {
                 if (mi.GetActiveMaterial(s) is not BaseMaterial3D m0) continue;
+                if (KayKitLook.Monster(m0.ResourceName) is { } kk)   // "KayKit, made darker": flat matte colour instead of the scanned texture
+                {
+                    var km = (StandardMaterial3D)kk.Duplicate(); var kc = tint is { } tk ? km.AlbedoColor * tk : km.AlbedoColor;
+                    if (Def.Emissive) { km.EmissionEnabled = true; km.Emission = (tint ?? kc).Darkened(.2f); km.EmissionEnergyMultiplier = .7f; }
+                    km.AlbedoColor = kc; mi.SetSurfaceOverrideMaterial(s, km); _mats.Add(km); _baseCols.Add(kc);
+                    continue;
+                }
                 var gsrc = GothicMats.For(m0.ResourceName);   // gothic creatures (tools/blender_gothic/creatures.py): shared realistic material on their UVs
                 var m = (BaseMaterial3D)(gsrc ?? m0).Duplicate(); var c = tint is { } tc ? m.AlbedoColor * tc : m.AlbedoColor;
                 if (gsrc != null) { m.Uv1Triplanar = false; m.Uv1Scale = new Vector3(3f, 3f, 1f); }

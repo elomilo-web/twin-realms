@@ -194,6 +194,7 @@ public static class Kit
 
     // ---------------------------------------------------------------- data helpers
     public static string Str(string section, string key, string d = "") => Cfg.TryGetProperty(section, out var s) ? JsonUtil.S(s, key, d) : d;
+    public static float F(string section, string key, float d) => Cfg.TryGetProperty(section, out var s) ? JsonUtil.F(s, key, d) : d;
     /// <summary>A list of [name, scale] pairs.</summary>
     public static List<Model> Models(JsonElement arr)
     {

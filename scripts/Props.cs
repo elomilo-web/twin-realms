@@ -87,6 +87,15 @@ public partial class Chest : Node3D, IInteractable
     public override void _Ready()
     {
         _open = Game.D.Disc.Contains(Id);
+        // "KayKit, made darker": data/env.json props.chest / chestGold (a boss's or a richer chest) = a KayKit chest whose *_lid node is hinged at the back
+        string kk = Net.Dedicated ? "" : Kit.Str("props", NoLock || Bonus > 1.01f ? "chestGold" : "chest");
+        string kp = "res://assets/models/env/" + kk + ".gltf";
+        if (kk != "" && ResourceLoader.Exists(kp) && GD.Load<PackedScene>(kp)?.Instantiate() is Node3D inst && inst.FindChild("*_lid", true, false) is Node3D lid)
+        {
+            inst.Scale = Vector3.One * Kit.F("props", "chestScale", .6f); AddChild(inst); _lid = lid;
+            if (_open) _lid.Rotation = new Vector3(-1.9f, 0, 0);
+            AddToGroup("interact"); return;
+        }
         var wood = World.Mat(new Color(.42f, .29f, .13f)); var gold = World.Mat(new Color(.9f, .7f, .25f), null, .4f, .8f);
         AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(.95f, .5f, .65f) }, MaterialOverride = wood, Position = new Vector3(0, .25f, 0) });
         _lid = new Node3D { Position = new Vector3(0, .5f, -.32f) }; AddChild(_lid);

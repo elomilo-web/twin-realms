@@ -1,5 +1,12 @@
 {
  "_help": "Look of the world: environment (tonemap, grading, SSAO, fog) and sky colours per time of day and realm. Colours are hex. Read by World.cs. 'toon' is the anime look applied to every mesh (Toon.cs).",
+ "kaykitMonsters": {
+  "_help": "KayKit, made darker (scripts/KayKitLook.cs): the Blender-built monsters' gothic surfaces as flat matte KayKit-style colours. use false = the scanned realistic materials again. colors: G_ material name -> hex; other = any G_ name not listed.",
+  "use": true,
+  "roughness": 0.9,
+  "other": "6a6460",
+  "colors": { "G_Fur": "5e4a3a", "G_Leather": "5a4334", "G_Scales": "4f5e3e", "G_Rock": "6a6862", "G_Moss": "4c5a3a", "G_Bark": "5a4232", "G_Cloth": "6a3030", "G_Cloth_Black": "2e2b2e", "G_Metal_Rust": "6e4a34", "G_Metal_Iron": "4a4c52", "G_Metal_Steel": "6a6e74", "G_Wood": "5e4634" }
+ },
  "toon": {
   "enabled": false,
   "bandSoftness": 0.55,
