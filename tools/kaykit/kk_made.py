@@ -149,7 +149,7 @@ def finish(name):
     bpy.ops.object.shade_flat() if hasattr(bpy.ops.object, "shade_flat") else None
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".gltf"), export_format="GLTF_SEPARATE", use_selection=True,
-                              export_apply=True, export_yup=True)
+                              export_apply=True, export_yup=True, use_active_scene=True)
     return ob
 
 
