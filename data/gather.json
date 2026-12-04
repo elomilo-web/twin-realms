@@ -6,8 +6,8 @@
  "verbTimes": { "Pick": 0.4, "Gather": 0.5, "Chop": 0.9, "Mine": 1.1, "Harvest": 0.9 },
  "materials": {
   "angelFeather": { "n": "White Angel Feather", "value": 40, "color": "#f4f2ea" },
-  "sunleaf":   { "n": "Sunleaf",          "value": 6,  "color": "#e9e04a" },
-  "moonpetal": { "n": "Moonpetal",        "value": 14, "color": "#c08cff" },
+  "sunleaf":   { "n": "Sunleaf",          "value": 6,  "color": "#e9e04a", "kk": "kk_made/herb_sunleaf" },
+  "moonpetal": { "n": "Moonpetal",        "value": 14, "color": "#c08cff", "kk": "kk_made/herb_moonpetal" },
   "redcap":    { "n": "Redcap Mushroom",  "value": 5,  "color": "#e0473a", "kk": "kk_made/mushroom_red" },
   "berries":   { "n": "Wild Berries",     "value": 3,  "color": "#d22f5a" },
   "ironore":   { "n": "Iron Ore",         "value": 9,  "color": "#b8774a", "kk": "kk_resource/Iron_Nugget_Medium" },
@@ -59,8 +59,10 @@
  },
  "dropModels": { "blk_log": "kk_resource/Wood_Log_A", "blk_planks": "kk_resource/Wood_Plank_B", "blk_dark_planks": "kk_resource/Wood_Plank_C", "blk_cobblestone": "kk_resource/Stone_Chunks_Small", "blk_stone": "kk_resource/Stone_Chunks_Small", "blk_dark_stone": "kk_resource/Stone_Chunks_Small", "blk_brick": "kk_resource/Stone_Brick", "blk_stone_bricks": "kk_resource/Stone_Brick", "blk_iron_ore": "kk_resource/Iron_Nugget_Medium", "blk_gold_ore": "kk_resource/Gold_Nugget_Medium", "blk_coal_ore": "kk_resource/Stone_Chunks_Small", "blk_crystal_ore": "kk_made/crystal_violet" },
  "nodes": {
-  "sunleaf":   { "shape": "herb",     "verb": "Gather", "mat": "sunleaf",   "amount": [1, 2], "count": 70, "where": "meadow",   "minH": 2,  "maxH": 22, "realm": 0,  "respawn": 150 },
-  "moonpetal": { "shape": "herbGlow", "verb": "Gather", "mat": "moonpetal", "amount": [1, 2], "count": 45, "where": "meadow",   "minH": 2,  "maxH": 26, "realm": 1,  "respawn": 180 },
+  "sunleaf":   { "shape": "herb",     "verb": "Gather", "mat": "sunleaf",   "amount": [1, 2], "count": 70, "where": "meadow",   "minH": 2,  "maxH": 22, "realm": 0,  "respawn": 150,
+                 "kk": { "yield": [ { "m": "kk_made/herb_sunleaf", "s": 1.3 }, { "m": "kk_made/herb_sunleaf", "at": [0.25, 0, 0.15], "s": 0.9, "yaw": 90 } ] } },
+  "moonpetal": { "shape": "herbGlow", "verb": "Gather", "mat": "moonpetal", "amount": [1, 2], "count": 45, "where": "meadow",   "minH": 2,  "maxH": 26, "realm": 1,  "respawn": 180,
+                 "kk": { "yield": [ { "m": "kk_made/herb_moonpetal", "s": 1.3 }, { "m": "kk_made/herb_moonpetal", "at": [-0.22, 0, 0.18], "s": 0.9, "yaw": 60 } ] } },
   "redcap":    { "shape": "mushroom", "verb": "Pick",   "mat": "redcap",    "amount": [1, 3], "count": 55, "where": "forest",   "minH": 2,  "maxH": 30, "realm": -1, "respawn": 160,
                  "kk": { "yield": [ { "m": "kk_made/mushroom_red", "at": [0.1, 0, 0.05], "s": 0.9 }, { "m": "kk_made/mushroom_red", "at": [-0.28, 0, 0.22], "s": 0.6, "yaw": 120 }, { "m": "kk_made/mushroom_red", "at": [0.22, 0, -0.28], "s": 0.5, "yaw": 230 } ] } },
   "berrybush": { "shape": "berry",    "verb": "Pick",   "mat": "berries",   "amount": [2, 4], "count": 45, "where": "meadow",   "minH": 2,  "maxH": 20, "realm": 0,  "respawn": 200,

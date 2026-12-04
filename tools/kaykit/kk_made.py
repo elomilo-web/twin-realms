@@ -495,6 +495,26 @@ def market_stall(cell="red"):
     _apples(-1.1, -0.2, -0.3, 0.3, 1.0, 8); _apples(0.2, 1.1, -0.3, 0.3, 1.0, 7, "gold")
 
 
+def pot():
+    cyl(0.22, 0.42, (0, 0, 0), "clay", 10, 0.06, r2=0.3); cyl(0.3, 0.18, (0, 0, 0.42), "clay", 10, 0.05, r2=0.16)
+    cyl(0.18, 0.1, (0, 0, 0.6), "clay", 10, 0.03); cyl(0.31, 0.05, (0, 0, 0.3), "wood", 10, 0.0)
+
+
+def urn():
+    cyl(0.18, 0.08, (0, 0, 0), "stone", 10, 0.02); cyl(0.2, 0.45, (0, 0, 0.08), "grey", 10, 0.06, r2=0.3)
+    cyl(0.3, 0.2, (0, 0, 0.53), "grey", 10, 0.05, r2=0.14); cyl(0.17, 0.12, (0, 0, 0.73), "stone", 10, 0.03)
+    for s in (-1, 1): box((0.06, 0.05, 0.2), (s * 0.3, 0, 0.5), "stone", 0.02)
+
+
+def herb(petal="gold", leaf="green", n=5):
+    for i in range(4):
+        a = i * math.pi / 2 + 0.3; box((0.06, 0.2, 0.02), (0.08 * math.cos(a), 0.08 * math.sin(a), 0.0), leaf, 0.01, (0.4, 0, a + math.pi / 2))
+    cyl(0.012, 0.3, (0, 0, 0), leaf, 6, 0.0)
+    for i in range(n):
+        a = i / n * math.tau; box((0.05, 0.09, 0.02), (0.05 * math.cos(a), 0.05 * math.sin(a), 0.3), petal, 0.01, (0.5, 0, a + math.pi / 2))
+    ball(0.03, (0, 0, 0.32), "glow_" + ("gold" if petal == "gold" else "cyan"), 1)
+
+
 MODELS = {
     "anvil": m_anvil, "workbench": m_workbench, "cauldron": m_cauldron, "fence": m_fence, "bench": m_bench, "weapon_stand": m_weaponstand,
     "dummy": m_dummy, "bucket": m_bucket, "bag": m_bag, "fruit_crate": m_fruit_crate, "barrel_apples": m_barrel_apples, "lantern_wall": m_lantern,
@@ -516,6 +536,7 @@ MODELS = {
     "rune_obelisk": rune_obelisk, "rune_obelisk_violet": lambda: rune_obelisk("violet"),
     "grave": grave, "debris": debris, "crystal_cyan": crystal, "crystal_violet": lambda: crystal("violet"), "crystal_gold": lambda: crystal("gold"),
     "mushroom_glow": mushroom, "mushroom_red": lambda: mushroom(""), "stump": stump,
+    "pot": pot, "urn": urn, "herb_sunleaf": lambda: herb("gold"), "herb_moonpetal": lambda: herb("slate", "teal"),
 }
 
 
