@@ -67,6 +67,10 @@ def main():
         for png in gl.rglob("*.png"):
             grade(png, out / png.name, p)
         print(f"{key}: {n} models -> {out.relative_to(ROOT)}")
+        if key == "dungeon":   # models made in Blender (tools/kaykit/kk_made.py) use the dungeon palette: keep their copy in step
+            made = ENV / "kk_made"
+            if made.is_dir():
+                for png in out.glob("dungeon_texture.png"): shutil.copy2(png, made / png.name)
         if key == "adv":
             ch = base / "Characters/gltf"
             CHAR.mkdir(parents=True, exist_ok=True)

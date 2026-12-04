@@ -26,7 +26,16 @@ public static class Kit
     public static Piece? Get(string name)
     {
         if (_cache.TryGetValue(name, out var p)) return p;
-        var path = name.StartsWith("kit/") ? "res://assets/models/" + name + ".glb" : Dir + name + ".gltf";
+        // env.json "remap": an old model name drawn with its KayKit replacement at a scale that keeps the old size (tools/kaykit/remap.py)
+        if (Cfg.TryGetProperty("remap", out var rm) && rm.TryGetProperty(name, out var re) && re.ValueKind == JsonValueKind.Array && re.GetArrayLength() > 0
+            && re[0].GetString() is { } to && to != name && Get(to) is { } tp)
+        {
+            float s = re.GetArrayLength() > 1 ? re[1].GetSingle() : 1f;
+            var sx = new Transform3D(Basis.Identity.Scaled(Vector3.One * s), Vector3.Zero);
+            p = new Piece { Mesh = tp.Mesh, Xf = sx * tp.Xf, Box = sx * tp.Box };
+            _cache[name] = p; return p;
+        }
+        var path =name.StartsWith("kit/") ? "res://assets/models/" + name + ".glb" : Dir + name + ".gltf";
         if (ResourceLoader.Exists(path) && GD.Load<PackedScene>(path)?.Instantiate() is Node root)
         {
             var parts = new List<(MeshInstance3D mi, Transform3D t)>();
