@@ -48,6 +48,8 @@ public static class Breakables
     const float GridS = 48f;
     static JsonDocument? _doc; static JsonElement _tables, _debris, _surprise;
     static bool _loaded, _registered;
+    /// <summary>breakables.json "kaykit" (default on): a type's "kk" model and a debris preset's "kk" models are used; false = the old "model" and box debris.</summary>
+    public static bool Kk = true;
     public static float StreamR = 70f, Reach = 2.7f, Cone = .25f, Delay = .1f, Window = .4f; static int _bounty = 15, _debrisCap = 48;
     static readonly System.Random _rng = new();
 
@@ -71,13 +73,13 @@ public static class Breakables
         StreamR = F(r, "streamRadius", 70f); _bounty = (int)F(r, "crimeBounty", 15f);
         var m = Obj(r, "melee"); Reach = F(m, "reach", 2.7f); Cone = F(m, "cone", .25f); Delay = F(m, "delay", .1f); Window = F(m, "window", .4f);
         _tables = Obj(r, "tables"); _debris = Obj(r, "debris"); _surprise = Obj(r, "surprise"); _debrisCap = (int)F(_debris, "cap", 48f);
-        var ty = Obj(r, "types");
+        var ty = Obj(r, "types"); Kk = !(r.TryGetProperty("kaykit", out var kk) && kk.ValueKind == JsonValueKind.False);
         if (ty.ValueKind == JsonValueKind.Object) foreach (var p in ty.EnumerateObject())
         {
             var e = p.Value; string glow = S(e, "glow");
             Defs[p.Name] = new BreakDef
             {
-                Key = p.Name, Name = S(e, "name", p.Name), Interact = S(e, "interact", "smash"), Model = S(e, "model"), Debris = S(e, "debris"), Table = S(e, "table"), Surprise = S(e, "surprise", "props"),
+                Key = p.Name, Name = S(e, "name", p.Name), Interact = S(e, "interact", "smash"), Model = Kk && S(e, "kk") != "" ? S(e, "kk") : S(e, "model"), Debris = S(e, "debris"), Table = S(e, "table"), Surprise = S(e, "surprise", "props"),
                 Height = F(e, "height", .9f), Radius = F(e, "radius", .45f), Hits = Math.Max(1, (int)F(e, "hits", 1)), Respawn = (int)F(e, "respawn", 600), Glow = glow != "" ? Color.FromHtml(glow) : null,
             };
         }
@@ -245,11 +247,23 @@ public static class Breakables
         int n = (int)F(pre, "pieces", 6); if (n <= 0 || Game.Root == null) return;
         var (s0, s1) = (F(pre, "sizeMin", .08f), F(pre, "sizeMax", .4f));
         if (pre.ValueKind == JsonValueKind.Object && pre.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Array && sz.GetArrayLength() >= 2) { s0 = sz[0].GetSingle(); s1 = sz[1].GetSingle(); }
-        Debris(at + Vector3.Up * d.Height * .5f, col, n, s0, s1, F(pre, "life", 2.5f), d.Debris == "wood");
+        Debris(at + Vector3.Up * d.Height * .5f, col, n, s0, s1, F(pre, "life", 2.5f), d.Debris == "wood", Kk ? Strs(pre, "kk") : Array.Empty<string>());
+    }
+    /// <summary>A KayKit model drawn in a debris piece's box: its longest side fitted to the box's longest side, centred (the physics box is unchanged).</summary>
+    static MeshInstance3D? KkPiece(string[] models, Vector3 size)
+    {
+        if (models.Length == 0) return null;
+        var name = models[_rng.Next(models.Length)]; if (name == "" || Kit.Get(name) is not { } kp) return null;
+        var b = kp.Box; float big = Mathf.Max(b.Size.X, Mathf.Max(b.Size.Y, b.Size.Z)); if (big < .001f) return null;
+        float s = Mathf.Max(size.X, Mathf.Max(size.Y, size.Z)) / big; var c = b.GetCenter();
+        // lay the model's longest axis along the box's x (the plank debris is long in x)
+        var rot = b.Size.Z >= b.Size.X && b.Size.Z >= b.Size.Y ? new Basis(Vector3.Up, Mathf.Pi / 2) : b.Size.Y > b.Size.X ? new Basis(Vector3.Back, Mathf.Pi / 2) : Basis.Identity;
+        var t = new Transform3D(rot.Scaled(Vector3.One * s), Vector3.Zero) * new Transform3D(Basis.Identity, -c) * kp.Xf;
+        return new MeshInstance3D { Mesh = kp.Mesh, Transform = t, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
     static readonly Queue<RigidBody3D> _pieces = new();
     static readonly Dictionary<Color, StandardMaterial3D> _dmat = new();
-    static void Debris(Vector3 at, Color col, int n, float s0, float s1, float life, bool planks)
+    static void Debris(Vector3 at, Color col, int n, float s0, float s1, float life, bool planks, string[] kk)
     {
         if (!_dmat.TryGetValue(col, out var mat)) { _dmat[col] = mat = new StandardMaterial3D { AlbedoColor = col, Roughness = .9f }; Gfx.Tex(mat, planks ? "grain" : "noise", .8f); }
         for (int i = 0; i < n; i++)
@@ -258,7 +272,7 @@ public static class Breakables
             float a = (float)_rng.NextDouble(), L = s0 + (s1 - s0) * a;
             var size = planks ? new Vector3(L, .04f + .03f * (float)_rng.NextDouble(), .07f + .06f * (float)_rng.NextDouble()) : new Vector3(L, L * .6f, L * .8f);
             var rb = new RigidBody3D { CollisionLayer = 0, CollisionMask = 1, Mass = .3f, ContinuousCd = false };
-            var mi = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            var mi = KkPiece(kk, size) ?? new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             rb.AddChild(mi); rb.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
             Game.Root!.AddChild(rb);
             float ang = (float)_rng.NextDouble() * Mathf.Tau;

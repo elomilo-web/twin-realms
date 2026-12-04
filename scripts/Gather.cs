@@ -4,7 +4,7 @@ using Godot;
 namespace TwinRealms;
 
 public class MatDef { public string Id = "", Name = ""; public int Value; public Color Col = Colors.White; public bool Scrap; }   // Scrap: from disassembly, used in crafting
-public class NodeDef { public string Id = "", Shape = "herb", Verb = "Gather", Mat = ""; public int A0 = 1, A1 = 1, Count, Realm = -1; public string Where = "meadow"; public float MinH, MaxH = 99, Respawn = 180, Time = .6f; }
+public class NodeDef { public string Id = "", Shape = "herb", Verb = "Gather", Mat = ""; public int A0 = 1, A1 = 1, Count, Realm = -1; public string Where = "meadow"; public float MinH, MaxH = 99, Respawn = 180, Time = .6f; public System.Text.Json.JsonElement Kk; }
 
 /// <summary>Materials and gatherable node types from data/gather.json, and the scattering of nodes over the island.</summary>
 public static class GatherDb
@@ -13,18 +13,31 @@ public static class GatherDb
     public static readonly List<NodeDef> Nodes = new();
     static int _seed = 9137;
 
+    // KayKit look (gather.json "kaykit", default on): node models from "kk", and a material's "kk" model pops out and flies to the hero when it is given
+    public static bool Kk = true; static float _dropSize = .32f; static int _dropCap = 10, _dropLive;
+    static readonly Dictionary<string, string> _dropModel = new();
+
     public static void Load()
     {
         if (Mats.Count > 0) return;
         using var doc = JsonUtil.Load("res://data/gather.json"); var r = doc.RootElement; _seed = (int)JsonUtil.F(r, "seed", 9137);
+        Kk = !(r.TryGetProperty("kaykit", out var kkOn) && kkOn.ValueKind == System.Text.Json.JsonValueKind.False);
+        _dropSize = JsonUtil.F(r, "dropSize", .32f); _dropCap = (int)JsonUtil.F(r, "dropCap", 10);
         foreach (var p in r.GetProperty("materials").EnumerateObject())
+        {
             Mats[p.Name] = new MatDef { Id = p.Name, Name = JsonUtil.S(p.Value, "n", p.Name), Value = (int)JsonUtil.F(p.Value, "value", 1), Col = Color.FromHtml(JsonUtil.S(p.Value, "color", "#ffffff")), Scrap = p.Value.TryGetProperty("scrap", out var sc) && sc.ValueKind == System.Text.Json.JsonValueKind.True };
+            if (JsonUtil.S(p.Value, "kk") is { Length: > 0 } km) _dropModel[p.Name] = km;
+        }
+        // drop models for materials kept elsewhere (block items, fish...): "dropModels" { material id: model }
+        if (r.TryGetProperty("dropModels", out var dm) && dm.ValueKind == System.Text.Json.JsonValueKind.Object)
+            foreach (var p in dm.EnumerateObject()) if (p.Value.ValueKind == System.Text.Json.JsonValueKind.String && !p.Name.StartsWith("_")) _dropModel[p.Name] = p.Value.GetString() ?? "";
         FishDb.AddMats(Mats);   // caught fish and fishing junk are materials too (data/fishing.json, F-23)
         Cooking.AddMats(Mats);  // cooked dishes "food_<id>" (data/cooking.json, F-24)
         foreach (var p in r.GetProperty("nodes").EnumerateObject())
         {
             var e = p.Value; var d = new NodeDef { Id = p.Name, Shape = JsonUtil.S(e, "shape", "herb"), Verb = JsonUtil.S(e, "verb", "Gather"), Mat = JsonUtil.S(e, "mat"), Count = (int)JsonUtil.F(e, "count"), Where = JsonUtil.S(e, "where", "meadow"),
-                MinH = JsonUtil.F(e, "minH"), MaxH = JsonUtil.F(e, "maxH", 99), Realm = (int)JsonUtil.F(e, "realm", -1), Respawn = JsonUtil.F(e, "respawn", 180) };
+                MinH = JsonUtil.F(e, "minH"), MaxH = JsonUtil.F(e, "maxH", 99), Realm = (int)JsonUtil.F(e, "realm", -1), Respawn = JsonUtil.F(e, "respawn", 180),
+                Kk = e.TryGetProperty("kk", out var kkn) && kkn.ValueKind == System.Text.Json.JsonValueKind.Object ? kkn.Clone() : default };
             d.Time = JsonUtil.F(e, "time", r.TryGetProperty("verbTimes", out var vt) && vt.TryGetProperty(d.Verb, out var vv) ? vv.GetSingle() : .6f);
             if (e.TryGetProperty("amount", out var a)) { d.A0 = a[0].GetInt32(); d.A1 = a[1].GetInt32(); }
             Nodes.Add(d);
@@ -40,6 +53,56 @@ public static class GatherDb
         if (n <= 0) return; var m = Mat(mat); var d = Game.D.Mats; d[mat] = d.GetValueOrDefault(mat) + n;
         FloatText.Spawn(Game.Root ?? (Node)Player.Instance!, at + Vector3.Up * 1.2f, $"+{n} {m.Name}", m.Col.Lightened(0.25f), 0.85f);
         Ui.Note($"+{n} {m.Name}  ({d[mat]})", m.Col.Lightened(0.3f)); Game.Notify();
+        DropFx(mat, n, at);
+    }
+
+    /// <summary>Visual only: the material's KayKit model (a nugget, a bar, a plank...) pops out at the spot and flies into the hero.</summary>
+    static void DropFx(string mat, int n, Vector3 at)
+    {
+        if (!Kk || Net.Dedicated || Game.Root == null || !_dropModel.TryGetValue(mat, out var model) || model == "" || Kit.Get(model) is not { } kp) return;
+        var b = kp.Box; float big = Mathf.Max(b.Size.X, Mathf.Max(b.Size.Y, b.Size.Z)); if (big < .001f) return;
+        float s = _dropSize / big; var c = b.GetCenter();
+        for (int i = 0; i < Mathf.Min(n, 3); i++)
+        {
+            if (_dropLive >= _dropCap) return;
+            var holder = new Node3D { Name = "Drop_" + mat };
+            holder.AddChild(new MeshInstance3D { Mesh = kp.Mesh, Transform = new Transform3D(Basis.Identity.Scaled(Vector3.One * s), -c * s) * kp.Xf, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            Game.Root.AddChild(holder); _dropLive++;
+            float ang = GD.Randf() * Mathf.Tau, delay = i * .08f;
+            var start = at + Vector3.Up * .5f; holder.GlobalPosition = start; holder.Rotation = new Vector3(0, ang, 0); holder.Scale = Vector3.One * .05f;
+            var up = start + new Vector3(Mathf.Cos(ang) * .45f, .7f + GD.Randf() * .2f, Mathf.Sin(ang) * .45f);
+            var tw = holder.CreateTween();
+            tw.TweenInterval(delay);
+            tw.TweenProperty(holder, "scale", Vector3.One, .14f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            tw.Parallel().TweenProperty(holder, "global_position", up, .28f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            tw.Parallel().TweenProperty(holder, "rotation:y", ang + Mathf.Pi, .5f);
+            tw.TweenInterval(.12f);
+            // then into the hero (where they stand now; a fast hero gets a short chase), shrinking away
+            tw.TweenMethod(Callable.From<float>(k =>
+            {
+                if (!GodotObject.IsInstanceValid(holder)) return;
+                var to = Player.Instance != null && GodotObject.IsInstanceValid(Player.Instance) ? Player.Instance.GlobalPosition + Vector3.Up * 1f : start;
+                holder.GlobalPosition = up.Lerp(to, k * k); holder.Scale = Vector3.One * Mathf.Max(.05f, 1f - k * .8f);
+            }), 0f, 1f, .32f);
+            tw.TweenCallback(Callable.From(() => { _dropLive--; if (GodotObject.IsInstanceValid(holder)) holder.QueueFree(); }));
+        }
+    }
+
+    // ---------------------------------------------------------------- KayKit node models (gather.json nodes.<id>.kk: { "base": [parts], "yield": [parts] })
+    /// <summary>A KayKit model part placed under a node: { "m": model, "at": [x, y, z], "yaw": degrees, "tilt": [x, z] degrees, "s": scale or [x, y, z] }.</summary>
+    public static MeshInstance3D? KkPart(System.Text.Json.JsonElement e)
+    {
+        string m = JsonUtil.S(e, "m"); if (m == "" || Kit.Get(m) is not { } kp) return null;
+        Vector3 V(string k, Vector3 d)
+        {
+            if (!e.TryGetProperty(k, out var a)) return d;
+            if (a.ValueKind == System.Text.Json.JsonValueKind.Number) return Vector3.One * a.GetSingle();
+            if (a.ValueKind != System.Text.Json.JsonValueKind.Array) return d;
+            return a.GetArrayLength() >= 3 ? new Vector3(a[0].GetSingle(), a[1].GetSingle(), a[2].GetSingle()) : a.GetArrayLength() == 2 ? new Vector3(a[0].GetSingle(), 0, a[1].GetSingle()) : d;
+        }
+        var at = V("at", Vector3.Zero); var s = V("s", Vector3.One); var tilt = V("tilt", Vector3.Zero) * (Mathf.Pi / 180f);
+        var basis = Basis.FromEuler(new Vector3(tilt.X, JsonUtil.F(e, "yaw") * Mathf.Pi / 180f, tilt.Z)) * Basis.FromScale(s);
+        return new MeshInstance3D { Mesh = kp.Mesh, Transform = new Transform3D(basis, at) * kp.Xf, VisibilityRangeEnd = 110f, VisibilityRangeEndMargin = 10f };
     }
 
     public static void Spawn(Node3D parent)
@@ -151,7 +214,23 @@ public partial class Gatherable : Node3D, IInteractable
                 Part(_yield, new CylinderMesh { TopRadius = .05f, BottomRadius = .08f, Height = .7f, RadialSegments = 5 }, _bark!, new Vector3(.3f, .62f, .1f), new Vector3(.5f, 0, -.4f));
                 break;
         }
+        KkLook(bas);
         Bake(); UpdateRealm(true);
+    }
+
+    /// <summary>KayKit look: the node's "kk" base and/or yield models replace the made-up shapes of that part (colliders, glow and timing stay).</summary>
+    void KkLook(Node3D bas)
+    {
+        if (!GatherDb.Kk || Def.Kk.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+        foreach (var (key, target) in new[] { ("base", bas), ("yield", _yield) })
+        {
+            if (!Def.Kk.TryGetProperty(key, out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array) continue;
+            var made = new List<MeshInstance3D>();
+            foreach (var e in list.EnumerateArray()) if (GatherDb.KkPart(e) is { } mi) made.Add(mi);
+            if (made.Count == 0) continue;   // models missing: keep the made-up shapes
+            _parts.RemoveAll(p => p.target == target);
+            foreach (var mi in made) target.AddChild(mi);
+        }
     }
 
     bool _lastRealm;

@@ -241,7 +241,7 @@ public static class BlockMesher
                         }
                         continue;
                     }
-                    var lip = Lip(id);
+                    var lip = Lip(id); var acc = Blocks.KkAccentOf(id); bool kkLip = acc.kind == 1;
                     if (def.Tufts > 0f && At(x, y + 1, z) == 0)
                     {
                         var tc = lip ?? new Color(.5f, .8f, .35f); uint th = h;
@@ -255,11 +255,14 @@ public static class BlockMesher
                             float v = .85f + Tf() * .3f; d.TuftCols.Add(new Color(tc.R * v, tc.G * v, tc.B * v)); d.TuftKeep.Add(Tf());
                         }
                     }
+                    int open = 0;   // faces drawn (KayKit ore flecks sit on these)
                     for (int f = 0; f < 6; f++)
                     {
                         var n = Nrm[f]; byte nb = At(x + n.X, y + n.Y, z + n.Z);
                         if (nb != 0 && nb < defs.Count) { var nd = defs[nb]; if (nd.Opaque || (nb == id && !nd.IsFluid)) continue; }
-                        var s = Surf(Slot(id, f, meta)); int b0 = s.V.Count;
+                        open |= 1 << f;
+                        int slot = Slot(id, f, meta); var s = Surf(slot); int b0 = s.V.Count;
+                        var foot = f >= 2 ? Blocks.KkFoot(slot) : Colors.White;   // KayKit look: side faces fade down the palette cell (white = no fade)
                         var pos = new Vector3[4]; var lc = new Color[4]; bool[] hi = new bool[4];
                         for (int k = 0; k < 4; k++)
                         {
@@ -286,6 +289,17 @@ public static class BlockMesher
                                 midLc[k] = hi[k] ? lc[k].Lerp(lc[o], band) : lc[o].Lerp(lc[k], band);
                             }
                             var nrm = new Vector3(n.X, n.Y, n.Z);
+                            if (kkLip)
+                            {
+                                // KayKit look: the body in the side material fading down its palette cell, the band in the accent material (the grass/snow cap)
+                                var bandTop = Colors.White.Lerp(foot, band);
+                                for (int k = 0; k < 4; k++) { var bc = hi[k] ? midLc[k] * bandTop : lc[k] * foot; s.V.Add(hi[k] ? mid[k] : pos[k]); s.N.Add(nrm); s.C.Add(new Color(bc.R, bc.G, bc.B)); }
+                                Tri(s, b0); if (def.Solid) Face6(faces, pos[0], pos[1], pos[2], pos[3]);
+                                var ls = Surf(Blocks.AccentSlot(id)); int lb = ls.V.Count; var lfoot = Blocks.KkFoot(Blocks.AccentSlot(id));
+                                for (int k = 0; k < 4; k++) { var lcol = hi[k] ? lc[k] : midLc[k] * lfoot; ls.V.Add(hi[k] ? pos[k] : mid[k]); ls.N.Add(nrm); ls.C.Add(new Color(lcol.R, lcol.G, lcol.B)); }
+                                Tri(ls, lb);
+                                continue;
+                            }
                             for (int k = 0; k < 4; k++)   // body: from just under the lip down to the foot, darker toward the bottom
                             {
                                 var bc = hi[k] ? midLc[k] : lc[k]; float fall = hi[k] ? 1f : .72f;
@@ -301,25 +315,49 @@ public static class BlockMesher
                             Tri(s, b1);
                             continue;
                         }
-                        for (int k = 0; k < 4; k++) { s.V.Add(pos[k]); s.N.Add(new Vector3(n.X, n.Y, n.Z)); s.C.Add(lc[k]); }
+                        for (int k = 0; k < 4; k++) { s.V.Add(pos[k]); s.N.Add(new Vector3(n.X, n.Y, n.Z)); var vc = hi[k] || f < 2 ? lc[k] : lc[k] * foot; s.C.Add(new Color(vc.R, vc.G, vc.B)); }
                         Tri(s, b0);
                         if (def.Solid) Face6(faces, pos[0], pos[1], pos[2], pos[3]);
+                    }
+                    if (acc.kind == 2 && open != 0)
+                    {
+                        // KayKit look, ore blocks (stone_with_copper/gold/silver): two or three chunky nuggets standing out of every open face
+                        uint fh = h;
+                        float Rf() { fh = fh * 1664525u + 1013904223u; return (fh >> 8 & 0xffff) / 65535f; }
+                        for (int f = 0; f < 6; f++)
+                        {
+                            if ((open & (1 << f)) == 0) continue;
+                            int cnt = 2 + (Rf() > .6f ? 1 : 0);
+                            for (int t = 0; t < cnt; t++)
+                            {
+                                float sz = .14f + Rf() * .1f, a0 = .12f + Rf() * (.76f - sz), b0f = .12f + Rf() * (.76f - sz), up = .04f + Rf() * .03f;
+                                var u = new Vector3(U[f].X, U[f].Y, U[f].Z); var v = new Vector3(Vv[f].X, Vv[f].Y, Vv[f].Z); var nn = new Vector3(Nrm[f].X, Nrm[f].Y, Nrm[f].Z);
+                                var c0 = new Vector3(x + P0[f].X, y + P0[f].Y, z + P0[f].Z) + u * a0 + v * b0f;   // min corner on the face plane
+                                var ext = (u + v) * sz + nn.Abs() * (up + .01f);
+                                var mn = c0 + (nn.X + nn.Y + nn.Z < 0 ? nn * up : -nn * .01f);   // out of the face, sunk a hair into the block
+                                Box(id, new Vector3(Mathf.Min(mn.X, mn.X + ext.X), Mathf.Min(mn.Y, mn.Y + ext.Y), Mathf.Min(mn.Z, mn.Z + ext.Z)), ext.Abs(), jit.G, false, -1, Blocks.AccentSlot(id));
+                            }
+                        }
                     }
                 }
         d.Faces = faces.ToArray();
         return d;
 
         // an axis-aligned box (min corner + size) as 6 faces; coll adds it to the collision faces; face >= 0 = every face uses that material (0 top, 1 side, 2 bottom)
-        void Box(byte id, Vector3 bas, Vector3 size, float lit, bool coll, int face = -1)
+        // slot >= 0 = every face uses that material slot (the KayKit accent); side faces fade by the slot's KayKit foot colour over the box height
+        void Box(byte id, Vector3 bas, Vector3 size, float lit, bool coll, int face = -1, int slot = -1)
         {
             for (int f = 0; f < 6; f++)
             {
-                var ps = Surf(face >= 0 ? id * 3 + face : Slot(id, f, 0)); int pb = ps.V.Count; float l = Shade[f] * lit; var q = new Vector3[4];
+                int sl = slot >= 0 ? slot : face >= 0 ? id * 3 + face : Slot(id, f, 0);
+                var ps = Surf(sl); int pb = ps.V.Count; float l = Shade[f] * lit; var q = new Vector3[4];
+                var bf = f >= 2 ? Colors.White.Lerp(Blocks.KkFoot(sl), Mathf.Min(1f, size.Y)) : Colors.White;
                 for (int k = 0; k < 4; k++)
                 {
                     int su = k == 1 || k == 2 ? 1 : 0, sv = k >= 2 ? 1 : 0; var u = U[f]; var v = Vv[f];
                     var o = new Vector3(P0[f].X + su * u.X + sv * v.X, P0[f].Y + su * u.Y + sv * v.Y, P0[f].Z + su * u.Z + sv * v.Z);
-                    q[k] = bas + o * size; ps.V.Add(q[k]); ps.N.Add(new Vector3(Nrm[f].X, Nrm[f].Y, Nrm[f].Z)); ps.C.Add(new Color(l, l, l));
+                    q[k] = bas + o * size; ps.V.Add(q[k]); ps.N.Add(new Vector3(Nrm[f].X, Nrm[f].Y, Nrm[f].Z));
+                    ps.C.Add(o.Y > .5f || f < 2 ? new Color(l, l, l) : new Color(l * bf.R, l * bf.G, l * bf.B));
                 }
                 Tri(ps, pb);
                 if (coll) Face6(faces, q[0], q[1], q[2], q[3]);
@@ -364,6 +402,7 @@ public static class BlockMesher
         {
             if (lips.TryGetValue(id, out var have)) return have;
             Color? r = null; var m = defs[id].Mat;
+            if (Blocks.KkHas(defs[id])) { var ac = Blocks.KkAccentOf(id); lips[id] = r = ac.kind == 1 ? ac.col : null; return r; }   // KayKit look: the lip is its accent region
             if (m.ValueKind == System.Text.Json.JsonValueKind.Object && m.TryGetProperty("side", out var sd) && sd.ValueKind == System.Text.Json.JsonValueKind.Object && sd.TryGetProperty("lip", out var lv) && lv.ValueKind == System.Text.Json.JsonValueKind.String)
                 r = Color.FromHtml(lv.GetString() ?? "#ffffff");
             lips[id] = r; return r;

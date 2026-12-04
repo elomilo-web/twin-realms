@@ -57,13 +57,15 @@ public partial class BlockWorld : Node3D
         I = this; Name = "BlockWorld"; Blocks.Load(); Blocks.ResetLooks(); GroundTiles.RemoveAll(t => !IsInstanceValid(t.s));
         _radius = Blocks.Radius; _perFrame = (int)Blocks.F("world.meshPerFrame", 2);
         // every face material, made once on the main thread (the mesher on worker threads only looks them up)
-        _slots = new Material?[Blocks.Defs.Count * 3];
+        _slots = new Material?[Blocks.Defs.Count * 4];   // id * 3 + face, then one accent slot per block (KayKit lip band / ore flecks, Blocks.AccentSlot)
         foreach (var d in Blocks.Defs)
         {
             if (d.Id == 0) continue;
             if (d.IsFluid) { _slots[d.Id * 3] = Blocks.Material(d, Blocks.Face.Side); continue; }
             _slots[d.Id * 3] = Blocks.Material(d, Blocks.Face.Top); _slots[d.Id * 3 + 1] = Blocks.Material(d, Blocks.Face.Side); _slots[d.Id * 3 + 2] = Blocks.Material(d, Blocks.Face.Bottom);
+            _slots[Blocks.AccentSlot(d.Id)] = Blocks.AccentMaterial(d);
         }
+        Blocks.RefreshTints();
         StatusReady();
     }
     public override void _ExitTree() { if (I == this) I = null; SetCut(null); }
