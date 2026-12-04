@@ -114,7 +114,7 @@ void fragment() {
     {
         const string path = "res://assets/models/kit/weapons/katana_long.glb";
         if (!ResourceLoader.Exists(path)) return null;
-        var k = GD.Load<PackedScene>(path).Instantiate<Node3D>();
+        var k = KayKitWeapons.Make("katana_long") ?? GD.Load<PackedScene>(path).Instantiate<Node3D>();   // KayKit stand-in, same layout and length (weapons.json kaykit)
         float L = RT("bladeLength", 2.4f), sc = (L + .3f) / 2.59f;   // the model's tip is 2.59 m from the grip
         k.Rotation = new Vector3(-Mathf.Pi / 2, 0, 0); k.Scale = Vector3.One * sc; hold.AddChild(k);
         var rot = new StandardMaterial3D { AlbedoColor = new Color(.55f, 1f, .4f), Metallic = .6f, Roughness = .25f, EmissionEnabled = true, Emission = new Color(.45f, 1f, .3f), EmissionEnergyMultiplier = 2.2f };

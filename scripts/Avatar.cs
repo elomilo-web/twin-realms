@@ -777,11 +777,12 @@ public partial class Avatar : Node3D
         var h = Holder("lowerarm_l", V(hold, "pos", Vector3.Zero), V(hold, "rot", Vector3.Zero), "shield");
         // gothic kit shields (assets/models/kit/weapons, avatar.json "kitShields") win over the Quaternius ones; same facing (+Z, upright)
         string kit = ""; if (Cfg.TryGetProperty("kitShields", out var km)) foreach (var p in km.EnumerateObject()) if (p.Name == "" || it.Name.Contains(p.Name)) { kit = p.Value.GetString() ?? kit; if (p.Name != "") break; }
-        string kitPath = "res://assets/models/kit/weapons/" + kit + ".glb"; bool useKit = kit != "" && ResourceLoader.Exists(kitPath);
+        string kitPath = "res://assets/models/kit/weapons/" + kit + ".glb", kk = KayKitWeapons.ShieldPath(it.Name, kit); if (kk != "") kitPath = kk;   // KayKit shield (weapons.json kaykit.shields)
+        bool useKit = (kit != "" || kk != "") && ResourceLoader.Exists(kitPath);
         float shSize = JsonUtil.F(Cfg, "shieldSize", .62f);   // A-35: greatshields (and doors) are drawn taller (avatar.json kitShieldSize)
         if (useKit && Cfg.TryGetProperty("kitShieldSize", out var kss)) foreach (var p in kss.EnumerateObject()) if (p.Value.ValueKind == JsonValueKind.Number && it.Name.Contains(p.Name)) { shSize = p.Value.GetSingle(); break; }
         var inst = LoadModel(useKit ? kitPath : WeaponDir + model + ".fbx", shSize, true); if (inst == null) return;
-        if (useKit) foreach (var n in inst.FindChildren("*", "MeshInstance3D", true, false)) if (n is MeshInstance3D mi) Tint(mi, null, null, vertexColor: true);
+        if (useKit) foreach (var n in inst.FindChildren("*", "MeshInstance3D", true, false)) if (n is MeshInstance3D mi) Tint(mi, null, null, vertexColor: kk == "");   // KayKit: textured, no vertex colours
         h.AddChild(inst); GearFx.Apply(h, it, false);
     }
 

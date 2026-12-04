@@ -404,8 +404,14 @@ public static class Weapons
     static (Node3D?, Node3D?)? BuildKit(Node3D parent, string wt, KitPick pick, Item? it)
     {
         string name = pick.Model;
-        if (!_kitScenes.TryGetValue(name, out var ps)) _kitScenes[name] = ps = ResourceLoader.Exists(KitPath(name)) ? GD.Load<PackedScene>(KitPath(name)) : null;
-        if (ps?.Instantiate() is not Node3D model) { GD.PushWarning("[WEAPONS] missing kit model " + name); return null; }
+        // KayKit, made darker (data/weapons.json "kaykit"): the KayKit stand-in laid out like this kit model, else the kit model itself
+        Node3D? model = wt == "tool" ? null : KayKitWeapons.Make(name); bool kk = model != null;
+        if (model == null)
+        {
+            if (!_kitScenes.TryGetValue(name, out var ps)) _kitScenes[name] = ps = ResourceLoader.Exists(KitPath(name)) ? GD.Load<PackedScene>(KitPath(name)) : null;
+            model = ps?.Instantiate() as Node3D;
+        }
+        if (model == null) { GD.PushWarning("[WEAPONS] missing kit model " + name); return null; }
         // size: the listed scale for this name, and a small stable variation per item so two swords of a kind differ
         // (A-11: an item with a rolled size uses that instead of the name jitter, so the model matches its reach)
         float jit = it != null && Mathf.Abs(it.Size - 1f) > .005f ? SizeOf(it) : 1f + (((Hash((it?.Name ?? "") + "#size") % 1000) / 1000f) * 2f - 1f) * _jitter, sc = pick.Scale * jit * (wt == "tool" ? 1f : Grand(wt));   // x the overall weapon scale (not the pickaxe)
@@ -420,6 +426,7 @@ public static class Weapons
         // handle); a model with no handle below its origin (origin at the pommel) is held a hand-width up from its end
         float handle = -yMin * sc, ahead = 0;
         if (wt != "bow" && wt != "tool") ahead = handle > .05f ? Mathf.Clamp(handle * .45f, .045f, .075f) : -.07f;
+        if (kk && wt != "bow" && model.HasMeta("kkHand")) ahead = (float)model.GetMeta("kkHand") * sc;   // KayKit: the hand on the model's own grip
         model.Position = new Vector3(0, 0, -ahead);
         parent.AddChild(model);
         // where a second hand holds: behind the fist toward the pommel (both hands on a long grip; over the pommel on a short one); spears
@@ -431,6 +438,19 @@ public static class Weapons
         }
         // colour: the element tints the metal and gems (vertex colours stay, multiplied); GearFx adds glow, light and sparks on top
         var ec = GearFx.Get(it?.Elem)?.Col;
+        if (kk)
+        {   // KayKit: one shared atlas material (darkened, realm-tinted by Kit); an element tints the whole model lightly
+            if (ec != null && KayKitWeapons.ElementTint > 0)
+                foreach (var n in model.FindChildren("*", "MeshInstance3D", true, false))
+                    if (n is MeshInstance3D mi && mi.Mesh != null)
+                        for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+                            if (mi.GetActiveMaterial(s) is BaseMaterial3D bm)
+                            {
+                                var d = (BaseMaterial3D)bm.Duplicate(); d.AlbedoColor = bm.AlbedoColor * Colors.White.Lerp(ec.Value.Lightened(.2f), KayKitWeapons.ElementTint);
+                                mi.SetSurfaceOverrideMaterial(s, d);
+                            }
+        }
+        else
         foreach (var n in model.FindChildren("*", "MeshInstance3D", true, false))
             if (n is MeshInstance3D mi && mi.Mesh != null)
                 for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
