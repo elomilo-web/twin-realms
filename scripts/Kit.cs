@@ -43,6 +43,9 @@ public static class Kit
             // one mesh: use it as imported (keeps its automatic LODs); several: merge them, one surface per material
             if (parts.Count == 1) p = new Piece { Mesh = parts[0].mi.Mesh, Xf = parts[0].t };
             else if (parts.Count > 1) p = new Piece { Mesh = Merge(parts) };
+            // env.json "folderScale": a whole kit folder at another scale (the KayKit dungeon pack is built about twice game size)
+            if (p != null && Cfg.TryGetProperty("folderScale", out var fs) && fs.TryGetProperty(Folder(name), out var fv) && fv.ValueKind == JsonValueKind.Number)
+                p.Xf = new Transform3D(Basis.Identity.Scaled(Vector3.One * fv.GetSingle()), Vector3.Zero) * p.Xf;
             if (p != null && Net.Dedicated)
             {
                 // online server: it never draws, so keep only a box of the model's size (same bounds, colliders and placement);

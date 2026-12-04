@@ -1,0 +1,12 @@
+{
+  "_help": "Dark grade for the KayKit palette atlases (tools/kaykit/kaykit.py). Each pack's models are coloured from one small palette image, so this file sets the whole look of that pack. saturation and value multiply (1 = unchanged); tint is mixed in by tintMix, scaled by the pixel's own brightness; contrast pivots on mid grey. A pack entry overrides the defaults for that pack. Rerun: uv run --with pillow python tools/kaykit/kaykit.py",
+  "source": "../Assests",
+  "default": { "saturation": 0.55, "value": 0.68, "contrast": 1.08, "tint": "6e6658", "tintMix": 0.18 },
+  "packs": {
+    "forest":   { "src": "KayKit_Forest_Nature_Pack_1.0_FREE", "dst": "kk_forest",   "saturation": 0.5,  "value": 0.62, "tint": "5a5e48" },
+    "dungeon":  { "src": "KayKit_Dungeon_Pack_1.1_FREE",       "dst": "kk_dungeon",  "saturation": 0.5,  "value": 0.66 },
+    "resource": { "src": "KayKit_ResourceBits_1.0_FREE",       "dst": "kk_resource", "saturation": 0.6,  "value": 0.72 },
+    "blocks":   { "src": "KayKit_BlockBits_1.0_FREE",          "dst": "kk_blocks",   "saturation": 0.55, "value": 0.7 },
+    "adv":      { "src": "KayKit_Adventurers_2.0_FREE",        "dst": "kk_adv",      "saturation": 0.6,  "value": 0.72 }
+  }
+}

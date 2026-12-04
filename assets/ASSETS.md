@@ -183,3 +183,14 @@ Used through `data/weapons.json` kitModels.byName, `data/avatar.json` kitShields
 | `odd_pitchfork.glb` | "Pitchfork" by CreativeTrio, Poly Pizza, https://poly.pizza/m/dtLT2Nj0KF (CC0) | pitchfork |
 | `odd_torch.glb` | "Wooden Torch" by Quaternius, Poly Pizza, https://poly.pizza/m/pNsfJzhXiD (CC0) | torch |
 | `colossal_sword_moon.glb`, `colossal_slab_ember.glb`, `dune_reaver_sun.glb`, `giant_axe_storm.glb`, `starfall_maul_void.glb`, `seal_hallowed.glb`, `siege_ladder.glb` | original work for this game, `tools/blender_gothic/weapons_grand.py` (CC0) | colossal sword / axe / hammer, curved greatsword, sacred seal, ladder |
+
+## KayKit packs (`models/env/kk_*`, `models/kaykit_char/`), "KayKit, made darker" (2026-12-03)
+By Kay Lousberg (www.kaylousberg.com), CC0 1.0. Brought in by `tools/kaykit/kaykit.py` from the downloaded packs (../Assests); each pack's palette atlas is regraded darker by `tools/kaykit/grade.json`. Progress in `docs/KAYKIT.md`.
+| Path | Pack | Notes |
+|---|---|---|
+| `models/env/kk_forest/` | Forest Nature Pack 1.0 | trees, bushes, rocks, grass (env.json trees/rocks/bushes/flowers) |
+| `models/env/kk_dungeon/` | Dungeon Pack 1.1 | walls, floors, props (env.json folderScale 0.6) |
+| `models/env/kk_resource/` | Resource Bits 1.0 | ore, bars, logs, planks, stone |
+| `models/env/kk_blocks/` | Block Bits 1.0 | building blocks |
+| `models/env/kk_adv/` | Adventurers 2.0 | weapons, shields, books, mugs |
+| `models/kaykit_char/` | Adventurers 2.0 | Knight, Barbarian, Mage, Ranger, Rogue (+ hooded), Rig_Medium animations |

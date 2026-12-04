@@ -1,0 +1,31 @@
+# KayKit, made darker (started 2026-12-03)
+
+Direction (the user, 2026-12-03): move the game's look to the downloaded KayKit packs (CC0, Kay Lousberg), regraded darker and moodier,
+and build anything the packs lack in Blender **in the same style** (chunky low-poly shapes, flat faces coloured from the pack's palette
+atlas, then the same dark grade). This replaces the gothic-realism direction in `docs/GOTHIC.md`; the realistic lists stay in
+env.json under `_*Gothic` keys so any part can be switched back.
+
+## Pipeline
+- Source packs: `../Assests/KayKit_*` (outside the repo).
+- `uv run --with pillow python tools/kaykit/kaykit.py`: copies every glTF to `assets/models/env/kk_<pack>/` and writes the pack's
+  palette atlas darkened. `--grade` only regrades. The grade is in `tools/kaykit/grade.json` (saturation, value, contrast, tint per pack).
+- `uv run --with numpy python tools/kaykit/sizes.py <glob>`: model sizes, for picking scales.
+- `Kit.Get("kk_forest/Tree_1_A_Color1")` loads one; env.json `folderScale` sizes a whole folder (the dungeon pack is ~2x game size).
+- New models made in Blender for missing pieces: UV every face onto a palette cell of a KayKit atlas (so the grade applies) and export
+  to `assets/models/env/kk_made/` (planned).
+- Godot imports new files when the editor next opens the project (not run from here).
+
+## Status
+| Area | State |
+|---|---|
+| Atlas grade (5 packs) | done, tune in grade.json |
+| Trees, rocks, bushes, ground flowers/grass | done: env.json trees.pine/oak, rocks, bushes.models, flowers |
+| Props crate, barrel, table | done: KayKit dungeon box_large, barrel_large, table_long |
+| Props with no KayKit match (stall, anvil, workbench, cauldron, wagon, fence, bench, weapon stand, dummy, bucket, bag, fruit crate, apple barrel, lantern) | todo: build in Blender in KayKit style |
+| Oakhaven houses (no KayKit village pack) | todo: build in Blender in KayKit style |
+| Dungeons (Hollow Barrow, Goblin Warrens, Ashen Depths) | todo: KayKit dungeon walls, floors, columns, torches, banners |
+| Resources / gathering / ore drops | todo: KayKit Resource Bits |
+| Building blocks (blocks.json) | todo: KayKit Block Bits |
+| Weapons and shields | todo: KayKit Adventurers weapons; missing types built in Blender |
+| Hero, NPCs, humanoid enemies | todo: KayKit Adventurers characters on Rig_Medium (big change to Avatar.cs, decide with the user) |
+| Monsters and creatures (none in the packs) | todo: build in Blender in KayKit style |
