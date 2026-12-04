@@ -27,7 +27,10 @@ public static class KayKitLook
         }
     }
 
-    public static bool Use => Cfg.ValueKind == JsonValueKind.Object && !(Cfg.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False);
+    /// <summary>look.json kaykitMonsters.flatSurfaces: procedural buildings, walls and plazas (Gfx.cs) use the generated patterns, not the scanned sets.</summary>
+    public static bool FlatSurfaces => Use && !(Cfg.TryGetProperty("flatSurfaces", out var f) && f.ValueKind == JsonValueKind.False);
+
+    public static bool Use =>Cfg.ValueKind == JsonValueKind.Object && !(Cfg.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False);
 
     /// <summary>The flat KayKit-style material for a gothic material name (G_*), or null when the look is off or the name is not a G_ one.</summary>
     public static StandardMaterial3D? Monster(string name)

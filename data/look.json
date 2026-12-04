@@ -3,6 +3,8 @@
  "kaykitMonsters": {
   "_help": "KayKit, made darker (scripts/KayKitLook.cs): the Blender-built monsters' gothic surfaces as flat matte KayKit-style colours. use false = the scanned realistic materials again. colors: G_ material name -> hex; other = any G_ name not listed.",
   "use": true,
+  "flatSurfaces": true,
+  "_flatHelp": "flatSurfaces: procedural buildings, walls and plazas (Gfx.cs) use the generated painted-looking patterns instead of the scanned photo sets.",
   "roughness": 0.9,
   "other": "6a6460",
   "colors": { "G_Fur": "5e4a3a", "G_Leather": "5a4334", "G_Scales": "4f5e3e", "G_Rock": "6a6862", "G_Moss": "4c5a3a", "G_Bark": "5a4232", "G_Cloth": "6a3030", "G_Cloth_Black": "2e2b2e", "G_Metal_Rust": "6e4a34", "G_Metal_Iron": "4a4c52", "G_Metal_Steel": "6a6e74", "G_Wood": "5e4634" }
@@ -91,7 +93,9 @@
   "meadow_amount": 0.55, "gravel_amount": 0.5,
   "_edgeHelp": "A-05 (bright line along the edge of the block square, about 90 m out). The smooth far ground no longer stops exactly at the edge of the block square: it carries on vox_inset metres into the square, pushed vox_drop metres down, so it dives under the blocks (a block top can sit half a metre under the smooth ground, and the sky showed through that slit). vox_inset must be at least two terrain cells (1 m at home, 1.6 m on the other lands); vox_drop more than 0.5. Was: cut exactly at the edge, no drop (0 and 0).",
   "vox_inset": 4.0, "vox_drop": 1.5,
-  "_set": "terrain",
+  "_set": "terrain_kaykit",
+  "_kaykitHelp": "KayKit, made darker (2026-12-03): terrain_kaykit = flat palette colours with soft blotches (tools/kaykit/terrain_gen.py). Set _set back to terrain for the scanned photos.",
+  "terrain_kaykit": { "grass_tint": "ffffff", "meadow_tint": "ffffff", "forest_tint": "ffffff", "road_tint": "ffffff", "rock_tint": "ffffff", "sand_tint": "ffffff", "saturation": 1.0, "brightness": 1.0, "normal_depth": 0.2 },
   "_setHelp": "_set = folder under assets/textures with the six ground layers: 'terrain' (ambientCG photos) or 'terrain_painted' (the painted anime pack, tools/kit_gen/tex_gen.py). The block named after the set overrides the values above while that set is in use.",
   "terrain_painted": { "grass_tint": "ffffff", "meadow_tint": "ffffff", "forest_tint": "ffffff", "road_tint": "ffffff", "rock_tint": "ffffff", "sand_tint": "ffffff", "saturation": 1.0, "brightness": 1.0, "normal_depth": 0.6 }
  },
