@@ -1,4 +1,6 @@
 {
+    "kaykit":  true,
+    "_kaykitHelp":  "KayKit look (scripts/DungeonKit.cs, docs/KAYKIT.md): false = the old procedural look everywhere; a theme without a kaykit section also keeps it. Visual only (colliders, rooms and spawns are unchanged). Per theme: floors / floorSmall / walls = weighted [model, weight] lists (smallChance = share of cells laid as four small tiles; floorSpan = cells per floor tile; floorY = tile height, pack metres); wallUpper = rows above the first; wallRows = stretch the walls into this many rows (else stacked 4-pack-metre rows, clipped by the vault); wallInset = how far wall faces stand into the room (pack metres); pillar + cornerScale = corner pillars; roomPillar(+Scale) / brazier = the old room pillars and brazier blocks; door|doorDrop|doorScale = doorway arch where a 1-cell corridor meets a room (doorDrop = node-name suffix left out: the closed door leaf), scaled so the opening spans the corridor; torch/torchY/flame = mounted torch, height and flame point (pack metres); wallDeco = [model, height, wall|face] on some wall faces; props.kind = groups of [model, scale] that stand in for the old clutter kinds (kinds not listed keep their old look); roomDeco = groups against the walls, roomDecoCount per room; chunkCells = draw chunk size. Pack metres scale with the cell: 1 in dungeons (4 m cells), 2 in a raid lair (8 m).",
     "light":  { "_help": "Dungeon lighting (Dungeon.cs). torchRange/torchEnergy = wall sconce lights; litTorches = max sconces that cast light per floor; roomFill/roomFillRange = soft shadowless warm light at each room centre (0 = off). The ambient fill, fog and SSAO values live in data/look.json env (dungeonAmbient, dungeonAmbientColor, dungeonFogDensity, dungeonFogColor, dungeonVolDensity, dungeonSsao).", "torchRange": 10, "torchEnergy": 2.6, "litTorches": 34, "roomFill": 1.1, "roomFillRange": 11 },
     "themes":  {
                    "scarletta":  {
@@ -24,7 +26,17 @@
                                   "beams":  false,
                                   "wallTile":  4,
                                   "floorTex":  "rock",
-                                  "props":  [ "mushroom", "mushroom", "bones", "rubble" ]
+                                  "props":  [ "mushroom", "mushroom", "bones", "rubble" ],
+                                  "kaykit":  { "_help": "raid lair: 8 m cells, so the kit pieces are twice as big; floor tiles cover 2x2 cells, walls are 3 stretched rows up the 44 m vault",
+                                               "floors": [ ["kk_dungeon/floor_dirt_large", 6], ["kk_dungeon/floor_dirt_large_rocky", 3] ], "floorSpan": 2,
+                                               "walls": [ ["kk_dungeon/wall", 6], ["kk_dungeon/wall_cracked", 3], ["kk_dungeon/wall_broken", 2] ], "wallUpper": "kk_dungeon/wall", "wallRows": 3,
+                                               "pillar": "kk_dungeon/pillar", "cornerScale": 0.7, "roomPillar": "kk_dungeon/pillar", "roomPillarScale": 0.45, "brazier": "kk_dungeon/column",
+                                               "door": "kk_dungeon/wall_doorway", "doorDrop": "_door", "doorScale": 2,
+                                               "torch": "kk_dungeon/torch_mounted", "torchY": 1.4, "flame": [0, 0.6, 0.32],
+                                               "wallDeco": [ ["kk_dungeon/banner_thin_green", 0, "wall"], ["kk_dungeon/sword_shield_broken", 1.4, "face"] ],
+                                               "props": { "bones": [ [ ["kk_dungeon/sword_shield_broken", 0.8] ], [ ["kk_dungeon/coin", 1.2], ["kk_dungeon/trunk_small_A", 1] ] ],
+                                                          "rubble": [ [ ["kk_dungeon/rubble_half", 0.5] ], [ ["kk_dungeon/rubble_large", 0.4] ] ] },
+                                               "roomDeco": [], "chunkCells": 12 }
                               },
                    "barrow":  {
                                   "name":  "Hollow Barrow",
@@ -61,7 +73,23 @@
                                                 "rubble",
                                                 "urn",
                                                 "coffin"
-                                            ]
+                                            ],
+                                  "kaykit":  { "_help": "Hollow Barrow: worn stone tiles, cracked and arched walls, blue-grey banners, candles and old trunks",
+                                               "floors": [ ["kk_dungeon/floor_tile_large", 8], ["kk_dungeon/floor_tile_large_rocks", 1] ],
+                                               "floorSmall": [ ["kk_dungeon/floor_tile_small", 4], ["kk_dungeon/floor_tile_small_broken_A", 2], ["kk_dungeon/floor_tile_small_broken_B", 2], ["kk_dungeon/floor_tile_small_weeds_A", 1] ], "smallChance": 0.3,
+                                               "walls": [ ["kk_dungeon/wall", 12], ["kk_dungeon/wall_cracked", 3], ["kk_dungeon/wall_arched", 2], ["kk_dungeon/wall_pillar", 2], ["kk_dungeon/wall_window_closed", 1], ["kk_dungeon/wall_broken", 1] ],
+                                               "wallUpper": "kk_dungeon/wall", "pillar": "kk_dungeon/pillar", "cornerScale": 0.7,
+                                               "roomPillar": "kk_dungeon/pillar", "roomPillarScale": 0.85, "brazier": "kk_dungeon/column",
+                                               "door": "kk_dungeon/wall_doorway", "doorDrop": "_door", "doorScale": 2,
+                                               "torch": "kk_dungeon/torch_mounted", "torchY": 2.2, "flame": [0, 0.6, 0.32],
+                                               "wallDeco": [ ["kk_dungeon/banner_patternC_blue", 0, "wall"], ["kk_dungeon/banner_thin_white", 0, "wall"], ["kk_dungeon/sword_shield", 2.3, "face"], ["kk_dungeon/banner_shield_blue", 0, "wall"] ],
+                                               "props": { "bones": [ [ ["kk_dungeon/sword_shield_broken", 0.7] ], [ ["kk_dungeon/candle_melted", 1], ["kk_dungeon/candle", 0.8] ] ],
+                                                          "rubble": [ [ ["kk_dungeon/rubble_half", 0.4] ] ],
+                                                          "coffin": [ [ ["kk_dungeon/trunk_large_A", 1] ], [ ["kk_dungeon/trunk_large_C", 1], ["kk_dungeon/candle_triple", 1] ] ] },
+                                               "roomDeco": [ [ ["kk_dungeon/candle_triple", 1], ["kk_dungeon/candle_lit", 1], ["kk_dungeon/candle_melted", 1] ],
+                                                             [ ["kk_dungeon/table_small_decorated_A", 1], ["kk_dungeon/chair", 1] ],
+                                                             [ ["kk_dungeon/trunk_medium_B", 1], ["kk_dungeon/candle_thin_lit", 1] ] ],
+                                               "roomDecoCount": 3 }
                               },
                    "warrens":  {
                                    "name":  "Goblin Warrens",
@@ -100,7 +128,24 @@
                                                  "mushroom",
                                                  "crate",
                                                  "bones"
-                                             ]
+                                             ],
+                                   "kaykit":  { "_help": "Goblin Warrens: dirt floors, rough broken walls, red war banners, barrels, crates and kegs",
+                                                "floors": [ ["kk_dungeon/floor_dirt_large", 6], ["kk_dungeon/floor_dirt_large_rocky", 2] ],
+                                                "floorSmall": [ ["kk_dungeon/floor_dirt_small_A", 3], ["kk_dungeon/floor_dirt_small_B", 3], ["kk_dungeon/floor_dirt_small_C", 2], ["kk_dungeon/floor_dirt_small_D", 2], ["kk_dungeon/floor_dirt_small_weeds", 1] ], "smallChance": 0.35,
+                                                "walls": [ ["kk_dungeon/wall", 8], ["kk_dungeon/wall_cracked", 4], ["kk_dungeon/wall_broken", 3], ["kk_dungeon/wall_scaffold", 2], ["kk_dungeon/wall_shelves", 1] ],
+                                                "wallUpper": "kk_dungeon/wall", "pillar": "kk_dungeon/pillar", "cornerScale": 0.7,
+                                                "roomPillar": "kk_dungeon/pillar", "roomPillarScale": 0.85, "brazier": "kk_dungeon/column",
+                                                "door": "kk_dungeon/wall_doorway_scaffold", "doorDrop": "_door", "doorScale": 2,
+                                                "torch": "kk_dungeon/torch_mounted", "torchY": 2.2, "flame": [0, 0.6, 0.32],
+                                                "wallDeco": [ ["kk_dungeon/banner_red", 0, "wall"], ["kk_dungeon/banner_thin_red", 0, "wall"], ["kk_dungeon/sword_shield_broken", 2.3, "face"], ["kk_dungeon/banner_patternB_brown", 0, "wall"] ],
+                                                "props": { "bones": [ [ ["kk_dungeon/sword_shield_broken", 0.7] ], [ ["kk_dungeon/plate", 1], ["kk_dungeon/bottle_A_brown", 1] ] ],
+                                                           "rubble": [ [ ["kk_dungeon/rubble_half", 0.4] ], [ ["kk_dungeon/table_medium_broken", 1] ] ] },
+                                                "roomDeco": [ [ ["kk_dungeon/barrel_small_stack", 1], ["kk_dungeon/barrel_small", 1] ],
+                                                              [ ["kk_dungeon/crates_stacked", 1], ["kk_dungeon/box_small", 1] ],
+                                                              [ ["kk_dungeon/keg", 1] ],
+                                                              [ ["kk_dungeon/table_medium_decorated_A", 1], ["kk_dungeon/stool", 1], ["kk_dungeon/stool", 1] ],
+                                                              [ ["kk_dungeon/box_stacked", 0.8] ] ],
+                                                "roomDecoCount": 4 }
                                },
                    "depths":  {
                                   "name":  "Ashen Depths",
@@ -137,7 +182,23 @@
                                                 "rubble",
                                                 "crystal",
                                                 "bones"
-                                            ]
+                                            ],
+                                  "kaykit":  { "_help": "Ashen Depths: rocky broken floors (no tile over the lava pools), cracked and broken walls, no banners, ruin and old arms",
+                                               "floors": [ ["kk_dungeon/floor_tile_large_rocks", 5], ["kk_dungeon/floor_dirt_large_rocky", 4], ["kk_dungeon/floor_tile_large", 2] ],
+                                               "floorSmall": [ ["kk_dungeon/floor_tile_small_broken_A", 3], ["kk_dungeon/floor_tile_small_broken_B", 3], ["kk_dungeon/floor_dirt_small_C", 2] ], "smallChance": 0.25,
+                                               "walls": [ ["kk_dungeon/wall", 6], ["kk_dungeon/wall_cracked", 5], ["kk_dungeon/wall_broken", 3], ["kk_dungeon/wall_gated", 1], ["kk_dungeon/wall_arched", 1] ],
+                                               "wallUpper": "kk_dungeon/wall", "pillar": "kk_dungeon/pillar", "cornerScale": 0.7,
+                                               "roomPillar": "kk_dungeon/pillar", "roomPillarScale": 0.85, "brazier": "kk_dungeon/column",
+                                               "door": "kk_dungeon/wall_doorway", "doorDrop": "_door", "doorScale": 2,
+                                               "torch": "kk_dungeon/torch_mounted", "torchY": 2.2, "flame": [0, 0.6, 0.32],
+                                               "wallDeco": [ ["kk_dungeon/sword_shield_broken", 2.3, "face"], ["kk_dungeon/keyring_hanging", 2.6, "face"] ],
+                                               "props": { "bones": [ [ ["kk_dungeon/sword_shield_broken", 0.7] ], [ ["kk_dungeon/coin_stack_small", 1], ["kk_dungeon/coin", 1.2] ] ],
+                                                          "rubble": [ [ ["kk_dungeon/rubble_half", 0.45] ], [ ["kk_dungeon/rubble_large", 0.3] ] ] },
+                                               "roomDeco": [ [ ["kk_dungeon/barrel_large", 0.8], ["kk_dungeon/barrel_small", 1] ],
+                                                             [ ["kk_dungeon/table_long_broken", 0.8] ],
+                                                             [ ["kk_dungeon/trunk_large_B", 1], ["kk_dungeon/coin_stack_medium", 1] ],
+                                                             [ ["kk_dungeon/candle_melted", 1], ["kk_dungeon/candle_lit", 1] ] ],
+                                               "roomDecoCount": 3 }
                               }
                },
     "tile":  4,

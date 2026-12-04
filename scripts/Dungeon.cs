@@ -185,6 +185,7 @@ public static partial class Dungeon
         _grid = grid; _seen = new bool[GW * GH]; _pads.Clear(); _roomsSeen.Clear();   // a new floor starts unexplored
 
         Root = new Node3D { Name = "Dungeon", Position = Origin }; Game.Root!.AddChild(Root);
+        bool kk = DungeonKit.Begin(th, _doc!.RootElement, Tile, seed);   // the KayKit look (DungeonKit.cs, data/dungeons.json themes.*.kaykit): visual only
         var cF = JsonUtil.Hex(th.GetProperty("floor").GetInt32()); var cW = JsonUtil.Hex(th.GetProperty("wall").GetInt32());
         // textured surfaces (scripts/Gfx.cs): per-instance colour multiplies a procedural stone/rock/cobble texture with a normal map
         string S(string k, string d) => th.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? d : d;
@@ -201,11 +202,11 @@ public static partial class Dungeon
         }
         // the block world: floors, walls and ceiling as blocks of the theme (data/dungeons.json "blocks"); a raid lair keeps its built halls
         bool blocks = BlockWorld.Enabled && !IsLair(key) && th.TryGetProperty("blocks", out var bt) && bt.ValueKind == JsonValueKind.Object;
+        bool[]? lava = null;
         if (blocks)
         {
             var bt2 = th.GetProperty("blocks"); string B(string k, string d) => JsonUtil.S(bt2, k, d);
             var keep = DungeonGen.KeepTiles(grid, GW, GH, _rooms, bi);
-            bool[]? lava = null;
             if (bt2.TryGetProperty("lava", out var lv) && lv.ValueKind == JsonValueKind.True)
             {
                 lava = new bool[GW * GH];
@@ -215,6 +216,8 @@ public static partial class Dungeon
             BlockWorld.I!.UseDungeon(new BlockArea($"dun:{key}:{depth}:{seed}", gen));
         }
         else BlockWorld.I?.UseNone();
+        // KayKit: tiles over the floor, wall pieces in front of the wall faces (the blocks, or the old boxes, stay behind them as the colliders)
+        if (kk) DungeonKit.Build(grid, lava, _rooms, GW, GH, WallH);
         MultiMeshInstance3D Inst(int n, Vector3 size, Material m) => new MultiMeshInstance3D { Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new BoxMesh { Size = size }, InstanceCount = n }, MaterialOverride = m };
         var fl = Inst(floors.Count, new Vector3(Tile, .6f, Tile), mat); var ce = Inst(floors.Count, new Vector3(Tile, .6f, Tile), ceilMat); var wl = Inst(walls.Count, new Vector3(Tile, WallH + .6f, Tile), wallMat);
         for (int i = 0; i < floors.Count; i++)
@@ -230,7 +233,8 @@ public static partial class Dungeon
         var wallSet = new HashSet<(int, int)>(walls);
         if (!blocks)
         {
-        Root.AddChild(fl); Root.AddChild(ce); Root.AddChild(wl);
+        if (kk) fl.QueueFree(); else Root.AddChild(fl);   // KayKit floor tiles cover the floor; the old walls stay as a backing behind the wall pieces
+        Root.AddChild(ce); Root.AddChild(wl);
         // collision: floor slab, ceiling slab, merged wall runs
         var body = new StaticBody3D { CollisionLayer = 1 }; Root.AddChild(body);
         body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(GW * Tile, 1f, GH * Tile) }, Position = new Vector3(GW * Tile / 2, -.5f, GH * Tile / 2) });
@@ -257,7 +261,8 @@ public static partial class Dungeon
             {
                 if ((k + ri_) % 2 != 0) continue; float x = cs[k].Item1 * Tile, z = cs[k].Item2 * Tile;
                 var g = new StaticBody3D { Position = new Vector3(x, 0, z), CollisionLayer = 1 }; Root.AddChild(g);
-                g.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(.9f, 1.1f, .9f) }, MaterialOverride = stone, Position = new Vector3(0, .55f, 0) });
+                if (!DungeonKit.Fit("brazier", new Vector3(x, 0, z), new Vector3(.9f, 1.1f, .9f)))
+                    g.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(.9f, 1.1f, .9f) }, MaterialOverride = stone, Position = new Vector3(0, .55f, 0) });
                 g.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(.9f, 1.1f, .9f) }, Position = new Vector3(0, .55f, 0) });
                 g.AddChild(new Torch { Position = new Vector3(0, 1.5f, 0), Size = 2f, Range = 24f, Col = flame, Light = ((k + ri_) % 4 == 0) });
             }
@@ -268,12 +273,16 @@ public static partial class Dungeon
             {
                 if (rr.NextDouble() < .45) continue; float px = (float)(r.X + r.W * c.Item1) * Tile, pz = (float)(r.Z + r.H * c.Item2) * Tile;
                 var pb = new StaticBody3D { Position = new Vector3(px, 0, pz), CollisionLayer = 1 }; Root.AddChild(pb);
+                if (!DungeonKit.RoomPillar(new Vector3(px, 0, pz), WallH))
+                {
                 pb.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .5f, BottomRadius = .55f, Height = WallH, RadialSegments = 12 }, MaterialOverride = stone, Position = new Vector3(0, WallH / 2, 0) });
                 pb.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.4f, .45f, 1.4f) }, MaterialOverride = stone, Position = new Vector3(0, .22f, 0) });
                 pb.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .85f, BottomRadius = .55f, Height = .5f, RadialSegments = 12 }, MaterialOverride = stone, Position = new Vector3(0, WallH - .45f, 0) });
+                }
                 pb.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = .6f, Height = WallH }, Position = new Vector3(0, WallH / 2, 0) });
             }
         }
+        DungeonKit.Flush(Root);   // all KayKit pieces of this floor, instanced per model and chunk
         // exit pad
         var er = _rooms[0]; MakePad(new Vector3((er.Cx + .5f) * Tile, 0, (er.Cz + .5f) * Tile), false, new Color(.5f, .88f, 1f));
         // enemies and chests
@@ -313,7 +322,8 @@ public static partial class Dungeon
         string S(string k) => th.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
         bool B(string k) => th.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
         var deco = new Node3D { Name = "Decor" }; Root!.AddChild(deco);
-        void Put(Mesh m, Material mt, Vector3 p, Vector3? rot = null, Vector3? scl = null) => deco.AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = mt, Position = p, Rotation = rot ?? Vector3.Zero, Scale = scl ?? Vector3.One });
+        bool kk = DungeonKit.On, mute = false;   // KayKit: the old trim, ribs and sconces give way to the kit's pieces; mute = this clutter is drawn by the kit
+        void Put(Mesh m, Material mt, Vector3 p, Vector3? rot = null, Vector3? scl = null) { if (!mute) deco.AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = mt, Position = p, Rotation = rot ?? Vector3.Zero, Scale = scl ?? Vector3.One }); }
         var trim = Gfx.Tex(DMat(cW.Darkened(.15f)), "stone", 1.6f, true, 1.4f);
         var mossHex = S("moss"); var plinthMat = mossHex != "" ? Gfx.Tex(DMat(cW.Darkened(.2f).Lerp(Color.FromHtml(mossHex), .45f)), "rock", 1.5f, true, 1.2f) : trim;
         var iron = DMat(new Color(.18f, .17f, .17f), null, .5f, .7f); var wood = Gfx.Tex(DMat(new Color(.35f, .24f, .14f)), "planks", 1.4f);
@@ -339,23 +349,33 @@ public static partial class Dungeon
         {
             var f = faces[fi]; bool forced = entry.Contains(fi);
             var rot = new Vector3(0, f.yaw, 0);
-            Put(new BoxMesh { Size = new Vector3(Tile, .5f, .35f) }, plinthMat, f.p + f.n * .17f + Vector3.Up * .25f, rot);
-            Put(new BoxMesh { Size = new Vector3(Tile, .32f, .4f) }, trim, f.p + f.n * .2f + Vector3.Up * (WallH - .3f), rot);
+            bool bare = kk && DungeonKit.NoDecoAt(f.p, f.n);   // beside a KayKit doorway: its posts stand here
+            if (!kk)
+            {
+                Put(new BoxMesh { Size = new Vector3(Tile, .5f, .35f) }, plinthMat, f.p + f.n * .17f + Vector3.Up * .25f, rot);
+                Put(new BoxMesh { Size = new Vector3(Tile, .32f, .4f) }, trim, f.p + f.n * .2f + Vector3.Up * (WallH - .3f), rot);
+            }
             if (f.h % 3 == 0 && !forced)
             {
+                if (kk) continue;   // the kit's wall variants carry the relief
                 Put(new BoxMesh { Size = new Vector3(.62f, WallH - .6f, .3f) }, trim, f.p + f.n * .15f + Vector3.Up * (WallH / 2), rot);
                 Put(new BoxMesh { Size = new Vector3(.82f, .25f, .45f) }, trim, f.p + f.n * .22f + Vector3.Up * (WallH - .58f), rot);
             }
-            else if (forced || (f.h % 5 == 1 && torches < 46))
+            else if (forced || (f.h % 5 == 1 && torches < 46 && !bare))
             {
-                // iron sconce: wall plate, arm, cup, flame (only some cast light, to keep it fast)
+                // iron sconce: wall plate, arm, cup, flame (only some cast light, to keep it fast); KayKit: a mounted torch
                 torches++; var at = f.p + f.n * .5f + Vector3.Up * 2.7f;
-                Put(new BoxMesh { Size = new Vector3(.22f, .4f, .05f) }, iron, f.p + f.n * .03f + Vector3.Up * 2.55f, rot);
-                Put(new BoxMesh { Size = new Vector3(.06f, .06f, .5f) }, iron, f.p + f.n * .28f + Vector3.Up * 2.5f, rot);
-                Put(new CylinderMesh { TopRadius = .14f, BottomRadius = .06f, Height = .16f, RadialSegments = 8 }, iron, at - Vector3.Up * .12f);
+                if (kk) at = DungeonKit.Torch(f.p, f.n);
+                else
+                {
+                    Put(new BoxMesh { Size = new Vector3(.22f, .4f, .05f) }, iron, f.p + f.n * .03f + Vector3.Up * 2.55f, rot);
+                    Put(new BoxMesh { Size = new Vector3(.06f, .06f, .5f) }, iron, f.p + f.n * .28f + Vector3.Up * 2.5f, rot);
+                    Put(new CylinderMesh { TopRadius = .14f, BottomRadius = .06f, Height = .16f, RadialSegments = 8 }, iron, at - Vector3.Up * .12f);
+                }
                 bool on = forced || lit < DL("litTorches", 34); if (on) lit++;
                 Root.AddChild(new Torch { Position = at, Size = 1.1f, Range = DL("torchRange", 10f), Col = new Color(1f, .55f, .25f), Energy = DL("torchEnergy", 2.6f), Light = on });
             }
+            else if (kk) { if (f.h % 7 == 2 && !bare) DungeonKit.WallDeco(f.p, f.n, f.h); }
             else if (S("banner") != "" && f.h % 7 == 2)
             {
                 var cloth = Gfx.Tex(DMat(Color.FromHtml(S("banner"))), "cloth", .6f);
@@ -365,7 +385,7 @@ public static partial class Dungeon
             }
         }
         // ---- ribs or beams across each room
-        foreach (var r in _rooms)
+        if (!kk) foreach (var r in _rooms)
         {
             bool alongX = r.W >= r.H; int len = alongX ? r.W : r.H, span = alongX ? r.H : r.W;
             for (int k = 1; k < len; k += 2)
@@ -398,7 +418,9 @@ public static partial class Dungeon
                 // hug the walls: clutter collects at the edges of rooms
                 bool edgeX = R() < .5f; float u = R(), side = R() < .5f ? .12f : .88f;
                 float fx = r.X + (edgeX ? side : .1f + u * .8f) * r.W, fz = r.Z + (edgeX ? .1f + u * .8f : side) * r.H; var p = new Vector3(fx * Tile, 0, fz * Tile); float yaw = R() * Mathf.Tau;
-                switch (props[(int)(R() * props.Count) % props.Count])
+                var kind = props[(int)(R() * props.Count) % props.Count];
+                mute = kk && DungeonKit.Prop(kind, p, yaw);   // the same random rolls either way, so the breakables land where they always did
+                switch (kind)
                 {
                     case "bones":
                         Put(new SphereMesh { Radius = .14f, Height = .26f, RadialSegments = 8, Rings = 4 }, bone, p + Vector3.Up * .12f);
@@ -419,7 +441,9 @@ public static partial class Dungeon
                     case "crystal":
                         for (int k = 0; k < 4; k++) { float s = .4f + R() * .8f; Put(new CylinderMesh { TopRadius = 0, BottomRadius = .12f * s, Height = .9f * s, RadialSegments = 5 }, crys, p + new Vector3(R() * .6f - .3f, .4f * s, R() * .6f - .3f), new Vector3(R() * .6f - .3f, R() * 6, R() * .6f - .3f)); } break;
                 }
+                mute = false;
             }
+            if (kk) DungeonKit.RoomDeco(r);   // barrels, boxes, candles against the walls (visual only, own random numbers)
         }
         Gfx.MergeChildren(deco);
     }
