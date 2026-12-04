@@ -207,7 +207,7 @@ public partial class Npc : Node3D, IInteractable
         bool female = Sex != "" ? Sex == "f" : role != "guard" && role != "arena" && role != "smith" && rg.Next(2) == 0;
         var ap = new Appearance { Female = female, Skin = skins[rg.Next(skins.Length)], Hair = hairs[Id == "maren" ? 3 : rg.Next(hairs.Length)], Beard = !female && rg.Next(4) == 0 };
         if (Avatar.Npc(role) is { } rcfg && Avatar.Str(rcfg, "ears") != "") { ap.PointyEars = true; ap.Skin = skins[rg.Next(2) == 0 ? 0 : 3]; }   // A-33: elf roles (data/avatar.json npcs.<role>.ears): pointed ears, fair skin
-        _av = new Avatar { Name = "Avatar" }; AddChild(_av); _av.Build(ap, Id + NpcName);
+        _av = new Avatar { Name = "Avatar", KayRole = $"npc:{Id},{Outfit},{role},{Role}" }; AddChild(_av); _av.Build(ap, Id + NpcName);   // KayKit model by id / role (data/avatar.json kaykit.npcs)
         var cfg = Avatar.Npc(role) ?? Avatar.Npc("talk");
         Color? tint = Tint ?? (cfg is { } c && Avatar.Str(c, "tint") != "" ? Color.FromHtml(Avatar.Str(c, "tint")) : Color.FromHsv((float)rg.NextDouble(), .35f, .95f));
         string wt = cfg is { } c2 ? Avatar.Str(c2, "weapon") : "";

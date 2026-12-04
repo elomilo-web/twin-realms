@@ -23,7 +23,7 @@ public partial class Avatar : Node3D
     const string OutfitDir = "res://assets/models/outfit/", HairDir = "res://assets/models/hair/", WeaponDir = "res://assets/models/weapons/";
 
     public Node3D Body = null!; public bool Female; public Appearance Look = new();
-    Skeleton3D _sk = null!; AnimationPlayer _ap = null!; string _sex = "male";
+    Skeleton3D _sk = null!; AnimationPlayer _ap = null!; string _sex = "male", _libKey = "male";   // _libKey: the clip library (and measured strides) of this body
     readonly Dictionary<string, List<Node>> _slot = new();
     readonly Dictionary<string, BoneAttachment3D> _att = new();
     readonly List<Node> _hair = new();
@@ -39,7 +39,15 @@ public partial class Avatar : Node3D
     // ------------------------------------------------------------------ body
     public void Build(Appearance ap, string seed)
     {
-        Look = ap; Female = ap.Female; _sex = Female ? "female" : "male";
+        Look = ap; Female = ap.Female; _sex = Female ? "female" : "male"; _libKey = _sex;
+        int sh = 17; foreach (char ch in seed) sh = unchecked(sh * 31 + ch);   // string.GetHashCode is randomised per run in .NET: the style changed every launch
+        if (BuildKay(ap, sh))
+        {   // KayKit body (AvatarKay.cs): no realistic skin, eyes, hair, race pieces or creator proportions (they are fitted to the realistic body)
+            _ap = new AnimationPlayer { Name = "Anim" }; Body.AddChild(_ap); _ap.RootNode = new NodePath("..");
+            _ap.AddAnimationLibrary("", Library(_libKey, _sk));
+            HasModel = true; Play("idle"); CharRim.Apply(this); ApplyHeadLayer(); AddClock();
+            return;
+        }
         var ps = GD.Load<PackedScene>(S(Cfg.GetProperty("bodies"), _sex));
         Body = ps.Instantiate<Node3D>(); Body.Name = "Body"; AddChild(Body);
         Body.Rotation = new Vector3(0, Mathf.Pi, 0);   // glTF faces +Z, the game faces -Z
@@ -63,7 +71,6 @@ public partial class Avatar : Node3D
         // hair, picked from the list by the seed so a hero always keeps the same style
         var hl = L(Cfg.GetProperty("hair"), _sex); if (hl.Count > 0)
         {
-            int sh = 17; foreach (char ch in seed) sh = unchecked(sh * 31 + ch);   // string.GetHashCode is randomised per run in .NET: the style changed every launch
             int h = ap.HairStyle >= 0 ? ap.HairStyle : (int)((uint)sh % (uint)hl.Count);   // F-36: the style chosen in the creator; past the list = bald
             string Ext(string n) => n.EndsWith(".glb") || n.EndsWith(".gltf") ? n : n + ".gltf";   // TR_* hair is .glb
             if (h < hl.Count) _hair.AddRange(HairPiece(Ext(hl[h]), ap.Hair));   // A-34: MakeHuman hair on the Head bone (AvatarHead.cs)
@@ -202,6 +209,8 @@ public partial class Avatar : Node3D
     {
         var at = Att(bone);
         var h = new Node3D { Name = "Hold_" + slot, Transform = HoldXf(_sk, bone, posModel, rotDeg) };
+        // KayKit body: held items keep their real size (kaykit.weaponScale x), not the model's scale to kaykit.height
+        if (IsKay && slot is "weapon" or "shield" or "tool" or "held") h.Scale = Vector3.One * (KF("weaponScale", 1f) / _kkScale);
         h.SetMeta("bone", bone); at.AddChild(h);
         if (!_slot.TryGetValue(slot, out var l)) _slot[slot] = l = new List<Node>(); l.Add(h);
         return h;
@@ -362,6 +371,7 @@ public partial class Avatar : Node3D
     /// <summary>Swaps the hairstyle for a given hair file in assets/models/hair (bosses and story characters with a fixed look).</summary>
     public void SetHair(string file, Color colour)
     {
+        if (IsKay) return;   // KayKit heads carry their own hair; realistic hair would float on the chibi head
         foreach (var n in _hair) if (IsInstanceValid(n)) { n.GetParent()?.RemoveChild(n); n.QueueFree(); }
         _hair.Clear(); if (_slot.TryGetValue("hair", out var l)) l.Clear();
         _hair.AddRange(HairPiece(file, colour));
@@ -385,6 +395,9 @@ public partial class Avatar : Node3D
     void RestoreFeathers() { foreach (var (mi, s, m) in _feathers) if (IsInstanceValid(mi)) { mi.SetSurfaceOverrideMaterial(s, m); mi.MaterialOverlay = null; } }
     public void AddWings(Color feather, Color edge, bool left = true, bool right = true, float span = 1f, float glow = .5f)
     {
+        // where the wings sit on the back (x = to each side): a KayKit body's back is further out (data/avatar.json kaykit.wings)
+        var wp = IsKay ? KV("wings", "pos", new Vector3(.1f, .15f, -.42f)) : new Vector3(.08f, .1f, -.17f);
+        if (IsKay && KayCfg is { } kc && kc.TryGetProperty("wings", out var kw)) span *= JsonUtil.F(kw, "span", 1f);
         // gothic realism: a real feathered wing (tools/blender_gothic/armor.py wing_angel), mirrored for the other side
         string wingPath = S(Cfg, "wingModel", "res://assets/models/kit/armor/wing_angel.glb");
         if (ResourceLoader.Exists(wingPath) && ResourceLoader.Exists("res://assets/textures/gothic/feather.png"))
@@ -400,7 +413,7 @@ public partial class Avatar : Node3D
             foreach (float s in new[] { 1f, -1f })
             {
                 if (s > 0 && !left || s < 0 && !right) continue;
-                var h = Holder("spine_03", new Vector3(s * .08f, .1f, -.17f), Vector3.Zero, "cape");
+                var h = Holder("spine_03", new Vector3(s * wp.X, wp.Y, wp.Z), Vector3.Zero, "cape");
                 var pivot = new Node3D { Name = s > 0 ? "WingL" : "WingR" }; h.AddChild(pivot);
                 if (s > 0) WingL = pivot; else WingR = pivot;
                 var w = GD.Load<PackedScene>(wingPath).Instantiate<Node3D>(); w.Scale = new Vector3(s * span, span, span); pivot.AddChild(w);
@@ -423,7 +436,7 @@ public partial class Avatar : Node3D
         foreach (float s in new[] { 1f, -1f })
         {
             if (s > 0 && !left || s < 0 && !right) continue;
-            var h = Holder("spine_03", new Vector3(s * .08f, .1f, -.17f), Vector3.Zero, "cape");
+            var h = Holder("spine_03", new Vector3(s * wp.X, wp.Y, wp.Z), Vector3.Zero, "cape");
             var pivot = new Node3D { Name = s > 0 ? "WingL" : "WingR" }; h.AddChild(pivot);
             if (s > 0) WingL = pivot; else WingR = pivot;
             // the arm of the wing: rises outward, then the feathers fan down from it
@@ -469,6 +482,7 @@ public partial class Avatar : Node3D
         if (!_ownHead || _sk == null) return;
         static void L(Node n) { if (n is VisualInstance3D v) v.Layers = CameraRig.HeadLayer; foreach (var c in n.GetChildren()) L(c); }
         foreach (var h in _hair) if (IsInstanceValid(h)) L(h);
+        foreach (var mi in _kkHead) if (IsInstanceValid(mi)) mi.Layers = CameraRig.HeadLayer;   // KayKit head, hood, helmet, hat
         foreach (var c in _sk.GetChildren())
             if (c is MeshInstance3D mi) { var nm = mi.Name.ToString(); if (nm.Contains("Eye") || nm.Contains("brow") || nm.Contains("Teeth") || nm.Contains("Tongue") || nm.Contains("lash")) mi.Layers = CameraRig.HeadLayer; }
         foreach (var s in new[] { "head", "race", "racetop" }) foreach (var n in SlotNodes(s)) if (IsInstanceValid(n)) L(n);
@@ -478,7 +492,7 @@ public partial class Avatar : Node3D
     /// <summary>A holder on a bone for a custom piece (bosses' own weapons and ornaments), placed in model space at rest like "hold".</summary>
     public Node3D Socket(string bone, Vector3 pos, Vector3 rotDeg, string slot = "extra") => Holder(bone, pos, rotDeg, slot);
     /// <summary>The right-hand holder a held weapon of this type would use: +Z runs along the blade from the grip.</summary>
-    public Node3D HandSocket(string wt = "sword") { var (hp, hr) = WeaponHold(wt, ""); return Holder("hand_r", hp, hr, "extra"); }
+    public Node3D HandSocket(string wt = "sword") { var (hp, hr) = WeaponHold(wt, ""); if (IsKay) hp += KV("holdNudge", "right", Vector3.Zero); return Holder("hand_r", hp, hr, "held"); }
 
     // ------------------------------------------------------------------ race features (F-35)
     // Small anime-style attachments on bones, fitted to the skull measured for the helmets (data/avatar.json head _help). Head bone
@@ -622,7 +636,15 @@ public partial class Avatar : Node3D
     public void Dress(Func<string, Item?> eq, string wt, Color classTint, Color? outfitTint = null)
     {
         foreach (var s in new[] { "armor", "head", "hands", "feet", "weapon", "shield", "cape" }) Clear(s);
-        BladeBase = BladeTip = null; OffGrip = null; Cape = null; WingL = WingR = null; _feathers.Clear(); bool hideHair = false;
+        BladeBase = BladeTip = null; OffGrip = null; Cape = null; WingL = WingR = null; _feathers.Clear();
+        if (IsKay) DressKay(eq);   // KayKit body: its own helmet / hat / cape parts, no garments (AvatarKay.cs)
+        else DressBody(eq, classTint, outfitTint);
+        HoldGear(eq, wt);
+    }
+
+    void DressBody(Func<string, Item?> eq, Color classTint, Color? outfitTint)
+    {
+        bool hideHair = false;
         // cape: an equipment slot (none when nothing is equipped)
         var cp = eq("cape");
         if (cp != null && Rule("cape", cp.Name) is { } cr)
@@ -663,6 +685,10 @@ public partial class Avatar : Node3D
         foreach (var n in SlotNodes("racetop")) if (n is Node3D r3 && IsInstanceValid(r3)) r3.Visible = !hideHair;   // fox ears and horns go under helmets and hoods
         _earsHidden = hideHair;   // A-34: shaped ears shrink to their earMorphs "helm" share under helmets and hoods (EarMesh)
         MaskBody();
+    }
+
+    void HoldGear(Func<string, Item?> eq, string wt)
+    {
         // weapon and shield
         var w = eq("weapon"); var wcfg = Cfg.GetProperty("weapons");
         bool twoHanded = Weapons.Get(wt).Hands > 1 || Weapons.Get(wt).LeftHand;
@@ -709,6 +735,7 @@ public partial class Avatar : Node3D
             hp = V(hold, "pos", Vector3.Zero); var r0 = wc.TryGetProperty("rot", out _) ? V(wc, "rot", Vector3.Zero) : V(Cfg.GetProperty("hold").GetProperty(cfgLeft ? "left" : "right"), "rot", Vector3.Zero);
             hr = new Vector3(r0.X, -r0.Y, 180f - r0.Z);
         }
+        if (IsKay) hp += KV("holdNudge", left ? "left" : "right", Vector3.Zero);   // KayKit fists are bigger (data/avatar.json kaykit.holdNudge)
         var h = Holder(left ? "hand_l" : "hand_r", hp, hr, hand == 2 ? "shield" : "weapon");
         if (wc.TryGetProperty("proc", out _))
         {
@@ -760,6 +787,7 @@ public partial class Avatar : Node3D
         {
             Clear("tool"); _tool = kitModel;
             var (hp, hr) = WeaponHold("axe", "");
+            if (IsKay) hp += KV("holdNudge", "right", Vector3.Zero);
             var h = Holder("hand_r", hp, hr, "tool");
             var turn = new Node3D { Rotation = new Vector3(0, Mathf.Pi, 0) }; h.AddChild(turn);   // kit models point -Z after BuildKit; the hold wants +Z
             bool built;
@@ -774,7 +802,7 @@ public partial class Avatar : Node3D
     {
         string model = "Shield_Round"; if (Cfg.TryGetProperty("shields", out var sm)) foreach (var p in sm.EnumerateObject()) if (p.Name == "" || it.Name.Contains(p.Name)) { model = p.Value.GetString() ?? model; if (p.Name != "") break; }
         var hold = Cfg.GetProperty("hold").GetProperty("shield");
-        var h = Holder("lowerarm_l", V(hold, "pos", Vector3.Zero), V(hold, "rot", Vector3.Zero), "shield");
+        var h = Holder("lowerarm_l", V(hold, "pos", Vector3.Zero) + (IsKay ? KV("holdNudge", "shield", Vector3.Zero) : Vector3.Zero), V(hold, "rot", Vector3.Zero), "shield");
         // gothic kit shields (assets/models/kit/weapons, avatar.json "kitShields") win over the Quaternius ones; same facing (+Z, upright)
         string kit = ""; if (Cfg.TryGetProperty("kitShields", out var km)) foreach (var p in km.EnumerateObject()) if (p.Name == "" || it.Name.Contains(p.Name)) { kit = p.Value.GetString() ?? kit; if (p.Name != "") break; }
         string kitPath = "res://assets/models/kit/weapons/" + kit + ".glb", kk = KayKitWeapons.ShieldPath(it.Name, kit); if (kk != "") kitPath = kk;   // KayKit shield (weapons.json kaykit.shields)

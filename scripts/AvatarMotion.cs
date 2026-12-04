@@ -87,7 +87,7 @@ public partial class Avatar
     public float StrideOf(string gait)
     {
         float ws = _sk != null && IsInstanceValid(_sk) && _sk.IsInsideTree() ? _sk.GlobalTransform.Basis.Scale.Y : 1f;
-        if (Gait("measure", 1) > .5f && _strides.TryGetValue(_sex, out var d) && d.TryGetValue(gait, out var s) && s * ws > .25f && s * ws < 12f) return s * ws * Gait("measureMul", 1f);
+        if (Gait("measure", 1) > .5f && _strides.TryGetValue(_libKey, out var d) && d.TryGetValue(gait, out var s) && s * ws > .25f && s * ws < 12f) return s * ws * Gait("measureMul", 1f);
         return Gait(gait, gait == "walk" ? .83f : gait == "sprint" ? 3.48f : gait == "crouchMove" ? .9f : 2.68f);
     }
 

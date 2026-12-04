@@ -15,6 +15,8 @@ public class Appearance
     // own shape (model-space x, y, z on top of HeadScale), the chosen hair style (-1 = picked by the name, past the list = bald),
     // IrisTint = Eyes colours the iris (a chosen eye colour), Custom = the choices themselves (face sculpt, markings; AvatarFace.cs)
     public float Shoulders = 1f, Legs = 1f; public Vector3 HeadShape = Vector3.One; public int HairStyle = -1; public bool IrisTint; public HeroLook? Custom;
+    // the hero's class id (Races.LookFor): picks the KayKit model (data/avatar.json kaykit.byClass, AvatarKay.cs)
+    public string Class = "";
     public Appearance Copy() => (Appearance)MemberwiseClone();
 }
 

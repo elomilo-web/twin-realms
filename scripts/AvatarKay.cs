@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using Godot;
+
+namespace TwinRealms;
+
+/// <summary>
+/// "KayKit, made darker" (docs/KAYKIT.md): the hero, NPCs and humanoid enemies drawn as the KayKit Adventurers characters
+/// (assets/models/char/KK_*.glb, re-bound onto the game's own skeleton by tools/kaykit/kk_chars.py, so every clip plays on them).
+/// data/avatar.json "kaykit": use (false = the realistic bodies), models, which model by class / NPC role / enemy type, the height
+/// the model is drawn at, and which of its parts only show with gear (helmets and hats with a head item, capes). The realistic
+/// outfits, hair, face, ears, skin and race pieces are left off (they are fitted to the realistic body); held weapons and shields
+/// stay on the hand bones as before.
+/// </summary>
+public partial class Avatar
+{
+    static JsonElement? KayCfg => Cfg.TryGetProperty("kaykit", out var k) && k.ValueKind == JsonValueKind.Object ? k : null;
+    /// <summary>True when data/avatar.json kaykit.use is on (each avatar still falls back to the realistic body if its model is missing).</summary>
+    public static bool KayKit => KayCfg is { } k && k.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.True;
+    /// <summary>
+    /// Set before Build: which KayKit model to use. "npc:key1,key2,..." (data kaykit.npcs, first key found: NPC id, outfit role, role),
+    /// "foe:type" (kaykit.enemies), "model:knight" (a model key); "" = a hero, by Look.Class (kaykit.byClass).
+    /// </summary>
+    public string KayRole = "";
+    /// <summary>Extra colour multiplied over the KayKit model (Shadow-realm foes); null = none.</summary>
+    public Color? KayTint;
+    /// <summary>The KayKit model this avatar uses ("" = the realistic body).</summary>
+    public string KayModel { get; private set; } = "";
+    public bool IsKay => KayModel != "";
+    float _kkScale = 1f;   // the KayKit model's own scale to kaykit.height (held items are scaled back by it)
+    readonly List<MeshInstance3D> _kkHelm = new(), _kkCape = new(), _kkHead = new();
+    static readonly Dictionary<string, float> _kkTop = new();
+
+    /// <summary>(model key, tint) from a kaykit map value: "knight", ["rogue", "ranger"] (picked by the hash), or { "model": ..., "tint": "rrggbb" }.</summary>
+    static (string model, Color? tint) KayValue(JsonElement v, int hash)
+    {
+        switch (v.ValueKind)
+        {
+            case JsonValueKind.String: return (v.GetString() ?? "", null);
+            case JsonValueKind.Array:
+                int n = v.GetArrayLength(); return n == 0 ? ("", null) : KayValue(v[(int)((uint)hash % (uint)n)], hash / 7);
+            case JsonValueKind.Object:
+                string m = v.TryGetProperty("model", out var mv) ? KayValue(mv, hash).model : "";
+                string t = S(v, "tint"); return (m, t != "" ? Color.FromHtml(t) : (Color?)null);
+        }
+        return ("", null);
+    }
+
+    /// <summary>Which KayKit model (and tint) this avatar gets; "" = none (kaykit off, nothing mapped, or the file missing).</summary>
+    (string model, Color? tint) KayPick(Appearance ap, int hash)
+    {
+        if (KayCfg is not { } k) return ("", null);
+        string section = "byClass"; var keys = new List<string>();
+        if (KayRole.StartsWith("model:")) return (KayRole[6..], null);
+        if (KayRole.StartsWith("npc:")) { section = "npcs"; keys.AddRange(KayRole[4..].Split(',')); }
+        else if (KayRole == "" && ap.Class == "") section = "npcs";   // a body with no class and no role (arena crowd, dev stand-ins): a commoner
+        else if (KayRole.StartsWith("foe:")) { section = "enemies"; keys.Add(KayRole[4..]); }
+        else { if (ap.Female && k.TryGetProperty("byClassFemale", out var bf) && bf.TryGetProperty(ap.Class, out var fv)) return KayValue(fv, hash); keys.Add(ap.Class); }
+        keys.Add("default");
+        if (k.TryGetProperty(section, out var map) && map.ValueKind == JsonValueKind.Object)
+            foreach (var key in keys) if (key != "" && map.TryGetProperty(key, out var v)) { var r = KayValue(v, hash); if (r.model != "") return r; }
+        return (S(k, "default"), null);
+    }
+
+    static string KayPath(string model) => KayCfg is { } k && k.TryGetProperty("models", out var m) ? S(m, model) : "";
+
+    /// <summary>Height of the model's head top (hats and helmets not counted), in its own units, measured once per model.</summary>
+    static float KayTop(string model, Node3D body)
+    {
+        if (_kkTop.TryGetValue(model, out var top)) return top;
+        top = 0;
+        foreach (var n in body.FindChildren("*", "MeshInstance3D", true, false))
+            if (n is MeshInstance3D mi && mi.Mesh != null && (mi.Name.ToString().EndsWith("_Head") || mi.Name.ToString().EndsWith("_Body"))) top = Mathf.Max(top, mi.Mesh.GetAabb().End.Y);
+        if (top < .2f) top = 2.2f;   // nothing measurable: the KayKit Adventurers' usual head top
+        return _kkTop[model] = top;
+    }
+
+    static float KF(string k, float d) => KayCfg is { } c ? JsonUtil.F(c, k, d) : d;
+    static Vector3 KV(string obj, string k, Vector3 d) => KayCfg is { } c && c.TryGetProperty(obj, out var o) && o.ValueKind == JsonValueKind.Object ? V(o, k, d) : d;
+    static bool KList(string k, string part)
+    {
+        if (KayCfg is not { } c) return false;
+        foreach (var s in L(c, k)) if (s == part) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Builds the KayKit body in place of the realistic one. Returns false (the caller builds the realistic body) when kaykit is off
+    /// or the model is missing.
+    /// </summary>
+    bool BuildKay(Appearance ap, int hash)
+    {
+        if (!KayKit) return false;
+        var (model, tint) = KayPick(ap, hash);
+        string path = model != "" ? KayPath(model) : "";
+        if (path == "" || !ResourceLoader.Exists(path)) { if (model != "") GD.PrintErr("[AVATAR] kaykit model missing: " + model + " " + path); return false; }
+        KayModel = model; _libKey = "kk_" + model;
+        Body = GD.Load<PackedScene>(path).Instantiate<Node3D>(); Body.Name = "Body"; AddChild(Body);
+        Body.Rotation = new Vector3(0, Mathf.Pi, 0);   // glTF faces +Z, the game faces -Z
+        _kkScale = KF("height", 1.7f) / KayTop(model, Body);
+        Body.Scale = new Vector3(ap.Bulk, ap.Height, ap.Bulk) * _kkScale;   // race height and the creator's height / build sliders still apply
+        _sk = (Skeleton3D)Body.FindChild("Skeleton3D", true, false)!;
+        if (_sk.FindBone("Head") >= 0) _sk.AddChild(new HeadLook { Name = "HeadLook", Av = this });
+        Color? mul = tint; if (KayTint is { } kt) mul = (mul ?? Colors.White) * kt;
+        foreach (var c in _sk.GetChildren())
+        {
+            if (c is not MeshInstance3D mi) continue;
+            string nm = mi.Name.ToString(), part = nm.Contains('_') ? nm[(nm.LastIndexOf('_') + 1)..] : nm;
+            if (KList("hideWithHelm", part)) { _kkHelm.Add(mi); _kkHead.Add(mi); mi.Visible = false; }
+            else if (KList("capeParts", part)) _kkCape.Add(mi);
+            else if (part == "Head" || part == "Mask") _kkHead.Add(mi);
+            if (mul is { } m)
+                for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
+                    if (mi.GetActiveMaterial(s) is BaseMaterial3D b) { var d = (BaseMaterial3D)b.Duplicate(); d.AlbedoColor *= m; mi.SetSurfaceOverrideMaterial(s, d); }
+        }
+        return true;
+    }
+
+    /// <summary>Dress for a KayKit body: the model's own helmet / hat shows with a head item, its cape per kaykit.cape; no worn garments.</summary>
+    void DressKay(Func<string, Item?> eq)
+    {
+        bool helm = eq("head") != null;
+        foreach (var mi in _kkHelm) if (IsInstanceValid(mi)) mi.Visible = helm;
+        var cp = eq("cape"); string mode = KayCfg is { } c ? S(c, "cape", "always") : "always";
+        bool wings = cp != null && (cp.Wings || Rule("cape", cp.Name) is { } cr && S(cr, "proc") == "wings");
+        foreach (var mi in _kkCape) if (IsInstanceValid(mi)) mi.Visible = !wings && (mode == "always" || cp != null);
+        if (wings) { AddWings(new Color(1f, .8f, .32f), new Color(1f, .93f, .6f)); foreach (var n in SlotNodes("cape")) if (n is Node3D n3) GearFx.Apply(n3, cp!, false); RestoreFeathers(); }
+    }
+}

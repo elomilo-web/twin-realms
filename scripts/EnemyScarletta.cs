@@ -49,7 +49,7 @@ public partial class Enemy
         Def = Def.Clone();   // her defences are rewritten per fight (Assess)
         var gold = new Color(1f, .78f, .34f);
         var ap = new Appearance { Female = true, Skin = new Color(.93f, .8f, .72f), Hair = new Color(.62f, .05f, .07f), GlowEyes = true, Eyes = new Color(.6f, 1f, .4f) };   // deep red hair
-        _av = new Avatar { Name = "Avatar", Scale = Vector3.One * _scale }; _body.AddChild(_av); _av.Build(ap, "scarletta");
+        _av = new Avatar { Name = "Avatar", Scale = Vector3.One * _scale, KayRole = "foe:scarletta" }; _body.AddChild(_av); _av.Build(ap, "scarletta");   // KayKit: data/avatar.json kaykit.enemies.scarletta
         var outfit = new Dictionary<string, Item?> { ["armor"] = new Item { Name = "Scarletta Plate", Slot = "armor" }, ["hands"] = new Item { Name = "Gauntlets", Slot = "hands" }, ["feet"] = new Item { Name = "Greaves", Slot = "feet" } };
         _av.Dress(s => outfit.GetValueOrDefault(s), "none", gold, gold);
         ScarGothic(ap);
@@ -76,7 +76,7 @@ void fragment() {
         else BoxKatana(hold, gold);
         // a single angel wing on her back
         _av.AddWings(new Color(.97f, .96f, .92f), gold, left: false, right: true, span: 1.45f, glow: .25f);
-        ScarHair();
+        if (!_av.IsKay) ScarHair();   // the strand hair is fitted to the realistic head (a KayKit head has its own)
         AddChild(new GpuParticles3D { Position = new Vector3(0, 2.5f, 0), Amount = 40, Lifetime = 2.5f, ProcessMaterial = RotMotes(), DrawPass1 = new SphereMesh { Radius = .06f, Height = .12f, RadialSegments = 6, Rings = 3, Material = new StandardMaterial3D { AlbedoColor = new Color(.6f, 1f, .4f), EmissionEnabled = true, Emission = new Color(.5f, 1f, .3f), EmissionEnergyMultiplier = 2f, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded } } });
         AddChild(new OmniLight3D { LightColor = new Color(1f, .82f, .45f), OmniRange = 10f, LightEnergy = 1.2f, Position = new Vector3(0, 4f, 0), ShadowEnabled = false });
         _av.Play("idleArmed");

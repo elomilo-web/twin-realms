@@ -1056,7 +1056,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
         var ap = new Appearance { Female = Avatar.Str(fc, "body") == "female", Skin = Avatar.Str(fc, "skin") != "" ? Color.FromHtml(Avatar.Str(fc, "skin")) : new Color(.86f, .66f, .5f), Hair = new Color(.18f, .12f, .08f) };
         if (Realm_() == 1) ap.Skin = ap.Skin.Lerp(new Color(.55f, .45f, .7f), .5f);   // Shadow-realm foes are tinted like the realm
         // s = the type's size from enemies.json, k = an extra factor from avatar.json
-        _av = new Avatar { Name = "Avatar", Scale = Vector3.One * k * s }; _body.AddChild(_av); _av.Build(ap, Type + GetInstanceId());
+        // KayKit model by type (data/avatar.json kaykit.enemies); Shadow-realm foes get the realm's violet over it
+        _av = new Avatar { Name = "Avatar", Scale = Vector3.One * k * s, KayRole = "foe:" + Type, KayTint = Realm_() == 1 ? new Color(.8f, .72f, .95f) : null }; _body.AddChild(_av); _av.Build(ap, Type + GetInstanceId());
         var tint = Avatar.Str(fc, "tint") != "" ? Color.FromHtml(Avatar.Str(fc, "tint")) : (Color?)null;
         string wt = Avatar.Str(fc, "weapon", "sword");
         _av.Dress(Avatar.Outfit(fc), wt, tint ?? Colors.White, tint);
