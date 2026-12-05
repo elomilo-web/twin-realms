@@ -536,7 +536,6 @@
                                }
                 },
     "outfits":  {
-                    "guard":  { "skin": 14264188, "shirt": 7372944, "pants": 4473924, "boots": 2760728, "hood": 9211020, "cloak": 4868736 },
                     "bandit":  {
                                    "skin":  14264188,
                                    "shirt":  5982774,

@@ -338,7 +338,7 @@ public static class DevTunables
             if (root is not JsonObject ro) continue;
             if (!isContent && fn.Length > 0 && !FileCat.ContainsKey(fn) && ro.ToJsonString().Length > 60000) { if (!content) continue; isContent = true; }
             _baseFiles[fn] = root;
-            string fileHelp = HelpOf(ro);
+            string fileHelp; try { fileHelp = HelpOf(ro); } catch (Exception e) { GD.PushWarning($"[DEV] {fn} skipped: {e.Message}"); continue; }
             int before = list.Count;
             foreach (var (sec, node) in ro)
             {
@@ -346,7 +346,8 @@ public static class DevTunables
                 string cat = isContent ? "Content data" : FileCat.TryGetValue(fn + ":" + sec, out var c1) ? c1 : FileCat.TryGetValue(fn, out var c2) ? c2 : "Other data";
                 string live = LiveOf(fn, sec), file = fn;
                 bool leaf = node is JsonValue;
-                Walk(node, sec, leaf ? fileHelp : "", "", 0, list, t => { t.File = file; t.Category = cat; t.Group = leaf ? file : file + " > " + sec; t.Live = live; }, numOnly: false, fileHelp: fileHelp);
+                try { Walk(node, sec, leaf ? fileHelp : "", "", 0, list, t => { t.File = file; t.Category = cat; t.Group = leaf ? file : file + " > " + sec; t.Live = live; }, numOnly: false, fileHelp: fileHelp); }
+                catch (Exception e) { GD.PushWarning($"[DEV] {fn} > {sec} skipped: {e.Message}"); }   // one odd section (e.g. a duplicated key) must not empty the whole menu
                 if (list.Count - before > 6000) break;   // a runaway table: enough
             }
         }
