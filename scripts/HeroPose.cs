@@ -174,7 +174,18 @@ public partial class HeroPose : SkeletonModifier3D
             var axis = d.Cross(Vector3.Down); if (axis.LengthSquared() < 1e-8f) continue;
             Turn(sk, up, new Quaternion(axis.Normalized(), (elev - maxUp) * e));
         }
+        // 2026-12-05: the legs hung straight down through the whole jump (a statue lifted and set down). The knees come up toward the top
+        // of the arc, the lead leg higher (anim.airKnees radians at the apex, anim.airKneesBase on the way up and down), and reach down
+        // again for the landing as the fall speeds up.
+        if (_tl < 0 || _tr < 0 || _cl < 0 || _cr < 0) return;
+        float apex = 1f - Mathf.Clamp(Mathf.Abs(AirVy) / Mathf.Max(.5f, Tune.F("anim.airApexVy", 5f)), 0, 1);
+        float reach = AirVy < 0 ? Mathf.Clamp(-AirVy / Mathf.Max(.5f, Tune.F("anim.airReachVy", 9f)), 0, 1) : 0f;
+        float k = e * (Tune.F("anim.airKneesBase", .25f) + Tune.F("anim.airKnees", .55f) * apex) * (1f - .7f * reach);
+        Turn(sk, _tl, new Quaternion(Vector3.Right, -k * 1.15f)); Turn(sk, _cl, new Quaternion(Vector3.Right, k * 1.5f));
+        Turn(sk, _tr, new Quaternion(Vector3.Right, -k * .55f)); Turn(sk, _cr, new Quaternion(Vector3.Right, k * 1.2f));
     }
+    /// <summary>Set by Player: vertical speed (m/s, up +) while airborne.</summary>
+    public float AirVy;
 
     static float Smooth(float a, float b, float x) { float t = Mathf.Clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
     /// <summary>

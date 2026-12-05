@@ -366,6 +366,7 @@ public partial class Player
         // run over the one-handed library clips for every free off hand and dragged the sword through the body (2026-11-27).
         bool twoOk = TwoHandStyle && _av.OffGrip != null && (_av.Cur.StartsWith("atk_th") || _av.Cur == Avatar.Clip("idleTwoHand"));
         pl.OffGrip = _av.OffGrip; pl.TwoHand = twoOk ? 1f : 0f;
+        pl.AirVy = Velocity.Y;
         pl.Air = !IsOnFloor() && _airT > .06f && !Flying && !Swimming && !Mounted && _rollT <= 0 && _bsT <= 0 && _atkT <= 0 && _castT <= 0 ? 1f : 0f;
     }
 
