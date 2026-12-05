@@ -38,6 +38,9 @@ public class Item
     // A-13: durability points left (Durability.cs, data/durability.json). -1 = full (new items and items from older saves); 0 = worn out:
     // the item stays equipped but gives no stats until the smith repairs it.
     public float Dur { get; set; } = -1f;
+    // Weapons drawn in the forge designer (ForgeDesign.cs, UiForge.cs): the packed design (grid cells, materials per region, stamps).
+    // Weapons.Build draws it instead of a kit model; it travels with the item (save, roster, trade). null = an ordinary weapon.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Forge { get; set; }
     // The socketed gems as stat tables (one per gem, in tree stat keys): the stat pipeline's "gems" stage (StatPipeline.cs)
     // adds them after gear and before passives. Derived from Socketed, never saved.
     [JsonIgnore] public List<Dictionary<string, float>>? Gems => GemDb.Tables(this);

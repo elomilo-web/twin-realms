@@ -63,7 +63,7 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
             if (Avatar.Available) { _av = new Avatar { Name = "Avatar", Scale = new Vector3(1 / ap.Bulk, 1 / ap.Height, 1 / ap.Bulk) }; _rig.AddChild(_av); _av.Build(ap, p.Name); }
             _tag.Position = new Vector3(0, 2.05f * ap.Height + .1f, 0);   // just above the head, for a tall elf or a short dwarf
         }
-        string gear = ps.WType(); foreach (var s in PlayerStats.Slots) { var it = ps.Eq.GetValueOrDefault(s); gear += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow); }
+        string gear = ps.WType(); foreach (var s in PlayerStats.Slots) { var it = ps.Eq.GetValueOrDefault(s); gear += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow + it.Forge); }
         if (gear != _gearSig)
         {
             _gearSig = gear; _rig.ApplyGear(ps); _trail.Base = _rig.BladeBase; _trail.Tip = _rig.BladeTip;
@@ -182,8 +182,9 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
         var a = _av!; float sp = (GlobalPosition - _lastPos).Length() / Mathf.Max(dt, .001f); _lastPos = GlobalPosition;
         _rig.Rotation = new Vector3(0, _yaw, 0); _rig.Position = new Vector3(0, p[30] > .5f && p[30] < 1.5f ? _mountY : 0f, 0);   // (2 = in a boat: seated, no lift)
         bool swing = p[26] > .5f; bool start = swing && !_swinging; _swinging = swing;
-        if (p[31] > .5f) { a.Play("die", .15f); return; }
-        if (p[30] > .5f) { a.Play("sit"); return; }
+        if (p[31] > .5f) { DodgeShow(a, 0, 0, 0, dt); a.Play("die", .15f); return; }
+        if (p[30] > .5f) { DodgeShow(a, 0, 0, 0, dt); a.Play("sit"); return; }
+        if (DodgeShow(a, p.Length > 42 ? (int)p[40] : 0, p.Length > 42 ? p[41] : 0, p.Length > 42 ? p[42] : 0, dt)) { if (p.Length > 38) _atkSerial = (int)p[38]; return; }
         if (Mathf.Abs(p[3]) > .2f) { a.Play("roll", .06f); return; }
         // the friend's own attack animation for this swing (each chain step looks different), started when a new swing begins
         if (p.Length > 38)
@@ -192,8 +193,31 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
             if (newSwing && p[36] > 0 && a.PlayAttack(Avatar.AttackIdAt((int)p[36]), Mathf.Max(.05f, p[37]), true)) { _swinging = swing; return; }
             if (a.Cur.StartsWith("atk_") && a.Busy) { _swinging = swing; return; }
         }
-        if (start) { _swing++; a.Play(Weapons.Get(_wt).Hands > 1 ? "heavy" : "melee", .06f, .45f, true, _swing); return; }
+        if (start && _wt == "bow") { _swing++; a.BowShot(p.Length > 37 && p[37] > .05f ? p[37] : .6f, new Vector3(-Mathf.Sin(_yaw), 0, -Mathf.Cos(_yaw))); }   // the bow draw and shot (AvatarBow.cs), legs keep moving
+        else if (start) { _swing++; a.Play(Weapons.Get(_wt).Hands > 1 ? "heavy" : "melee", .06f, .45f, true, _swing); return; }
         if (a.Busy) return;
         a.Move(sp, true, true, false);
+    }
+
+    // ---- the friend's dodge (pose packet 40-42, Player.NetMoveCode): the same procedural roll / side step / back hop as our own hero
+    // (HeroPose over the crouch clip), run on our own clock between packets so it is smooth; 5 = their aerial attack's plunge (the swing waits)
+    HeroPose? _pose; int _dk; float _dEl;
+    bool DodgeShow(Avatar a, int code, float prog, float dur, float dt)
+    {
+        var sk = a.Skel;
+        if (sk != null && IsInstanceValid(sk) && (_pose == null || !IsInstanceValid(_pose) || _pose.GetParent() != sk) && code != 0) { _pose = new HeroPose { Name = "HeroPose" }; sk.AddChild(_pose); }
+        if (code != _dk) { _dk = code; _dEl = prog * dur; } else _dEl += dt;
+        float u = dur > .01f ? Mathf.Clamp(_dEl / dur, 0, 1) : 0f;
+        if (dur > .01f && Mathf.Abs(u - prog) > .25f) { _dEl = prog * dur; u = prog; }   // drifted from the packets: catch up
+        bool crouch = a.HasClip("rollBase");
+        if (_pose != null && IsInstanceValid(_pose))
+        {
+            _pose.Roll = code == 1 && crouch ? u : -1f;
+            _pose.Hop = code is >= 2 and <= 4 && crouch ? u : -1f; _pose.HopSide = code == 2 ? -1 : code == 3 ? 1 : 0;
+        }
+        if (code == 5) { a.HitPause(.08f, 0f); return false; }   // the aerial plunge: hold the swing at the top of its strike until they land
+        if (code < 1 || code > 4) return false;
+        a.Play(crouch ? "rollBase" : code == 1 ? "roll" : code == 4 ? Avatar.AtkName("backstep") : "idle", Avatar.Blend("toRoll", .08f));
+        return true;
     }
 }

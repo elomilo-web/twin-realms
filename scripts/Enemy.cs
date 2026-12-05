@@ -419,6 +419,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 var gsrc = GothicMats.For(m0.ResourceName);   // gothic creatures (tools/blender_gothic/creatures.py): shared realistic material on their UVs
                 var m = (BaseMaterial3D)(gsrc ?? m0).Duplicate(); var c = tint is { } tc ? m.AlbedoColor * tc : m.AlbedoColor;
                 if (gsrc != null) { m.Uv1Triplanar = false; m.Uv1Scale = new Vector3(3f, 3f, 1f); }
+                if (m0.ResourceName == "KK_Creature") m.TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps;   // blocky mobs: crisp pixel atlas
                 if (Def.Emissive) { m.EmissionEnabled = true; m.Emission = (tint ?? c).Darkened(.2f); m.EmissionEnergyMultiplier = .7f; }
                 m.AlbedoColor = c; mi.SetSurfaceOverrideMaterial(s, m);
                 if (m is StandardMaterial3D sm) { _mats.Add(sm); _baseCols.Add(c); }
@@ -906,7 +907,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
             }
             case State.Chase:
                 // overworld leash (zones.json rules): too far from the camp, or the hero got well away -> give up, evade and run home
-                if (OwLeash && plOk && ((GlobalPosition - _home).Length() > Zones.Leash || dist > Mathf.Max(AggroR * Zones.LeashHeroMul, Zones.LeashHeroMin))) { _state = State.Return; _evadeT = Zones.EvadeTime; DropAggro(); break; }
+                if (OwLeash && plOk && ((GlobalPosition - _home).Length() > Zones.Leash || dist > Mathf.Max(AggroR * Zones.LeashHeroMul, Zones.LeashHeroMin))) { GiveUp(); break; }
+                if (plOk && GiveUpTick(dt, pl, dist)) break;   // chased a while without landing or taking a blow (or out of sight): give up (EnemyAi.cs)
                 if (!plOk || (!OwLeash && !NoLeash && !Arena && !Summoned && !FromDungeon && (dist > Def.Aggro * 2.5f || (GlobalPosition - _home).Length() > 90f))) { _state = State.Return; break; }
                 // dungeon monsters give up when you get well away (or they are dragged too far from their room), and go back to wandering
                 if (FromDungeon && !Def.Boss && !Summoned && (dist > Def.Aggro * 3f || (GlobalPosition - _home).Length() > 45f)) { _state = State.Return; break; }
@@ -978,7 +980,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 Hp = Mathf.Min(MaxHp, Hp + MaxHp * (OwLeash ? Zones.ReturnRegen : 0.1f) * dt);
                 _yaw = Mathf.LerpAngle(_yaw, Util.YawTo(back.X, back.Z), 1f - Mathf.Exp(-8f * dt));
                 move = back.Normalized() * Def.Spd * 1.2f;
-                if (plOk && _evadeT <= 0 && dist < AggroR * 0.6f) _state = Def.Flee ? State.Flee : State.Chase;
+                if (plOk && _evadeT <= 0 && !Calmed && dist < AggroR * 0.6f) _state = Def.Flee ? State.Flee : State.Chase;
                 break;
             }
             case State.Breath:

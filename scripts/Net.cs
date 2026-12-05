@@ -265,7 +265,7 @@ public partial class Net : Node
         // level, gear or zone changed: tell the host (it re-sends the roster)
         _meT -= dt; if (_meT <= 0)
         {
-            _meT = .5f; var d = Game.D; string sig = d.Level + "|" + MyZone + "|" + d.Name + "|" + d.Title + "|" + Mathf.RoundToInt(Game.TS["luck"]) + "|" + PetSig(); foreach (var s in PlayerStats.Slots) { var it = d.Eq.GetValueOrDefault(s); sig += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow); }
+            _meT = .5f; var d = Game.D; string sig = d.Level + "|" + MyZone + "|" + d.Name + "|" + d.Title + "|" + Mathf.RoundToInt(Game.TS["luck"]) + "|" + PetSig(); foreach (var s in PlayerStats.Slots) { var it = d.Eq.GetValueOrDefault(s); sig += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow + (it.Forge == null ? "" : "#" + it.Forge.GetHashCode())); }   // a forged weapon's design (Item.Forge) rides along in the roster's items
             if (sig != _meSig) { _meSig = sig; if (_server) SendRoster(); else RpcId(1, MethodName.R_Me, ToJson(MeInfo())); }
         }
         }

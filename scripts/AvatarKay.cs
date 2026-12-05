@@ -107,6 +107,7 @@ public partial class Avatar
         KayShape(ap);
         Color? mul = tint; if (KayTint is { } kt) mul = (mul ?? Colors.White) * kt;
         bool kc = _kc = KayRaceKit(ap);   // the chibi class heroes (KC_*.glb): race parts, race colours, male / female hair
+        if (kc) KcFace(ap);   // the creator's eyes, brows, mouth and cheeks on the chibi head (AvatarFace.cs), before it is coloured
         foreach (var c in _sk.GetChildren())
         {
             if (c is not MeshInstance3D mi) continue;
@@ -124,6 +125,7 @@ public partial class Avatar
                     else if (mi.GetActiveMaterial(s) is BaseMaterial3D b) { var d = (BaseMaterial3D)b.Duplicate(); d.AlbedoColor *= m; mi.SetSurfaceOverrideMaterial(s, d); }
                 }
         }
+        if (kc) KcHair(ap);   // the creator's hair style: which hair part shows, plus its toy pieces (AvatarHead.cs)
         return true;
     }
 
@@ -182,8 +184,11 @@ public partial class Avatar
         var (cH, cT, cL) = KayChibi(); var (cA, cHa, cF) = ChibiLimbs(); float cS = ChibiShoulders();
         _kkScale = KF("height", 1.7f) / ChibiTop(_sk, KayTop(KayModel, Body), cH, cT, cL);
         Body.Scale = new Vector3(ap.Bulk, ap.Height, ap.Bulk) * _kkScale;   // race height and the creator's height / build sliders still apply
-        if (_sk.FindBone("Head") >= 0 && (Mathf.Abs(cH - 1f) > .005f || Mathf.Abs(cL - 1f) > .005f || Mathf.Abs(cS - 1f) > .005f))
-            _sk.AddChild(new BodyShape { Name = "BodyShape", Head = cH, Legs = cL, Shoulders = cS });   // chibi proportions: head, legs, shoulder width (after the animation)
+        // the race's head size and the creator's head size / head shape / leg length ride on the chibi proportions (they make the hero a
+        // little taller or shorter; kaykit.height stays the plain chibi's head top)
+        float hH = cH * ap.HeadScale, hL = cL * ap.Legs;
+        if (_sk.FindBone("Head") >= 0 && (Mathf.Abs(hH - 1f) > .005f || Mathf.Abs(hL - 1f) > .005f || Mathf.Abs(cS - 1f) > .005f || !ap.HeadShape.IsEqualApprox(Vector3.One)))
+            _sk.AddChild(new BodyShape { Name = "BodyShape", Head = hH, Legs = hL, Shoulders = cS, HeadShape = ap.HeadShape });   // chibi proportions: head, legs, shoulder width (after the animation)
         if (Mathf.Abs(cT - 1f) > .005f) _sk.AddChild(new KayTorso { Name = "KayTorso", Torso = cT });
         if (Mathf.Abs(cA - 1f) > .005f || Mathf.Abs(cHa - 1f) > .005f || Mathf.Abs(cF - 1f) > .005f) _sk.AddChild(new KayLimbs { Name = "KayLimbs", Arms = cA, Hands = cHa, Feet = cF });
     }
@@ -254,12 +259,71 @@ public partial class Avatar
         bool hideHair = _kc && DressKayGear(eq);
         foreach (var mi in _kkHelm) if (IsInstanceValid(mi)) mi.Visible = helm;
         // chibi class heroes: a full helmet hides the hair (hats and hoods sit on it); the female hair part shows for female bodies
-        foreach (var mi in _kkHair)
+        if (_kc) KcHairShow(helm && _kkFullHelm || hideHair, helm);   // the creator's hair style (AvatarHead.cs)
+        else foreach (var mi in _kkHair)
             if (IsInstanceValid(mi)) mi.Visible = !(helm && _kkFullHelm) && !hideHair && mi.Name.ToString().EndsWith("_HairF") == Look.Female;
         var cp = eq("cape"); string mode = KayCfg is { } c ? S(c, "cape", "always") : "always";
         bool wings = cp != null && (cp.Wings || Rule("cape", cp.Name) is { } cr && S(cr, "proc") == "wings");
         foreach (var mi in _kkCape) if (IsInstanceValid(mi)) mi.Visible = !wings && (mode == "always" || cp != null);
         if (wings) { AddWings(new Color(1f, .8f, .32f), new Color(1f, .93f, .6f)); foreach (var n in SlotNodes("cape")) if (n is Node3D n3) GearFx.Apply(n3, cp!, false); RestoreFeathers(); }
+    }
+
+    // ---------------------------------------------------------------- chibi wings (Golden Wings, Scarletta's wing)
+    // 2026-12-05 wing pass: KayKit bodies used to get the realistic feather wing (kit/armor/wing_angel.glb) sized and placed for the
+    // realistic body, and FlapWings turned it about Y the wrong way for this model space (folded wings swung FORWARD round the arms).
+    // Now: KC_Wing.glb (tools/kaykit/kk_heroes.py golden_wing / export_wing), one chunky toy wing for the left side (+X out, +Y up, -Z back,
+    // origin = the root), mirrored for the right, rooted between the shoulder blades on spine_03 (data/avatar.json kaykit.wings).
+    static readonly Vector3 KwFold = new(.1f, 1.15f, -.25f), KwFly = new(-.2f, .35f, .1f);
+    float _kwX, _kwY, _kwZ; bool _kwInit; ulong _kwMs;
+
+    /// <summary>The toy wings on a KayKit body; false = no wing model (the caller builds the old wings).</summary>
+    bool KayWings(Color feather, Color edge, bool left, bool right, float span, float glow)
+    {
+        JsonElement kw = KayCfg is { } kc && kc.TryGetProperty("wings", out var w0) && w0.ValueKind == JsonValueKind.Object ? w0 : default;
+        string path = kw.ValueKind == JsonValueKind.Object ? S(kw, "model", "res://assets/models/char/KC_Wing.glb") : "res://assets/models/char/KC_Wing.glb";
+        if (!ResourceLoader.Exists(path)) return false;
+        var wp = _kc ? KV("wings", "pos", new Vector3(.1f, .1f, -.27f)) : KV("wings", "posKK", new Vector3(.1f, .15f, -.42f));   // the Adventurers (Scarletta's Knight) have a deeper back
+        if (kw.ValueKind == JsonValueKind.Object) span *= JsonUtil.F(kw, "span", 1f);
+        var fm = new StandardMaterial3D { AlbedoColor = feather.Lerp(Colors.White, .4f), Roughness = .5f, EmissionEnabled = glow > 0, Emission = feather, EmissionEnergyMultiplier = glow * .25f };
+        var em = new StandardMaterial3D { AlbedoColor = edge.Lerp(feather, .35f), Metallic = .6f, Roughness = .3f, EmissionEnabled = glow > 0, Emission = edge, EmissionEnergyMultiplier = glow * .4f };
+        var scene = GD.Load<PackedScene>(path);
+        foreach (float s in new[] { 1f, -1f })
+        {
+            if (s > 0 && !left || s < 0 && !right) continue;
+            var h = Holder("spine_03", new Vector3(s * wp.X, wp.Y, wp.Z), Vector3.Zero, "cape");
+            var pivot = new Node3D { Name = s > 0 ? "WingL" : "WingR" }; pivot.SetMeta("kc", true); h.AddChild(pivot);
+            if (s > 0) WingL = pivot; else WingR = pivot;
+            var wing = scene.Instantiate<Node3D>(); wing.Scale = new Vector3(s * span, span, span); pivot.AddChild(wing);   // -X scale = the right wing
+            foreach (var n in wing.FindChildren("*", "MeshInstance3D", true, false))
+                if (n is MeshInstance3D mi && mi.Mesh != null)
+                    for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+                    {
+                        string mn = mi.Mesh.SurfaceGetMaterial(i)?.ResourceName ?? "";
+                        mi.SetSurfaceOverrideMaterial(i, mn.Contains("WingEdge") ? em : fm);
+                    }
+        }
+        _kwInit = false; KayFlap(0, false);
+        return true;
+    }
+
+    /// <summary>Chibi wings: folded back along the body at rest (a slow breath), spread and beating in flight; eases between the two.
+    /// data/avatar.json kaykit.wings fold / fly = [x, y, z] turn of the left wing root (radians, model axes; the right one mirrored),
+    /// beat = beat size, beatRate = beats (radians) per second. False = not chibi wings.</summary>
+    bool KayFlap(float t, bool flying)
+    {
+        if (!(WingL is { } l && IsInstanceValid(l) && l.HasMeta("kc")) && !(WingR is { } r && IsInstanceValid(r) && r.HasMeta("kc"))) return false;
+        JsonElement kw = KayCfg is { } kc && kc.TryGetProperty("wings", out var w0) && w0.ValueKind == JsonValueKind.Object ? w0 : default;
+        bool has = kw.ValueKind == JsonValueKind.Object;
+        Vector3 fold = has ? V(kw, "fold", KwFold) : KwFold, fly = has ? V(kw, "fly", KwFly) : KwFly;
+        float beat = has ? JsonUtil.F(kw, "beat", .5f) : .5f, rate = has ? JsonUtil.F(kw, "beatRate", 7f) : 7f;
+        var want = flying ? fly + new Vector3(0, 0, Mathf.Sin(t * rate) * beat) : fold + new Vector3(Mathf.Sin(t * 1.3f) * .02f, 0, Mathf.Sin(t * 1.3f) * .03f);
+        ulong now = Time.GetTicksMsec(); float dt = _kwInit ? Mathf.Clamp((now - _kwMs) / 1000f, 0, .1f) : 1f; _kwMs = now;
+        float k = _kwInit ? 1f - Mathf.Exp(-(flying ? 14f : 6f) * dt) : 1f; _kwInit = true;
+        _kwX = Mathf.Lerp(_kwX, want.X, k); _kwY = Mathf.Lerp(_kwY, want.Y, k); _kwZ = Mathf.Lerp(_kwZ, want.Z, k);
+        // the left wing (+X) sweeps back with +Y and drops with -Z; the right one (-X, mirrored) with the signs of Y and Z flipped
+        if (WingL is { } wl && IsInstanceValid(wl)) wl.Rotation = new Vector3(_kwX, _kwY, _kwZ);
+        if (WingR is { } wr && IsInstanceValid(wr)) wr.Rotation = new Vector3(_kwX, -_kwY, -_kwZ);
+        return true;
     }
 
     // ---------------------------------------------------------------- chibi gear (tools/kaykit/kc_gear.py, data/kc_gear.json)

@@ -8,7 +8,7 @@ namespace TwinRealms;
 /// <summary>
 /// The hero and the block world: build mode (Inputs.BuildMode, N) with a crosshair target and the pickaxe in hand (Game.D.Pick, data/blocks.json
 /// dig.pickaxes): hold attack to dig (swings, chips and cracks; time from the block's hardness and the pickaxe or weapon as a tool), heavy attack
-/// places the hotbar block (held: repeats every .2 s) with a ghost preview that turns red where it cannot go. A 9-slot block hotbar (keys 1-9,
+/// places the hotbar block (held: repeats every .2 s) with an outline preview (edges only, BlockFrame) that turns red where it cannot go. A 9-slot block hotbar (keys 1-9,
 /// mouse wheel, D-pad left/right; Game.D.BuildBar). Stairs face the way you look, slabs go in the upper half when placed against a ceiling.
 /// Swimming in water blocks, burning in lava, sliding on ice and frozen blocks, stepping up onto stairs and slabs.
 /// </summary>
@@ -20,7 +20,7 @@ public partial class Player
     (Vector3I b, Vector3I n)? _bTarget; float _digT; Vector3I _digAt; float _placeCd, _placeRep; byte _rot;
     // A-01: the one aim answer (BlockAim) of the last drawn frame, the point it hit, and where the swing is aimed (yaw, pitch)
     (Vector3I b, Vector3I n, Vector3 hit)? _aim; ulong _aimFrame = ulong.MaxValue; Vector3 _bHit; float _swingYaw, _swingPitch; HeroPose? _pose; ulong _noEditMs;
-    string _sel = ""; MeshInstance3D? _ghost, _crack; StandardMaterial3D? _ghostMat, _crackMat; ImageTexture[]? _cracks;
+    string _sel = ""; BlockFrame? _ghost; MeshInstance3D? _crack; StandardMaterial3D? _crackMat; ImageTexture[]? _cracks;
     float _fluidSpeed = 1f, _accelMul = 1f; float _lavaT; bool _wasWater;
     float _swingT, _swingCd, _swingHit; int _swingSerial, _avSwing; const float SwingTime = .42f;
     int _barSel; float _barRefresh, _nameT; string _barShown = ""; readonly bool[] _numDown = new bool[9];
@@ -438,22 +438,21 @@ public partial class Player
         _bHud.Visible = BuildMode && BlockWorld.Enabled;
     }
 
-    // ---------------------------------------------------------------- looks: the ghost block and the cracks
+    // ---------------------------------------------------------------- looks: the placement outline and the cracks
+    /// <summary>Where the block would go: an outline only (the edges of the cell, tinted like the block; red where it cannot go), no
+    /// solid preview cube. Slabs, posts and fences frame their own shape; a door frames its whole footprint (Per wide, 2 m tall).
+    /// Drawn a little inside the cell, so it sits clear of the targeted block's outline next to it.</summary>
     void ShowGhost(Vector3I at, bool ok, string shape = "", byte meta = 0)
     {
-        if (_ghost == null || !IsInstanceValid(_ghost))
-        {
-            _ghostMat = new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, NoDepthTest = false };
-            _ghost = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.01f, 1.01f, 1.01f) }, MaterialOverride = _ghostMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true };
-            AddChild(_ghost);
-        }
+        if (_ghost == null || !IsInstanceValid(_ghost)) { _ghost = new BlockFrame(-.04f) { Name = "PlaceOutline", TopLevel = true }; AddChild(_ghost); }
         _ghost.Visible = true;
-        var c = new Vector3(at.X + .5f, at.Y + .5f, at.Z + .5f); var sc = Vector3.One;
-        if (shape == "slab") { sc = new Vector3(1, .5f, 1); c.Y += (meta & 4) != 0 ? .25f : -.25f; }
-        else if (shape is "post" or "fence") { sc = new Vector3(.3f, shape == "post" ? .8f : 1f, .3f); c.Y -= shape == "post" ? .1f : 0; }
-        _ghost.GlobalPosition = Blocks.W(c); _ghost.Scale = sc * Blocks.Size;
+        Vector3 lo = new(at.X, at.Y, at.Z), hi = lo + Vector3.One;   // the framed box in block units
+        if (shape == "slab") { if ((meta & 4) != 0) lo.Y += .5f; else hi.Y -= .5f; }
+        else if (shape is "post" or "fence") { lo.X += .35f; hi.X -= .35f; lo.Z += .35f; hi.Z -= .35f; if (shape == "post") hi.Y -= .2f; }
+        else if (shape == "door")
+            foreach (var (dc, _) in BlockUse.NewDoorCells(at, meta)) { lo = lo.Min(new Vector3(dc.X, dc.Y, dc.Z)); hi = hi.Max(new Vector3(dc.X + 1, dc.Y + 1, dc.Z + 1)); }
         var col = _sel != "" ? Blocks.Tint(Blocks.Def(Blocks.Id(_sel))) : Colors.White;
-        _ghostMat!.AlbedoColor = ok ? new Color(col.Lerp(Colors.White, .4f), .35f) : new Color(1f, .25f, .2f, .35f);
+        _ghost.Set(Blocks.W((lo + hi) / 2f), (hi - lo) * Blocks.Size, ok ? col.Lerp(Colors.White, .55f) : new Color(1f, .3f, .22f));
     }
     void ShowCrack(Vector3I b, float k)
     {
@@ -474,38 +473,18 @@ public partial class Player
         if (_outline != null && IsInstanceValid(_outline)) _outline.Visible = false;
     }
 
-    // the targeted block's outline: 12 thin edge bars (dark rims around pale cores, so it reads on light and dark blocks), unshaded, shared meshes
-    Node3D? _outline; static BoxMesh[]? _edgeMeshes; static StandardMaterial3D? _edgeDark, _edgeLight;
+    // the targeted block's outline: the same edge frame, a hair larger than the block so the bars do not fight its faces, pale core
+    BlockFrame? _outline;
+    static readonly Color OutlineCore = new(.95f, .93f, .85f);
     void ShowOutline(Vector3I b, byte id)
     {
-        if (_outline == null || !IsInstanceValid(_outline))
-        {
-            const float L = 1.012f, Wd = .034f, Wl = .014f;   // a hair larger than the block, so the bars do not fight its faces
-            _edgeMeshes ??= new[]
-            {
-                new BoxMesh { Size = new Vector3(L + Wd, Wd, Wd) }, new BoxMesh { Size = new Vector3(Wd, L + Wd, Wd) }, new BoxMesh { Size = new Vector3(Wd, Wd, L + Wd) },
-                new BoxMesh { Size = new Vector3(L + Wl, Wl, Wl) }, new BoxMesh { Size = new Vector3(Wl, L + Wl, Wl) }, new BoxMesh { Size = new Vector3(Wl, Wl, L + Wl) },
-            };
-            _edgeDark ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(.02f, .02f, .03f, .8f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
-            _edgeLight ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(.95f, .93f, .85f), RenderPriority = 1 };
-            _outline = new Node3D { Name = "BlockOutline", TopLevel = true }; AddChild(_outline);
-            float h = L / 2f;
-            for (int axis = 0; axis < 3; axis++)
-                foreach (var (u, v) in new[] { (-h, -h), (-h, h), (h, -h), (h, h) })
-                {
-                    var p = axis == 0 ? new Vector3(0, u, v) : axis == 1 ? new Vector3(u, 0, v) : new Vector3(u, v, 0);
-                    // the pale core sits on the outer corner of the dark bar, so both show from any side
-                    var po = p + new Vector3(axis == 0 ? 0 : Mathf.Sign(p.X) * .012f, axis == 1 ? 0 : Mathf.Sign(p.Y) * .012f, axis == 2 ? 0 : Mathf.Sign(p.Z) * .012f);
-                    _outline.AddChild(new MeshInstance3D { Mesh = _edgeMeshes[axis], MaterialOverride = _edgeDark, Position = p, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-                    _outline.AddChild(new MeshInstance3D { Mesh = _edgeMeshes[3 + axis], MaterialOverride = _edgeLight, Position = po, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-                }
-        }
+        if (_outline == null || !IsInstanceValid(_outline)) { _outline = new BlockFrame(.006f) { Name = "BlockOutline", TopLevel = true }; AddChild(_outline); }
         _outline.Visible = true;
-        // slabs, posts and fences: the outline hugs the shape the ghost uses
-        var c = new Vector3(b.X + .5f, b.Y + .5f, b.Z + .5f); var sc = Vector3.One;
+        // slabs: the outline hugs the half the slab fills
+        Vector3 lo = new(b.X, b.Y, b.Z), hi = lo + Vector3.One;
         var a = BlockWorld.I?.Area; string shape = id != 0 && id != 255 ? Blocks.Def(id).Shape : "";
-        if (shape == "slab" && a != null) { sc = new Vector3(1, .5f, 1); c.Y += (a.GetMeta(b.X, b.Y, b.Z) & 4) != 0 ? .25f : -.25f; }
-        _outline.GlobalPosition = Blocks.W(c); _outline.Scale = sc * Blocks.Size;
+        if (shape == "slab" && a != null) { if ((a.GetMeta(b.X, b.Y, b.Z) & 4) != 0) lo.Y += .5f; else hi.Y -= .5f; }
+        _outline.Set(Blocks.W((lo + hi) / 2f), (hi - lo) * Blocks.Size, OutlineCore);
     }
     /// <summary>Five crack stages, drawn once: random walks from the centre, more and longer each stage.</summary>
     static ImageTexture[] MakeCracks()
@@ -630,4 +609,60 @@ public partial class BuildHotbar : Control
         float t = .3f; var uvs = new[] { new Vector2(0, 0), new Vector2(t, 0), new Vector2(t, t * vSpan), new Vector2(0, t * vSpan) };
         DrawPolygon(pts, cols, uvs, tex);
     }
+}
+
+/// <summary>
+/// A wireframe box for build mode (the targeted block's outline and the outline where a block would go): the 12 edges as thin unshaded
+/// bars, a dark rim with a coloured core on its outer corner, so it reads on light and dark blocks from any side. Edges only, never a
+/// filled cube. Bar thickness stays the same whatever size the box is (each bar is a unit cube stretched along its edge).
+/// pad: how far (in blocks) the edges sit outside the box (negative: inside it).
+/// </summary>
+public partial class BlockFrame : Node3D
+{
+    static BoxMesh? _unit; static StandardMaterial3D? _dark;
+    readonly MeshInstance3D[] _rims = new MeshInstance3D[12], _cores = new MeshInstance3D[12];
+    readonly StandardMaterial3D _core;
+    readonly float _pad;
+    Vector3 _size = new(-1, -1, -1);
+    const float RimW = .034f, CoreW = .014f, CoreOut = .012f;   // in blocks (times Blocks.Size)
+
+    public BlockFrame() : this(.006f) { }
+    public BlockFrame(float pad)
+    {
+        _pad = pad;
+        _unit ??= new BoxMesh { Size = Vector3.One };
+        _dark ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(.02f, .02f, .03f, .8f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
+        _core = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = Colors.White, RenderPriority = 1 };
+        for (int i = 0; i < 12; i++)
+        {
+            _rims[i] = new MeshInstance3D { Mesh = _unit, MaterialOverride = _dark, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(_rims[i]);
+            _cores[i] = new MeshInstance3D { Mesh = _unit, MaterialOverride = _core, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(_cores[i]);
+        }
+    }
+
+    /// <summary>Frames a box: centre and size in world metres, core = the colour of the inner line.</summary>
+    public void Set(Vector3 centre, Vector3 size, Color core)
+    {
+        GlobalPosition = centre;
+        if (_core.AlbedoColor != core) _core.AlbedoColor = core;
+        if (size.IsEqualApprox(_size)) return; _size = size;
+        float s = Blocks.Size, rim = RimW * s, cw = CoreW * s, co = CoreOut * s;
+        var h = size / 2f + Vector3.One * (_pad * s);
+        h = new Vector3(Mathf.Max(h.X, rim), Mathf.Max(h.Y, rim), Mathf.Max(h.Z, rim));   // a very thin box still shows as a box
+        int i = 0;
+        for (int axis = 0; axis < 3; axis++)
+            foreach (var (u, v) in new[] { (-1f, -1f), (-1f, 1f), (1f, -1f), (1f, 1f) })
+            {
+                Vector3 p, len;
+                if (axis == 0) { p = new Vector3(0, u * h.Y, v * h.Z); len = new Vector3(h.X * 2, 0, 0); }
+                else if (axis == 1) { p = new Vector3(u * h.X, 0, v * h.Z); len = new Vector3(0, h.Y * 2, 0); }
+                else { p = new Vector3(u * h.X, v * h.Y, 0); len = new Vector3(0, 0, h.Z * 2); }
+                // the core sits on the outer corner of the dark bar, so both show from any side
+                var outward = new Vector3(axis == 0 ? 0 : Mathf.Sign(p.X), axis == 1 ? 0 : Mathf.Sign(p.Y), axis == 2 ? 0 : Mathf.Sign(p.Z)) * co;
+                _rims[i].Position = p; _rims[i].Scale = Bar(len, rim);
+                _cores[i].Position = p + outward; _cores[i].Scale = Bar(len, cw);
+                i++;
+            }
+    }
+    static Vector3 Bar(Vector3 len, float w) => new(len.X > 0 ? len.X + w : w, len.Y > 0 ? len.Y + w : w, len.Z > 0 ? len.Z + w : w);
 }

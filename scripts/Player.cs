@@ -141,7 +141,7 @@ public partial class Player : CharacterBody3D, IDamageable
     void RefreshWeapon()
     {
         var d = Game.D; var sig = d.WType();
-        foreach (var s in PlayerStats.Slots) { var it = d.Eq.GetValueOrDefault(s); sig += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow + it.Size + it.Wt); }   // (A-11 size, A-12 off-hand weapon)
+        foreach (var s in PlayerStats.Slots) { var it = d.Eq.GetValueOrDefault(s); sig += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow + it.Size + it.Wt + (it.Forge == null ? "" : "#" + it.Forge.GetHashCode())); }   // (A-11 size, A-12 off-hand weapon, forged designs)
         if (sig == _gearSig) return; _gearSig = sig; _offSwing = false;
         // the weapon class's basic attack goes on the attack button automatically (data/attacks.json)
         string wt = d.WType();
@@ -208,6 +208,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (Dead || World.Shifting || _moveT > 0 || Admin.God) return;   // Admin.God: /god (F-42)
         if (h.Attacker is Enemy byFoe) PetWorld.HeroHitBy(byFoe);   // a defensive pet answers whoever strikes its master
         if (IFrames) { if (h.Attacker is Enemy dg) Dodged(dg); return; }   // only the dodge's invincible window (PlayerCombat.cs): a blow before or after it lands
+        if (MergeTakeHit(h)) return;   // Soul Merge: the blow lands on the pet's health pool, not the hero (PlayerPetMerge.cs)
         var D = Game.D; var TS = Game.TS;
         // evade: a clean dodge (Halfling, Ranger passives)
         if (GD.Randf() < Mathf.Clamp(TS["evade"], 0, 60) / 100f) { FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.2f, 0), "Evade", new Color(.75f, .95f, 1f), .9f); _inv = .15f; return; }
@@ -332,10 +333,21 @@ public partial class Player : CharacterBody3D, IDamageable
     // ------------------------------------------------------------------ aiming
     public (Vector3 point, Enemy? enemy) AimPoint(float maxDist)
     {
-        if (Targeting.Aim is Enemy lt && IsInstanceValid(lt) && !lt.Dead) return (lt.GlobalPosition + new Vector3(0, lt.HeightM() * .55f, 0), lt);
+        // a lock (Tab) always wins; the auto target only when it sits near the reticle (aim assist), so shots never leave the reticle for a foe off to the side
+        if (Targeting.Current is Enemy lt && IsInstanceValid(lt) && !lt.Dead) return (lt.GlobalPosition + new Vector3(0, lt.HeightM() * .55f, 0), lt);
         if (Rig == null) return (GlobalPosition + new Vector3(0, 1.4f, 0) + new Vector3(-Mathf.Sin(_modelYaw), 0, -Mathf.Cos(_modelYaw)) * maxDist, null);
-        // the screen-centre ray (includes the over-the-shoulder offset)
-        var cam = Rig.Camera; var mid = cam.GetViewport().GetVisibleRect().Size / 2f; var from = cam.ProjectRayOrigin(mid); var dir = cam.ProjectRayNormal(mid);
+        // the ray through the HUD reticle (BlockAim.Reticle: the same screen point the crosshair is drawn at; ProjectRay includes the
+        // over-the-shoulder HOffset/VOffset), so what the reticle covers is what shots and spells fly to
+        var cam = Rig.Camera; var mid = BlockAim.Reticle(cam.GetViewport()); var from = cam.ProjectRayOrigin(mid); var dir = cam.ProjectRayNormal(mid).Normalized();
+        if (Targeting.Soft is Enemy st && IsInstanceValid(st) && !st.Dead)
+        {
+            var sp = st.GlobalPosition + new Vector3(0, st.HeightM() * .55f, 0);
+            if (dir.AngleTo(sp - from) < Mathf.DegToRad(Inputs.UsingPad ? 9f : 5f)) return (sp, st);
+        }
+        // start the ray level with the hero: walls, leaves and ground between the camera and the hero would otherwise catch it and the
+        // shot would fly backwards to them
+        float skip = Mathf.Max(0f, (GlobalPosition + new Vector3(0, 1.2f, 0) - from).Dot(dir) - .3f);
+        from += dir * skip;
         var q = PhysicsRayQueryParameters3D.Create(from, from + dir * maxDist, 3);
         q.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
@@ -393,9 +405,10 @@ public partial class Player : CharacterBody3D, IDamageable
         else { _step = null; _atk = power ? w.Power : w.Combo[Mathf.Min(ci, w.Combo.Count - 1)]; }
         if (off && _step != null && _step.Anim != "" && !ranged && Weapons.DualOffAnims.Count > 0) _step.Anim = Weapons.DualOffAnims[ci % Weapons.DualOffAnims.Count];   // the off hand's own motion
         _atk = Weapons.Sized(_atk, swingIt);   // A-11: the item's size scales this swing's reach and arc (Range now only steers the step-in; the blade's real length hits)
+        _aerial = false; bool aerial = AerialOk(w); if (aerial) MakeAerial(w, power);   // in the air: the plunge instead of the chain step (PlayerCombat.cs)
         // critical attacks (PlayerCombat.cs): a parried humanoid in front = riposte, a humanoid not hunting us seen from behind = backstab
         EndSweep(); _critTgt = null; _critKind = "";
-        if (!ranged && !power && CritTarget(out var ck) is { } ct)
+        if (!ranged && !power && !aerial && CritTarget(out var ck) is { } ct)
         {
             _critTgt = ct; _critKind = ck; _critMul = ck == "riposte" ? Tune.F("parry.riposteMul", 2.5f) : Tune.F("backstab.mul", 2.2f);
             if (_step != null && Attacks.CritAnim != "") _step.Anim = Attacks.CritAnim;   // its own animation (data/attacks.json critical.anim)
@@ -435,6 +448,7 @@ public partial class Player : CharacterBody3D, IDamageable
             _critTgt.Stun(_atkDur + Tune.F("parry.critHold", .4f)); _inv = Mathf.Max(_inv, _atkDur);
         }
         Sfx.Weapon(w.Id, "swing");   // the weapon type's own swing (data/weapons.json "sfx"): blade whoosh, heavy whoosh, bow creak...
+        AerialBegin();   // an aerial attack: its hold point and spin (PlayerCombat.cs)
         return true;
     }
 
@@ -501,6 +515,10 @@ public partial class Player : CharacterBody3D, IDamageable
         var D = Game.D; var TS = Game.TS; var fw = W; string wt = fw.Id;   // (A-12: the off-hand weapon's class during its swings)
         var origin = MuzzlePos(); var (target, _) = AimPoint(80f);
         var dir = (target - origin).Normalized();
+        // converge from the hand on the point under the reticle; a point beside or behind the hand (a wall right at the hero) would send
+        // the shot sideways, so then it flies along the view instead
+        if (Rig != null && Targeting.Current == null) { var camFwd = -Rig.Camera.GlobalTransform.Basis.Z; if (dir.Dot(camFwd) < .3f) dir = camFwd; }
+        float aimDist = Mathf.Max(1f, (target - origin).Length());
         bool crit = GD.Randf() < D.CritChance() + (fw.Crit + (_atk?.CritBonus ?? 0)) / 100f; float dmg = SwingDmg * (float)GD.RandRange(0.9, 1.1) * (crit ? D.CritMult() : 1f) * RiposteMul();   // a riposte after a parry also works for bows and wands
         // the chain step (data/attacks.json): damage, shots in a fan, piercing, blast radius, statuses
         // magic shots take the weapon's element colour, else its type's trail colour; Muzzle() flashes at the casting hand
@@ -508,7 +526,8 @@ public partial class Player : CharacterBody3D, IDamageable
         var st = _step; float sm = st != null && st.Id != "power" ? st.Def.Dmg : 1f; int shots = st?.Shots ?? 1; float spreadR = Mathf.DegToRad(st?.Spread ?? 0); bool sPierce = st?.Pierce ?? false;
         void Shoot(string kind, Vector3 d, float speed, float pdmg, float life, bool pierce, float aoe = 0, bool big = false)
         {
-            var p = Projectile.Spawn(kind, 'p', origin, d * speed + (kind == "arrow" ? Vector3.Up * 0.6f : Vector3.Zero), pdmg, life, crit, pierce, aoe, big, kind == "bolt" && !big ? tint : null);
+            // arrows fall (Projectile: 7 m/s/s): lifted by just the drop over their flight time, so they land on the reticle at any range
+            var p = Projectile.Spawn(kind, 'p', origin, d * speed + (kind == "arrow" ? Vector3.Up * Mathf.Min(3.5f * aimDist / Mathf.Max(1f, speed), 8f) : Vector3.Zero), pdmg, life, crit, pierce, aoe, big, kind == "bolt" && !big ? tint : null);
             if (st != null && st.Status.Count > 0) p.Statuses = st.Status;
             if (fw.Shot != null && fw.OnHit.Count > 0)
             {   // A-11: thrown and mechanical weapons carry their type's on-hit statuses on the missile
@@ -555,6 +574,7 @@ public partial class Player : CharacterBody3D, IDamageable
     }
 
     // ------------------------------------------------------------------ interaction + potions
+    bool _useNear;
     void ScanInteract()
     {
         Prompt = ""; IInteractable? best = null; float bd = 3.4f;
@@ -564,6 +584,7 @@ public partial class Player : CharacterBody3D, IDamageable
             float d = n3.GlobalPosition.DistanceTo(GlobalPosition);
             if (d < bd) { bd = d; best = it; }
         }
+        _useNear = best != null;   // something claimed Interact (a gather node leaves Prompt empty): the fishing rod keeps off it
         if (best != null)
         {
             Prompt = best is Gatherable ? "" : "[" + Inputs.KeyOf(Inputs.Use) + "] " + best.Prompt;   // gather nodes show their own world prompt (Gather.cs)
@@ -692,6 +713,7 @@ public partial class Player : CharacterBody3D, IDamageable
         // attack (left mouse): tap = next step of the chain, hold = keep swinging the chain.
         // heavy (right mouse): pressing starts a short gather; the heavy attack fires by itself when it ends (not on release)
         BlockInput(dt, captured);   // build mode: dig and place instead of attacking (PlayerBlocks.cs)
+        if (!_useNear) Fishing.I?.UseScan(this, captured, dt);   // facing water: Interact takes the fishing rod out / puts it away (the pad has no rod button by default)
         bool building = BuildMode && BlockWorld.Enabled || Fishing.Busy || Instruments.Busy || ItemPlace.Busy;   // (holding something to set down: attack places it, ItemPlace.cs) the fishing rod in hand: attack casts and reels (Fishing.cs) instead of swinging
         bool lmb = captured && !building && Input.IsActionPressed(Inputs.Attack);
         // a press during a swing or its recovery waits for them (it used to give up after 0.3 s, so a press early in a slow swing was lost)
@@ -718,7 +740,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (_atkT <= 0 && _recPending > 0) { _recT = _recDur = _recPending; _recPending = 0; _recClip = _step?.Rec ?? ""; }
         if (_atkT > 0)
         {
-            _atkT -= dt * (_hpT > 0 ? _hpMul : 1f); if (_hpT > 0) _hpT -= dt;   // the hit pause holds the swing with the model
+            if (!AerialHold(dt, ref v)) { _atkT -= dt * (_hpT > 0 ? _hpMul : 1f); if (_hpT > 0) _hpT -= dt; }   // the hit pause holds the swing with the model; an aerial attack's plunge holds it until the landing (PlayerCombat.cs)
             float prog = 1f - _atkT / _atkDur; var a = _atk ?? W.Combo[0];
             if (_atkSkill == null && !Ranged)
             {   // melee: the blade's hitbox is live through the active window (PlayerCombat.cs)
@@ -759,11 +781,12 @@ public partial class Player : CharacterBody3D, IDamageable
             if (ChannelTick(dt, dir, captured)) { v.X = Mathf.MoveToward(v.X, 0, Accel * dt); v.Z = Mathf.MoveToward(v.Z, 0, Accel * dt); }   // channelling: feet planted
             else if (Flying) FlyMove(dir, moveMul, captured, dt, ref v);
             else {
-            // dodge: commits like a swing (a swing can only be rolled out of after its active window); any stamina left allows it; no direction = backstep
+            // dodge: commits like a swing (a swing can only be rolled out of after its active window); any stamina left allows it.
+            // By direction against the view / locked foe: forward = roll, left / right = side step, back or none = back hop (PlayerCombat.TryHop)
             if (captured && Input.IsActionJustPressed(Inputs.Roll) && IsOnFloor() && _rollCd <= 0 && (_atkT <= 0 || RollCancelOk()) && _stagger <= 0 && St >= Tune.F("stamina.minToAct", 1f) && !Mounted)   // (A-14: Agility lowers the roll's cost)
             {
               if (_atkT > 0) { _atkT = 0; EndSweep(); }
-              if (dir.LengthSquared() <= 0.01f && Tune.F("backstep.on", 1) > .5f) { StartBackstep(); _bsFresh = true; }
+              if (TryHop(dir, camYaw)) _bsFresh = true;
               else
               {
                 _rollDir = dir.LengthSquared() > 0.01f ? dir.Normalized() : new Vector3(-Mathf.Sin(_modelYaw), 0, -Mathf.Cos(_modelYaw));
@@ -833,7 +856,7 @@ public partial class Player : CharacterBody3D, IDamageable
         // ---- facing
         var flat = new Vector3(v.X, 0, v.Z);
         _backpedal = false;
-        if (Targeting.Current is Enemy lk && IsInstanceValid(lk) && _atkT <= 0 && _rollT <= 0 && !Mounted)
+        if (Targeting.Current is Enemy lk && IsInstanceValid(lk) && _atkT <= 0 && _rollT <= 0 && _bsT <= 0 && !Mounted)   // (a side step / back hop keeps its own facing: BackstepTick)
         {
             // moving around a locked foe. The clips only run forward, so: sideways = turn into the step (keeping an eye on the foe),
             // backwards = keep facing the foe and play the run in reverse (backpedal)
@@ -849,7 +872,7 @@ public partial class Player : CharacterBody3D, IDamageable
             _modelYaw = Mathf.LerpAngle(_modelYaw, want, 1f - Mathf.Exp(-12f * dt));
             _torsoYaw = Util.AngDiff(_modelYaw, ty) * Tune.F("lock.torsoShare", .9f);
         }
-        else if (_atkT <= 0 && !_blocking && _rollT <= 0 && _castT <= 0 && flat.LengthSquared() > 0.5f)
+        else if (_atkT <= 0 && !_blocking && _rollT <= 0 && _bsT <= 0 && _castT <= 0 && flat.LengthSquared() > 0.5f)
             _modelYaw = Mathf.LerpAngle(_modelYaw, Util.YawTo(flat.X, flat.Z), 1f - Mathf.Exp(-14f * dt));
         // first person: the body always faces the view (mouse look turns the hero directly), so the head stays behind the camera
         if (Rig != null && Rig.FirstPerson) { _modelYaw = camYaw; _spinBase = camYaw; }
@@ -983,7 +1006,13 @@ public partial class Player : CharacterBody3D, IDamageable
         bool rolling = _rollT > 0; bool rollStart = rolling && !_avRolling; _avRolling = rolling;
         if (Mounted || InBoat != null) { a.Play("sit"); return; }
         if (Swimming && !rolling && !atk && _castT <= 0) { a.Play("idle", .25f); a.SwimPose(_swimPh, _swimTilt); return; }   // breaststroke / treading water (AvatarSwim.cs)
-        if (_bsT > 0) { a.Play(Avatar.AtkName("backstep"), Avatar.Blend("toRoll", .08f), _bsDur, _bsFresh); _bsFresh = false; return; }   // the hop back (data/avatar.json attackAnims.backstep)
+        if (_bsT > 0)
+        {   // the side step / back hop: the crouch HeroPose.HopPose builds them on; without it the old hop-back clip (data/avatar.json attackAnims.backstep)
+            if (a.HasClip("rollBase")) a.Play("rollBase", Avatar.Blend("toRoll", .08f));
+            else if (_bsSide == 0) a.Play(Avatar.AtkName("backstep"), Avatar.Blend("toRoll", .08f), _bsDur, _bsFresh);
+            else a.Play("idle", Avatar.Blend("toRoll", .08f));
+            _bsFresh = false; return;
+        }
         // the roll: a crouch the tucked roll is built on (HeroPose.TuckRoll); the dive-roll clips only where that clip is missing
         if (rolling) { a.Play(a.HasClip("rollBase") ? "rollBase" : a.HasClip("rollRM") ? "rollRM" : "roll", Avatar.Blend("toRoll", .08f), a.HasClip("rollBase") ? 0 : RollTime, rollStart); return; }
         if (_stagger <= 0) _gettingUp = false;

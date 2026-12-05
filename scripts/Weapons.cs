@@ -111,6 +111,10 @@ public static class Weapons
     // heavy; melee reach grows with it (size.grandReach) so the swing still lands where the bigger blade is
     static float _grand = 1f, _grandRanged = 1f, _grandReach = 1f;
     static readonly Dictionary<string, float> _maxLen = new();
+    /// <summary>The longest a weapon of this type is drawn, hand to tip in metres (size.maxLen; the forge designer's grid spans this), or def.</summary>
+    public static float MaxLen(string wt, float def) { Load(); return _maxLen.TryGetValue(wt, out var v) ? v : def; }
+    /// <summary>The smallest and largest item size factor (size.min / size.max).</summary>
+    public static (float min, float max) SizeRange { get { Load(); return (_szMin, _szMax); } }
     public static float Grand(string wt) { Load(); return Get(wt) is { Ranged: true } || wt is "bow" or "wand" or "crossbow" or "javelin" or "kunai" ? _grandRanged : _grand; }
     /// <summary>The swing with the item's size applied to its reach and arc (a copy; the weapon data is not touched).</summary>
     public static AttackDef Sized(AttackDef a, Item? it)
@@ -161,6 +165,7 @@ public static class Weapons
     public static KitPick KitModelFor(string wt, Item? it)
     {
         Load();
+        if (ForgeDesign.Has(it)) return new KitPick("", 1);   // a weapon drawn at the forge (ForgeMesh.cs): no kit model, Build draws its design
         if (!string.IsNullOrEmpty(it?.Model) && ResourceLoader.Exists(KitPath(it!.Model!))) return new KitPick(it.Model!, ScaleOf(wt, it.Model!));
         if (!_useKit || !_kitByName.TryGetValue(wt, out var l) || l.Count == 0) return new KitPick("", 1);
         string name = it?.Name ?? wt;
@@ -344,6 +349,7 @@ public static class Weapons
     public static (Node3D? baseN, Node3D? tipN) Build(Node3D parent, string wt, Item? it)
     {
         if (wt == "unarmed") return (null, null);   // fists: nothing in the hand
+        if (ForgeDesign.Has(it) && ForgeMesh.Build(parent, wt, it!) is { } fr) return fr;   // a weapon designed at the forge (cached mesh per design)
         var km = KitModelFor(wt, it);
         if (km.Model != "" && BuildKit(parent, wt, km, it) is { } kr) return kr;
         int rar = it?.Rar ?? 0; var rc = Items.RarityColor(rar);

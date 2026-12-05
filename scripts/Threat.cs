@@ -9,15 +9,22 @@ namespace TwinRealms;
 /// <summary>
 /// The longer you play in one sitting, the harder the overworld pushes back (data/progression.json "threat"):
 /// one threat level every few minutes makes overworld monsters tougher and respawn sooner, and ambush packs appear around you
-/// and hunt you. Ambushers belong to this machine only (in multiplayer each hero draws their own). Ticked from Main.
+/// and hunt you. Ambushes are rare (several minutes apart, never right after the last one, a login or a teleport) but big:
+/// the pack grows with threat, the hero's level / the area's danger and the heroes nearby, a big pack has a leader, and it
+/// arrives in waves from out of sight. In multiplayer the host runs them for everyone. Ticked from Main.
 /// </summary>
 public static class Threat
 {
-    static bool _loaded; static float _minPer = 8, _hpP = 8, _dmgP = 5, _resP = 7, _int = 90, _intPer = 6, _intMin = 30, _dist = 38, _safe = 70;
-    static int _max = 10, _packBase = 2, _packPer = 1, _aliveBase = 6, _alivePer = 4;
+    static bool _loaded; static float _minPer = 8, _hpP = 8, _dmgP = 5, _resP = 7, _int = 300, _intPer = 10, _intMin = 200, _jitter = .3f, _dist = 45, _safe = 70;
+    static float _first = 240, _afterTp = 120, _afterClear = 90, _retry = 30, _tpJump = 30;
+    static float _packPerThreat = .4f, _packLvPerMob = 10, _packPerHero = 2, _packRandom = 1, _viewCone = 70, _waveMin = 2, _waveMax = 4, _despawn = 70;
+    static int _max = 10, _packBase = 2, _packMax = 10, _leaderFrom = 5, _waveSize = 3, _aliveBase = 6, _alivePer = 4;
+    static string _leaderPrefix = "Warband";
     static readonly Dictionary<int, string[]> _pools = new();
-    static float _t, _spawnT = 60f; static int _shown;
+    static float _t, _spawnT = 240f; static int _shown;
     static readonly List<Enemy> _live = new();
+    static readonly List<(Enemy e, float delay, long peer)> _pending = new();   // later waves, not in the tree yet
+    static bool _hadLive; static Vector3 _lastPos; static bool _hasLast;
 
     public static int Level { get { Load(); return Math.Min(_max, (int)(_t / 60f / Math.Max(.1f, _minPer))); } }
     public static float HpP { get { Load(); return _hpP; } }
@@ -30,15 +37,29 @@ public static class Threat
         if (_loaded) return; _loaded = true;
         var r = JsonUtil.Load("res://data/progression.json").RootElement; if (!r.TryGetProperty("threat", out var t)) return;
         _minPer = JsonUtil.F(t, "minutesPerLevel", _minPer); _max = (int)JsonUtil.F(t, "max", _max); _hpP = JsonUtil.F(t, "hpP", _hpP); _dmgP = JsonUtil.F(t, "dmgP", _dmgP); _resP = JsonUtil.F(t, "respawnP", _resP);
-        _int = JsonUtil.F(t, "interval", _int); _intPer = JsonUtil.F(t, "intervalPerLevel", _intPer); _intMin = JsonUtil.F(t, "minInterval", _intMin);
-        _packBase = (int)JsonUtil.F(t, "packBase", _packBase); _packPer = (int)JsonUtil.F(t, "packPerLevel", _packPer); _aliveBase = (int)JsonUtil.F(t, "aliveBase", _aliveBase); _alivePer = (int)JsonUtil.F(t, "alivePerLevel", _alivePer);
+        _int = JsonUtil.F(t, "interval", _int); _intPer = JsonUtil.F(t, "intervalPerLevel", _intPer); _intMin = JsonUtil.F(t, "minInterval", _intMin); _jitter = JsonUtil.F(t, "intervalJitter", _jitter);
+        _first = JsonUtil.F(t, "firstDelay", _first); _afterTp = JsonUtil.F(t, "afterTeleport", _afterTp); _afterClear = JsonUtil.F(t, "afterClear", _afterClear); _retry = JsonUtil.F(t, "retry", _retry); _tpJump = JsonUtil.F(t, "teleportJump", _tpJump);
+        _packBase = (int)JsonUtil.F(t, "packBase", _packBase); _packPerThreat = JsonUtil.F(t, "packPerThreat", _packPerThreat); _packLvPerMob = JsonUtil.F(t, "packLevelsPerMob", _packLvPerMob);
+        _packPerHero = JsonUtil.F(t, "packPerHero", _packPerHero); _packRandom = JsonUtil.F(t, "packRandom", _packRandom); _packMax = (int)JsonUtil.F(t, "packMax", _packMax);
+        _leaderFrom = (int)JsonUtil.F(t, "leaderFrom", _leaderFrom); _leaderPrefix = JsonUtil.S(t, "leaderPrefix", _leaderPrefix);
+        _waveSize = Math.Max(1, (int)JsonUtil.F(t, "waveSize", _waveSize)); _waveMin = JsonUtil.F(t, "waveDelayMin", _waveMin); _waveMax = Mathf.Max(_waveMin, JsonUtil.F(t, "waveDelayMax", _waveMax));
+        _viewCone = JsonUtil.F(t, "viewCone", _viewCone); _despawn = JsonUtil.F(t, "despawnDist", _despawn);
+        _aliveBase = (int)JsonUtil.F(t, "aliveBase", _aliveBase); _alivePer = (int)JsonUtil.F(t, "alivePerLevel", _alivePer);
         _dist = JsonUtil.F(t, "ambushDist", _dist); _safe = JsonUtil.F(t, "safeRadius", _safe);
         _sleepLv = (int)JsonUtil.F(t, "sleepLevel", _sleepLv); _morning = JsonUtil.F(t, "sleepMorningHour", _morning); _nightFrom = JsonUtil.F(t, "sleepNightFrom", _nightFrom); _sleepHeal = JsonUtil.F(t, "sleepHeal", _sleepHeal);
         if (t.TryGetProperty("pools", out var p)) foreach (var o in p.EnumerateObject()) { var l = new List<string>(); foreach (var x in o.Value.EnumerateArray()) l.Add(x.GetString() ?? "wolf"); _pools[int.Parse(o.Name)] = l.ToArray(); }
     }
 
-    /// <summary>A new session (scene start): calm again.</summary>
-    public static void Reset() { _t = 0; _spawnT = 60f; _shown = 0; _live.Clear(); }
+    /// <summary>Seconds to the next ambush at this threat level: interval - intervalPerLevel x threat (at least minInterval), +- intervalJitter.</summary>
+    static float Interval(int lv) => Mathf.Max(_intMin, _int - _intPer * lv) * (1f + (GD.Randf() * 2f - 1f) * Mathf.Clamp(_jitter, 0, .9f));
+
+    /// <summary>A new session (scene start): calm again, and the first ambush at least firstDelay away.</summary>
+    public static void Reset()
+    {
+        Load(); _t = 0; _spawnT = _first; _shown = 0; _live.Clear(); _hadLive = false; _hasLast = false;
+        foreach (var (e, _, _) in _pending) if (GodotObject.IsInstanceValid(e) && !e.IsInsideTree()) e.Free();
+        _pending.Clear();
+    }
 
     static int _sleepLv = 1; static float _morning = 7, _nightFrom = 19, _sleepHeal = 1;
     /// <summary>Slept in the home bed (HomeBed, data/progression.json threat.sleep*): threat back to sleepLevel, the next ambush a full
@@ -49,7 +70,7 @@ public static class Threat
         if (Net.IsClient) { Ui.Note("You rest a while (only the host's sleep quiets the roads)", new Color(.8f, .85f, 1f)); return; }
         int lv = Mathf.Clamp(_sleepLv, 0, _max);
         _t = Mathf.Min(_t, lv * 60f * Mathf.Max(.1f, _minPer)); _shown = Level;
-        _spawnT = Mathf.Max(_intMin, _int - _intPer * Level);
+        _spawnT = Interval(Level);
         float h = World.TimeOfDay * 24f; bool night = _nightFrom > _morning ? h >= _nightFrom || h < _morning : h >= _nightFrom && h < _morning;
         if (night) World.TimeOfDay = Mathf.PosMod(_morning / 24f, 1f);   // a host sends the clock to everyone every 2 s
         if (_sleepHeal > 0 && p != null && !p.Dead) { p.Hp = Game.D.MaxHp(); p.Mp = Game.D.MaxMp(); p.St = Game.D.MaxSt(); }
@@ -68,45 +89,136 @@ public static class Threat
         // multiplayer: the host runs the ambushes for everyone (they are shared monsters); friends only see them
         if (Net.IsClient) return;
         bool hosting = Net.IsHost && Net.I!.Players.Count > 1;
+        // a teleport, a respawn or a trip through a dungeon moved us far in one step: no ambush right on arrival
+        if (_hasLast && p.GlobalPosition.DistanceTo(_lastPos) > _tpJump) _spawnT = Mathf.Max(_spawnT, _afterTp);
+        _lastPos = p.GlobalPosition; _hasLast = true;
         if (!hosting && (Dungeon.Active || Arenas.Active || p.Dead)) return;   // only time out in the world counts
         _t += dt;
         int lv = Level;
         if (lv > _shown) { _shown = lv; Ui.Note($"The land grows restless (threat {lv}): monsters are stronger and roam in greater numbers", new Color(1f, .55f, .4f)); }
         _live.RemoveAll(e => !GodotObject.IsInstanceValid(e) || e.Dead);
         foreach (var k in World.NetExtra.Where(kv => !GodotObject.IsInstanceValid(kv.Value)).Select(kv => kv.Key).ToList()) World.NetExtra.Remove(k);   // gone ambushers
+        WaveTick(dt);
+        // ambushers that gave up the hunt (EnemyAi.cs GiveUpTick) melt away once no hero is near
+        for (int i = _live.Count - 1; i >= 0; i--)
+        {
+            var e = _live[i];
+            if (e.IsInsideTree() && e.Unaware && NearestHero(e.GlobalPosition) > _despawn) { if (Net.IsHost) World.NetExtra.Remove(e.NetIdx); e.QueueFree(); _live.RemoveAt(i); }
+        }
+        // the last pack is gone: a breather before the next one
+        bool busy = _live.Count + _pending.Count > 0;
+        if (_hadLive && !busy) _spawnT = Mathf.Max(_spawnT, _afterClear);
+        _hadLive = busy;
         _spawnT -= dt; if (_spawnT > 0 && !ForceNext) return;
-        _spawnT = Mathf.Max(_intMin, _int - _intPer * lv);
         bool force = ForceNext; ForceNext = false; if (force) lv = Mathf.Max(1, lv);
-        if (!force && (lv <= 0 || Bot.Wanted() || Observer.Wanted() || Shots.Wanted() || MpBot.Wanted() != null)) return;   // the test bots need a calm world
+        if (!force && (lv <= 0 || Bot.Wanted() || Observer.Wanted() || Shots.Wanted() || MpBot.Wanted() != null)) { _spawnT = Interval(lv); return; }   // the test bots need a calm world
         // who gets ambushed: any hero out in the world, away from Oakhaven (ours, or in a hosted world any player's)
         var spots = new List<(Vector3 at, long peer)>();
         if (hosting) { foreach (var h in Net.WorldHeroes()) spots.Add((h.GlobalPosition, h is RemoteHero rh ? rh.Peer : Net.MyId)); }
         else if (!p.Dead) spots.Add((p.GlobalPosition, Net.MyId));
         spots.RemoveAll(s => new Vector2(s.at.X, s.at.Z).Length() < _safe && !force);   // Oakhaven stays safe
-        if (spots.Count == 0) return;
-        if (_live.Count >= (_aliveBase + _alivePer * lv) * Mathf.Max(1, spots.Count)) return;
+        // one pack at a time (alone), or under the alive cap (hosting): otherwise try again shortly
+        if (!force && (spots.Count == 0 || (spots.Count <= 1 && busy) || _live.Count + _pending.Count >= (_aliveBase + _alivePer * lv) * Mathf.Max(1, spots.Count))) { _spawnT = _retry; return; }
+        if (spots.Count == 0) { _spawnT = _retry; return; }
+        _spawnT = Interval(lv);
         var (at, peer) = spots[(int)(GD.Randi() % (uint)spots.Count)];
         Ambush(lv, at, peer);
     }
 
+    static float NearestHero(Vector3 at)
+    {
+        float best = 1e9f; var p = Player.Instance;
+        if (p != null && !p.Dead) best = p.GlobalPosition.DistanceTo(at);
+        if (Net.IsHost) foreach (var h in Net.WorldHeroes()) best = Mathf.Min(best, h.GlobalPosition.DistanceTo(at));
+        return best;
+    }
+
+    /// <summary>Pack size: packBase + threat x packPerThreat + level / packLevelsPerMob + packPerHero per extra hero within 40 m,
+    /// plus 0..packRandom, at most packMax (2-3 at low level and threat, 6-10 late or in a party).</summary>
+    static int PackSize(int threat, int lvl, Vector3 at)
+    {
+        int heroes = 1;
+        if (Net.IsHost) heroes = Mathf.Max(1, Net.WorldHeroes().Count(h => h.GlobalPosition.DistanceTo(at) < 40f));
+        float n = _packBase + threat * _packPerThreat + lvl / Mathf.Max(1f, _packLvPerMob) + (heroes - 1) * _packPerHero + GD.Randf() * (_packRandom + .999f);
+        return Mathf.Clamp((int)n, 1, Mathf.Max(1, _packMax));
+    }
+
+    /// <summary>Where the pack comes from: ambushDist away, outside the camera's view (viewCone degrees either side of where it looks),
+    /// turned back from the island's edge.</summary>
+    static Vector3 Origin(Vector3 at, long peer)
+    {
+        Vector3 fwd = Vector3.Zero;
+        if (peer == Net.MyId && Player.Instance?.GetViewport()?.GetCamera3D() is { } cam) { fwd = -cam.GlobalBasis.Z; fwd.Y = 0; if (fwd.LengthSquared() > .001f) fwd = fwd.Normalized(); }
+        Vector3 c = at;
+        for (int k = 0; k < 10; k++)
+        {
+            float a0 = GD.Randf() * Mathf.Tau; var dir = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0));
+            c = at + dir * _dist;
+            if (Mathf.Abs(c.X) > World.Half - 20 || Mathf.Abs(c.Z) > World.Half - 20) continue;
+            if (fwd != Vector3.Zero && Mathf.RadToDeg(fwd.AngleTo(dir)) < _viewCone) continue;
+            return c;
+        }
+        if (Mathf.Abs(c.X) > World.Half - 20 || Mathf.Abs(c.Z) > World.Half - 20) c = at - (c - at);
+        return c;
+    }
+
     static void Ambush(int lv, Vector3 at, long peer)
     {
-        var over = World.I!.Over;
         if (!_pools.TryGetValue(World.Realm, out var pool) || pool.Length == 0) return;
-        int n = _packBase + _packPer * lv; float a0 = GD.Randf() * Mathf.Tau;
-        var c = at + new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)) * _dist;
-        if (Mathf.Abs(c.X) > World.Half - 20 || Mathf.Abs(c.Z) > World.Half - 20) c = at - (c - at);   // turn back from the island's edge
+        var c = Origin(at, peer);
         int lvl = Progression.OverworldLevel(Game.LevelAt(c.X, c.Z, World.Realm), false);
+        int heroLv = peer == Net.MyId ? Game.D.Level : Net.I != null && Net.I.Players.TryGetValue(peer, out var pi) ? pi.Level : lvl;
+        int n = PackSize(lv, Mathf.Max(lvl, heroLv), at);
+        bool led = n >= _leaderFrom;
+        string? leaderName = null;
         for (int i = 0; i < n; i++)
         {
             float a = i / (float)n * Mathf.Tau, r = 2f + GD.Randf() * 3f;
             var e = new Enemy { Type = pool[(int)(GD.Randi() % (uint)pool.Length)], Level = lvl, Ambusher = true, NoLeash = true, AnyRealm = false, RespawnTime = 0, Position = World.OnGround(c.X + Mathf.Cos(a) * r, c.Z + Mathf.Sin(a) * r, .3f) };
-            // hosting: a shared monster with its own network number; every friend gets a copy they can see, hit and kill
-            if (Net.IsHost) World.AddNetExtra(e);
-            over.AddChild(e); _live.Add(e);
-            if (Net.IsHost) Net.I!.AmbushSpawn(e);
+            if (led && i == 0)
+            {   // a big pack is led: a few levels up, tougher, worth more (zones.json rules.leader*)
+                e.Leader = true; e.Prefix = _leaderPrefix == "" ? "" : _leaderPrefix + " ";
+                e.Level = lvl + Zones.LeaderLvlMin + (int)(GD.Randf() * (Zones.LeaderLvlMax - Zones.LeaderLvlMin + 1));
+                e.TierHp = Zones.LeaderHp; e.TierDmg = Zones.LeaderDmg; leaderName = e.Type;
+            }
+            // waves: the first waveSize come at once, each next group waveDelayMin..waveDelayMax s after the one before
+            int wave = i / _waveSize;
+            if (wave == 0) Place(e);
+            else _pending.Add((e, wave * (float)GD.RandRange(_waveMin, _waveMax), peer));
         }
-        string msg = $"An ambush! {n} foes close in";
+        string msg = led ? $"An ambush! A warband of {n} closes in" : $"An ambush! {n} foes close in";
         if (Net.IsHost) Net.I!.NoteTo(peer, msg); else Ui.Note(msg, new Color(1f, .5f, .35f));
+    }
+
+    /// <summary>Puts an ambusher into the world (hosting: a shared monster with its own network number every friend gets a copy of).</summary>
+    static void Place(Enemy e)
+    {
+        if (World.I == null) { e.Free(); return; }
+        if (Net.IsHost) World.AddNetExtra(e);
+        World.I.Over.AddChild(e); _live.Add(e);
+        if (Net.IsHost) Net.I!.AmbushSpawn(e);
+    }
+
+    /// <summary>Later waves: when their time comes, they step in from out of sight (moved back out if the hero came close to their spot).</summary>
+    static void WaveTick(float dt)
+    {
+        for (int i = _pending.Count - 1; i >= 0; i--)
+        {
+            var (e, d, peer) = _pending[i]; d -= dt;
+            if (d > 0) { _pending[i] = (e, d, peer); continue; }
+            _pending.RemoveAt(i);
+            if (!GodotObject.IsInstanceValid(e)) continue;
+            var hero = Enemy.HeroOf(peer);
+            if (hero != null)
+            {
+                var off = e.Position - hero.GlobalPosition; off.Y = 0;
+                if (off.Length() < _dist * .7f)
+                {
+                    var dir = off.LengthSquared() > .01f ? off.Normalized() : Vector3.Forward; var at = hero.GlobalPosition + dir * _dist;
+                    e.Position = World.OnGround(at.X, at.Z, .3f);
+                }
+            }
+            Place(e);
+        }
     }
 }

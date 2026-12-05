@@ -239,4 +239,90 @@ public partial class Avatar
         }
         return any;
     }
+
+    // ------------------------------------------------------------------ chibi face (KC_Base: the <Char>_Head mesh)
+    // The chibi toy head is one skinned mesh with a surface per material: KC_Skin (head, nose), KC_Eyes (the two eyes), KC_White (their
+    // glints), KC_Hair (the brows), KC_Mouth and KC_Blush. The creator's kc presets move / scale / tilt those parts in the bind pose,
+    // each side about its own centre (data/creator.json kcEyes, kcEyeSize, kcBrows, kcMouth, kcCheeks); the cheek colour recolours
+    // the blush. Made once per look and model and shared (the result is an ordinary mesh: skin, bones and the other surfaces untouched).
+    static readonly Dictionary<string, ArrayMesh> _kcFaces = new();
+
+    /// <summary>Chibi hero: lays the creator's face choices on the head mesh (before KayRecolour, which colours the new surfaces).</summary>
+    void KcFace(Appearance ap)
+    {
+        var lk = ap.Custom; if (lk == null || lk.V == 0 || _sk == null) return;
+        if (lk.Eyes == 0 && lk.EyeSize == 0 && lk.Brows == 0 && lk.Mouth == 0 && lk.Mark == 0 && lk.MarkCol == "") return;
+        MeshInstance3D? head = null;
+        foreach (var c in _sk.GetChildren()) if (c is MeshInstance3D m && m.Name.ToString().EndsWith("_Head") && m.Mesh is ArrayMesh) { head = m; break; }
+        if (head?.Mesh is not ArrayMesh src) return;
+        var eyes = Creator.KcEyesOf(lk); var brows = Creator.KcBrowsOf(lk); var mouth = Creator.KcMouthOf(lk); var cheeks = Creator.KcCheeksOf(lk);
+        float eyeSize = Creator.KcEyeSize(lk); var blush = Creator.KcCheekColour(lk);
+        string key = $"{src.GetInstanceId()}|{lk.Eyes}|{lk.EyeSize}|{lk.Brows}|{lk.Mouth}|{lk.Mark}|{lk.MarkCol}";
+        if (_kcFaces.TryGetValue(key, out var done)) { head.Mesh = done; return; }
+        try
+        {
+            string Kind(int s) => src.SurfaceGetMaterial(s)?.ResourceName ?? "";
+            // the eye centres per side first: the glints follow the eyes
+            Vector3 eyeL = Vector3.Zero, eyeR = Vector3.Zero;
+            for (int s = 0; s < src.GetSurfaceCount(); s++)
+                if (Kind(s).StartsWith("KC_Eyes")) { var v = (Vector3[])src.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex]; eyeL = SideCentre(v, 1); eyeR = SideCentre(v, -1); }
+            var mesh = new ArrayMesh();
+            for (int bs = 0; bs < src.GetBlendShapeCount(); bs++) mesh.AddBlendShape(src.GetBlendShapeName(bs));
+            mesh.BlendShapeMode = src.BlendShapeMode;
+            for (int s = 0; s < src.GetSurfaceCount(); s++)
+            {
+                var arr = src.SurfaceGetArrays(s); string kind = Kind(s); var mat = src.SurfaceGetMaterial(s);
+                Creator.KcPart? part = null; float uni = 1f; bool perSide = true, useEyes = false;
+                if (kind.StartsWith("KC_Eyes")) { part = eyes; uni = eyeSize; }
+                else if (kind.StartsWith("KC_White")) { part = eyes; uni = eyeSize; useEyes = true; }
+                else if (kind.StartsWith("KC_Hair")) part = brows;
+                else if (kind.StartsWith("KC_Mouth")) { part = mouth; perSide = false; }
+                else if (kind.StartsWith("KC_Blush"))
+                {
+                    part = cheeks; if (cheeks.Hide) uni = 0f;
+                    if (blush is { } bc && mat is BaseMaterial3D bm) { var d = (BaseMaterial3D)bm.Duplicate(); d.AlbedoColor = bc; mat = d; }
+                }
+                if (part != null && (part.Scale != Vector3.One || part.Move != Vector3.Zero || part.Rot != 0 || uni != 1f))
+                {
+                    var verts = (Vector3[])arr[(int)Mesh.ArrayType.Vertex];
+                    var nrms = arr[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : (Vector3[])arr[(int)Mesh.ArrayType.Normal];
+                    Vector3 cL = useEyes ? eyeL : SideCentre(verts, 1), cR = useEyes ? eyeR : SideCentre(verts, -1), cAll = SideCentre(verts, 0);
+                    for (int i = 0; i < verts.Length; i++)
+                    {
+                        float side = !perSide ? 1f : verts[i].X >= 0 ? 1f : -1f;
+                        var c = !perSide ? cAll : side > 0 ? cL : cR;
+                        var sc = part.Scale * uni;
+                        var rot = new Basis(Vector3.Back, Mathf.DegToRad(part.Rot) * side);   // +Z is the face's forward: positive lifts the +x end
+                        var move = new Vector3(part.Move.X * side, part.Move.Y, part.Move.Z);
+                        verts[i] = c + move + rot * ((verts[i] - c) * sc);
+                        if (nrms != null && i < nrms.Length && sc.X > 1e-4f && sc.Y > 1e-4f && sc.Z > 1e-4f)
+                            nrms[i] = (rot * (nrms[i] / sc)).Normalized();
+                    }
+                    arr[(int)Mesh.ArrayType.Vertex] = verts;
+                    if (nrms != null) arr[(int)Mesh.ArrayType.Normal] = nrms;
+                    arr[(int)Mesh.ArrayType.Tangent] = new Variant();   // stale after the move (the toy materials use no normal maps)
+                }
+                for (int ci = (int)Mesh.ArrayType.Custom0; ci <= (int)Mesh.ArrayType.Custom3; ci++) arr[ci] = new Variant();
+                var flags = src.SurfaceGetFormat(s) & Mesh.ArrayFormat.FlagUse8BoneWeights;
+                mesh.AddSurfaceFromArrays(src.SurfaceGetPrimitiveType(s), arr, src.SurfaceGetBlendShapeArrays(s), null, flags);
+                mesh.SurfaceSetMaterial(s, mat);
+                mesh.SurfaceSetName(s, src.SurfaceGetName(s));
+            }
+            if (_kcFaces.Count > 64) _kcFaces.Clear();
+            _kcFaces[key] = mesh; head.Mesh = mesh;
+        }
+        catch (Exception e) { GD.PrintErr("[AVATAR] chibi face: " + e.Message); }
+    }
+
+    /// <summary>Centre (bounding box) of the vertices on one side of the face: side 1 = +x, -1 = -x, 0 = all.</summary>
+    static Vector3 SideCentre(Vector3[] v, int side)
+    {
+        bool any = false; Vector3 lo = Vector3.Zero, hi = Vector3.Zero;
+        foreach (var p in v)
+        {
+            if (side > 0 && p.X < 0 || side < 0 && p.X >= 0) continue;
+            if (!any) { lo = hi = p; any = true; } else { lo = lo.Min(p); hi = hi.Max(p); }
+        }
+        return any ? (lo + hi) * .5f : Vector3.Zero;
+    }
 }

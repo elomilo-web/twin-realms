@@ -6,7 +6,8 @@ namespace TwinRealms;
 
 /// <summary>
 /// The fishing rod (F-23). Owned as PlayerStats.Rod (crafted in the crafting menu's blocks tab or bought from the merchant), taken out
-/// and put away with its own key (data/fishing.json rod.key, default 7). While it is in hand, attack fishes instead of swinging:
+/// and put away with its own rebindable key (Inputs.Rod: 7; no controller button by default) or with Interact while facing water
+/// (UseScan, the pad's way). While it is in hand, attack fishes instead of swinging:
 /// cast (the bobber flies in an arc onto the water, the line is a thin sagging mesh) > wait (a random bite time: rain, night and fishing
 /// level shorten it) > bite (the bobber dips, a splash, a sound and a prompt: press attack in time) > reel (a timing minigame: hold attack
 /// to push your green zone right, let go and it drifts left; keep the darting fish inside it until the bar fills) > the catch
@@ -35,12 +36,13 @@ public partial class Fishing : Node3D
     public override void _Ready()
     {
         I = this; FishDb.Load();
+        // the rod key is a normal rebindable action now (Inputs.Rod: keyboard 7, no pad button by default; it used to also sit on D-pad
+        // Down, which is Skill 3, so one press cast the skill and took the rod out). This is only a fallback for scenes without Inputs.Setup.
         if (!InputMap.HasAction(RodAction))
         {
             InputMap.AddAction(RodAction);
             var k = JsonUtil.S(FishDb.Rod, "key", "7"); Key key = k.Length == 1 && char.IsDigit(k[0]) ? Key.Key0 + (k[0] - '0') : OS.FindKeycodeFromString(k);
             InputMap.ActionAddEvent(RodAction, new InputEventKey { PhysicalKeycode = key });
-            InputMap.ActionAddEvent(RodAction, new InputEventJoypadButton { ButtonIndex = JoyButton.DpadDown });
         }
         Avatar.CodeTools["code:rod"] = BuildRod;
         var bm = new StandardMaterial3D { AlbedoColor = new Color(.85f, .12f, .1f), Roughness = .4f };
@@ -89,9 +91,54 @@ public partial class Fishing : Node3D
     public void Toggle()
     {
         if (!Holding && Game.D.Rod <= 0) { Note($"You have no fishing rod. Craft one (Crafting > Blocks) or buy one from the merchant."); Sfx.UiError(); return; }
-        if (Holding) Stop(); else { Holding = true; State = St.Ready; Note($"Fishing rod out: {Inputs.KeyOf(Inputs.Attack)} casts into water, {OS.GetKeycodeString(KeyOfRod())} puts it away"); }
+        if (Holding) Stop(); else { Holding = true; State = St.Ready; Note($"Fishing rod out: {Inputs.KeyOf(Inputs.Attack)} casts into water, {AwayKeys()} puts it away"); }
     }
-    static Key KeyOfRod() { foreach (var e in InputMap.ActionGetEvents(RodAction)) if (e is InputEventKey k) return k.PhysicalKeycode; return Key.Key7; }
+    /// <summary>For menus and notes: "7, or E facing water" (a pad without a rod button: "X facing water").</summary>
+    public static string HowToTakeOut()
+    {
+        string use = Inputs.KeyOf(Inputs.Use) + " facing water";
+        if (Inputs.UsingPad && Inputs.PadCode(RodAction) == "") return use;
+        return Inputs.KeyOf(RodAction) + ", or " + use;
+    }
+    /// <summary>"7 or E" on the keyboard; on a pad without a rod button just the Interact button.</summary>
+    static string AwayKeys()
+    {
+        string use = Inputs.KeyOf(Inputs.Use);
+        if (Inputs.UsingPad && Inputs.PadCode(RodAction) == "") return use;
+        return Inputs.KeyOf(RodAction) + " or " + use;
+    }
+
+    // ---------------------------------------------------------------- Interact facing water (the pad's way to fish; the keyboard's too)
+    float _scanT; bool _waterAhead;
+    /// <summary>Called by Player after its own Interact checks (nothing else claimed Interact this frame): facing water with a rod in the pack,
+    /// Interact takes it out; with the rod in hand and the line in, Interact puts it away.</summary>
+    public void UseScan(Player p, bool captured, float dt)
+    {
+        if (!captured || p.Prompt != "" || Instruments.Busy || Player.BuildMode || p.Mounted || p.Dead || Dungeon.Active || Game.D.Rod <= 0) { _scanT = 0; return; }
+        string key = "[" + Inputs.KeyOf(Inputs.Use) + "] ";
+        if (Holding)
+        {
+            if (State != St.Ready) return;   // casting, waiting, reeling: Interact does nothing to the line
+            p.Prompt = key + "Put the rod away";
+            if (Input.IsActionJustPressed(Inputs.Use)) Stop();
+            return;
+        }
+        _scanT -= dt; if (_scanT <= 0) { _scanT = .2f; _waterAhead = WaterAhead(p); }
+        if (!_waterAhead) return;
+        p.Prompt = key + "Fish";
+        if (Input.IsActionJustPressed(Inputs.Use)) Toggle();
+    }
+    /// <summary>Water the camera faces, close enough to cast into (the same test Cast uses).</summary>
+    static bool WaterAhead(Player pl)
+    {
+        var fw = Fwd(); var (_, r1) = FishDb.Pair(FishDb.Rod, "range", (4f, 13f));
+        for (float d = 1.5f; d <= Mathf.Min(r1, 9f); d += .75f)
+        {
+            var at = pl.GlobalPosition + fw * d; float s = FishDb.Surface(at.X, at.Z, Lands.WaterAt(at.X, at.Z) - .3f);
+            if (FishDb.InWater(new Vector3(at.X, s - .25f, at.Z))) return true;
+        }
+        return false;
+    }
     void Stop() { Holding = false; State = St.Off; Hooked = null; _bobber.Visible = _line.Visible = false; if (Player.Instance?.Av is { } av) av.HeldOverride = null; }
     void Retract() { State = St.Ready; Hooked = null; _bobber.Visible = _line.Visible = false; }
 

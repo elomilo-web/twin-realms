@@ -189,6 +189,13 @@ public static class Attacks
     }
     /// <summary>The power (heavy) attack's animation for a weapon class (data/attacks.json style powerAnim), "" if none.</summary>
     public static string PowerAnimOf(string wt) => _styleRaw(wt) is { } sr ? JsonUtil.S(sr, "powerAnim") : "";
+    /// <summary>The aerial attack's animation for a weapon class (Player.MakeAerial): data/attacks.json style "aerialAnim", else the file's
+    /// top-level "aerialAnim", else "slam" (the overhead slam; two-handed it becomes thOverhead through data/avatar.json twoHandAnims).</summary>
+    public static string AerialAnim(string wt)
+    {
+        if (_styleRaw(wt) is { } sr && JsonUtil.S(sr, "aerialAnim") is { Length: > 0 } a) return a;
+        return C.TryGetProperty("aerialAnim", out var g) && g.ValueKind == JsonValueKind.String && g.GetString() is { Length: > 0 } s ? s : "slam";
+    }
 
     static JsonElement? _styleRaw(string wt) => C.GetProperty("styles").TryGetProperty(wt, out var s) ? s : null;
 }

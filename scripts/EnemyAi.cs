@@ -15,6 +15,7 @@ public partial class Enemy
     /// <summary>Within aggro range: outdoors that is enough; in a dungeon the monster must see the hero (no walls between), or hear them up close.</summary>
     bool Notices(Node3D hero, float dist, float dt)
     {
+        if (Calmed) return false;   // just gave up a chase: walks home and ignores heroes for a moment (no ping-pong at the leash line)
         if (hero is Player sp && sp.Sneaking && dist > AggroR * Player.SneakNoticeMul) return false;   // F-25: a sneaking hero is noticed from less far (creeping levels shrink it more)
         if (!FromDungeon || dist < 4f) return true;
         _seeT -= dt; if (_seeT > 0) return _saw; _seeT = .25f + GD.Randf() * .1f;
@@ -35,6 +36,49 @@ public partial class Enemy
             bool mate = PackId > 0 && e.PackId == PackId && d2 < pr * pr && (e._state is State.Idle or State.Return);
             if (mate || (e._state == State.Idle && d2 < r * r && !e.Def.Neutral && (!IsShade || !e.IsShade || e.ShadeMayWake()))) e.Wake();   // (neutral animals stay out of it; shades: capped, A-23)
         }
+    }
+
+    // ------------------------------------------------------------------ giving up the chase (data/zones.json rules.giveUp*)
+    static bool _guLoaded; static float _guOw = 6f, _guBoss = 15f, _guDungeon = 10f, _guAmbush = 12f, _guLos = 2f, _guCalm = 5f, _guNear = 2.5f;
+    float _chaseIdle, _losT; bool _losOk = true; ulong _guLastMs, _calmUntil;
+    static void GiveUpLoad()
+    {
+        if (_guLoaded) return; _guLoaded = true;
+        using var doc = JsonUtil.Load("res://data/zones.json"); if (!doc.RootElement.TryGetProperty("rules", out var r)) return;
+        _guOw = JsonUtil.F(r, "giveUp", _guOw); _guBoss = JsonUtil.F(r, "giveUpBoss", _guBoss); _guDungeon = JsonUtil.F(r, "giveUpDungeon", _guDungeon);
+        _guAmbush = JsonUtil.F(r, "giveUpAmbush", _guAmbush); _guLos = JsonUtil.F(r, "giveUpLosMul", _guLos); _guCalm = JsonUtil.F(r, "giveUpCalm", _guCalm); _guNear = JsonUtil.F(r, "giveUpNear", _guNear);
+    }
+    /// <summary>Seconds of fruitless chasing before it gives up (0 = never: arena waves, summoned adds, dungeon and raid bosses, town guards, farm animals).</summary>
+    float GiveUpSecs => Arena || Summoned || (NoLeash && !Ambusher) ? 0 : FromDungeon ? (Def.Boss ? 0 : _guDungeon) : Ambusher ? _guAmbush : Def.Boss ? _guBoss : _guOw;
+    /// <summary>Just gave up a chase: does not notice heroes on its own for rules.giveUpCalm seconds (a blow still wakes it).</summary>
+    bool Calmed => Time.GetTicksMsec() < _calmUntil;
+    /// <summary>Gave up: forget the hero, run home evading blows, and stay calm for a moment.</summary>
+    void GiveUp()
+    {
+        GiveUpLoad(); _chaseIdle = 0; _state = State.Return; _evadeT = Zones.EvadeTime; DropAggro();
+        _calmUntil = Time.GetTicksMsec() + (ulong)(Mathf.Max(0, _guCalm) * 1000f);
+    }
+    /// <summary>A blow landed on it: the chase is still worth it.</summary>
+    void ChaseEngaged() => _chaseIdle = 0;
+    /// <summary>Chasing: the clock runs while the hero is out of reach (or out of sight, faster); it resets whenever the monster is in
+    /// striking range with a clear view or is hit. True when it gave up this frame (now walking home).</summary>
+    bool GiveUpTick(float dt, Node3D? pl, float dist)
+    {
+        GiveUpLoad(); float lim = GiveUpSecs; if (lim <= 0 || pl == null || !IsInsideTree()) return false;
+        ulong now = Time.GetTicksMsec(); if (now - _guLastMs > 600) { _chaseIdle = 0; _losOk = true; _losT = 0; } _guLastMs = now;   // a fresh chase (or back from a swing)
+        _losT -= dt;
+        if (_losT <= 0)
+        {
+            _losT = .3f + GD.Randf() * .1f;
+            var from = GlobalPosition + Vector3.Up * Mathf.Min(1.4f, HeightM() * .8f); var to = pl.GlobalPosition + Vector3.Up * 1.2f;
+            var q = PhysicsRayQueryParameters3D.Create(from, to, 1); q.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+            _losOk = GetWorld3D().DirectSpaceState.IntersectRay(q).Count == 0;
+        }
+        float reach = Def.Ranged != null ? (Def.Range > 0 ? Def.Range : 20f) : Def.Reach + _guNear;
+        if (dist <= reach && _losOk) { _chaseIdle = 0; return false; }
+        _chaseIdle += dt * (_losOk ? 1f : Mathf.Max(1f, _guLos));
+        if (_chaseIdle < lim) return false;
+        GiveUp(); return true;
     }
 
     // ------------------------------------------------------------------ attack telegraph

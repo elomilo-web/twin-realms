@@ -40,8 +40,12 @@ public partial class Ui
             Focusables(ch, list, on);
         }
     }
+    bool _focusPending;   // a window was (re)built and its PadFocus has not run yet
     void RememberFocus()
     {
+        // rebuilt again before the last rebuild got its focus back (a click, then Game.Changed in the same frame): nothing has focus
+        // yet, so keep the index noted the first time instead of dropping to the first button
+        if (_focusPending && _focusPanel == _panelName && _panel != null) return;
         _focusIdx = -1; _focusPanel = _panelName;
         if (_panel == null || !Inputs.UsingPad || GetViewport().GuiGetFocusOwner() is not Control f) return;
         var l = new List<Control>(); Focusables(_panel, l, true); _focusIdx = l.IndexOf(f);
@@ -50,6 +54,7 @@ public partial class Ui
     /// Back on mouse and keyboard: focus is dropped, so nothing changes for the mouse.</summary>
     public void PadFocus()
     {
+        _focusPending = false;
         if (_panel == null || !IsInstanceValid(_panel)) return;
         var l = new List<Control>(); Focusables(_panel, l, Inputs.UsingPad);
         if (!Inputs.UsingPad) { GetViewport().GuiGetFocusOwner()?.ReleaseFocus(); return; }

@@ -12,6 +12,9 @@ public class FormAbility
     public float Dmg, Range = 2.5f, Arc = 70, Radius, Aoe, Cd = 1, St, Mp, Leech, Knock, Stun, Heal, Dur;
     public bool Crit;
     public Dictionary<string, float> Status = new(), Buff = new();
+    /// <summary>Soul Merge only (PlayerPetMerge.cs): the pet skill this ability is made from ("" = the species' basic attack), its accuracy %
+    /// and power (the pet's world damage formula); heal / guard / rally / debuff kinds act on the merge pool.</summary>
+    public string PetSkill = ""; public float Acc = 100, Power = 40, BuffMul = 1;
 }
 
 /// <summary>An animal or spirit form (data/forms.json).</summary>
@@ -25,6 +28,8 @@ public class FormDef
     public List<FormAbility> Abilities = new();
     /// <summary>The stat key that teaches the form and the id of its skill ("form_wolf").</summary>
     public string Key => "form_" + Id;
+    /// <summary>Soul Merge: the bound pet this form is (null = an animal or spirit form of data/forms.json). Built by SoulMerge.FormOf.</summary>
+    public PetState? Pet;
 }
 
 /// <summary>

@@ -206,11 +206,11 @@ public partial class Ui
                     var rodCost = new Dictionary<string, int>(); if (FishDb.RodData().TryGetProperty("cost", out var rcj)) foreach (var k in rcj.EnumerateObject()) rodCost[k.Name] = k.Value.GetInt32();
                     recs.Add(new CraftRec
                     {
-                        Group = "Tools", Title = "Fishing Rod", Sub = "Take it out with 7; attack casts, strikes and reels", Cost = rodCost, Col = UiTheme.Highlight, Btn = "Craft", Icon = "fishing_rod",
+                        Group = "Tools", Title = "Fishing Rod", Sub = $"Take it out with {Fishing.HowToTakeOut()}; attack casts, strikes and reels", Cost = rodCost, Col = UiTheme.Highlight, Btn = "Craft", Icon = "fishing_rod",
                         Do = () =>
                         {
                             if (d.Rod > 0) return false; if (!CanPay(rodCost)) { Note("Not enough materials", new Color(1, .5f, .5f)); return false; }
-                            Pay(rodCost); d.Rod = 1; Note("Crafted a Fishing Rod: press 7 to take it out", UiTheme.Highlight); Sfx.Play("level"); Game.Notify(); return true;
+                            Pay(rodCost); d.Rod = 1; Note($"Crafted a Fishing Rod: take it out with {Fishing.HowToTakeOut()}", UiTheme.Highlight); Sfx.Play("level"); Game.Notify(); return true;
                         },
                     });
                 }

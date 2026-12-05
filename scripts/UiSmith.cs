@@ -30,7 +30,12 @@ public partial class Ui
         if (_anvil != null && !d.Inv.Contains(_anvil) && !d.Eq.Values.Contains(_anvil)) _anvil = null;   // sold, dropped or scrapped since
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 18); v.AddChild(top);
         Lbl($"{d.Gold} G", 18, Gold, top);
-        CraftHint(top, "Put a piece on the anvil: hone it, reroll its bonus stats, rename it, or change its glow.", 14).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CraftHint(top, "Put a piece on the anvil: hone it, reroll its bonus stats, repair it, rename it, or change its glow.", 14).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        {   // repairs of everything at once and the forge's weapon designer (UiSmithRepair.cs, UiForge.cs)
+            int nd = Damaged().Count; var rp = Btn(nd > 0 ? $"Repair gear ({nd} damaged)" : "Repair gear", OpenRepair, true);
+            if (nd > 0) rp.AddThemeColorOverride("font_color", d.Eq.Values.Any(x => Durability.Broken(x)) ? Bad : new Color(1f, .8f, .45f)); top.AddChild(rp);
+            var cw = Btn("Create weapon", OpenForgeDesigner, true); cw.AddThemeColorOverride("font_color", UiTheme.Highlight); top.AddChild(cw);
+        }
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 18); v.AddChild(cols);
 
         // ---- left: your gear (worn first, then the pack)

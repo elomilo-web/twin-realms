@@ -11,6 +11,8 @@ namespace TwinRealms;
 /// The hero's own look from the character creator (focus F-36), saved as PlayerStats.Look and sent to other players as one short
 /// string (Pack). Sliders run -100..100 (0 = the race's own proportions), list values are indices into data/creator.json, colours are
 /// "rrggbb" or "" for the race's own. A default HeroLook (V = 0: a save from before the creator) changes nothing.
+/// Chibi heroes (kaykit on) read the same fields through the creator.json kc* lists: Face = head shape, Eyes / Brows / Mouth = chibi
+/// presets, Mark = cheeks (MarkCol = cheek colour), Hair = kcHair style (99 bald); Shoulders is not used.
 /// </summary>
 public class HeroLook
 {
@@ -68,6 +70,17 @@ public static class Creator
 {
     public class Preset { public string Name = ""; public List<FaceOp> Ops = new(); public Vector3 Head = Vector3.One; }
     public class MarkDef { public string Name = ""; public string Col = "8a4a44"; public JsonElement Shapes; public bool Has; }
+    /// <summary>A chibi face part preset (creator.json kcEyes / kcBrows / kcMouth / kcCheeks / kcFace): scale about the part's centre,
+    /// move [out, up, forward] (out mirrored per side), rot in the face plane (positive lifts the outer end), hide, head = head shape.</summary>
+    public class KcPart { public string Name = ""; public Vector3 Scale = Vector3.One, Move = Vector3.Zero, Head = Vector3.One; public float Rot; public bool Hide; }
+    /// <summary>One toy piece of a chibi hair style (kk_heroes.py coordinates: x side, y back, z up).</summary>
+    public class KcExtra { public bool Cone, Mirror, Ribbon, Top; public Vector3 At, To, Scale = Vector3.One; public float R = .1f; }
+    public class KcHairDef { public string Name = "", Base = "own"; public List<KcExtra> Extras = new(); }
+
+    /// <summary>True when heroes are the chibi KayKit bodies (data/avatar.json kaykit.use): the creator offers the kc* lists.</summary>
+    public static bool Kc => Avatar.KayKit;
+    public static readonly List<KcPart> KcFace = new(), KcEyes = new(), KcBrows = new(), KcMouth = new(), KcCheeks = new();
+    public static readonly List<KcHairDef> KcHair = new();
 
     static JsonDocument? _doc; static bool _loaded;
     public static JsonElement Root { get { Load(); return _doc!.RootElement; } }
@@ -114,6 +127,27 @@ public static class Creator
         if (r.TryGetProperty("voices", out var vs) && vs.ValueKind == JsonValueKind.Array)
             foreach (var e in vs.EnumerateArray()) Voices.Add((JsonUtil.S(e, "n", "?"), Mathf.Clamp(JsonUtil.F(e, "pitch", 1f), .5f, 2f)));
         if (Voices.Count == 0) Voices.Add(("Natural", 1f));
+        void KcList(string key, List<KcPart> into, string fallback)
+        {
+            if (r.TryGetProperty(key, out var list) && list.ValueKind == JsonValueKind.Array)
+                foreach (var e in list.EnumerateArray())
+                    into.Add(new KcPart { Name = JsonUtil.S(e, "n", "?"), Scale = V3(e, "scale", Vector3.One), Move = V3(e, "move", Vector3.Zero), Head = V3(e, "head", Vector3.One), Rot = JsonUtil.F(e, "rot"), Hide = e.TryGetProperty("hide", out var h) && h.ValueKind == JsonValueKind.True });
+            if (into.Count == 0) into.Add(new KcPart { Name = fallback });
+        }
+        KcList("kcFace", KcFace, "Round"); KcList("kcEyes", KcEyes, "Round"); KcList("kcBrows", KcBrows, "Natural"); KcList("kcMouth", KcMouth, "Natural"); KcList("kcCheeks", KcCheeks, "Rosy");
+        if (r.TryGetProperty("kcHair", out var kh) && kh.ValueKind == JsonValueKind.Array)
+            foreach (var e in kh.EnumerateArray())
+            {
+                var hd = new KcHairDef { Name = JsonUtil.S(e, "n", "?"), Base = JsonUtil.S(e, "base", "own") };
+                if (e.TryGetProperty("extras", out var xs) && xs.ValueKind == JsonValueKind.Array)
+                    foreach (var x in xs.EnumerateArray())
+                    {
+                        bool B(string k) => x.TryGetProperty(k, out var b) && b.ValueKind == JsonValueKind.True;
+                        hd.Extras.Add(new KcExtra { Cone = B("cone"), Mirror = B("mirror"), Ribbon = B("ribbon"), Top = B("top"), At = V3(x, "at", Vector3.Zero), To = V3(x, "to", Vector3.Zero), Scale = V3(x, "scale", Vector3.One), R = Mathf.Clamp(JsonUtil.F(x, "r", .1f), .01f, 1f) });
+                    }
+                KcHair.Add(hd);
+            }
+        if (KcHair.Count == 0) KcHair.Add(new KcHairDef { Name = "Classic" });
         Commands.Register("look", "F-36: look: the hero's creator look (packed) and what it resolves to; look test: pack / network / save round trips; look set <packed>|random|reset: change the hero's saved look (the model follows on the next load); in the creator: look tab <origin|body|face|hair|marks>, look zoom <0..1>, look yaw <deg>, look gear <on|off>", Cmd);
     }
     /// <summary>Registers the "/look" dev command (also happens the first time any hero is built).</summary>
@@ -151,7 +185,8 @@ public static class Creator
     public static float Factor(string key, int v, float dMin, float dMax)
     {
         float mn = dMin, mx = dMax;
-        if (Section("body") is { } b && b.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.Object) { mn = JsonUtil.F(e, "min", dMin); mx = JsonUtil.F(e, "max", dMax); }
+        if ((Kc && Section("kcBody") is { } kb && kb.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.Object)
+            || (Section("body") is { } b && b.TryGetProperty(key, out e) && e.ValueKind == JsonValueKind.Object)) { mn = JsonUtil.F(e, "min", dMin); mx = JsonUtil.F(e, "max", dMax); }
         float t = Mathf.Clamp(v, -100, 100) / 100f;
         return t < 0 ? Mathf.Lerp(1f, mn, -t) : Mathf.Lerp(1f, mx, t);
     }
@@ -178,11 +213,12 @@ public static class Creator
         float build = Factor("build", lk.Build, .9f, 1.14f);
         ap.Height *= Factor("height", lk.Height, .93f, 1.07f); ap.Bulk *= build;
         ap.HeadScale *= Factor("head", lk.Head, .93f, 1.08f);
-        ap.Shoulders = Factor("shoulders", lk.Shoulders, .8f, 1.22f); ap.Legs = Factor("legs", lk.Legs, .94f, 1.06f);
+        ap.Shoulders = Factor("shoulders", lk.Shoulders, .8f, 1.22f); ap.Legs = Factor("legs", lk.Legs, Kc ? .86f : .94f, Kc ? 1.16f : 1.06f);
         // a broad build widens the whole body (like the race's bulk); most of that is taken back off the head
-        float keep = Mathf.Clamp(Section("body") is { } b && b.TryGetProperty("build", out var be) ? JsonUtil.F(be, "headKeep", .7f) : .7f, 0f, 1f);
-        float hw = Mathf.Lerp(1f, 1f / build, keep); var fh = At(Face, lk.Face).Head;
+        float keep = Mathf.Clamp(Section(Kc ? "kcBody" : "body") is { } b && b.TryGetProperty("build", out var be) ? JsonUtil.F(be, "headKeep", .7f) : .7f, 0f, 1f);
+        float hw = Mathf.Lerp(1f, 1f / build, keep); var fh = Kc ? At(KcFace, lk.Face).Head : At(Face, lk.Face).Head;
         ap.HeadShape = new Vector3(hw * fh.X, fh.Y, hw * fh.Z);
+        if (Kc) ap.Shoulders = 1f;   // chibi: the shoulder width is the clip fix kaykit.chibi.shoulders (wider or narrower sinks the arms)
         if (TryHex(lk.Skin, out var sc)) ap.Skin = sc;
         if (TryHex(lk.HairCol, out var hc)) ap.Hair = hc;
         if (TryHex(lk.EyeCol, out var ec)) { ap.Eyes = ec; ap.IrisTint = true; }
@@ -201,6 +237,38 @@ public static class Creator
         }
         return l;
     }
+    // ------------------------------------------------------------------ chibi (kaykit) lists
+    public static KcPart KcFaceOf(HeroLook lk) => At(KcFace, lk.Face);
+    public static KcPart KcEyesOf(HeroLook lk) => At(KcEyes, lk.Eyes);
+    public static KcPart KcBrowsOf(HeroLook lk) => At(KcBrows, lk.Brows);
+    public static KcPart KcMouthOf(HeroLook lk) => At(KcMouth, lk.Mouth);
+    public static KcPart KcCheeksOf(HeroLook lk) => At(KcCheeks, lk.Mark);
+    /// <summary>The chibi eye size slider as a factor (creator.json kcEyeSize min at -100, max at +100).</summary>
+    public static float KcEyeSize(HeroLook lk)
+    {
+        float t = Mathf.Clamp(lk.EyeSize, -100, 100) / 100f;
+        return t < 0 ? Mathf.Lerp(1f, Num("kcEyeSize", "min", .78f), -t) : Mathf.Lerp(1f, Num("kcEyeSize", "max", 1.32f), t);
+    }
+    /// <summary>The chibi hair style of a look (null = bald, HeroLook.Bald). -1 (an old save: "by name") is the body's own hair; an index
+    /// past the list (a look made for the realistic hair lists) wraps into it.</summary>
+    public static KcHairDef? KcHairOf(int hair) { Load(); return hair >= HeroLook.Bald ? null : KcHair[Math.Max(0, hair) % KcHair.Count]; }
+    /// <summary>The creator's button for a hair value: the style index, or the count (the "Bald" button) for bald.</summary>
+    public static int KcHairIndex(int hair) { Load(); return hair >= HeroLook.Bald ? KcHair.Count : Math.Max(0, hair) % KcHair.Count; }
+    /// <summary>The blush colour: the chosen cheek colour, or null for the model's own.</summary>
+    public static Color? KcCheekColour(HeroLook lk) => TryHex(lk.MarkCol, out var c) ? c : null;
+    public static Color KcRibbon => TryHex(JsonUtil.S(Root, "kcRibbon"), out var c) ? c : Color.FromHtml("e04a6a");
+    public static List<string> KcCheekSwatches()
+    {
+        var l = new List<string>();
+        if (Root.TryGetProperty("kcCheekSwatches", out var v) && v.ValueKind == JsonValueKind.Array)
+            foreach (var e in v.EnumerateArray()) if (e.ValueKind == JsonValueKind.String && TryHex(e.GetString(), out _)) l.Add(e.GetString()!.TrimStart('#').ToLowerInvariant());
+        return l;
+    }
+    /// <summary>The skin colours a race may pick in the creator (races.json look.tones; the race's own first).</summary>
+    public static List<string> SkinTones(string race) => new(Races.Get(race).Tones);
+    /// <summary>True when a skin choice ("" = the race's own) belongs to the race's palette (the creator resets it on a race change otherwise).</summary>
+    public static bool SkinFits(string race, string skin) => skin == "" || SkinTones(race).Contains(skin.TrimStart('#').ToLowerInvariant());
+
     public static MarkDef? MarkOf(HeroLook lk) { var m = At(Marks, lk.Mark); return m.Has ? m : null; }
     public static Color MarkColor(HeroLook lk) { var m = At(Marks, lk.Mark); return TryHex(lk.MarkCol, out var c) ? c : TryHex(m.Col, out var d) ? d : new Color(.5f, .25f, .22f); }
 
@@ -216,13 +284,25 @@ public static class Creator
     {
         Load(); rng ??= new Random(); var l = Fresh();
         int Sl(int spread) => (int)Math.Round((rng.NextDouble() + rng.NextDouble() - 1.0) * spread / 5.0) * 5;   // bell-shaped, in steps of 5
+        string Pick(List<string> s, int keepRace) => s.Count == 0 || rng.Next(100) < keepRace ? "" : s[rng.Next(s.Count)];
+        if (Kc)
+        {   // chibi heroes: the kc* lists; skin only from the race's own palette
+            l.Height = Sl(100); l.Build = Sl(90); l.Legs = Sl(80); l.Head = Sl(80); l.EyeSize = Sl(70);
+            l.Face = rng.Next(100) < 45 ? 0 : rng.Next(KcFace.Count); l.Eyes = rng.Next(100) < 30 ? 0 : rng.Next(KcEyes.Count);
+            l.Brows = rng.Next(100) < 35 ? 0 : rng.Next(Math.Max(1, KcBrows.Count - 1));   // never "None" by chance (the last entry)
+            l.Mouth = rng.Next(100) < 35 ? 0 : rng.Next(KcMouth.Count); l.Mark = rng.Next(100) < 60 ? 0 : rng.Next(KcCheeks.Count);
+            l.Hair = BaldAllowed && rng.Next(16) == 0 ? HeroLook.Bald : rng.Next(100) < 30 ? 0 : rng.Next(KcHair.Count);
+            l.Voice = rng.Next(Voices.Count);
+            var tones = SkinTones(race); l.Skin = tones.Count < 2 || rng.Next(100) < 35 ? "" : tones[1 + rng.Next(tones.Count - 1)];
+            l.HairCol = Pick(Swatches("hair"), 30); l.EyeCol = Pick(Swatches("eyes"), 35); l.MarkCol = Pick(KcCheekSwatches(), 60);
+            return l;
+        }
         l.Height = Sl(100); l.Build = Sl(100); l.Shoulders = Sl(100); l.Legs = Sl(80); l.Head = Sl(70); l.EyeSize = Sl(80);
         l.Face = rng.Next(Face.Count); l.Eyes = rng.Next(Eyes.Count); l.Brows = rng.Next(Brows.Count); l.Mouth = rng.Next(Mouth.Count);
         int hairs = Avatar.HairFiles(female).Count;
         l.Hair = hairs == 0 ? 0 : BaldAllowed && rng.Next(12) == 0 ? HeroLook.Bald : rng.Next(hairs);
         l.Mark = Marks.Count > 1 && rng.Next(100) < 45 ? 1 + rng.Next(Marks.Count - 1) : 0;
         l.Voice = rng.Next(Voices.Count);
-        string Pick(List<string> s, int keepRace) => s.Count == 0 || rng.Next(100) < keepRace ? "" : s[rng.Next(s.Count)];
         l.Skin = Pick(SkinShades(race), 40); l.HairCol = Pick(Swatches("hair"), 25); l.EyeCol = Pick(Swatches("eyes"), 30);
         l.MarkCol = Pick(Swatches("mark"), 60);
         return l;
@@ -247,6 +327,10 @@ public static class Creator
                 return Ui.DevCreate(sub, a.Length > 1 ? a[1] : "") ? $"creator {sub} {(a.Length > 1 ? a[1] : "")}" : "the creator is not open (or a bad value)";
         }
         var lk = d.Look ?? new HeroLook(); var ap = Races.Look(d);
+        if (Kc)
+            return $"look [{(lk.V == 0 ? "never set: race defaults" : lk.Pack())}]  {d.Race} {d.Body} (chibi): height x{ap.Height:0.00} bulk x{ap.Bulk:0.00} head x{ap.HeadScale:0.00} legs x{ap.Legs:0.00}"
+                + $"  head {KcFaceOf(lk).Name} / eyes {KcEyesOf(lk).Name} x{KcEyeSize(lk):0.00} / brows {KcBrowsOf(lk).Name} / mouth {KcMouthOf(lk).Name} / cheeks {KcCheeksOf(lk).Name}"
+                + $"  hair {KcHairOf(lk.Hair)?.Name ?? "bald"} #{ToHex(ap.Hair)}  skin #{ToHex(ap.Skin)}  eyes #{ToHex(ap.Eyes)}  voice {At(Voices, lk.Voice).name} x{VoicePitch(lk):0.00}";
         return $"look [{(lk.V == 0 ? "never set: race defaults" : lk.Pack())}]  {d.Race} {d.Body}: height x{ap.Height:0.00} bulk x{ap.Bulk:0.00} head x{ap.HeadScale:0.00} shoulders x{ap.Shoulders:0.00} legs x{ap.Legs:0.00}"
             + $"  face {At(Face, lk.Face).Name} / eyes {At(Eyes, lk.Eyes).Name} / brows {At(Brows, lk.Brows).Name} / mouth {At(Mouth, lk.Mouth).Name}"
             + $"  hair {(lk.Hair < 0 ? "by name" : lk.Hair.ToString())} #{ToHex(ap.Hair)}  skin #{ToHex(ap.Skin)}  eyes #{ToHex(ap.Eyes)}  mark {At(Marks, lk.Mark).Name}  voice {At(Voices, lk.Voice).name} x{VoicePitch(lk):0.00}";

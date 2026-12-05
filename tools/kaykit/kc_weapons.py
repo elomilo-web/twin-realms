@@ -363,7 +363,27 @@ def t_staff(r, p):
 
 
 def t_bow(r, p):
-    """vertical in the x/z plane: grip at the origin, limbs up and down, string on -x."""
+    """Upright: grip at the origin, limbs up and down (Blender z = Godot +Y), the limbs curving back to the string on Blender -y
+    (= Godot +Z, toward the archer: Weapons.BuildKit keeps bows unturned and the hold puts +Z on the archer's side). Built in the
+    x/z plane with the string on +x, then turned a quarter about z (2026-12-05 bow pass: the string used to face the hero's side).
+    The string is its own material W_bowstring: the game hides it and draws a string that bends to the drawing hand (AvatarBow.cs)."""
+    first = len(_wp)
+    _t_bow_xz(r, p)
+    turn = Matrix.Rotation(-math.pi / 2, 4, "Z")   # +x -> -y
+    bpy.context.view_layer.update()                # matrix_world of the new parts (location / rotation set just now)
+    for o in _wp[first:]: o.matrix_world = turn @ o.matrix_world
+
+
+def _bowstring():
+    m = bpy.data.materials.get("W_bowstring")
+    if m: return m
+    m = bpy.data.materials.new("W_bowstring"); m.use_nodes = True
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (.9, .87, .78, 1); b.inputs["Roughness"].default_value = .6
+    return m
+
+
+def _t_bow_xz(r, p):
     R = r.uniform(.42, .55); bend = r.uniform(.14, .22); n = 9
     for s in (1, -1):
         pts_o = []; pts_i = []
@@ -376,8 +396,8 @@ def t_bow(r, p):
         orb(.025, tuple(tip), p.fit)
     cube((.06, .05, .16), (0, 0, 0), p.grip, .015)
     tipx = bend * math.sin(math.pi * .55) * .75
-    cyl(.006, 2 * (.06 + R), -(.06 + R), wm("f4efe0"), 4, 0, x=tipx)
-    if r.random() < .5: orb(.03, (0, -.03, .08), p.gem, scale=(1, .6, 1))
+    cyl(.006, 2 * (.06 + R), -(.06 + R), _bowstring(), 4, 0, x=tipx)
+    if r.random() < .5: orb(.03, (-.03, 0, .08), p.gem, scale=(.6, 1, 1))   # on the belly, facing the target once turned
 
 
 def t_crossbow(r, p):

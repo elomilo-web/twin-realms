@@ -326,9 +326,10 @@ public static class PetWorld
         if (!PetTrade.Open && (d.TradeEscrow.Count > 0 || d.TradeEscrowGold > 0)) PetTrade.RestoreEscrow();   // a trade cut off (crash, quit): its pets come home
         foreach (var pet in d.Pets) if (pet.KoT > 0) { pet.KoT -= dt; if (pet.KoT <= 0) { pet.KoT = 0; pet.HpFrac = 1; if (pet.Id == d.ActivePet) Ui.Note($"{pet.Name()} has recovered", new Color(.6f, 1f, .7f)); } }
         _heroFoeT -= dt; if (_heroFoeT <= 0) HeroFoe = null;
+        if (SoulMerge.CdLeft > 0) SoulMerge.CdLeft = Mathf.Max(0, SoulMerge.CdLeft - dt);
         var a = Active; bool valid = Out != null && GodotObject.IsInstanceValid(Out);
         if (a != null && valid && Out!.Visible && !Out.Dead) { a.Bond = Mathf.Min(100, a.Bond + dt / 60f * PetDb.R("bondPerMinute", .5f)); }
-        bool want = a != null && !a.Ko() && !Riding && Allowed && !p.Dead && Game.Root != null;
+        bool want = a != null && !a.Ko() && !Riding && !p.Merged && Allowed && !p.Dead && Game.Root != null;   // (Soul Merge: the pet is inside the hero, PlayerPetMerge.cs)
         if (valid && (!want || Out!.S != a)) { if (!(Out!.Dead && Out.S == a && a!.Ko() && Out.Visible)) Despawn(); valid = Out != null && GodotObject.IsInstanceValid(Out); }
         if (want && !valid) Spawn(p, a!);
     }
@@ -364,15 +365,18 @@ public static class PetWorld
     /// <summary>A monster died: the pet out nearby takes a share of its experience.</summary>
     public static void OnKill(Enemy e, int xp)
     {
-        if (xp <= 0 || Out == null || !GodotObject.IsInstanceValid(Out) || Out.Dead) return;
-        if (Out.GlobalPosition.DistanceTo(e.GlobalPosition) > PetDb.R("xpRange", 30)) return;
-        int n = Mathf.Max(1, Mathf.RoundToInt(xp * PetDb.R("xpShare", .6f) * (1 + PetTree.Mod(Out.S, "xpP") / 100f)));
-        var s = Out.S; int lv0 = s.Learned.Count; int ups = s.GainXp(n);
+        if (xp <= 0) return;
+        var pl = Player.Instance; bool merged = pl != null && GodotObject.IsInstanceValid(pl) && pl.Form?.Pet is { } mp && mp == Active;   // Soul Merge: the hero is the pet, so every kill nearby teaches it
+        if (!merged && (Out == null || !GodotObject.IsInstanceValid(Out) || Out.Dead)) return;
+        Node3D at = merged ? pl! : Out!; var s = merged ? pl!.Form!.Pet! : Out!.S;
+        if (at.GlobalPosition.DistanceTo(e.GlobalPosition) > PetDb.R("xpRange", 30)) return;
+        int n = Mathf.Max(1, Mathf.RoundToInt(xp * PetDb.R("xpShare", .6f) * (merged ? PetDb.R("mergeXpMul", 1f) : 1f) * (1 + PetTree.Mod(s, "xpP") / 100f)));
+        int lv0 = s.Learned.Count; int ups = s.GainXp(n);
         if (ups > 0)
         {
-            Out.Refresh(); Out.Heal(1);
-            FloatText.Spawn(Out, Out.GlobalPosition + Vector3.Up * 2f, $"{s.Name()} Lv{s.Level}!", new Color(1f, .85f, .35f), 1.1f);
-            Fx.Ring(Out.GlobalPosition, 2.5f, new Color(1f, .85f, .35f), .6f); Sfx.Play("level", .6f);
+            if (!merged) { Out!.Refresh(); Out.Heal(1); }
+            FloatText.Spawn(at, at.GlobalPosition + Vector3.Up * 2f, $"{s.Name()} Lv{s.Level}!", new Color(1f, .85f, .35f), 1.1f);
+            Fx.Ring(at.GlobalPosition, 2.5f, new Color(1f, .85f, .35f), .6f); Sfx.Play("level", .6f);
             string learnt = ""; for (int i = lv0; i < s.Learned.Count; i++) learnt += (learnt == "" ? "" : ", ") + (PetDb.Skill(s.Learned[i])?.Name ?? s.Learned[i]);
             Ui.Note($"{s.Name()} reached level {s.Level}" + (learnt != "" ? $" and learned {learnt}" : ""), new Color(1f, .85f, .4f));
             Game.Notify();

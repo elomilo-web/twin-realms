@@ -30,12 +30,27 @@ public partial class Player
     /// <summary>The hero's body for monster hitboxes: a capsule from the feet (lower while crouching).</summary>
     public Hitbox.Body HurtBody() => new(GlobalPosition, Sneaking ? Tune.F("hitbox.heroCrouchHeight", 1.3f) : Tune.F("hitbox.heroHeight", 1.75f), Tune.F("hitbox.heroRadius", .36f));
     float RollTime => Tune.F("roll.time", .6f);
-    float _rollEl, _bsT, _bsEl, _bsDur; Vector3 _bsDir; float _rmPrev;
+    float _rollEl, _bsT, _bsEl, _bsDur, _bsDist, _bsFace; Vector3 _bsDir; float _rmPrev;
+    /// <summary>The hop dodge playing (_bsT): 0 = the back hop, -1 / +1 = a side step to the hero's left / right.</summary>
+    int _bsSide;
+    /// <summary>A number of the hop's own data (data/tuning.json game.backstep.* for the back hop, game.sidestep.* for the side step).</summary>
+    float HopF(string k, float back, float side) => _bsSide == 0 ? Tune.F("backstep." + k, back) : Tune.F("sidestep." + k, side);
     /// <summary>In a dodge's invincible window (or a short grace after a hit / parry): monster blows pass through.</summary>
     public bool IFrames => _inv > 0 || (_rollT > 0 && _rollEl >= Tune.F("roll.iStart", .06f) && _rollEl <= Tune.F("roll.iEnd", .4f))
-                         || (_bsT > 0 && _bsEl >= Tune.F("backstep.iStart", .03f) && _bsEl <= Tune.F("backstep.iEnd", .2f));
-    /// <summary>A monster blow passed through the dodge: a perfect dodge when it came early in the roll.</summary>
-    public void Dodged(Enemy e) { if (_rollT > 0 && _rollEl <= Tune.F("perfectDodge.window", .18f) + Tune.F("roll.iStart", .06f)) PerfectDodge(); }
+                         || (_bsT > 0 && _bsEl >= HopF("iStart", .03f, .03f) && _bsEl <= HopF("iEnd", .3f, .28f));
+    /// <summary>A monster blow passed through the dodge: a perfect dodge when it came early in the roll, side step or back hop.</summary>
+    public void Dodged(Enemy e)
+    {
+        if (_rollT > 0 && _rollEl <= Tune.F("perfectDodge.window", .18f) + Tune.F("roll.iStart", .06f)) PerfectDodge();
+        else if (_bsT > 0 && _bsEl <= Tune.F("perfectDodge.window", .18f) + HopF("iStart", .03f, .03f)) PerfectDodge();
+    }
+    /// <summary>
+    /// What the hero's body is doing, for friends' screens (pose packet 40-42, RemoteHero): 0 nothing special, 1 roll, 2 / 3 side step
+    /// left / right, 4 back hop, 5 the plunge of an aerial attack (the swing waits at the top of the strike until the landing).
+    /// </summary>
+    public int NetMoveCode => _rollT > 0 ? 1 : _bsT > 0 ? (_bsSide < 0 ? 2 : _bsSide > 0 ? 3 : 4) : _aerial && _aeDive && !_aeLanded && _atkT > 0 ? 5 : 0;
+    public float NetMoveProg => _rollT > 0 ? Mathf.Clamp(_rollEl / Mathf.Max(.05f, RollTime), 0, 1) : _bsT > 0 ? Mathf.Clamp(_bsEl / Mathf.Max(.05f, _bsDur), 0, 1) : 0f;
+    public float NetMoveDur => _rollT > 0 ? RollTime : _bsT > 0 ? _bsDur : 0f;
 
     // ------------------------------------------------------------------ poise
     public float Poise = -1;
@@ -325,6 +340,7 @@ public partial class Player
     /// <summary>The procedural life layer's inputs (HeroPose): forward acceleration, speed, overspeed, lock-on twist, bend toward a low foe.</summary>
     void LifeLayer(float dt)
     {
+        if (IsOnFloor() || Swimming || Flying) _aeAirUsed = false;   // one aerial attack per jump
         if (_av == null || PoseLayer() is not { } pl) return;
         var f = Facing(); float fwd = new Vector2(Velocity.X, Velocity.Z).Dot(new Vector2(f.X, f.Z));
         bool walking = IsOnFloor() && _rollT <= 0 && _bsT <= 0 && _atkT <= 0 && !Mounted && !Flying && !Swimming;
@@ -341,29 +357,145 @@ public partial class Player
         pl.MeleePitch = bend;
         // the tucked roll and the arms in the air (HeroPose.TuckRoll / AirArms)
         pl.Roll = _rollT > 0 && _av.HasClip("rollBase") ? Mathf.Clamp(_rollEl / Mathf.Max(.05f, RollTime), 0, 1) : -1f;
+        // the side step and the back hop, built over the same crouch (HeroPose.HopPose)
+        pl.Hop = _bsT > 0 && _av.HasClip("rollBase") ? Mathf.Clamp(_bsEl / Mathf.Max(.05f, _bsDur), 0, 1) : -1f; pl.HopSide = _bsSide;
         pl.Armed = Game.D.Weapon != null && !W.Ranged && W.Id != "unarmed";
         // both hands on the weapon: only while one of the authored two-handed clips plays (TH_*, tools/blender_anim/twohand.py). Those
         // already hold the handle with both hands; HeroPose.TwoHands only settles the left hand onto this weapon's own handle. It used to
         // run over the one-handed library clips for every free off hand and dragged the sword through the body (2026-11-27).
         bool twoOk = TwoHandStyle && _av.OffGrip != null && (_av.Cur.StartsWith("atk_th") || _av.Cur == Avatar.Clip("idleTwoHand"));
         pl.OffGrip = _av.OffGrip; pl.TwoHand = twoOk ? 1f : 0f;
-        pl.Air = !IsOnFloor() && _airT > .06f && !Flying && !Swimming && !Mounted && _rollT <= 0 && _atkT <= 0 && _castT <= 0 ? 1f : 0f;
+        pl.Air = !IsOnFloor() && _airT > .06f && !Flying && !Swimming && !Mounted && _rollT <= 0 && _bsT <= 0 && _atkT <= 0 && _castT <= 0 ? 1f : 0f;
     }
 
-    // ------------------------------------------------------------------ backstep
-    void StartBackstep()
+    // ------------------------------------------------------------------ the dodge by direction: roll, side step, back hop
+    /// <summary>
+    /// 2026-12-05 (the owner: "dodging left and right should be a side step animation not a roll and dodge back should be a back hop"):
+    /// the dodge reads the held direction against where the hero looks (the locked foe, else the camera). Forward (within 60 degrees)
+    /// rolls as before (returns false: the caller rolls); left / right is a low quick side step (game.sidestep.*); back, and no direction
+    /// at all, is a hop back (game.backstep.*). Both hops keep facing the foe / the view. sidestep.on 0 = sideways rolls again;
+    /// backstep.on 0 = back and no direction roll again.
+    /// </summary>
+    bool TryHop(Vector3 dir, float camYaw)
     {
-        _bsDur = Tune.F("backstep.time", .38f); _bsT = _bsDur; _bsEl = 0; _bsDir = -Facing(); _rollCd = Tune.F("backstep.cooldown", .35f); _recT = 0; _recPending = 0;
-        UseStamina(Tune.F("backstep.stamina", 9f) * RollCostMul); Fx.Dust(GlobalPosition, .3f); Sfx.Play("swing", .6f, 1.2f);
-        NetAtkAnim = Avatar.AttackIndex("backstep"); NetAtkHit = _bsDur * .5f; _atkSerial++;   // friends see the hop back (an attack animation slot)
+        float face = Targeting.Current is Enemy lk && IsInstanceValid(lk) ? Util.YawTo(lk.GlobalPosition.X - GlobalPosition.X, lk.GlobalPosition.Z - GlobalPosition.Z) : camYaw;
+        bool backOn = Tune.F("backstep.on", 1) > .5f, sideOn = Tune.F("sidestep.on", 1) > .5f;
+        if (dir.LengthSquared() <= .01f) { if (!backOn) return false; StartHop(-Facing(), 0, _modelYaw); return true; }   // no direction: hop back from where the hero faces
+        var d = new Vector3(dir.X, 0, dir.Z).Normalized();
+        var fw = new Vector3(-Mathf.Sin(face), 0, -Mathf.Cos(face)); var rt = new Vector3(Mathf.Cos(face), 0, -Mathf.Sin(face));
+        float f = d.Dot(fw), s = d.Dot(rt);
+        if (f >= Tune.F("sidestep.forwardCos", .5f)) return false;   // forward: the roll
+        if (f <= -Tune.F("sidestep.backCos", .6f)) { if (!backOn) return false; StartHop(d, 0, face); return true; }
+        if (!sideOn) return false;
+        StartHop(d, s >= 0 ? 1 : -1, face); return true;
     }
-    /// <summary>The backstep's motion this frame: a quick hop back that eases out (data backstep.dist metres).</summary>
+    void StartHop(Vector3 dir, int side, float face)
+    {
+        _bsSide = side;
+        _bsDur = HopF("time", .42f, .36f); _bsT = _bsDur; _bsEl = 0; _bsDir = dir; _bsDist = HopF("dist", 3.4f, 3.8f); _bsFace = face;
+        _rollCd = HopF("cooldown", .35f, .3f); _recT = 0; _recPending = 0; _rmPrev = 0;
+        UseStamina(HopF("stamina", 11f, 11f) * RollCostMul);
+        _rollPd = false; _rollFrom = GlobalPosition;   // (a perfect dodge rings where the hop began)
+        Fx.Dust(GlobalPosition - dir * .4f, side == 0 ? .35f : .3f); Sfx.Play("swing", .6f, side == 0 ? 1.15f : 1.3f);
+    }
+    /// <summary>The hop's motion this frame: a quick burst that eases to a stop (dist metres in all), the body turning to face the foe / view.</summary>
     void BackstepTick(float dt, ref Vector3 v)
     {
         _bsEl += dt; _bsT -= dt; float u0 = Mathf.Clamp((_bsEl - dt) / _bsDur, 0, 1), u1 = Mathf.Clamp(_bsEl / _bsDur, 0, 1);
         static float E(float u) => 1f - (1f - u) * (1f - u);   // fast out, easing to a stop
-        float sp = (E(u1) - E(u0)) * Tune.F("backstep.dist", 1.7f) / Mathf.Max(dt, .001f);
+        float sp = (E(u1) - E(u0)) * _bsDist / Mathf.Max(dt, .001f);
         v.X = _bsDir.X * sp; v.Z = _bsDir.Z * sp;
+        _modelYaw = Mathf.LerpAngle(_modelYaw, _bsFace, 1f - Mathf.Exp(-25f * dt));
+        if (_bsT <= 0) Fx.Dust(GlobalPosition, .3f);   // the feet land
+    }
+
+    // ------------------------------------------------------------------ aerial attack
+    // 2026-12-05 (the owner: "attacking in air should do aerial attack"): a melee attack while airborne (not swimming, riding, flying or in
+    // a form) is a plunge: a brief hang with a spin (data/tuning.json game.aerial.*), the swing holding at the top of its strike while the
+    // hero drops fast, the strike landing with the feet; a drop of at least aerial.shockMinFall metres also sends out a shockwave that hits
+    // every foe within reach of the landing. Bows and wands shoot as usual.
+    bool _aerial, _aeDive, _aeLanded, _aeFresh, _aeAirUsed; float _aeFromY, _aeHoldT, _aeYaw0; Enemy? _aeMag;
+    /// <summary>The next melee attack would be an aerial one.</summary>
+    bool AerialOk(WeaponDef w) => Tune.F("aerial.on", 1) > .5f && !w.Ranged && !IsOnFloor() && _airT > Tune.F("aerial.minAir", .1f) && !_aeAirUsed
+                                  && !Swimming && !Mounted && !Flying && InBoat == null && _liftT <= 0;
+    /// <summary>Turns the resolved swing into the aerial one (its damage scaled from the chain step's, so ranks and modifiers still count).</summary>
+    void MakeAerial(WeaponDef w, bool power)
+    {
+        var a = _atk!; float dm = power ? Tune.F("aerial.powerDmg", 1.5f) : Tune.F("aerial.dmg", 1.2f);
+        _atk = new AttackDef
+        {
+            Dur = Tune.F("aerial.dur", .72f), Wind = .4f, Hit = Tune.F("aerial.hit", .56f), Dmg = a.Dmg * dm, Arc = Mathf.Max(a.Arc, 120f), Range = a.Range,
+            Knock = a.Knock * Tune.F("aerial.knockMul", 1.3f), Stun = a.Stun + Tune.F("aerial.stun", .3f), Up = 0, Lunge = 0, Spin = 0, CritBonus = a.CritBonus,
+            Finisher = false, Pierce = a.Pierce, Keys = a.Keys, Act0 = .38f, Act1 = Tune.F("aerial.activeEnd", .8f), Step = 0,
+        };
+        _step ??= new AttackStep { Id = "aerial", Name = "Aerial attack" };
+        _step.Def = _atk; _step.Anim = Attacks.AerialAnim(w.Id); _step.Rec = ""; _step.Recover = Tune.F("aerial.recover", .25f);
+        _aerial = true; _aeDive = false; _aeLanded = false; _aeFresh = true; _aeAirUsed = true; _aeHoldT = 0;
+    }
+    /// <summary>End of TryAttack: the hold point (the top of the model's strike, so it waits there through the drop), the spin's start, and
+    /// the chain starts over after it.</summary>
+    void AerialBegin()
+    {
+        if (!_aerial || _atk == null) return;
+        float snap = TwoHandStyle ? Tune.F("anim.snapTimeHeavy", .11f) : Tune.F("anim.snapTime", .075f);
+        _atk.Wind = Mathf.Clamp(_atk.Hit - (snap + .02f) / Mathf.Max(.1f, _atkDur), .2f, _atk.Hit - .03f);
+        _atk.Act0 = _atk.Wind - .03f;   // the blade is live through the drop
+        _aeYaw0 = _modelYaw; _aeMag = _magnet; _magnet = null;   // no step-in during the spin; it closes in on the way down
+        _combo = 0; _comboT = 0;
+    }
+    /// <summary>
+    /// One physics frame of the aerial attack (from the attack timeline). True = hold the swing (the plunge: falling at aerial.dropSpeed,
+    /// the model waiting at the top of its strike), until the feet touch down or aerial.maxDrop seconds pass.
+    /// </summary>
+    bool AerialHold(float dt, ref Vector3 v)
+    {
+        if (!_aerial || _atk == null || _atkT <= 0) return false;
+        if (_aeLanded) return false;
+        if (IsOnFloor() || Swimming) { AerialLand(); return false; }
+        float prog = 1f - _atkT / Mathf.Max(.01f, _atkDur), hold = _atk.Wind;
+        if (prog < hold)
+        {   // the hang: a little lift, light gravity, one spin
+            if (_aeFresh) { _aeFresh = false; v.Y = Tune.F("aerial.lift", 2.4f); }
+            else v.Y += _gravity * dt * (1f - Tune.F("aerial.hangGravity", .35f));
+            float u = Mathf.Clamp(prog / Mathf.Max(.01f, hold), 0, 1);
+            _modelYaw = _aeYaw0 + Mathf.Tau * Tune.F("aerial.spinTurns", 1f) * u * u * (3 - 2 * u); _spinBase = _aeYaw0;
+            return false;
+        }
+        if (!_aeDive)
+        {
+            _aeDive = true; _aeFromY = GlobalPosition.Y; _modelYaw = _spinBase = _aeYaw0; _magnet = _aeMag;
+            Sfx.Play("swing", .9f, .8f); Rig?.Shake(.03f);
+        }
+        v.Y = -Tune.F("aerial.dropSpeed", 20f);
+        _aeHoldT += dt; if (_aeHoldT > Tune.F("aerial.maxDrop", 1.2f)) return false;   // a long fall: the swing carries on in the air
+        _av?.HitPause(.05f, 0f);   // the model waits at the top of the strike
+        return true;
+    }
+    /// <summary>The feet touch down during the aerial attack: dust, and the shockwave when it came from high enough.</summary>
+    void AerialLand()
+    {
+        _aeLanded = true; var w = W;
+        float fall = _aeDive ? _aeFromY - GlobalPosition.Y : 0f, minFall = Tune.F("aerial.shockMinFall", 1.0f);
+        Fx.Dust(GlobalPosition, .6f); Rig?.Shake(.05f);
+        if (!_aeDive || fall < minFall) return;
+        float k = Mathf.Clamp((fall - minFall) / Mathf.Max(.1f, Tune.F("aerial.shockFullFall", 5f)), 0, 1);
+        float r = Mathf.Lerp(Tune.F("aerial.shockRadius", 2.2f), Tune.F("aerial.shockRadiusMax", 3.6f), k);
+        float mul = Tune.F("aerial.shockDmg", .6f) * (1f + k * Tune.F("aerial.shockFallBonus", .8f));
+        var gp = GlobalPosition + Vector3.Up * .08f;
+        Vfx.Ring(gp, r, w.Trail.Lerp(Colors.White, .3f), Tune.F("aerial.ringTime", .4f));
+        Fx.Dust(GlobalPosition, 1f + k); Rig?.Shake(.12f + .15f * k); Inputs.Rumble(.5f, .4f, .15f);
+        Sfx.Weapon(w.Id, "hit", .7f, .8f);
+        if (!_swOn) return;   // (the sweep holds the struck list; the blade's window is open through the drop)
+        float keepM = _swMult, keepK = _swKnock, keepU = _swUp;
+        _swMult *= mul; _swKnock = Mathf.Max(_swKnock, Tune.F("aerial.shockKnock", 5f)); _swUp = Mathf.Max(_swUp, Tune.F("aerial.shockUp", 2f));
+        foreach (var node in GetTree().GetNodesInGroup("enemies"))
+        {
+            if (node is not Enemy e || e.Dead || !e.Active || _swHit.Contains(e.GetInstanceId())) continue;
+            var d = e.GlobalPosition - GlobalPosition; if (Mathf.Abs(d.Y) > 1.6f) continue; d.Y = 0;
+            float edge = d.Length() - e.Def.R * e.ScaleF(); if (edge > r) continue;
+            _swHit.Add(e.GetInstanceId()); HitEnemy(e, e.GlobalPosition + Vector3.Up * e.HeightM() * .3f);
+        }
+        _swMult = keepM; _swKnock = keepK; _swUp = keepU;
     }
 
     /// <summary>The roll's speed this frame: Roll_RM's own travel timing where the clip carries it, else even; roll.dist metres in all.</summary>

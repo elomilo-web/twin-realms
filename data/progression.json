@@ -23,12 +23,16 @@
     "minPlayers": 2
   },
   "threat": {
-    "_help": "The longer you play in one sitting, the harder the land pushes back. One threat level per minutesPerLevel minutes in the world (up to max); each level gives overworld monsters hpP/dmgP % more health and damage and makes them respawn respawnP % faster. Ambushes: every interval seconds (minus intervalPerLevel per level) a pack of packBase + packPerLevel x threat monsters appears ambushDist metres away and hunts you, while fewer than aliveBase + alivePerLevel x threat ambushers live. Never inside safeRadius of the village, in dungeons or the arena. Pools by realm.",
+    "_help": "The longer you play in one sitting, the harder the land pushes back. One threat level per minutesPerLevel minutes in the world (up to max); each level gives overworld monsters hpP/dmgP % more health and damage and makes them respawn respawnP % faster. Ambushes (Threat.cs; was every 90 - 6 x threat s, min 30, packs of 2 + threat): rare but big. One every interval - intervalPerLevel x threat s (at least minInterval), +- intervalJitter (0.3 = 30 %); the first no sooner than firstDelay s into a session, none within afterTeleport s of a teleport / respawn / dungeon exit (a jump of more than teleportJump m), none within afterClear s of the last pack dying or leaving, and (alone) never while one is still alive; a blocked try waits retry s. Pack: packBase + threat x packPerThreat + level / packLevelsPerMob (the hero's level or the area's, whichever is higher) + packPerHero per extra hero within 40 m + 0..packRandom, at most packMax; packs of leaderFrom or more get a leader (leaderPrefix + name, zones.json rules.leader* bonuses). It forms ambushDist m away outside the camera's view (viewCone degrees either side), the first waveSize arrive at once and each further group waveDelayMin..waveDelayMax s after the last. Ambushers that give up (zones.json rules.giveUpAmbush) vanish once no hero is within despawnDist m. Alive cap (hosting) aliveBase + alivePerLevel x threat per hero. Never inside safeRadius of the village, in dungeons or the arena. Pools by realm.",
     "minutesPerLevel": 8, "max": 10,
     "hpP": 8, "dmgP": 5, "respawnP": 7,
-    "interval": 90, "intervalPerLevel": 6, "minInterval": 30,
-    "packBase": 2, "packPerLevel": 1, "aliveBase": 6, "alivePerLevel": 4,
-    "ambushDist": 38, "safeRadius": 70,
+    "interval": 300, "intervalPerLevel": 10, "minInterval": 200, "intervalJitter": 0.3,
+    "firstDelay": 240, "afterTeleport": 120, "afterClear": 90, "retry": 30, "teleportJump": 30,
+    "packBase": 2, "packPerThreat": 0.4, "packLevelsPerMob": 10, "packPerHero": 2, "packRandom": 1, "packMax": 10,
+    "leaderFrom": 5, "leaderPrefix": "Warband",
+    "waveSize": 3, "waveDelayMin": 2, "waveDelayMax": 4, "viewCone": 70, "despawnDist": 70,
+    "aliveBase": 6, "alivePerLevel": 4,
+    "ambushDist": 45, "safeRadius": 70,
     "_sleepHelp": "Sleeping in your bed at home (the bed beside the home chest by your Oakhaven cottage; Home.cs HomeBed, Threat.Sleep): the threat drops back to sleepLevel (1 = the first level, ambushes still possible but small; 0 = fully calm) and the next ambush waits a full interval at that level. If it is night (after sleepNightFrom or before sleepMorningHour, hours 0-24) the clock skips to sleepMorningHour. sleepHeal 1 = wake with full health, 0 = no heal. In multiplayer only the host's sleep changes the world.",
     "sleepLevel": 1, "sleepMorningHour": 7, "sleepNightFrom": 19, "sleepHeal": 1,
     "pools": { "0": ["wolf", "bandit", "goblin", "archer", "wolf", "brute", "orcWarrior", "hobgoblin", "giantWasp", "raptor", "slime"], "1": ["skeleton", "hound", "wraith", "skeleton", "revenant", "ninja", "ghost", "darkMage", "lesserDemon", "kitsune"] }

@@ -51,7 +51,9 @@
 	"hideWithHelm": ["Helmet", "HelmetVisor", "Hat", "BearHat"],
 	"capeParts": ["Cape"],
 	"cape": "always",
-	"wings": { "pos": [0.1, 0.15, -0.42], "span": 1.3 },
+	"_wingsHelp": "2026-12-05 wing pass (AvatarKay.KayWings / KayFlap): model = the chibi toy wing (tools/kaykit/kk_heroes.py export_wing; one left wing, +X out, +Y up, -Z back, origin at its root; mirrored for the right). pos = the left root from the spine_03 joint in model space (between the shoulder blades, just off the back); posKK = the same on the KayKit Adventurers bodies (Scarletta's Knight, deeper back). span = size. fold / fly = turn of the left root [x, y, z] in radians (YXZ): +y sweeps the wing back, -z drops it; the right wing mirrors. beat / beatRate = the flight beat (z swing, radians per second). _old = the realistic wing placement from before.",
+	"wings": { "model": "res://assets/models/char/KC_Wing.glb", "pos": [0.1, 0.1, -0.27], "posKK": [0.1, 0.15, -0.42], "span": 1.0, "fold": [0.1, 1.15, -0.25], "fly": [-0.2, 0.35, 0.1], "beat": 0.5, "beatRate": 7.0,
+			   "_old": { "pos": [0.1, 0.15, -0.42], "span": 1.3 } },
 	"_gearHelp": "2026-12-05: every hero is the plain chibi body kc_base (KC_Base.glb: linen shirt, shorts, face, male / female hair; race parts from raceParts) and wears its items as chibi gear pieces from data/kc_gear.json (tools/kaykit/kc_gear.py, AvatarKay.DressKayGear). _kcByClass = the per-class outfitted models from before (KC_<Class>.glb, still built by kk_heroes.py build_all).",
 	"byClass": { "default": "kc_base" },
 	"_kcByClass": {
@@ -218,7 +220,7 @@
 	"mace": { "proc": true, "rot": [6, -16, 90], "model": "Hammer_Small", "len": 0.72 },
 	"dagger": { "proc": true, "model": "Dagger", "len": 0.42 },
 	"spear": { "proc": true, "rot": [4, -12, 90], "model": "Spear", "len": 2.0, "grip": 0.55 },
-	"bow": { "proc": true, "rot": [0, -14, 90], "model": "Bow_Wooden", "len": 1.25, "grip": 0.5, "hand": "left" },
+	"bow": { "proc": true, "rot": [0, 90, 90], "_rotOld": [0, -14, 90], "_rotHelp": "2026-12-05 bow pass: the bow's limbs (holder +Y) run along the fist's grip axis (model +Z at rest, like a sword's handle) and holder +Z (the shot) along the forearm; the old rot laid the limbs along the forearm, so the bow pose had to bend the wrist 90 degrees to stand the bow up.", "model": "Bow_Wooden", "len": 1.25, "grip": 0.5, "hand": "left" },
 	"wand": { "proc": true, "hand": "left", "models": {
 	  "_help": "per kit model holds in the left hand (tools/run.ps1 fit-tune, models)",
 	  "scepter": { "rot": [-6, 0, 90] },
@@ -289,7 +291,11 @@
 	"_help": "How each ranged weapon type's basic attack is animated (Player.AnimateAvatar). shoot = the clip key played through the attack (a key of 'clips'). pose = 'bow': the Universal Animation Library has no archery clips, so the bow is a procedural pose over the walk/idle clip (scripts/AvatarBow.cs ArmPose, two-bone IK on both arms): raise (bow arm comes up, fade-in s), draw (string hand pulls from the bow to the cheek, ending at drawEnd of the wind-up) and hold, release at the shot (string hand flicks back, snap s), held for hold s, then lower (fade-out s). Offsets are metres in the hero's frame [right, up, forward]: cheek = the anchor point from the Head bone; snapOffset = how far the string hand flicks after release; nock = where the string hand starts (m behind the bow hand); poles = which way the elbows bend. twist = degrees the chest turns so the bow shoulder leads (the head turns back to the target). reach = bow arm extension (fraction of arm length). cant = degrees the bow top leans out.",
 	"bow": { "pose": "bow", "raise": 0.2, "drawEnd": 0.88, "snap": 0.06, "hold": 0.12, "lower": 0.28, "reach": 0.97, "twist": 38, "cant": 8,
 			 "cheek": [0.05, 0.05, 0.1], "snapOffset": [0.1, 0.02, -0.14], "nock": 0.16,
-			 "poleLeft": [-0.5, -0.85, 0.0], "poleRight": [0.45, 0.2, -1.0] },
+			 "poleLeft": [-0.5, -0.85, 0.0], "poleRight": [0.45, 0.2, -1.0],
+			 "_carryHelp": "2026-12-05 bow pass (AvatarBow.cs): carry = while a bow is held and one of carryClips plays (idle, walk, run ...), the bow arm holds it low and forward, upright, string toward the body (fades over carryBlend s). carryHand = where the bow hand sits from the shoulder, in arm lengths [out, up, forward]; carryPole = elbow bend [right, up, forward]. string = the bow's string is drawn by code (stringless KayKit bow, or the chibi bows' W_bowstring surface hidden) and bends to the drawing hand; stringRadius in the bow's metres; stringSnap = [size m, beats per s (radians), fade per s] of the twang after the release. arrowLen = the nocked arrow (m), shown from the start of the draw to the release. remoteHit = share of a friend's shot time at which the arrow leaves (RemoteHero BowShot).",
+			 "carry": true, "carryBlend": 0.25, "carryHand": [0.16, -0.8, 0.4], "carryPole": [-0.4, 0.0, -1.0],
+			 "carryClips": ["idle", "idleArmed", "idleTwoHand", "idleShield", "walk", "run", "sprint", "crouchIdle", "crouchMove", "jump", "fall", "land"],
+			 "string": true, "stringRadius": 0.006, "stringSnap": [0.05, 55, 9], "arrowLen": 0.78, "remoteHit": 0.7 },
 	"wand": { "shoot": "cast" },
 	"staff": { "shoot": "cast" }
   },

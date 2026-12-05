@@ -14,6 +14,14 @@ Mesh names follow the KayKit parts AvatarKay.cs knows: <Char>_Body, <Char>_Head,
 hair), <Char>_Helmet / <Char>_Hat (only with a head item: kaykit.hideWithHelm), <Char>_Cape (kaykit.capeParts).
 Race kit: Race_<feature>_<kind> meshes (Race_Ears_human, Race_Ears_pointy, Race_Horns_oni, Race_Tail_fox, Race_Wings_fae, Race_Tusks,
 Race_Beard ...), shown by Appearance.Ears / HornKind / Tail / Wings / Tusks / Beard.
+
+2026-12-05 rig + wing pass (notes for the next pass):
+  - skeleton() refits the template (refit_hands): the finger chains now sit inside the ball hands and the toe bones end at the boot toe
+    (they stuck 0.35 m out of the hands). Bone directions and rolls are kept, so the clips still play as made. Hands and gloves stay
+    rigid on hand_l / hand_r on purpose (toy fists); nothing is weighted to the fingers.
+  - Anything on the shared skeleton must be re-exported together: build_all() (classes + KC_RaceParts.glb), then kc_gear.export_gear()
+    (249 gear pieces + KC_Base.glb). export_wing() writes KC_Wing.glb (Golden Wings, AvatarKay.KayWings).
+  - Race_Wings_fae roots on the back at y .29 and sweeps back (it floated 0.2 m off the back and swept forward into the arms).
 """
 import bpy, bmesh, math, os
 from mathutils import Vector, Matrix
@@ -73,6 +81,7 @@ def skeleton(name="KC_Rig"):
     if old: return old
     tpl = bpy.data.objects.get("KC_RigTemplate")
     if tpl:
+        refit_hands(tpl)
         arm = tpl.copy(); arm.data = tpl.data.copy(); c.objects.link(arm); arm.name = name
         arm.hide_set(False); arm.hide_render = False
         return arm
@@ -83,8 +92,57 @@ def skeleton(name="KC_Rig"):
     for o in new:
         if o is not arm: bpy.data.objects.remove(o, do_unlink=True)
     for cc in list(arm.users_collection): cc.objects.unlink(arm)
-    c.objects.link(arm); arm.name = "KC_RigTemplate"; arm.hide_set(True); arm.hide_render = True
+    c.objects.link(arm); arm.name = "KC_RigTemplate"
+    refit_hands(arm)
+    arm.hide_set(True); arm.hide_render = True
     return skeleton(name)
+
+
+# Finger chains (2026-12-05 rig pass): KK_Knight.glb kept the finger bones of the long-armed source skeleton, so on the chibi body every
+# finger started 0.35 m past the round hand (index_01 at x 1.15 while the hand ball ends at 0.9) and reached out to x 1.6: the skeleton
+# looked broken and a grip pose curled the fingers in mid-air. Each chain now starts inside the hand ball (root moved toward the wrist,
+# per axis HAND_ROOT) and is shrunk uniformly (HAND_LEN), so every bone keeps its rest direction and roll (the clips' finger rotations
+# still apply as made) but the whole hand, fingers curled or open, stays inside the ball. Nothing is weighted to the fingers: the ball
+# hand (and glove) is rigid on hand_l / hand_r, which is what a toy fist should do.
+HAND_ROOT = Vector((.22, .5, .6))
+HAND_LEN = .2
+FINGERS = ("thumb", "index", "middle", "ring", "pinky")
+
+
+def refit_hands(arm):
+    """Moves the finger chains of an armature into the chibi ball hands (idempotent: marks arm.data['kc_hands_refit'])."""
+    if arm.data.get("kc_hands_refit"): return arm
+    hid = arm.hide_get(); arm.hide_set(False)
+    prev = bpy.context.view_layer.objects.active
+    for o in bpy.context.view_layer.objects: o.select_set(False)
+    bpy.context.view_layer.objects.active = arm; arm.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for sd in ("l", "r"):
+        hand = eb.get("hand_" + sd)
+        if not hand: continue
+        H = hand.head.copy(); plan = []
+        for f in FINGERS:
+            chain = [eb.get(f"{f}_0{i}_{sd}") for i in (1, 2, 3)] + [eb.get(f"{f}_04_leaf_{sd}")]
+            chain = [b for b in chain if b]
+            if not chain: continue
+            root = chain[0].head.copy(); d = root - H
+            nr = H + Vector((d.x * HAND_ROOT.x, d.y * HAND_ROOT.y, d.z * HAND_ROOT.z))
+            plan += [(b, nr + (b.head - root) * HAND_LEN, nr + (b.tail - root) * HAND_LEN) for b in chain]
+        for b, h, t in plan:   # root to leaf, so connected children agree with their parents
+            b.head = h; b.tail = t
+    for sd in ("l", "r"):   # the toe bone and its leaf ended 0.07 / 0.24 m past the boot toe: shorter, same direction
+        for n, k in ((f"ball_{sd}", .5), (f"ball_leaf_{sd}", .25)):
+            b = eb.get(n)
+            if b: b.tail = b.head + (b.tail - b.head) * k
+        lf, bl = eb.get(f"ball_leaf_{sd}"), eb.get(f"ball_{sd}")
+        if lf and bl:
+            d = lf.tail - lf.head; lf.head = bl.tail.copy(); lf.tail = lf.head + d
+    bpy.ops.object.mode_set(mode="OBJECT")
+    arm.data["kc_hands_refit"] = True
+    arm.hide_set(hid)
+    if prev: bpy.context.view_layer.objects.active = prev
+    return arm
 
 
 def joints(arm):
@@ -864,13 +922,23 @@ def race_parts(c):
     for i in range(3):
         dt.append(tag(cone("tspike", V(0, .45 + i * .25, .56 - i * .12), V(0, .5 + i * .25, .7 - i * .12), .05, scale_m, seg=4), "pelvis"))
     R["Race_Tail_dragon"] = dt
-    # fae wings on the upper back
+    # fae wings on the upper back (2026-12-05 wing pass: they sat 0.2 m off the back and swept FORWARD toward the arms; now they root on
+    # the back between the shoulder blades, below the head and the hair, and sweep back and out, the upper pair rising, the lower drooping)
     w = []
+    wing_rim = mat("FaeWingRim", "6ac8f0", .3, emit=0.6)
+    up = [(u * 1.25, v * 1.15) for (u, v) in [(0, 0), (.3, .12), (.58, .4), (.56, .62), (.3, .52), (.06, .2)]]
+    lo = [(u * 1.25, v * 1.2) for (u, v) in [(0, 0), (.34, -.08), (.46, -.3), (.28, -.38), (.05, -.13)]]
     for s in (1, -1):
-        w.append(tag(poly_extrude("wingu", [(0, 0), (.35, .25), (.78, .7), (.72, .98), (.36, .78), (.06, .26)], .025, wing, plane="xz", at=(s * .1, .44, 1.0),
-                                  bevel=0, rot=(Q("Z", s * -.35) if s > 0 else Q("Z", math.pi + .35)) @ Q("X", 0)), "spine_03"))
-        w.append(tag(poly_extrude("wingl", [(0, 0), (.42, -.12), (.6, -.42), (.36, -.5), (.06, -.16)], .025, wing, plane="xz", at=(s * .1, .44, .98),
-                                  bevel=0, rot=(Q("Z", s * -.35) if s > 0 else Q("Z", math.pi + .35))), "spine_03"))
+        sweep = Q("Z", s * .55)   # tips toward +y (the back) on both sides
+        for nm, pts, z, tilt in (("wingu", up, 1.04, -.12), ("wingl", lo, 1.0, .1)):
+            q = pts if s > 0 else [(-u, v) for (u, v) in pts]
+            rot = sweep @ Q("Y", s * tilt)
+            w.append(tag(poly_extrude(nm, q, .025, wing, plane="xz", at=(s * .07, .29, z), bevel=0, rot=rot), "spine_03"))
+            # a rim vein from the root to the far corner, so the thin pane reads as a wing from the side too
+            far = max(pts, key=lambda p: p[0] * p[0] + p[1] * p[1])
+            a = Vector((s * .07, .29, z)); b = a + (rot.to_matrix() @ Vector((s * far[0] * .92, 0, far[1] * .92)))
+            w.append(tag(tube("vein", a, b, .018, .008, wing_rim, seg=6, bevel=0), "spine_03"))
+        w.append(tag(ball("wroot", V(s * .07, .29, 1.02), .05, wing_rim), "spine_03"))
     R["Race_Wings_fae"] = w
     # tusks, beard
     R["Race_Tusks"] = [tag(cone("tusk", V(s * .16, -.4, 1.44), V(s * .2, -.48, 1.6), .045, tusk, seg=8), "Head") for s in (1, -1)]
@@ -887,6 +955,58 @@ def race_parts(c):
     R["Race_Extra_shadowkin"] = [tag(ball("mark", V(0, fy + .005, 1.9), .05, mat("ShadowMark", "c08cff", .3, emit=1.5), scale=(1, .3, 1.4)), "Head")]
     R["Race_Extra_tidekin"] = [tag(box("gill", V(s * .44, -.1, 1.46 + dz), (.02, .12, .02), c["black"], bevel=0), "Head") for s in (1, -1) for dz in (0, .05)]
     return R
+
+
+# ---------------------------------------------------------------- Golden Wings (a cape-slot item: Avatar.AddWings -> AvatarKay.KayWings)
+WING_OUT = os.path.join(OUT, "KC_Wing.glb")
+
+
+def golden_wing():
+    """One chunky toy angel wing for the hero's LEFT side, not skinned: origin = the wing root on the back, Blender +X = outward,
+    +Z = up, +Y = back (glTF: +X out, +Y up, -Z back). Drawn spread in the frontal plane; the game folds and beats it by turning its
+    root (AvatarKay.KayFlap). Materials KC_WingFeather / KC_WingEdge take the item's feather and edge colours in the game."""
+    fe = mat("WingFeather", "fff4d8", .45); ed = mat("WingEdge", "f2b840", .3, .6)
+    out = []
+    # the arm of the wing: a rounded bar rising outward from the root, bending down at the wrist
+    j = [V(0, 0, 0), V(.2, .03, .16), V(.42, .06, .26), V(.62, .09, .22)]
+    for a, b in zip(j, j[1:]):
+        out.append(tube("warm", a, b, .055, .045, ed, seg=10, bevel=0))
+        out.append(ball("wj", b, .05, ed, seg=10, rings=6))
+    out.append(ball("wroot", j[0], .07, ed, seg=12, rings=8))
+    # coverts: a rounded shoulder pad of feathers along the arm
+    for i in range(5):
+        t = i / 4; p = j[0].lerp(j[2], t) if t < .8 else j[2].lerp(j[3], (t - .8) * 5)
+        out.append(ball("cov", p + V(0, .015, -.08), .11 - .01 * i, fe, scale=(1.1, .35, 1.0), seg=12, rings=8))
+    # primaries and secondaries: long rounded feathers fanning down and out, longest at the tip; gold tips on the outer ones
+    n = 9
+    for i in range(n):
+        t = i / (n - 1)
+        root = j[0].lerp(j[3], .06 + .94 * t) + V(0, .03 + .008 * i, -.03)
+        ang = math.radians(-96 + 70 * t)           # straight down at the root, out-and-down at the tip
+        L = .24 + .42 * t ** .8                    # the primaries at the tip are the longest
+        d = Vector((math.cos(ang), 0, math.sin(ang)))
+        rot = Q("Y", math.pi / 2 - ang)            # the feather's long axis (local z) along d
+        out.append(ball("fth", root + d * (L * .5), .5, fe, scale=(.2, .05, L), seg=12, rings=8, rot=rot))
+        if i >= n - 3:
+            out.append(ball("ftip", root + d * (L * .84), .5, ed, scale=(.15, .056, L * .26), seg=10, rings=6, rot=rot))
+        # a short covert over each feather's root, on the outer (back) face
+        out.append(ball("fcov", root + d * (L * .2) + V(0, .03, 0), .5, fe, scale=(.19, .05, L * .45), seg=10, rings=6, rot=rot))
+    return out
+
+
+def export_wing(path=WING_OUT):
+    """Builds the golden wing at the origin and writes assets/models/char/KC_Wing.glb (a plain mesh, no skin)."""
+    parts = golden_wing()
+    bpy.ops.object.select_all(action="DESELECT")
+    for p in parts: p.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active; o.name = "KC_Wing"; o.data.name = "KC_Wing"
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_animations=False, export_yup=True,
+                              use_active_scene=True)
+    print("wrote", path)
+    return o
 
 
 def build_race_kit(offset=(0, -3, 0)):

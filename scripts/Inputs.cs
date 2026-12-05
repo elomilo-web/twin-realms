@@ -24,10 +24,14 @@ public static class Inputs
     public const string Flag = "playtest_flag";   // F8: screenshot + report for later review (scripts/Flag.cs)
     public const string BuildMode = "build_mode", BlockRotate = "block_rotate";   // the block world (PlayerBlocks.cs)
     public const string PetsUi = "ui_pets", ThrowCube = "throw_cube", CubeNext = "cube_next", PetStay = "pet_stay";   // pets (UiPets.cs, Cube.cs, Pet.cs)
+    public const string PetMerge = "pet_merge";   // Soul Merge: become your active pet / change back (PlayerPetMerge.cs); default ; (every letter is taken)
     public const string View = "toggle_view";   // third / first person (CameraRig.cs, Settings.FirstPerson)
     public const string Dive = "swim_down";     // swimming: dive / swim down (Roll does it too, so the pad's B / Circle dives) (PlayerSwim.cs)
     public const string Sneak = "sneak";        // sneak toggle: slower, monsters notice you from less far (PlayerLife.cs, F-25)
     public const string Instrument = "instrument";   // take out / put away the chosen instrument (Instruments.cs, F-40)
+    /// <summary>Take out / put away the fishing rod (Fishing.cs). Keyboard 7; no controller button by default (the D-pad is the skill bar):
+    /// on the pad, Interact while facing water takes the rod out and puts it away (Fishing.UseScan), or bind a button in Settings > Controller.</summary>
+    public const string Rod = "fishing_rod";
     /// <summary>Two actions that share a key on purpose (Settings > Controls shows no clash for them): Sneak and Dive, on land and in water.</summary>
     public static bool SharedOk(string a, string b) => (a == Sneak && b == Dive) || (a == Dive && b == Sneak);
 
@@ -43,10 +47,11 @@ public static class Inputs
         (Pack, "Pack"), (Journal, "Journal"), (Map, "Map"), (Tree, "Skill tree"), (SkillsUi, "Skills"), (AttacksUi, "Basic attacks"), (ModsUi, "Modifier tree"), (SpellcraftUi, "Spellcraft"), (Pause, "Menu"),
         (Flag, "Flag for review (screenshot + report)"),
         (BuildMode, "Build mode (dig and place blocks)"), (BlockRotate, "Rotate block (build mode)"),
-        (PetsUi, "Pets"), (ThrowCube, "Throw Soul Cube"), (CubeNext, "Next Soul Cube tier"), (PetStay, "Pet: follow / stay"),
+        (PetsUi, "Pets"), (ThrowCube, "Throw Soul Cube"), (CubeNext, "Next Soul Cube tier"), (PetStay, "Pet: follow / stay"), (PetMerge, "Soul Merge: become your pet / change back"),
         (View, "Switch first / third person"), (Dive, "Swim down / dive (in water; Roll also dives)"),
         (Sneak, "Sneak / crouch (toggle; Caps Lock too by default)"),
         (Instrument, "Instrument: take out / put away (1-8 play, Shift an octave up)"),
+        (Rod, "Fishing rod: take out / put away (Interact facing water does it too)"),
     };
 
     static bool _done;
@@ -63,8 +68,10 @@ public static class Inputs
         Bind(Lock, Key.Tab); Bind(Unlock, Key.Q); Bind(SkillsUi, Key.L); Bind(AttacksUi, Key.O); Bind(ModsUi, Key.U); Bind(SpellcraftUi, Key.B); Bind(Flag, Key.F8);
         Bind(BuildMode, Key.N); Bind(BlockRotate, Key.Y);
         Bind(PetsUi, Key.P); Bind(ThrowCube, Key.V); Bind(CubeNext, Key.Comma); Bind(PetStay, Key.Period);
+        Bind(PetMerge, Key.Semicolon);   // Soul Merge (PlayerPetMerge.cs): beside the other pet keys , and .
         Bind(View, Key.F5);   // Minecraft's view key (V throws Soul Cubes)
         Bind(Instrument, Key.Key9);   // F-40: next to the note keys 1-8 (7 is the fishing rod, which waits while an instrument is out)
+        Bind(Rod, Key.Key7);          // the fishing rod (Fishing.cs); no pad default: it used to share D-pad Down with Skill 3
         Bind(Dive, Key.Ctrl);
         // A-10: Sneak / crouch on Left Ctrl (every letter is taken: C rolls, V throws cubes). Ctrl is also the dive key, which only acts in
         // water, where nobody sneaks: the two share it on purpose (Settings > Controls does not mark the pair as a clash). The old key,
@@ -207,6 +214,8 @@ public static class Inputs
         [BuildMode] = LT(JoyButton.LeftStick), [BlockRotate] = LT(JoyButton.LeftShoulder),
         [ThrowCube] = LT(JoyButton.RightShoulder), [PetsUi] = "L+a:" + (int)JoyAxis.TriggerRight,
         [View] = B(JoyButton.Misc1),   // Share (Xbox Series) / Mic (PS5): every LT combo and plain button is taken
+        // Rod (fishing): no button. D-pad Down is Skill 3 only; the rod used to sit on it too (one press cast the skill and took the rod
+        // out). On the pad, Interact (X / Square) facing water takes the rod out and puts it away (Fishing.UseScan); it can be bound here.
     };
     static readonly HashSet<string> _moves = new() { Left, Right, Forward, Back };
     public static bool IsMove(string id) => _moves.Contains(id);

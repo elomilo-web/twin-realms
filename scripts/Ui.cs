@@ -112,7 +112,8 @@ public partial class Ui : CanvasLayer
     /// <summary>Slim left column over a darkened, desaturated live world (pause menu). Returns the column's content box.</summary>
     VBoxContainer FrameSlim(string name, Action rebuild)
     {
-        _scrapMode = false; RememberFocus(); CloseNoUnpause(); _panelName = name; _rebuild = rebuild; Sfx.UiPanel(name); Callable.From(PadFocus).CallDeferred(); _padTabs.Clear();
+        bool again = _panelName == name && _panel != null;   // a rebuild of the open window (after a click): no open animation, scroll kept
+        _scrapMode = false; RememberFocus(); CloseNoUnpause(); _panelName = name; _rebuild = rebuild; Sfx.UiPanel(name); _focusPending = true; Callable.From(PadFocus).CallDeferred(); _padTabs.Clear();
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Stop, Theme = MakeTheme() }; root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var sh = new Shader { Code = "shader_type canvas_item;\nuniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;\nvoid fragment() {\n vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;\n float g = dot(c, vec3(0.299, 0.587, 0.114));\n c = mix(c, vec3(g), 0.6) * 0.65;\n COLOR = vec4(c, 1.0);\n}\n" };
         var dim = new ColorRect { Color = Colors.White, Material = new ShaderMaterial { Shader = sh }, MouseFilter = Control.MouseFilterEnum.Ignore }; dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); root.AddChild(dim);
@@ -125,8 +126,8 @@ public partial class Ui : CanvasLayer
         var fade = new TextureRect { Texture = new GradientTexture2D { Gradient = gr, FillFrom = new Vector2(0, 0), FillTo = new Vector2(1, 0), Width = 64, Height = 4 }, StretchMode = TextureRect.StretchModeEnum.Scale, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = Control.MouseFilterEnum.Ignore, AnchorBottom = 1, OffsetLeft = W, OffsetRight = W + 64 };
         root.AddChild(fade);
         var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 2); pc.AddChild(v);
-        AddChild(root); _panel = root;
-        root.Modulate = new Color(1, 1, 1, 0); root.CreateTween().TweenProperty(root, "modulate:a", 1f, UiTheme.OpenTime);
+        AddChild(root); _panel = root; KeepScroll(root, name);
+        if (!again) { root.Modulate = new Color(1, 1, 1, 0); root.CreateTween().TweenProperty(root, "modulate:a", 1f, UiTheme.OpenTime); }
         GetTree().Paused = !Net.Active; Input.MouseMode = Input.MouseModeEnum.Visible;
         return v;
     }
@@ -134,7 +135,8 @@ public partial class Ui : CanvasLayer
     VBoxContainer Frame(string name, string title, Vector2 size, Action rebuild)
     {
         if (name != "pack") _scrapMode = false;   // Disassemble stays on only while you stay in the pack
-        RememberFocus(); CloseNoUnpause(); _panelName = name; _rebuild = rebuild; Sfx.UiPanel(name); Callable.From(PadFocus).CallDeferred(); _padTabs.Clear();   // controller: focus the first button (or the one focused before a rebuild); LB / RB tab rows register again
+        bool again = _panelName == name && _panel != null;   // a rebuild of the open window (after a click): no open animation, scroll and focus kept
+        RememberFocus(); CloseNoUnpause(); _panelName = name; _rebuild = rebuild; Sfx.UiPanel(name); _focusPending = true; Callable.From(PadFocus).CallDeferred(); _padTabs.Clear();   // controller: focus the first button (or the one focused before a rebuild); LB / RB tab rows register again
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Stop, Theme = MakeTheme() }; root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         bool create = name == "title" && title.StartsWith("NEW HERO"), cine = name == "dialog";
         bool left = name == "title" && (title == "TWIN REALMS" || create);   // title screen: narrow translucent panel on the left, 3D backdrop visible on the right
@@ -185,27 +187,83 @@ public partial class Ui : CanvasLayer
         if (name != "title") { var cb = Btn("X", Close, slim); cb.CustomMinimumSize = slim ? new Vector2(UiTheme.CloseW, UiTheme.CloseH) : new Vector2(38, 34); cb.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; hb.AddChild(cb); }
         // decoration overlay sized to the panel; the header rule sits just under the title row
         pc.Resized += () => { pc.HeaderY = padY + hb.Size.Y + (slim ? gap / 2f : 5); pc.PivotOffset = pc.Size / 2; pc.QueueRedraw(); };
-        AddChild(root); _panel = root;
-        // system-window pop: fade in and grow from the centre
-        root.Modulate = new Color(1, 1, 1, 0); pc.PivotOffset = pc.Size / 2; pc.Scale = new Vector2(1f, 0.92f);
-        var tw = root.CreateTween().SetParallel(); tw.TweenProperty(root, "modulate:a", 1f, UiTheme.OpenTime); tw.TweenProperty(pc, "scale", Vector2.One, UiTheme.OpenTime).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);        if (name != "title") { GetTree().Paused = !Net.Active; /* a shared world never pauses */ Input.MouseMode = Input.MouseModeEnum.Visible; }
+        AddChild(root); _panel = root; KeepScroll(root, name);   // every scroll box of a rebuilt window goes back to where it was (below)
+        // system-window pop: fade in and grow from the centre (only when the window opens, not on the rebuild after every click)
+        if (!again)
+        {
+            root.Modulate = new Color(1, 1, 1, 0); pc.PivotOffset = pc.Size / 2; pc.Scale = new Vector2(1f, 0.92f);
+            var tw = root.CreateTween().SetParallel(); tw.TweenProperty(root, "modulate:a", 1f, UiTheme.OpenTime); tw.TweenProperty(pc, "scale", Vector2.One, UiTheme.OpenTime).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        }
+        if (name != "title") { GetTree().Paused = !Net.Active; /* a shared world never pauses */ Input.MouseMode = Input.MouseModeEnum.Visible; }
         if (left || cine) return v;
         // RULE (user, 2026-11-25): a window never stretches. CustomMinimumSize is only a minimum and a PanelContainer grows to its
         // content, so long skill lists / descriptions pushed windows off screen. The body lives in a ScrollContainer (its min size
         // does not follow its content): the window stays at the requested size (clamped to the screen) and extra content scrolls.
-        // The title row stays pinned above it. Rebuilds of the same window (after a click) keep the scroll position.
+        // The title row stays pinned above it. Rebuilds of the same window (after a click) keep the scroll position (KeepScroll).
         var sc = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Auto, VerticalScrollMode = ScrollContainer.ScrollMode.Auto, FollowFocus = true };
-        v.AddChild(sc); _frameSc = sc;
+        v.AddChild(sc);
         var body = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", gap); sc.AddChild(body);
-        if (_frameScrollName == name && _frameScroll > 0) { int keep = _frameScroll; Callable.From(() => { if (GodotObject.IsInstanceValid(sc)) sc.ScrollVertical = keep; }).CallDeferred(); }
-        _frameScrollName = ""; _frameScroll = 0;
         return body;
     }
-    ScrollContainer? _frameSc; string _frameScrollName = ""; int _frameScroll;
-    // leaving the menus turns Disassemble back off
-    public void Close() { Sfx.UiClosed(); _confirmQuit = false; _confirmUnstuck = false; _scrapMode = false; CloseNoUnpause(); if (InGame) { GetTree().Paused = false; Input.MouseMode = Input.MouseModeEnum.Captured; } }
-    void CloseNoUnpause() { HideTip(); if (_frameSc != null && GodotObject.IsInstanceValid(_frameSc)) { _frameScrollName = _panelName; _frameScroll = _frameSc.ScrollVertical; } _frameSc = null; if (_panel != null) { _panel.QueueFree(); _panel = null; _panelName = ""; _rebuild = null; } }
+    // leaving the menus turns Disassemble back off; a window opened again later starts at the top
+    public void Close() { Sfx.UiClosed(); _confirmQuit = false; _confirmUnstuck = false; _scrapMode = false; CloseNoUnpause(); _keptScroll = null; if (InGame) { GetTree().Paused = false; Input.MouseMode = Input.MouseModeEnum.Captured; } }
+    void CloseNoUnpause() { HideTip(); SaveScroll(); if (_panel != null) { _panel.QueueFree(); _panel = null; _panelName = ""; _rebuild = null; } }
+
+    // ---------------------------------------------------------------- scroll positions across rebuilds
+    // Almost every window rebuilds itself completely after a click (and whenever the game data changes: Game.Changed > _rebuild), so
+    // every ScrollContainer in it was new and started at the top: the list jumped back up under the mouse. Now SaveScroll notes the
+    // offsets of all scroll boxes of the closing window (in tree order) and KeepScroll puts them back on the rebuilt one: the same
+    // window, the same tab (the LB / RB tab row, the settings page). The offset is applied again whenever the content's size settles
+    // (a rebuild lays out over a frame or two) until the player scrolls that box. Controller focus comes back the same way (UiPad.cs).
+    List<Vector2I>? _keptScroll; string _keptScrollSig = "", _panelSig = ""; int _scrollPending;
+    /// <summary>Which window and page is shown: taken once the window is filled (its tab row registered), so a tab switch starts at the top.</summary>
+    string ScrollSig(string name) => name + "|" + _padTabs.FindIndex(t => t.on) + "|" + (name == "settings" ? _setTab : "");
+    static void ScrollBoxes(Node n, List<ScrollContainer> list)
+    {
+        foreach (var ch in n.GetChildren()) { if (ch is ScrollContainer s) list.Add(s); ScrollBoxes(ch, list); }
+    }
+    void SaveScroll()
+    {
+        if (_panel == null || !GodotObject.IsInstanceValid(_panel)) return;
+        string sig = _panelSig != "" ? _panelSig : ScrollSig(_panelName);
+        if (_scrollPending > 0 && _keptScroll != null && _keptScrollSig.StartsWith(_panelName + "|")) return;   // rebuilt twice before the first rebuild got its offsets back: keep those
+        var l = new List<ScrollContainer>(); ScrollBoxes(_panel, l);
+        _keptScroll = new List<Vector2I>(l.Count); _keptScrollSig = sig;
+        foreach (var s in l)
+        {   // a box still waiting for its old offset (content not laid out yet) reports the wanted one, not its clamped value
+            var want = s.HasMeta("keep_scroll") ? (Vector2I)s.GetMeta("keep_scroll") : new Vector2I(-1, -1);
+            _keptScroll.Add(new Vector2I(want.X >= 0 ? want.X : s.ScrollHorizontal, want.Y >= 0 ? want.Y : s.ScrollVertical));
+        }
+    }
+    void KeepScroll(Control root, string name)
+    {
+        _panelSig = "";
+        var vals = _keptScroll; string sig = _keptScrollSig; _scrollPending++;
+        Callable.From(() =>
+        {   // after the caller has filled the window (and registered its tabs)
+            _scrollPending = Math.Max(0, _scrollPending - 1);
+            if (!GodotObject.IsInstanceValid(root) || root != _panel) return;
+            _panelSig = ScrollSig(name);
+            if (vals == null || _panelSig != sig) return;
+            var l = new List<ScrollContainer>(); ScrollBoxes(root, l);
+            for (int i = 0; i < l.Count && i < vals.Count; i++) HoldScroll(l[i], vals[i]);
+        }).CallDeferred();
+    }
+    /// <summary>Scrolls sc to want (x, y) now and again each time its range changes, until the player scrolls it themselves.</summary>
+    public static void HoldScroll(ScrollContainer sc, Vector2I want)
+    {
+        if (want.X <= 0 && want.Y <= 0) return;
+        var vb = sc.GetVScrollBar(); var hb = sc.GetHScrollBar();
+        int wx = want.X > 0 ? want.X : -1, wy = want.Y > 0 ? want.Y : -1;
+        void Meta() { if (!GodotObject.IsInstanceValid(sc)) return; if (wx < 0 && wy < 0) { if (sc.HasMeta("keep_scroll")) sc.RemoveMeta("keep_scroll"); } else sc.SetMeta("keep_scroll", new Vector2I(wx, wy)); }
+        void Apply() { if (!GodotObject.IsInstanceValid(sc)) return; if (wy >= 0) sc.ScrollVertical = wy; if (wx >= 0) sc.ScrollHorizontal = wx; }
+        vb.Changed += Apply; hb.Changed += Apply;
+        // the player (or controller focus) moved it somewhere the range allowed us to be: stop holding that axis
+        vb.ValueChanged += v => { if (wy >= 0 && Mathf.Abs((float)v - wy) > 1 && vb.MaxValue - vb.Page >= wy) { wy = -1; Meta(); } };
+        hb.ValueChanged += v => { if (wx >= 0 && Mathf.Abs((float)v - wx) > 1 && hb.MaxValue - hb.Page >= wx) { wx = -1; Meta(); } };
+        Meta(); Apply();
+    }
 
     static Button Btn(string t, Action a, bool small = false)
     {

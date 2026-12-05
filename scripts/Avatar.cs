@@ -398,6 +398,7 @@ public partial class Avatar : Node3D
     void RestoreFeathers() { foreach (var (mi, s, m) in _feathers) if (IsInstanceValid(mi)) { mi.SetSurfaceOverrideMaterial(s, m); mi.MaterialOverlay = null; } }
     public void AddWings(Color feather, Color edge, bool left = true, bool right = true, float span = 1f, float glow = .5f)
     {
+        if (IsKay && KayWings(feather, edge, left, right, span, glow)) return;   // chibi bodies: the toy wing (AvatarKay.cs, KC_Wing.glb)
         // where the wings sit on the back (x = to each side): a KayKit body's back is further out (data/avatar.json kaykit.wings)
         var wp = IsKay ? KV("wings", "pos", new Vector3(.1f, .15f, -.42f)) : new Vector3(.08f, .1f, -.17f);
         if (IsKay && KayCfg is { } kc && kc.TryGetProperty("wings", out var kw)) span *= JsonUtil.F(kw, "span", 1f);
@@ -465,6 +466,7 @@ public partial class Avatar : Node3D
     /// <summary>Wings beat while flying and fold back along the body otherwise.</summary>
     public void FlapWings(float t, bool flying)
     {
+        if (KayFlap(t, flying)) return;   // the chibi toy wings fold and beat their own way (AvatarKay.cs)
         foreach (var (w, s) in new[] { (WingL, 1f), (WingR, -1f) })
         {
             if (w == null || !IsInstanceValid(w)) continue;
@@ -701,6 +703,7 @@ public partial class Avatar : Node3D
         if (wcfg.TryGetProperty(wt, out var wc)) HoldWeapon(wt, wc, w, offWeapon ? 1 : 0);
         if (offWeapon) { if (wcfg.TryGetProperty(sh!.Wt!, out var oc)) HoldWeapon(sh.Wt!, oc, sh, 2); }
         else if (sh != null && !twoHanded && sh.Slot != "weapon") HoldShield(sh);
+        BowGear();   // a held bow: its bending string and the bow pose / carry (AvatarBow.cs)
         CharRim.Apply(this); ApplyHeadLayer();
     }
 
@@ -1231,13 +1234,14 @@ public partial class HeadLook : SkeletonModifier3D
         // right of the view; faded out during one-shot clips (swings, digs, casts, bow draws), which reach into view on their own
         if (_uaR == -2) { _uaR = sk.FindBone("upperarm_r"); _laR = sk.FindBone("lowerarm_r"); _hR = sk.FindBone("hand_r"); }
         bool fp = Player.Instance is { } me && me.Av == Av && me.Rig is { } rg && rg.FirstPerson;
-        // the held weapon and shield are hidden in first person until a swing, block or cast (FpGear.cs): the arm is carried up only
-        // for a tool or rod in the hand (or when that hiding is off), not as an empty hand
+        // FpGear.cs: in first person only the arms and what the hands hold are drawn (the view model); the arm is carried up with the
+        // weapon or tool (with the optional idle-weapon hiding on, only for a tool or rod), and lags a little behind fast turns (CameraRig.ArmSway)
         if (Player.Instance is { } me2 && me2.Av == Av) FpGear.Tick(Av, fp, dt);
         _fw = Mathf.MoveToward(_fw, fp && !Av.Busy && (!FpGear.On || FpGear.ToolHeld(Av)) ? 1f : 0f, dt * 5f);
         if (_fw > .001f && _uaR >= 0)
         {
-            var qU = new Quaternion(Vector3.Up, FpIn * _fw) * new Quaternion(Vector3.Right, -FpUpper * _fw); var qL = new Quaternion(Vector3.Right, -FpLower * _fw);
+            var sw = fp && Player.Instance?.Rig is { } swr ? swr.ArmSway : Vector2.Zero;
+            var qU = new Quaternion(Vector3.Up, (FpIn + sw.X) * _fw) * new Quaternion(Vector3.Right, (-FpUpper + sw.Y) * _fw); var qL = new Quaternion(Vector3.Right, -FpLower * _fw);
             Set(sk, _uaR, qU);
             if (_laR >= 0) Set(sk, _laR, qL);
             if (_hR >= 0) Set(sk, _hR, (_laR >= 0 ? qL * qU : qU).Inverse());   // the hand keeps its animated angle, so the held item still points ahead

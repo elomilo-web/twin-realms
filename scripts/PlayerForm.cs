@@ -22,8 +22,9 @@ public partial class Player
     /// <summary>The form the hero wears now (null = their own body).</summary>
     public FormDef? Form { get; private set; }
     public float FormLeft => _formT; public float FormTime => _formDur;
-    /// <summary>For the pose packet: 1-based index of the form in data/forms.json, 0 = none.</summary>
-    public int FormIndex => Form == null ? 0 : Forms.IndexOf(Form.Id);
+    /// <summary>For the pose packet: 1-based index of the form in data/forms.json, 0 = none; a Soul Merge sends 1000 + the pet species'
+    /// index (PetDb.MountIndex, the same list on every machine) so friends draw our pet's body (RemoteHeroForm.cs).</summary>
+    public int FormIndex => Form == null ? 0 : Form.Pet != null ? (PetDb.MountIndex(Form.Pet.Species) is int mi && mi >= 0 ? SoulMerge.NetBase + mi : 0) :Forms.IndexOf(Form.Id);
     public float FormCd(int i) => i >= 0 && i < _fCd.Length ? _fCd[i] : 0; public float FormCdMax(int i) => i >= 0 && i < _fCdMax.Length ? Mathf.Max(.01f, _fCdMax[i]) : 1;
     float _formT, _formDur, _formSync, _formLock, _fDashT; Vector3 _fDashV; FormAbility? _fDashAb;
     Node3D? _formHolder; Enemy? _formBody; bool _formFlying; CanvasLayer? _formUi;
@@ -41,14 +42,20 @@ public partial class Player
             Ui.Note(InBoat != null ? "You cannot change shape in a boat" : $"A {f.Name} cannot swim: find solid ground first", new Color(1f, .7f, .5f));
             Mp = Mathf.Min(Game.D.MaxMp(), Mp + c.Mp); _skillCd[f.Key] = 0; _skillCdMax[f.Key] = 0; return;
         }
+        _skillCd[f.Key] = 0; _skillCdMax[f.Key] = 0;   // the cooldown runs from the moment the form ends (FormRevert)
+        FormEnter(f, Mathf.Max(5f, f.Dur * (1 + FK("formDurP") / 100f)));
+    }
+
+    /// <summary>Puts on a form for dur seconds (an animal / spirit form skill, or a Soul Merge with the active pet, PlayerPetMerge.cs).</summary>
+    void FormEnter(FormDef f, float dur)
+    {
         if (Mounted) ToggleMount(true);
         MountBlock = "You cannot ride while transformed";   // A-19: PlayerMount refuses the mount key while this is set
-        Form = f; _formDur = _formT = Mathf.Max(5f, f.Dur * (1 + FK("formDurP") / 100f)); _formLock = .25f; _fDashT = 0; _formFlying = false;
+        Form = f; _formDur = _formT = dur; _formLock = .25f; _fDashT = 0; _formFlying = false;
         Array.Clear(_fCd, 0, _fCd.Length); Array.Clear(_fCdMax, 0, _fCdMax.Length);
-        _skillCd[f.Key] = 0; _skillCdMax[f.Key] = 0;   // the cooldown runs from the moment the form ends (FormRevert)
         // the body: the creature's model where the hero stood
         _formHolder = new Node3D { Name = "FormBody", Scale = Vector3.One * Mathf.Max(.1f, f.Scale), Rotation = new Vector3(0, _modelYaw, 0) }; AddChild(_formHolder);
-        _formBody = new Enemy { Type = f.Body, PetBody = true, Level = Game.D.Level, AnyRealm = true }; _formHolder.AddChild(_formBody);
+        _formBody = new Enemy { Type = f.Body, PetBody = true, Level = f.Pet?.Level ?? Game.D.Level, AnyRealm = true }; _formHolder.AddChild(_formBody);
         Callable.From(() => FormTint(f)).CallDeferred();
         _model.Visible = false; _trail.Emit = false; _horse.Visible = false;
         if (f.Ghost) CollisionMask = 1;   // spirits drift through monsters (layer 2), not through walls
@@ -59,7 +66,8 @@ public partial class Player
         _atkT = 0; _recT = 0; _recPending = 0; _hasQueue = false; _heavyT = 0; _blocking = false; EndHold(); StopMacro();
         FormFx(f, true);
         if (_formUi == null || !IsInstanceValid(_formUi)) { _formUi = new CanvasLayer { Layer = 2, Name = "FormUi" }; AddChild(_formUi); _formUi.AddChild(new FormBar()); }
-        Ui.Note($"{f.Name} form for {_formDur:0} s.  {Inputs.KeyOf(Inputs.Attack)}: {f.Abilities[0].Name}" + (f.Fly ? $"   {Inputs.KeyOf(Inputs.Jump)} in the air: fly" : "") + $"   {Inputs.KeyOf("spell" + (int)Forms.Rule("revertKey", 6))}: change back", f.Col.Lightened(.25f));
+        string back = Inputs.KeyOf("spell" + (int)Forms.Rule("revertKey", 6)) + (f.Pet != null ? " or " + Inputs.KeyOf(Inputs.PetMerge) : "");
+        Ui.Note((f.Pet != null ? $"Soul Merge: you are {f.Name} for {_formDur:0} s." : $"{f.Name} form for {_formDur:0} s.") + $"  {Inputs.KeyOf(Inputs.Attack)}: {f.Abilities[0].Name}" + (f.Fly ? $"   {Inputs.KeyOf(Inputs.Jump)} in the air: fly" : "") + $"   {back}: change back", f.Col.Lightened(.25f));
         Flag.Event("FORM " + f.Id);
     }
 
@@ -102,6 +110,7 @@ public partial class Player
         _fDashT = 0; _fDashAb = null; _formLock = 0;
         Buffs.RemoveAll(b => b.id.StartsWith("form_")); Game.RecalcTree();
         Hp = Mathf.Min(Hp, Game.D.MaxHp()); Mp = Mathf.Min(Mp, Game.D.MaxMp());
+        if (f.Pet != null) { MergeEnd(f, silent); Flag.Event("FORM end " + f.Id); return; }   // Soul Merge: the pet keeps its health, its own cooldown (PlayerPetMerge.cs)
         float cd = f.Cd * Mathf.Clamp(1 - FK("formCdr") / 100f, .2f, 2f); StartCd(f.Key, cd);
         if (!silent) { FormFx(f, false); Ui.Note($"You are yourself again. {f.Name} form ready in {cd:0} s.", f.Col.Lightened(.25f)); }
         Flag.Event("FORM end " + f.Id);
@@ -116,12 +125,16 @@ public partial class Player
         if (Form == null)
         {
             _formSync -= dt; if (_formSync <= 0) { _formSync = Mathf.Max(.2f, Forms.Rule("syncSeconds", 1f)); Forms.Sync(Game.D); }
-            return false;
+            if (!((Input.MouseMode == Input.MouseModeEnum.Captured || BotKeys) && Input.IsActionJustPressed(Inputs.PetMerge))) return false;
+            PetMergeToggle();   // the Soul Merge key (PlayerPetMerge.cs)
+            if (Form == null) return false;
+            Velocity = v; MoveAndSlide(); return true;   // merged this frame: the form's own frames start with the next one (the key press is not read twice)
         }
         var f = Form; var D = Game.D; var TS = Game.TS;
         _formT -= dt; _formLock = Mathf.Max(0, _formLock - dt);
         for (int i = 0; i < _fCd.Length; i++) if (_fCd[i] > 0) _fCd[i] = Mathf.Max(0, _fCd[i] - dt);
-        if (_formT <= 0) { FormRevert(); return false; }
+        if (_formT <= 0) { if (f.Pet != null) Ui.Note($"The soul bond with {f.Name} fades", f.Col.Lightened(.25f)); FormRevert(); return false; }
+        if (f.Pet != null && !MergeTick(f, dt)) return false;   // the merge pool: guard / rally timers, regeneration, the pet still with us
         if (Swimming && !f.Swim) { Ui.Note($"The water breaks the {f.Name} form", new Color(.7f, .85f, 1f)); FormRevert(); return false; }
         if (Mounted) ToggleMount(true);
         // gear skills stay quiet: auto-cast modifiers (Arcane Loop, Retaliation...) wait until we are ourselves again
@@ -135,7 +148,7 @@ public partial class Player
         if (captured)
         {
             int rk = (int)Forms.Rule("revertKey", 6);
-            if (Input.IsActionJustPressed("spell" + rk)) { FormRevert(); return false; }
+            if (Input.IsActionJustPressed("spell" + rk) || (f.Pet != null && Input.IsActionJustPressed(Inputs.PetMerge))) { FormRevert(); return false; }
             if (Input.IsActionPressed(Inputs.Attack)) FormUse(0, true);
             if (Input.IsActionJustPressed(Inputs.Heavy)) FormUse(1, false);
             for (int i = 1; i < f.Abilities.Count && i <= 5; i++) if (i != rk && Input.IsActionJustPressed("spell" + i)) FormUse(i, false);
@@ -212,6 +225,7 @@ public partial class Player
     }
     HitInfo FormHit(FormDef f, FormAbility a, float mul = 1f)
     {
+        if (f.Pet != null) return MergeHit(f.Pet, a, mul);   // Soul Merge: the pet's stats, skill power and tree (PlayerPetMerge.cs)
         bool crit = a.Crit || GD.Randf() < Game.D.CritChance(); float dmg = FormPower(f) * a.Dmg * mul * (float)GD.RandRange(.92, 1.08);
         var h = new HitInfo { Damage = crit ? dmg * Game.D.CritMult() : dmg, From = GlobalPosition, Knock = a.Knock, Stun = a.Stun, Crit = crit, Attacker = this, IsPlayer = true, Type = a.Type, Leech = a.Leech, Fire = a.Type == "fire", Stagger = a.Stun > 0 || a.Knock >= 6f, Kind = a.Kind == "melee" ? "light" : "" };
         foreach (var kv in a.Status) h.With(kv.Key, kv.Value);
@@ -226,10 +240,12 @@ public partial class Player
         if (Mp < a.Mp) { if (!held) Ui.Note("Not enough mana", new Color(.4f, .65f, 1f)); return; }
         if (St < a.St) { if (!held) Ui.Note("Not enough stamina", new Color(.6f, .9f, .7f)); return; }
         Mp -= a.Mp; if (a.St > 0) UseStamina(a.St);
-        float cdMul = i == 0 ? 1f / Mathf.Clamp(Game.D.AtkSpeed(), .5f, 2.5f) : Mathf.Max(.4f, 1 - FK("cdr") / 100f);
+        float cdMul = f.Pet != null ? (i == 0 ? 1f : Mathf.Max(.3f, 1 + PetTree.Mod(f.Pet, "cdP") / 100f))   // Soul Merge: the pet's own cooldowns and tree
+            : i == 0 ? 1f / Mathf.Clamp(Game.D.AtkSpeed(), .5f, 2.5f) : Mathf.Max(.4f, 1 - FK("cdr") / 100f);
         _fCd[i] = _fCdMax[i] = a.Cd * cdMul;
         float wind = Mathf.Clamp(Forms.Rule("attackWind", .18f), .05f, 1f); _formLock = wind + .12f;
         if (_formBody != null && IsInstanceValid(_formBody)) _formBody.PetSwing(wind);
+        _atkSerial++; NetAtkAnim = 0;   // friends see the body strike (RemoteHeroForm.cs reads the swing number of the pose packet)
         if (Targeting.Aim is Enemy t && IsInstanceValid(t)) { var d = t.GlobalPosition - GlobalPosition; _modelYaw = Util.YawTo(d.X, d.Z); }
         else _modelYaw = Rig?.Yaw ?? _modelYaw;
         Fought();
@@ -239,6 +255,7 @@ public partial class Player
 
     void FormDo(FormDef f, int idx, FormAbility a)
     {
+        if (f.Pet != null && MergeDo(f, idx, a)) return;   // Soul Merge: heal / guard / rally / roar act on the merge pool (PlayerPetMerge.cs)
         var fw = Facing(); var col = a.Type == "physical" ? f.Col : Dmg.TypeColor(a.Type);
         switch (a.Kind)
         {
@@ -251,6 +268,8 @@ public partial class Player
                     var d = e.GlobalPosition - GlobalPosition; d.Y = 0; float dist = d.Length() - e.Def.R * e.ScaleF();
                     if (dist > a.Range || Mathf.Abs(e.GlobalPosition.Y - GlobalPosition.Y) > 3.5f + e.Def.R) continue;
                     if (dist > .6f && half < Mathf.Pi - .01f && Mathf.Abs(Util.AngDiff(_modelYaw, Util.YawTo(d.X, d.Z))) > half) continue;
+                    if (e.PetBody || e.CatchBusy) continue;
+                    if (GD.Randf() * 100 > a.Acc) { FloatText.Spawn(e, e.GlobalPosition + Vector3.Up * (e.HeightM() + .2f), "Miss", new Color(.75f, .75f, .8f), .6f); continue; }   // (a pet skill's accuracy; forms always hit)
                     e.TakeHit(FormHit(f, a)); hits++;
                     SpellFx.Play("hit_spark", e.GlobalPosition + new Vector3(0, e.HeightM() * .55f, 0) - d.Normalized() * e.Def.R * e.ScaleF() * .8f, 1f);
                 }
@@ -351,7 +370,7 @@ public partial class Player
     void FormArea(FormDef f, FormAbility a, Vector3 at, float r)
     {
         foreach (var n in GetTree().GetNodesInGroup("enemies"))
-            if (n is Enemy e && !e.Dead && e.Active && new Vector2(e.GlobalPosition.X - at.X, e.GlobalPosition.Z - at.Z).Length() - e.Def.R * e.ScaleF() < r && Mathf.Abs(e.GlobalPosition.Y - at.Y) < 4f)
+            if (n is Enemy e && !e.Dead && e.Active && !e.PetBody && new Vector2(e.GlobalPosition.X - at.X, e.GlobalPosition.Z - at.Z).Length() - e.Def.R * e.ScaleF() < r && Mathf.Abs(e.GlobalPosition.Y - at.Y) < 4f)
                 e.TakeHit(FormHit(f, a));
     }
     /// <summary>An ability's timed stats on the hero (they end with the form).</summary>
@@ -375,10 +394,17 @@ public partial class FormBar : Control
         var sz = GetViewportRect().Size; int n = f.Abilities.Count; const float bw = 132, bh = 40, gap = 6;
         float w = n * bw + (n + 1) * gap + 96, x0 = (sz.X - w) / 2, y0 = sz.Y - 196;
         DrawRect(new Rect2(x0, y0, w, bh + 40), new Color(.04f, .035f, .03f, .82f)); DrawRect(new Rect2(x0, y0, w, bh + 40), f.Col with { A = .7f }, false, 1.5f);
-        string head = $"{f.Name.ToUpperInvariant()} FORM   {Mathf.CeilToInt(p.FormLeft)} s";
+        string head = f.Pet != null ? $"SOUL MERGE  ·  {f.Name.ToUpperInvariant()}  Lv{f.Pet.Level}   {Mathf.CeilToInt(p.FormLeft)} s   HP {Mathf.CeilToInt(p.MergeHp)} / {Mathf.CeilToInt(p.MergeHpMax)}" + (p.MergeGuarded ? "   GUARD" : "")
+            : $"{f.Name.ToUpperInvariant()} FORM   {Mathf.CeilToInt(p.FormLeft)} s";
         DrawString(F, new Vector2(x0 + 8, y0 + 15), head, HorizontalAlignment.Left, -1, 13, f.Col.Lightened(.35f));
         float frac = Mathf.Clamp(p.FormLeft / Mathf.Max(1f, p.FormTime), 0, 1);
         DrawRect(new Rect2(x0 + 8, y0 + 21, w - 16, 4), new Color(0, 0, 0, .6f)); DrawRect(new Rect2(x0 + 8, y0 + 21, (w - 16) * frac, 4), f.Col);
+        if (f.Pet != null)
+        {   // the merge pool: the pet's health that takes the blows while merged
+            float hp = Mathf.Clamp(p.MergeHp / Mathf.Max(1f, p.MergeHpMax), 0, 1);
+            DrawRect(new Rect2(x0 + 8, y0 + 26, w - 16, 4), new Color(0, 0, 0, .6f));
+            DrawRect(new Rect2(x0 + 8, y0 + 26, (w - 16) * hp, 4), hp > .5f ? new Color("5be37d") : hp > .25f ? new Color("f2d14b") : new Color("c0281f"));
+        }
         for (int i = 0; i < n; i++)
         {
             var a = f.Abilities[i]; var r = new Rect2(x0 + gap + i * (bw + gap), y0 + 32, bw, bh); float cd = p.FormCd(i);
@@ -391,7 +417,7 @@ public partial class FormBar : Control
         }
         var rr = new Rect2(x0 + w - 90, y0 + 32, 84, bh);
         DrawRect(rr, new Color(.09f, .08f, .07f, .95f)); DrawRect(rr, new Color(.6f, .55f, .45f, .8f), false, 1f);
-        DrawString(F, rr.Position + new Vector2(5, 14), Inputs.KeyOf("spell" + (int)Forms.Rule("revertKey", 6)), HorizontalAlignment.Left, 74, 11, UiTheme.Dim);
+        DrawString(F, rr.Position + new Vector2(5, 14), Inputs.KeyOf("spell" + (int)Forms.Rule("revertKey", 6)) + (f.Pet != null ? " / " + Inputs.KeyOf(Inputs.PetMerge) : ""), HorizontalAlignment.Left, 74, 11, UiTheme.Dim);
         DrawString(F, rr.Position + new Vector2(5, 31), "Change back", HorizontalAlignment.Left, 74, 13, Colors.White);
     }
 }

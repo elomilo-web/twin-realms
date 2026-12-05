@@ -10,6 +10,8 @@ public class RaceDef
     public Dictionary<string, int> Attr = new(); public Dictionary<string, float> Mods = new();
     public List<PassiveDef> Passives = new();   // the racial passive (F-35)
     public Appearance Look = new();
+    /// <summary>The skin colours (rrggbb) the character creator offers for this race (races.json look.tones); the race's own skin comes first.</summary>
+    public List<string> Tones = new();
 }
 
 /// <summary>Playable races from data/races.json: attributes, permanent bonuses, racial passive and appearance (body proportions, attachments).</summary>
@@ -39,6 +41,10 @@ public static class Races
                 r.Look = new Appearance { Skin = C("skin", r.Look.Skin), Hair = C("hair", r.Look.Hair), Eyes = C("eyes", r.Look.Eyes), Height = JsonUtil.F(l, "height", 1), Bulk = JsonUtil.F(l, "bulk", 1),
                     PointyEars = ears != "", Tusks = B("tusks"), Beard = B("beard"), Horns = horns != "", GlowEyes = B("glow"),
                     HeadScale = JsonUtil.F(l, "head", 1), Ears = ears, HornKind = horns, Tail = K("tail", "fox"), Wings = K("wings", "fae") };
+                r.Tones.Add(r.Look.Skin.ToHtml(false));
+                if (l.TryGetProperty("tones", out var tn) && tn.ValueKind == JsonValueKind.Array)
+                    foreach (var x in tn.EnumerateArray())
+                        if (x.ValueKind == JsonValueKind.String && Creator.TryHex(x.GetString(), out var tc) && !r.Tones.Contains(tc.ToHtml(false))) r.Tones.Add(tc.ToHtml(false));
             }
             _d[p.Name] = r; Order.Add(p.Name);
         }

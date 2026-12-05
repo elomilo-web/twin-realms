@@ -11,7 +11,7 @@ public sealed class PetNode
 {
     public string Id = "", Name = "", Desc = "", Branch = "", Skill = "";
     public int Max = 1, Req; public bool Cap;
-    public Dictionary<string, float> Mods = new();     // per rank: hpP atkP defP spdP magP (stats, %), powerP (all skills), cdP (cooldowns, - = faster), critP, leechP, guardP, regenP, mountSpdP, mountStP, xpP, lootRange
+    public Dictionary<string, float> Mods = new();     // per rank: hpP atkP defP spdP magP (stats, %), powerP (all skills), cdP (cooldowns, - = faster), critP, leechP, guardP, regenP, mountSpdP, mountStP, xpP, lootRange, mergeDurP (Soul Merge time)
     public Dictionary<string, float> SkillP = new();   // per rank: skill id -> power %
 }
 public sealed class PetBranch { public string Id = "", Name = ""; public List<PetNode> Nodes = new(); }
@@ -134,6 +134,6 @@ public static class PetTree
     {
         "hpP" => "health", "atkP" => "attack", "defP" => "defence", "spdP" => "speed", "magP" => "magic", "powerP" => "skill power", "cdP" => "skill cooldowns",
         "critP" => "critical chance", "leechP" => "life leech", "guardP" => "damage taken", "regenP" => "regeneration", "mountSpdP" => "riding speed",
-        "mountStP" => "mount stamina", "xpP" => "experience", "lootRange" => "loot range", _ => k,
+        "mountStP" => "mount stamina", "xpP" => "experience", "lootRange" => "loot range", "mergeDurP" => "Soul Merge time", _ => k,
     };
 }

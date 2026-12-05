@@ -15,6 +15,7 @@ CONTROLS (change any of them in Settings > Controls)
   WASD move, Shift sprint, Space jump, C roll
   Left mouse attack (hold to keep your chain going), Right mouse heavy attack, F guard with a shield, O basic attack chains
   1-6 skills, H health potion, G mana potion, E interact, R shift between Light and Shadow, T horse
+  7 fishing rod (or E while facing water), 9 instrument
   Tab lock on (again: next target), Q release lock-on
   I pack, J journal, M map, K skill tree, L skills, U modifier tree, Esc menu
   F8 flag a moment for review (screenshot + report in %APPDATA%\Godot\app_userdata\TwinRealms\playtest\)
@@ -24,6 +25,7 @@ GAMEPAD (Xbox / PlayStation / most pads; change it in Settings > Controller)
   A / Cross jump, B / Circle roll (hold it to keep sprinting), L3 toggle sprint, R3 lock on / off
   RB / R1 attack, RT / R2 heavy attack, LB / L1 guard, X / Square interact, Y / Triangle health potion
   D-pad up / right / down / left: skills 1-4
+  Fishing: X / Square while facing water takes the rod out (and puts it away); RB / R1 casts and reels
   LT / L2 is the combo button. Hold it with: D-pad up / right = skills 5 / 6, D-pad down / left = macros 1 / 2,
     Y mana potion, X shift realm, A horse, B skills menu, R3 release lock-on, View / Share map, Menu / Options journal
   Menu / Options pause menu, View / Share pack

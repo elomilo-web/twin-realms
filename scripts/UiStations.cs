@@ -117,9 +117,9 @@ public partial class Ui
         var tabsHost = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; top.AddChild(tabsHost);
         if (def.Tabs.Length > 1) CraftTabs(tabsHost, tb, def.Tabs.Select(t => (t, Stations.TabName(t), (Action)(() => OpenStation(station, t)))).ToArray());
         else Lbl(Stations.TabName(tb), 15, UiTheme.Highlight, tabsHost);
-        if (station == "smith") top.AddChild(Btn("Smith's bench (hone, reroll, repair)", OpenSmith, true));
         if (station != "hand") top.AddChild(Btn("Hand crafting", () => OpenStation("hand"), true));
         top.AddChild(Btn("Pack", OpenPack, true));
+        if (station == "smith") SmithBenchRow(v);   // repair, the weapon designer and the smith's bench, on a row of their own so they are never squeezed out
         if (intro != "") Row(v, intro, Dim, 13);
         if (tb == "gear" || tb == "elem")
         {
@@ -204,6 +204,17 @@ public partial class Ui
         }
     }
 
+    /// <summary>The smithing table's and the forge's bench row: Create weapon (UiForge.cs), Repair gear with how many pieces need it (UiSmithRepair.cs), the smith's bench.</summary>
+    void SmithBenchRow(VBoxContainer v)
+    {
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); v.AddChild(row);
+        var cw = Btn("Create weapon", OpenForgeDesigner, true); cw.AddThemeColorOverride("font_color", UiTheme.Highlight); cw.TooltipText = "Draw your own weapon on a grid, choose its materials and add shapes, then forge it"; row.AddChild(cw);
+        int n = Damaged().Count; bool bad = Game.D.Eq.Values.Any(x => Durability.Broken(x));
+        var rp = Btn(n > 0 ? $"Repair gear ({n} damaged)" : "Repair gear", OpenRepair, true); rp.TooltipText = "Repair worn and carried weapons and armour";
+        if (n > 0) rp.AddThemeColorOverride("font_color", bad ? Bad : new Color(1f, .8f, .45f)); row.AddChild(rp);
+        row.AddChild(Btn("Smith's bench (hone, reroll, rename, glow)", OpenSmith, true));
+    }
+
     // ---------------------------------------------------------------- the forge: a furnace per forge block
     public void OpenForge(string key)
     {
@@ -212,7 +223,8 @@ public partial class Ui
         var v = Frame("forge", "Forge", new Vector2(900, 560), Re);
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); v.AddChild(top);
         var il = Lbl("Put ore or scraps in the input and fuel in the fire: the forge smelts while you are away.", 13, Dim, top); il.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; il.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        top.AddChild(Btn("Refresh", Re, true)); top.AddChild(Btn("Smith's bench", OpenSmith, true));
+        top.AddChild(Btn("Refresh", Re, true));
+        SmithBenchRow(v);   // the forge's Create weapon, repairs and the smith's bench
         void Back(string m, int n) { if (n > 0 && m != "") d.Mats[m] = d.Mats.GetValueOrDefault(m) + n; }
         void Put(string m, int n)
         {

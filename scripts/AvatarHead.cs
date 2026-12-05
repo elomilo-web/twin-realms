@@ -173,4 +173,87 @@ public partial class Avatar
         if (_earMade.Count > 64) _earMade.Clear();   // one per outfit mask x ear kind; never grows without bound
         _earMade[key] = made; return made;
     }
+
+    // ------------------------------------------------------------------ chibi hair styles (KC_Base heroes, data/creator.json kcHair)
+    // The plain chibi body carries two hair parts: <Char>_Hair (short tufts, the male default) and <Char>_HairF (long with a ponytail,
+    // the female default). A creator style picks which one shows (or none) and may add toy pieces (balls and cones in the hair colour,
+    // or the ribbon colour) on the Head bone, so they move, scale and hide with the head like the model's own hair.
+    readonly List<(MeshInstance3D mi, bool top)> _kcHairX = new();
+    Creator.KcHairDef? _kcStyle; bool _kcBald;
+
+    /// <summary>The drawn height of a chibi hero's head top before its race / creator height (data/avatar.json kaykit.height).</summary>
+    public static float KayHeight => KF("height", 1.7f);
+
+    /// <summary>Chibi hero (BuildKay, after the parts are coloured): the creator's hair style. A look never set keeps the body's own hair.</summary>
+    void KcHair(Appearance ap)
+    {
+        var lk = ap.Custom; int style = lk != null && lk.V != 0 ? lk.Hair : 0;
+        _kcStyle = Creator.KcHairOf(style); _kcBald = _kcStyle == null;
+        if (_kcStyle is { Extras.Count: > 0 } def) KcHairPieces(def, ap);
+        KcHairShow(false, false);
+    }
+
+    /// <summary>True when this model hair part belongs to the chosen style.</summary>
+    bool KcHairWanted(MeshInstance3D mi)
+    {
+        if (_kcBald) return false;
+        bool longHair = mi.Name.ToString().EndsWith("_HairF");
+        return (_kcStyle?.Base ?? "own") switch { "short" => !longHair, "long" => longHair, "none" => false, _ => longHair == Look.Female };
+    }
+
+    /// <summary>Shows the chosen hair (model part and toy pieces). covered = a full helmet or a hood hides all of it; headItem = any head
+    /// item is worn, which hides the pieces that stick up through hats (kcHair "top").</summary>
+    void KcHairShow(bool covered, bool headItem)
+    {
+        foreach (var mi in _kkHair) if (IsInstanceValid(mi)) mi.Visible = !covered && KcHairWanted(mi);
+        foreach (var (mi, top) in _kcHairX) if (IsInstanceValid(mi)) mi.Visible = !covered && !(headItem && top);
+    }
+
+    /// <summary>The toy pieces of a hair style, placed from kk_heroes.py coordinates (Blender: x side, y back, z up) mapped onto this
+    /// skeleton through the head mesh's box (its top, back and height), so they sit right whatever the export's offset or scale.</summary>
+    void KcHairPieces(Creator.KcHairDef def, Appearance ap)
+    {
+        int hb = _sk.FindBone("Head"); if (hb < 0) return;
+        MeshInstance3D? head = null;
+        foreach (var c in _sk.GetChildren()) if (c is MeshInstance3D m && m.Name.ToString().EndsWith("_Head") && m.Mesh != null) { head = m; break; }
+        // anchors: the head block's top (z 2.2), back (y 0.43) and height (0.92) in kk_heroes.py units
+        float k = 1f, cx = 0f, topY = 2.2f, backZ = -.43f; var meshXf = Transform3D.Identity;
+        if (head != null)
+        {
+            var bb = head.Mesh!.GetAabb();
+            if (bb.Size.Y > .05f) { k = Mathf.Clamp(bb.Size.Y / .92f, .5f, 2f); cx = bb.GetCenter().X; topY = bb.End.Y; backZ = bb.Position.Z; }
+            meshXf = head.Transform;
+        }
+        Vector3 Map(Vector3 b) => meshXf * new Vector3(cx + k * b.X, topY + k * (b.Z - 2.2f), backZ + k * (-b.Y - (-.43f)));
+        // materials: the hair part's own (already in the hair colour), and the ribbon
+        Material? hairMat = null;
+        foreach (var mi in _kkHair)
+            for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0) && hairMat == null; s++)
+                if (mi.GetActiveMaterial(s) is BaseMaterial3D bm && bm.ResourceName.StartsWith("KC_Hair")) hairMat = bm;
+        hairMat ??= new StandardMaterial3D { AlbedoColor = ap.Hair, Roughness = .75f };
+        var ribbon = new StandardMaterial3D { AlbedoColor = Creator.KcRibbon, Roughness = .6f };
+        var rest = _sk.GetBoneGlobalRest(hb); var at = Att("Head");
+        void Piece(Mesh mesh, Basis basis, Vector3 pos, bool rib, bool top)
+        {
+            var mi = new MeshInstance3D { Name = "KcHair", Mesh = mesh, MaterialOverride = rib ? ribbon : hairMat, Transform = rest.AffineInverse() * new Transform3D(basis, pos) };
+            at.AddChild(mi); _kcHairX.Add((mi, top)); _kkHead.Add(mi);
+        }
+        foreach (var x in def.Extras)
+            for (int side = 0; side < (x.Mirror ? 2 : 1); side++)
+            {
+                Vector3 F(Vector3 v) => side == 1 ? new Vector3(-v.X, v.Y, v.Z) : v;
+                if (x.Cone)
+                {
+                    Vector3 a = Map(F(x.At)), b = Map(F(x.To)), d = b - a; float len = d.Length(); if (len < 1e-3f) continue;
+                    var cyl = new CylinderMesh { TopRadius = .004f, BottomRadius = x.R * k, Height = len, RadialSegments = 10, Rings = 1 };
+                    Piece(cyl, new Basis(new Quaternion(Vector3.Up, d / len)), (a + b) * .5f, x.Ribbon, x.Top);
+                }
+                else
+                {
+                    var sph = new SphereMesh { Radius = x.R * k, Height = 2f * x.R * k, RadialSegments = 16, Rings = 8 };
+                    // Blender scale (x, y, z) -> model axes (x, z, y)
+                    Piece(sph, Basis.FromScale(new Vector3(x.Scale.X, x.Scale.Z, x.Scale.Y)), Map(F(x.At)), x.Ribbon, x.Top);
+                }
+            }
+    }
 }

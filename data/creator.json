@@ -105,7 +105,101 @@
     "TR_MH_long01_Female.glb": "Long", "TR_MH_ponytail01_Female.glb": "Ponytail", "TR_MH_straightbangs_Female.glb": "Straight bangs", "TR_MH_bob01_Female.glb": "Bob", "TR_MH_bluntbob_Female.glb": "Blunt bob", "TR_MH_braid01_Female.glb": "Braid", "TR_MH_twinbraids_Female.glb": "Twin braids", "TR_MH_bob02_Female.glb": "Short bob", "TR_MH_short02_Female.glb": "Pixie", "TR_MH_curledbob_Female.glb": "Curled bob", "TR_MH_invertedbob_Female.glb": "Inverted bob", "TR_MH_shaggy_Female.glb": "Shaggy", "TR_MH_afro01_Female.glb": "Curls", "TR_MH_short03_Female.glb": "Cropped" },
   "bald": true,
 
-  "_previewHelp": "The live preview: camera field of view, how close the face view is (metres from the head), how fast dragging / the right stick turn the hero and the wheel / triggers zoom, and the light colours.",
-  "preview": { "fov": 30, "faceDist": 0.72, "faceUp": 0.045, "margin": 0.16, "dragTurn": 0.01, "stickTurn": 2.6, "wheelZoom": 0.2, "triggerZoom": 1.4, "startYaw": 0.35,
+  "_kcHelp": "CHIBI HEROES (data/avatar.json kaykit on, KC_Base.glb, docs/KAYKIT.md). The realistic lists above (face sculpt, markings, MakeHuman hair) cannot apply to the chibi toy head, so while kaykit is on the creator uses these lists instead, saved in the SAME HeroLook fields (Face = kcFace, Eyes = kcEyes, Brows = kcBrows, Mouth = kcMouth, Mark = kcCheeks, Hair = kcHair; add new entries at the END). Applied by scripts/AvatarFace.cs (KcFace: eyes, glints, brows, mouth and blush of the Hero_Head mesh are moved / scaled per side in the bind pose) and scripts/AvatarHead.cs (KcHair). Units are the model's own (the head block is 0.98 wide, 0.92 high). kcFace head = the head's x / y / z scale (BodyShape). eyes / brows / mouth: scale [x, y, z] about each part's own centre, move [out, up, forward] (out is mirrored per side), rot = degrees in the face plane, positive lifts the OUTER end. kcCheeks: scale of the blush, hide = no blush; the cheek colour is HeroLook.MarkCol. kcBody = slider ranges for the chibi body (same meaning as body).",
+  "kcBody": {
+    "height": { "min": 0.9, "max": 1.1 },
+    "build": { "min": 0.88, "max": 1.15, "headKeep": 0.7 },
+    "legs": { "min": 0.86, "max": 1.16 },
+    "head": { "min": 0.9, "max": 1.12 }
+  },
+  "kcFace": [
+    { "n": "Round", "head": [1, 1, 1] },
+    { "n": "Wide", "head": [1.07, 0.97, 1.0] },
+    { "n": "Tall", "head": [0.96, 1.06, 0.98] },
+    { "n": "Square", "head": [1.04, 1.03, 1.03] },
+    { "n": "Small", "head": [0.95, 0.95, 0.95] },
+    { "n": "Broad", "head": [1.1, 1.0, 1.04] }
+  ],
+  "kcEyes": [
+    { "n": "Round" },
+    { "n": "Big", "scale": [1.25, 1.25, 1.1] },
+    { "n": "Wide", "scale": [1.3, 0.92, 1] },
+    { "n": "Tall", "scale": [0.9, 1.3, 1] },
+    { "n": "Sleepy", "scale": [1.12, 0.5, 1] },
+    { "n": "Small", "scale": [0.78, 0.78, 1] },
+    { "n": "Close-set", "move": [-0.035, 0, 0] },
+    { "n": "Wide-set", "move": [0.04, 0, 0] },
+    { "n": "Upturned", "rot": 14 },
+    { "n": "Downturned", "rot": -14 }
+  ],
+  "kcEyeSize": { "min": 0.78, "max": 1.32 },
+  "kcBrows": [
+    { "n": "Natural" },
+    { "n": "High", "move": [0, 0.035, 0] },
+    { "n": "Low", "move": [0, -0.025, 0] },
+    { "n": "Fierce", "rot": 22, "move": [0, -0.01, 0] },
+    { "n": "Worried", "rot": -20 },
+    { "n": "Thick", "scale": [1.15, 1.7, 1] },
+    { "n": "Thin", "scale": [1, 0.55, 1] },
+    { "n": "None", "scale": [0, 0, 0] }
+  ],
+  "kcMouth": [
+    { "n": "Natural" },
+    { "n": "Wide", "scale": [1.55, 1, 1] },
+    { "n": "Small", "scale": [0.6, 1, 1] },
+    { "n": "Open", "scale": [0.85, 2.4, 1] },
+    { "n": "Grin", "scale": [1.9, 1.5, 1] },
+    { "n": "Dot", "scale": [0.4, 1.1, 1] },
+    { "n": "Smirk", "scale": [1.2, 1, 1], "rot": 12 }
+  ],
+  "kcCheeks": [
+    { "n": "Rosy" },
+    { "n": "None", "hide": true },
+    { "n": "Big", "scale": 1.4 },
+    { "n": "Faint", "scale": 0.7 }
+  ],
+  "kcCheekSwatches": ["f29486", "ff6f7f", "e8a0c0", "ffb870", "c06060", "a0b0ff"],
+  "_kcHairHelp": "Chibi hair styles (HeroLook.Hair; 99 = bald). base: 'own' = the body's own hair part (male Hero_Hair tufts, female Hero_HairF long with a ponytail), 'short' = Hero_Hair, 'long' = Hero_HairF, 'none' = no model hair. extras = toy pieces added on the Head bone, in kk_heroes.py coordinates (Blender: x = side, y = BACK, z = up; the head block centre is [0, 0, 1.74], its top z 2.2, face y -0.43): ball { at, r, scale [x, y, z] } or cone { at = base, to = tip, r }; mirror = also on the other side; ribbon = the ribbon colour instead of the hair colour; top = hidden under any head item (sticks up through hats).",
+  "kcRibbon": "e04a6a",
+  "kcHair": [
+    { "n": "Classic", "base": "own" },
+    { "n": "Short tufts", "base": "short" },
+    { "n": "Long ponytail", "base": "long" },
+    { "n": "Spiky", "base": "short", "extras": [
+      { "cone": true, "at": [-0.3, 0.02, 2.12], "to": [-0.46, -0.08, 2.44], "r": 0.13, "top": true },
+      { "cone": true, "at": [-0.1, 0.0, 2.16], "to": [-0.14, -0.12, 2.52], "r": 0.13, "top": true },
+      { "cone": true, "at": [0.1, 0.0, 2.16], "to": [0.14, -0.12, 2.52], "r": 0.13, "top": true },
+      { "cone": true, "at": [0.3, 0.02, 2.12], "to": [0.46, -0.08, 2.44], "r": 0.13, "top": true },
+      { "cone": true, "at": [0.0, 0.3, 2.1], "to": [0.0, 0.52, 2.38], "r": 0.14, "top": true } ] },
+    { "n": "Topknot", "base": "short", "extras": [
+      { "ball": true, "at": [0, 0.12, 2.36], "r": 0.16, "top": true },
+      { "ball": true, "at": [0, 0.12, 2.25], "r": 0.09, "ribbon": true, "top": true } ] },
+    { "n": "Twin buns", "base": "short", "extras": [
+      { "ball": true, "at": [0.34, 0.12, 2.22], "r": 0.16, "mirror": true, "top": true } ] },
+    { "n": "Pigtails", "base": "short", "extras": [
+      { "ball": true, "at": [0.56, 0.14, 1.62], "r": 0.13, "scale": [0.95, 0.95, 1.9], "mirror": true },
+      { "ball": true, "at": [0.54, 0.12, 1.84], "r": 0.065, "ribbon": true, "mirror": true } ] },
+    { "n": "Mohawk", "base": "none", "extras": [
+      { "ball": true, "at": [0, 0.04, 1.9], "r": 0.5, "scale": [1.04, 0.9, 0.72] },
+      { "cone": true, "at": [0, -0.22, 2.16], "to": [0, -0.3, 2.42], "r": 0.1, "top": true },
+      { "cone": true, "at": [0, -0.02, 2.2], "to": [0, -0.04, 2.5], "r": 0.11, "top": true },
+      { "cone": true, "at": [0, 0.18, 2.18], "to": [0, 0.26, 2.48], "r": 0.11, "top": true },
+      { "cone": true, "at": [0, 0.36, 2.06], "to": [0, 0.56, 2.3], "r": 0.1, "top": true } ] },
+    { "n": "Curly", "base": "short", "extras": [
+      { "ball": true, "at": [0.42, 0.0, 2.04], "r": 0.12, "mirror": true },
+      { "ball": true, "at": [0.36, 0.26, 2.14], "r": 0.13, "mirror": true, "top": true },
+      { "ball": true, "at": [0.2, -0.14, 2.22], "r": 0.12, "mirror": true, "top": true },
+      { "ball": true, "at": [0, 0.3, 2.26], "r": 0.13, "top": true },
+      { "ball": true, "at": [0, 0.48, 1.94], "r": 0.13 },
+      { "ball": true, "at": [0.32, 0.42, 1.8], "r": 0.12, "mirror": true } ] },
+    { "n": "Long with buns", "base": "long", "extras": [
+      { "ball": true, "at": [0.34, 0.12, 2.22], "r": 0.15, "mirror": true, "top": true } ] },
+    { "n": "Buzzed", "base": "none", "extras": [
+      { "ball": true, "at": [0, 0.04, 1.9], "r": 0.5, "scale": [1.04, 0.92, 0.72] } ] }
+  ],
+
+  "_previewHelp": "The live preview: camera field of view, how close the face view is (metres from the head), how fast dragging / the right stick / Q and E turn the hero and the wheel / triggers / + and - zoom, and the light colours. Chibi heroes: kcCrownPad = room above the head top for hair, ears and horns; the face view looks kcFaceDown metres below the head top from kcFaceDist metres (both x the hero's height).",
+  "preview": { "fov": 30, "faceDist": 0.72, "faceUp": 0.045, "margin": 0.16, "dragTurn": 0.01, "stickTurn": 2.6, "keyTurn": 2.2, "keyZoom": 1.2, "wheelZoom": 0.2, "triggerZoom": 1.4, "startYaw": 0.35,
+    "kcCrownPad": 0.12, "kcFaceDown": 0.33, "kcFaceDist": 1.75,
     "back": "0b0c10", "ambient": "8a8fa0", "ambientEnergy": 0.55, "key": "fff0dc", "keyEnergy": 1.35, "fill": "9ab4e0", "fillEnergy": 0.45, "rim": "c8d8ff", "rimEnergy": 0.8 }
 }

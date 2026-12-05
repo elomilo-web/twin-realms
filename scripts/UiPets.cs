@@ -58,6 +58,14 @@ public partial class Ui
         var acts = new HBoxContainer(); acts.AddThemeConstantOverride("separation", 6); mid.AddChild(acts);
         bool isAct = cur.Id == d.ActivePet;
         acts.AddChild(Btn(isAct ? "To Soul Box" : "Set active", () => { PetWorld.SetActive(isAct ? "" : cur.Id); OpenPets(null); }, true));
+        if (isAct)
+        {   // Soul Merge (PlayerPetMerge.cs): become this pet, fight with its body and skills
+            var pl = Player.Instance; bool merged = pl != null && pl.Form?.Pet == cur;
+            string? why = merged || pl == null ? null : SoulMerge.Why(pl);
+            var mb = Btn(merged ? "Part (end merge)" : "Soul Merge", () => { Close(); Player.Instance?.PetMergeToggle(); }, true);
+            mb.TooltipText = merged ? "Become yourself again." : (why ?? $"Become {cur.Name()} for {SoulMerge.Duration(cur):0} s: its body, speed and skills are yours, and blows land on its health ({SoulMerge.PoolMax(cur):0}). Key: {Inputs.KeyOf(Inputs.PetMerge)}.");
+            mb.Disabled = !merged && why != null; mb.AddThemeColorOverride("font_color", new Color(.55f, .95f, .8f)); acts.AddChild(mb);
+        }
         acts.AddChild(Btn("Rename", () => { _petRenaming = !_petRenaming; OpenPets(null); }, true));
         var rel = Btn(_petConfirm == cur.Id ? "Really release?" : "Release", () =>
         {
@@ -208,6 +216,15 @@ public partial class Ui
             for (int r = 0; r <= 4; r++) { int rr = r; var b = Opt(h4, Items.RarityName(r), p.LootRar == r, () => { p.LootRar = rr; OpenPets(null); }); b.AddThemeColorOverride("font_color", p.LootRar == r ? Gold : Items.RarityColor(r)); }
         }
         Row(v, $"Brings drops within {PetDb.R("lootRange", 15):0} m to your pack (your pickup filter still applies).", Dim, 13);
+        Header("Soul Merge", v);
+        {
+            var pl = Player.Instance; bool act = p.Id == Game.D.ActivePet, merged = pl != null && pl.Form?.Pet == p;
+            string? why = !act ? "Set it active first" : merged || pl == null ? null : SoulMerge.Why(pl);
+            var sf = SoulMerge.FormOf(p);
+            string moves = string.Join(", ", sf.Abilities.ConvertAll(a => a.Name));
+            AddRow(v, $"Become {p.Name()} for {SoulMerge.Duration(p):0} s (key {Inputs.KeyOf(Inputs.PetMerge)}): its body, speed{(sf.Fly ? ", flight" : "")} and skills ({moves}) replace yours; blows land on its health ({SoulMerge.PoolMax(p):0}), and if that runs out it goes to its cube. Recharges in {SoulMerge.Cooldown(p):0} s." + (why != null ? $"\n{why}" : ""),
+                Parch, merged ? "Part" : "Merge now", () => { Close(); Player.Instance?.PetMergeToggle(); }, merged || why == null);
+        }
         if (p.Mountable())
         {
             Header("Riding", v);

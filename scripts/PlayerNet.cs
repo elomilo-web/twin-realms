@@ -8,7 +8,7 @@ public partial class Player
     HeroRig.LegPose _nLegs; float _nTwist, _nLean; HandPose _nR, _nL = new() { H = new Vector3(-.42f, .97f, -.12f), Pitch = -60 };
 
     /// <summary>
-    /// 39 numbers, 20 times a second: position, body rotation and height, health, the leg/spine/hand pose the animation just produced,
+    /// 43 numbers, 20 times a second: position, body rotation and height, health, the leg/spine/hand pose the animation just produced,
     /// cape, swing trail, mount, death, zone and level. Friends feed these straight into the same HeroRig, so they see our exact animation.
     /// </summary>
     public float[] NetPacket()
@@ -23,6 +23,7 @@ public partial class Player
             Dmg.Mask(Statuses),   // 35: our statuses, drawn above our name on friends' screens
             NetAtkAnim, NetAtkHit, _atkSerial % 1000,   // 36-38: the attack animation playing, when its blow lands, which swing it is
             FormIndex,   // 39: A-16 the animal or spirit form we wear (index into data/forms.json, 0 = none)
+            NetMoveCode, NetMoveProg, NetMoveDur,   // 40-42: roll / side step / back hop / aerial plunge, how far into it, how long it lasts (PlayerCombat.cs)
         };
     }
 

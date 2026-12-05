@@ -98,3 +98,17 @@ Links: [[enemies]] [[combat]] [[arena]] [[ui]] [[loot]] [[player]]
 - Captures: viewpoints "souls_duel" (DevCapture "souls:start") and "pet_trade" ("ui:pettrade", Odile with a pet offered).
 - Not done / untested: MP trade never run (no MP tests by user preference); a disconnect in the instant between "ready" and "done" could
   leave a pet on both sides (escrow is returned on disconnect); auction listing (F-37) only has the Pack/Unpack hook.
+
+## Soul Merge (become your pet) - 2026-12-05, coded, NOT run in game
+- There was no pet transformation before: only the druid-style forms of data/forms.json (A-16). Soul Merge reuses that form code.
+- Key ; (Inputs.PetMerge, rebindable; no pad default) or "Soul Merge" in the Pets menu (centre buttons, and the Orders tab).
+  Needs the active pet out (or ridden), not knocked out, merge not recharging, not in the arena or a boat.
+- scripts/PlayerPetMerge.cs: SoulMerge.FormOf(pet) builds a FormDef (FormDef.Pet set) from the pet: its model scaled up (ScaleOf),
+  speed / jump / flight from PetDb.Mount, Attack = species basic (Bite/Claw/Gore/Kick/Smash/Soul Lash/Slam/Sting), keys 1-4 (Heavy = 1)
+  = its 4 equipped skills (melee, bolt, breath cone, nova, headbutt/quick_strike charge, heal/guard/rally/roar on the pool).
+  Damage = pet world damage x mergeDmgMul (floor: hero weapon x mergeDmgFloor) x pet tree power; accuracy, crit, leech, cdP from the pet.
+- Blows go into the merge pool (pet health, PoolMax), Player.TakeHit -> MergeTakeHit; empty pool = merge ends, pet to its cube.
+  The companion despawns while merged and kills give it xp. Ends on key / skill key 6 / timer / pool / death; then cooldown (SoulMerge.CdLeft).
+- Numbers: pets.json rules merge* ("_merge" explains). Tree key mergeDurP on the third-branch capstones.
+- HUD: FormBar shows "SOUL MERGE" with time and pool bars; the pet frame shows pool, time and recharge.
+- MP: pose packet slot 39 = 1000 + PetDb.MountIndex(species); RemoteHeroForm draws the pet body, hides the friend's companion, strikes on swing serial.

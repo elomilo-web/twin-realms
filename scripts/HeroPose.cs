@@ -65,6 +65,7 @@ public partial class HeroPose : SkeletonModifier3D
         AirArms(sk, dt);
         TwoHands(sk, dt);
         TuckRoll(sk);
+        HopPose(sk);
     }
 
     /// <summary>Set by Player: the free hand's grip on the main weapon (Avatar.OffGrip) and how much to use it (0..1).</summary>
@@ -204,6 +205,63 @@ public partial class HeroPose : SkeletonModifier3D
         var Cn = P + q * (C0 - P); var T = new Vector3(C0.X, hip * Tune.F("anim.rollRadius", .5f), C0.Z);
         int par = sk.GetBoneParent(_pel); var pb = par >= 0 ? sk.GetBoneGlobalPose(par).Basis : Basis.Identity;
         sk.SetBonePosePosition(_pel, sk.GetBonePosePosition(_pel) + pb.Inverse() * ((T - Cn) * w));
+    }
+
+    /// <summary>Set by Player (and RemoteHero): the hop dodge's progress 0..1, or below 0 when not hopping; HopSide 0 = the back hop,
+    /// -1 / +1 = a side step to the hero's left / right.</summary>
+    public float Hop = -1f; public int HopSide;
+    /// <summary>
+    /// The side step and the back hop (data/tuning.json game.anim.hop* / side*), built over the same crouch as the roll (2026-12-05):
+    /// - back hop: the whole body lifts off in a small arc (anim.hopHeight of the hip height), leaning back at the take-off, knees tucked
+    ///   up in the air, the chest and head kept toward the front; it lands facing forward.
+    /// - side step: low and upright, a small hop (anim.sideHop); the leading leg reaches out to the side first, the trailing leg pushes off
+    ///   and then shuffles in after it; the back tips a little into the step while the head stays level.
+    /// The travel itself is the body's (PlayerCombat.BackstepTick). Skeleton space (faces +Z).
+    /// </summary>
+    void HopPose(Skeleton3D sk)
+    {
+        if (Hop < 0 || _pel < 0) return; Init2(sk);
+        float u = Mathf.Clamp(Hop, 0, 1), hip = Mathf.Max(.01f, sk.GetBoneGlobalRest(_pel).Origin.Y);
+        int par = sk.GetBoneParent(_pel); var pb = par >= 0 ? sk.GetBoneGlobalPose(par).Basis : Basis.Identity;
+        if (HopSide == 0)
+        {
+            float w = Smooth(0f, .12f, u) * (1f - Smooth(.82f, 1f, u));
+            float arc = Mathf.Sin(Mathf.Pi * Mathf.Clamp((u - .06f) / .72f, 0, 1));   // in the air from 6 % to 78 %
+            float tuck = Mathf.Sin(Mathf.Pi * Mathf.Clamp((u - .12f) / .6f, 0, 1));
+            // the whole body tips back at the take-off and comes upright for the landing
+            Turn(sk, _pel, new Quaternion(Vector3.Right, -Tune.F("anim.hopTilt", .28f) * arc * (1f - u * .6f)));
+            float knee = Tune.F("anim.hopKnees", .85f) * tuck, shin = Tune.F("anim.hopShins", 1.0f) * tuck;
+            foreach (var t in new[] { _tl, _tr }) Turn(sk, t, new Quaternion(Vector3.Right, -knee));
+            foreach (var c in new[] { _cl, _cr }) Turn(sk, c, new Quaternion(Vector3.Right, shin));
+            // the chest leans back over toward the front (eyes on the foe); arms come forward a little for balance
+            Turn(sk, _sp2, new Quaternion(Vector3.Right, Tune.F("anim.hopChest", .2f) * w)); Turn(sk, _head, new Quaternion(Vector3.Right, Tune.F("anim.hopHead", .12f) * w));
+            foreach (var a in new[] { _ua1, _ua2 }) Turn(sk, a, new Quaternion(Vector3.Right, -Tune.F("anim.hopArms", .35f) * w));
+            float lift = Tune.F("anim.hopHeight", .3f) * hip * arc - Tune.F("anim.hopLand", .06f) * hip * Smooth(.78f, .9f, u) * (1f - Smooth(.9f, 1f, u));
+            sk.SetBonePosePosition(_pel, sk.GetBonePosePosition(_pel) + pb.Inverse() * new Vector3(0, lift, 0));
+            return;
+        }
+        // side step: which side is which in skeleton space (the right thigh's side is the hero's right)
+        if (_tl < 0 || _tr < 0) return;
+        float rx = G(sk, _tr).X - G(sk, _tl).X; float lx = HopSide * (rx >= 0 ? 1f : -1f);   // the step's direction along skeleton X
+        float sgn = lx >= 0 ? 1f : -1f;
+        int leadT = HopSide > 0 ? _tr : _tl, trailT = HopSide > 0 ? _tl : _tr, leadC = HopSide > 0 ? _cr : _cl, trailC = HopSide > 0 ? _cl : _cr;
+        float ws = Smooth(0f, .1f, u) * (1f - Smooth(.8f, 1f, u));
+        float reach = Tune.F("anim.sideReach", .42f) * Mathf.Sin(Mathf.Pi * Mathf.Clamp(u / .6f, 0, 1));
+        float push = Tune.F("anim.sidePush", .22f) * Mathf.Sin(Mathf.Pi * Mathf.Clamp(u / .35f, 0, 1));
+        float follow = Tune.F("anim.sideFollow", .2f) * Mathf.Sin(Mathf.Pi * Mathf.Clamp((u - .3f) / .55f, 0, 1));
+        // a turn about the forward axis (Z) by +a swings a hanging leg toward +X
+        Turn(sk, leadT, new Quaternion(Vector3.Back, sgn * reach));
+        Turn(sk, trailT, new Quaternion(Vector3.Back, sgn * (follow - push)));
+        // the trailing foot lifts as it shuffles in, the leading knee gives on the landing
+        float trailLift = Tune.F("anim.sideShuffle", .5f) * Mathf.Sin(Mathf.Pi * Mathf.Clamp((u - .3f) / .5f, 0, 1));
+        Turn(sk, trailT, new Quaternion(Vector3.Right, -trailLift * .6f)); Turn(sk, trailC, new Quaternion(Vector3.Right, trailLift));
+        float give = Tune.F("anim.sideGive", .25f) * Smooth(.4f, .6f, u) * (1f - Smooth(.75f, 1f, u));
+        Turn(sk, leadT, new Quaternion(Vector3.Right, -give * .6f)); Turn(sk, leadC, new Quaternion(Vector3.Right, give));
+        // upright: the back tips a little into the step, the head stays level
+        float lean = Tune.F("anim.sideLean", .12f) * ws;
+        Turn(sk, _sp1, new Quaternion(Vector3.Back, -sgn * lean)); Turn(sk, _head, new Quaternion(Vector3.Back, sgn * lean));
+        float hop = Tune.F("anim.sideHop", .1f) * hip * Mathf.Sin(Mathf.Pi * Mathf.Clamp((u - .05f) / .5f, 0, 1));
+        sk.SetBonePosePosition(_pel, sk.GetBonePosePosition(_pel) + pb.Inverse() * new Vector3(0, hop - Tune.F("anim.sideDrop", .06f) * hip * ws, 0));
     }
 
     /// <summary>

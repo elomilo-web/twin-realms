@@ -37,10 +37,22 @@ public partial class CameraRig : Node3D
     public Camera3D Camera => _cam;
     /// <summary>
     /// First person (Settings.FirstPerson, toggle_view key): the camera sits just in front of the hero's face at eye height and follows the
-    /// head bone's bob lightly; the hero's yaw follows the camera (Player). Head, hair, helm and race pieces are on <see cref="HeadLayer"/>,
-    /// which this camera does not draw (their shadows stay). Mounted or dead the view drops back to third person.
+    /// head bone's bob lightly; the hero's yaw follows the camera (Player). The whole hero is moved to <see cref="HeadLayer"/>, which this
+    /// camera does not draw (the shadow stays); only the view model is drawn: the arm copies on <see cref="FpLayer"/> and what the hands hold
+    /// (FpGear.cs). Mounted or dead the view drops back to third person.
     /// </summary>
     public const uint HeadLayer = 1u << 19;
+    /// <summary>First-person view model only (FpGear's arm copies): the third-person camera does not draw it.</summary>
+    public const uint FpLayer = 1u << 18;
+    const uint AllLayers = 0xFFFFFu;
+    /// <summary>
+    /// First-person arm sway (radians, skeleton space: x turns the raised arm toward the hero's left, y lowers it): the arms lag a little
+    /// behind fast turns of the view and settle back (Avatar HeadLook adds it to the raised first-person arm).
+    /// </summary>
+    public Vector2 ArmSway { get; private set; }
+    float _swYaw, _swPitch;
+    float PitchMin => FirstPerson ? -1.45f : MinPitch;
+    float PitchMax => FirstPerson ? 1.4f : MaxPitch;
     public bool FirstPerson => (Game.Set.FirstPerson || AutoFirstPerson) && Target is Player p && p == Player.Instance && !p.Mounted && !p.Dead;
     /// <summary>A-09, Settings > Game "First person while building": build mode (the pickaxe out) switches to first person by itself and back when it is put away.</summary>
     public static bool AutoFirstPerson => Game.Set.FirstPersonBuild && Player.BuildMode && BlockWorld.Enabled && BlockWorld.I?.Area != null;
@@ -54,7 +66,7 @@ public partial class CameraRig : Node3D
         AddChild(_pivot);
         _arm = new SpringArm3D { Name = "Arm", SpringLength = Distance, Margin = 0.3f, CollisionMask = 1 };
         _pivot.AddChild(_arm);
-        _cam = new Camera3D { Name = "Camera", Fov = 70f, Far = 4500f, Current = true };
+        _cam = new Camera3D { Name = "Camera", Fov = 70f, Far = 4500f, Current = true, CullMask = AllLayers & ~FpLayer };
         _arm.AddChild(_cam);
         _pivot.Rotation = new Vector3(_pitch, 0, 0);
         Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -79,7 +91,7 @@ public partial class CameraRig : Node3D
                 }
             }
             RotateY(-m.Relative.X * Sensitivity);
-            _pitch = Mathf.Clamp(_pitch - m.Relative.Y * Sensitivity * (Game.Set.InvertY ? -1f : 1f), MinPitch, MaxPitch);
+            _pitch = Mathf.Clamp(_pitch - m.Relative.Y * Sensitivity * (Game.Set.InvertY ? -1f : 1f), PitchMin, PitchMax);
             _pivot.Rotation = new Vector3(_pitch, 0, 0);
         }
         else if (e is InputEventMouseButton b && b.Pressed)
@@ -110,7 +122,7 @@ public partial class CameraRig : Node3D
         if (_padV.LengthSquared() < 1e-6f) return;
         float sp = Mathf.Max(.05f, Game.Set.PadSens) * (1f + .7f * _padAcc);
         RotateY(-_padV.X * 2.8f * sp * dt);
-        _pitch = Mathf.Clamp(_pitch - _padV.Y * 1.8f * sp * dt * (Game.Set.InvertY ? -1f : 1f), MinPitch, MaxPitch);
+        _pitch = Mathf.Clamp(_pitch - _padV.Y * 1.8f * sp * dt * (Game.Set.InvertY ? -1f : 1f), PitchMin, PitchMax);
         _pivot.Rotation = new Vector3(_pitch, 0, 0);
     }
 
@@ -124,7 +136,7 @@ public partial class CameraRig : Node3D
         if (Target is Player p && p.Av?.Skel is { } sk)
         {
             int hb = sk.FindBone("Head");
-            if (hb >= 0) { var hp = (sk.GlobalTransform * sk.GetBoneGlobalPose(hb)).Origin - p.GlobalPosition; if (hp.Y > .5f && hp.Length() < 2.6f) rel = hp + new Vector3(0, .07f, 0); }
+            if (hb >= 0) { var hp = (sk.GlobalTransform * sk.GetBoneGlobalPose(hb)).Origin - p.GlobalPosition; if (hp.Y > .5f && hp.Length() < 2.6f) rel = hp + new Vector3(0, Tune.F("camera.fpEyeUp", .07f), 0); }
         }
         if (_fpRel == Vector3.Zero) _fpRel = rel;
         // mining mode (2026-12-04, the owner: "reduce head bob greatly in building/mining mode"): only game.camera.buildBobMul of the
@@ -135,13 +147,18 @@ public partial class CameraRig : Node3D
         // horizontal: follow tightly (a lag would pull the camera back into the head); vertical: softer, so steps only bob it a little
         _fpRel = new Vector3(Mathf.Lerp(_fpRel.X, rel.X, 1f - Mathf.Exp(-30f * dt)), Mathf.Lerp(_fpRel.Y, rel.Y, 1f - Mathf.Exp(-9f * dt)), Mathf.Lerp(_fpRel.Z, rel.Z, 1f - Mathf.Exp(-30f * dt)));
         var fwd = new Vector3(-Mathf.Sin(Rotation.Y), 0, -Mathf.Cos(Rotation.Y));
-        GlobalPosition = tp + _fpRel + fwd * .16f;
+        GlobalPosition = tp + _fpRel + fwd * Tune.F("camera.fpEyeFwd", .16f);   // (the hero's body is not drawn in first person, FpGear.cs)
         _pivot.Rotation = new Vector3(_pitch, 0, 0);
     }
 
     public override void _Process(double delta)
     {
         Follow(delta);
+        // first-person arm sway: from how fast the view turned this frame (yaw left = +), lagging the arms the other way, eased
+        float sdt = Mathf.Max((float)delta, .0001f);
+        float yawV = Mathf.AngleDifference(_swYaw, Rotation.Y) / sdt, pitchV = (_pitch - _swPitch) / sdt; _swYaw = Rotation.Y; _swPitch = _pitch;
+        var swGoal = FirstPerson ? new Vector2(Mathf.Clamp(-yawV * .025f, -.14f, .14f), Mathf.Clamp(pitchV * .02f, -.1f, .1f)) : Vector2.Zero;
+        ArmSway = ArmSway.Lerp(swGoal, 1f - Mathf.Exp(-9f * sdt));
         // A-01: the camera is now where this frame draws it: solve the block aim through the reticle once, for the outline, the ghost,
         // digging and placing alike (PlayerBlocks.BlockAimFrame)
         if (Target is Player bp && bp == Player.Instance && IsInstanceValid(bp)) bp.BlockAimFrame();
@@ -202,9 +219,11 @@ public partial class CameraRig : Node3D
         bool fp = FirstPerson;
         if (fp != _fpWas)
         {
-            _fpWas = fp; _cam.CullMask = fp ? 0xFFFFFu & ~HeadLayer : 0xFFFFFu; _cam.Near = fp ? .03f : .05f;
+            // first person: the hero (HeadLayer) is not drawn, the view model (FpLayer: the arms) is; third person the other way round.
+            // Near 0.04 m: the hands and the held item at the bottom of the view never clip, and depth stays fine far out
+            _fpWas = fp; _cam.CullMask = fp ? AllLayers & ~HeadLayer : AllLayers & ~FpLayer; _cam.Near = fp ? .04f : .05f;
             _frame = Vector3.Zero; _frameDist = _framePitch = 0f; _lead = Vector3.Zero; _fpRel = Vector3.Zero;
-            if (!fp) _camLen = -1f;
+            if (!fp) { _camLen = -1f; _pitch = Mathf.Clamp(_pitch, MinPitch, MaxPitch); _pivot.Rotation = new Vector3(_pitch, 0, 0); }
         }
         _cam.Fov = (fp ? Game.Set.Fov + 5f : Game.Set.Fov) - pulse + (fp ? 3f : 6f) * sE;
         _kick *= Mathf.Exp(-16f * (float)delta); _bob *= Mathf.Exp(-9f * (float)delta);

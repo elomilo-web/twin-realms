@@ -35,6 +35,7 @@ public partial class Enemy
     /// <summary>Damage from a hero: past the threshold within a few seconds, that hero takes the monster's attention for a while.</summary>
     void NoteDamage(HitInfo h, int dmg)
     {
+        ChaseEngaged();   // struck: not giving up yet (EnemyAi.cs GiveUpTick)
         long peer = h.Remote ? h.Peer : h.IsPlayer ? Net.MyId : -1; if (peer < 0 || dmg <= 0) return;
         _dmgWin[peer] = _dmgWin.GetValueOrDefault(peer) + dmg;
         float need = MaxHp * (Def.Boss ? AT("bossShare", .04f) : AT("damageShare", .25f));
