@@ -70,7 +70,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     float _timer, _stun, _flash, _gravity, _yaw, _deadT, _summonT, _breathT, _breathCd = 6f, _tick;
     Vector3 _kb, _home, _recoilDir = Vector3.Back; float _recoilT, _recoilK;
     readonly List<Node3D> _legs = new(); float _legPh, _grazeT; Vector3 _grazeTo;
-    Node3D _body = null!;
+    Node3D _body = null!; StepEase _stepE;   // _stepE: the drawn body easing over a block step (BlockStep)
     readonly List<StandardMaterial3D> _mats = new();
     readonly List<Color> _baseCols = new();
     Label3D _label = null!;
@@ -796,10 +796,10 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (!IsOnFloor()) v.Y -= _gravity * dt; else v.Y = 0;
         if (_launch > 0) { v.Y = _launch; _launch = 0; }   // knock-up
 
-        if (_recoilT > 0 || _body.Position != Vector3.Zero)
+        if (_recoilT > 0 || _body.Position != Vector3.Zero || _stepE.Off != 0)
         {
             _recoilT = Mathf.Max(0, _recoilT - dt); float f = _recoilT / Mathf.Max(0.01f, Feel.RecoilTime); f *= f; // snap out, ease back
-            float k = f * _recoilK; _body.Position = _recoilDir * Feel.RecoilPush * k;
+            float k = f * _recoilK; _body.Position = _recoilDir * Feel.RecoilPush * k + Vector3.Down * _stepE.Tick(dt);   // (and the eased block step, BlockStep)
             _body.Scale = new Vector3(1 + Feel.RecoilSquash * k * 0.5f, 1 - Feel.RecoilSquash * k, 1 + Feel.RecoilSquash * k * 0.5f);
         }
         if (_state != State.Dead) FlinchTick(dt);
@@ -1008,9 +1008,14 @@ public partial class Enemy : CharacterBody3D, IDamageable
         // the block world: monsters wade slowly through water and lava and float rather than sink like stones
         if (BlockWorld.Enabled && BlockWorld.FluidAt(GlobalPosition + Vector3.Up * .6f) != "") { spdMul *= Blocks.F("fluids.swim.enemySpeed", .55f); v.Y = Mathf.Max(v.Y, -1.5f); }
         v.X = move.X * spdMul + _kb.X; v.Z = move.Z * spdMul + _kb.Z;
-        if (BlockWorld.Enabled) BlockStep.StepUp(this, v, Mathf.Max(.42f, Def.R * .9f), Mathf.Clamp(HeightM() * .9f, .8f, 1.75f));   // stairs and slabs: monsters walk up them too
+        // ledges up to a whole block: monsters walk up them like stairs (the drawn body eases up) and follow a drop down without falling
+        FloorSnapLength = BlockStep.DownMax;
+        if (BlockWorld.Enabled && BlockStep.StepUp(this, v, .42f, Mathf.Clamp(HeightM() * .9f, .8f, 1.75f)) is var stepUpM && stepUpM > 0) { _stepE.Add(stepUpM); _body.Position += Vector3.Down * stepUpM; }
+        float stepY0 = GlobalPosition.Y; bool stepFloor0 = IsOnFloor();
         Velocity = v;
         MoveAndSlide();
+        if (stepFloor0 && IsOnFloor() && stepY0 - GlobalPosition.Y is var stepDrop && stepDrop > .2f && stepDrop <= BlockStep.DownMax + .05f) { _stepE.Add(-stepDrop); _body.Position += Vector3.Up * stepDrop; }
+        else if (BlockWorld.Enabled && !Flier) BlockStep.StickDown(this, stepFloor0);   // rolled off a block edge: down like a stair
         Rotation = new Vector3(0, _yaw, 0);
         if (_legs.Count > 0)
         {

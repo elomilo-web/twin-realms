@@ -16,6 +16,15 @@ namespace TwinRealms;
 /// </summary>
 public partial class Player
 {
+    /// <summary>AnimeTool --animetool-timing: the game's keys are read without the captured mouse, so a quiet bot run never takes the
+    /// owner's mouse or focus (it presses the actions by code).</summary>
+    public static bool BotKeys;
+    /// <summary>AnimeTool --animetool-timing: the attack timeline now (seconds left, length, hit and active window as fractions, recovery left).</summary>
+    public (float atkT, float dur, float hit, float s0, float s1, float rec, int serial, bool sweep, bool power, string anim) AtkProbe()
+    {
+        float s0 = 0, s1 = 0; if (_atk != null) ActiveWindow(_atk, out s0, out s1);
+        return (_atkT, _atkDur, _atk?.Hit ?? 0, s0, s1, Mathf.Max(_recT, _recPending), _atkSerial, _swOn, _atkPower, _step?.Anim ?? "");
+    }
 
     // ------------------------------------------------------------------ hurtbox, i-frames
     /// <summary>The hero's body for monster hitboxes: a capsule from the feet (lower while crouching).</summary>
@@ -128,18 +137,27 @@ public partial class Player
         if (!_swOn || _swEnded) return;
         System.Span<(Vector3 a, Vector3 b, float r)> cur = stackalloc (Vector3, Vector3, float)[2];
         int n = BladeSegs(cur);
-        // the world stops the blade: grip -> tip ray against solid ground and walls (layer 1)
+        // the world stops the blade: grip -> tip ray against walls (layer 1). 2026-12-04 (the owner: "weapons getting stopped by terrain too
+        // much"): only a real wall counts: the ground, slopes and the tops of blocks (normal.Y above hitbox.wallFloorNormal) and anything below
+        // hitbox.wallMinHeight over the hero's feet (steps, 1 m blocks, low rocks, the ground under a downward swing) never cut or stop it.
+        // Before: any world hit cut the blade short, and a heavy blade rebounded off anything not floor-like.
         for (int i = 0; i < n; i++)
             if (Hitbox.WallCut(this, cur[i].a, cur[i].b, out var nrm, GetRid()) is { } wp)
             {
+                if (nrm.Y > Tune.F("hitbox.wallFloorNormal", .5f) || wp.Y - GlobalPosition.Y < Tune.F("hitbox.wallMinHeight", 1.05f)) continue;
+                var rawTip = cur[i].b; float bladeLen = cur[i].a.DistanceTo(rawTip), along = bladeLen > .01f ? cur[i].a.DistanceTo(wp) / bladeLen : 1f;
                 cur[i].b = wp;
                 if (!_swWall)
                 {
                     _swWall = true; SpellFx.Play("hit_spark", wp, .55f); Sfx.Play("block", .45f, 1.5f);
                     bool heavy = W.Heavy || W.Hands > 1 || _atkPower;
-                    if (heavy && Mathf.Abs(nrm.Y) < .5f && _swHits == 0 && Tune.F("hitbox.wallRecoil", 1) > .5f)
+                    // a rebound only when the blade's middle meets an upright wall squarely: not the tip grazing it, not a glancing pass along it
+                    var move = _swHas && i < _swN ? rawTip - _swPrev[i].b : Vector3.Zero;
+                    bool square = move.LengthSquared() > 1e-4f && move.Normalized().Dot(-nrm) >= Tune.F("hitbox.wallRecoilSquare", .6f);
+                    if (heavy && square && Mathf.Abs(nrm.Y) < Tune.F("hitbox.wallRecoilNormal", .3f) && along >= Tune.F("hitbox.wallRecoilFrom", .2f) && along <= Tune.F("hitbox.wallRecoilTo", .7f)
+                        && _swHits == 0 && Tune.F("hitbox.wallRecoil", 1) > .5f)
                     {   // a heavy blade bites into stone: the swing rebounds (a short flinch) and ends
-                        _swEnded = true; _atkT = 0; _stagger = Mathf.Max(_stagger, Tune.F("hitbox.wallRecoilTime", .35f)); _hurtKind = "hit"; _hurtSerial++;
+                        _swEnded = true; _atkT = 0; _stagger = Mathf.Max(_stagger, Tune.F("hitbox.wallRecoilTime", .25f)); _hurtKind = "hit"; _hurtSerial++;
                         Rig?.Shake(.12f); Inputs.Rumble(.4f, .3f, .12f); HitboxDebug.Sphere(wp, .12f, new Color(1, .5f, .1f), .6f); return;
                     }
                 }

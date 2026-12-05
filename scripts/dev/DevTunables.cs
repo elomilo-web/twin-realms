@@ -248,7 +248,7 @@ public static class DevTunables
     static readonly Dictionary<string, string> FileCat = new(StringComparer.OrdinalIgnoreCase)
     {
         ["look.json"] = CLook, ["look.json:sky"] = CSky, ["look.json:weather"] = CSky, ["look.json:terrain"] = CWorld, ["look.json:kaykitMonsters"] = CMon, ["ui_theme.json"] = CUi,
-        ["feel.json"] = CCombat, ["feel.json:camera"] = CCam, ["feel.json:move"] = CMove, ["feel.json:walk"] = CMove, ["feel.json:footIK"] = CMove,
+        ["feel.json"] = CCombat, ["feel.json:camera"] = CCam, ["feel.json:move"] = CMove, ["feel.json:walk"] = CMove, ["feel.json:footIK"] = CMove, ["feel.json:sound"] = CSound,
         ["attacks.json"] = CCombat, ["durability.json"] = CItems,
         ["ambient.json"] = CSound, ["music.json"] = CSound, ["instruments.json"] = CSound,
         ["blocks.json"] = CBlocks, ["build.json"] = CBlocks, ["buildlib.json"] = CBlocks, ["breakables.json"] = CBlocks, ["blockdrops.json"] = CBlocks,
@@ -308,7 +308,7 @@ public static class DevTunables
         [CGather] = "Gathering, life skills, cooking, fishing, farming, crafting stations and gems.",
         [CProg] = "Hero stats per level, status effects and the stat caps.",
         [CCam] = "Camera shoulder offset and lock-on turning (distance and field of view are in Settings).",
-        [CSound] = "Ambient sound, music and instruments.",
+        [CSound] = "Ambient sound, music, instruments, weapon swing whooshes and the landing thud.",
         [COnline] = "Online server and social numbers (chat, friends, parties, trades).",
         [CFx] = "Spell and gear effects.",
         [CUi] = "Interface colours and sizes.",
@@ -325,7 +325,7 @@ public static class DevTunables
         ["flora.json:grass"] = "Grass", ["flora.json:grassTall"] = "Tall Grass", ["flora.json:fern"] = "Ferns", ["flora.json:bush"] = "Small Bushes", ["flora.json:stone"] = "Pebbles",
         ["blocks.json:world"] = "Block World", ["blocks.json:kaykit"] = "Block Look (KayKit)", ["blocks.json:surface"] = "Surface Layers", ["blocks.json:blocks"] = "Block Types",
         ["world.json:mountains"] = "Mountains", ["world.json:roads"] = "Roads", ["world.json:zones"] = "Flattened Areas", ["world.json:pois"] = "Places",
-        ["feel.json:move"] = "Run & Sprint", ["feel.json:walk"] = "Walk Animation", ["feel.json:camera"] = "Camera", ["feel.json:hitstop"] = "Hit Stop", ["feel.json:impact"] = "Impact",
+        ["feel.json:move"] = "Run & Sprint", ["feel.json:walk"] = "Walk Animation", ["feel.json:camera"] = "Camera", ["feel.json:hitstop"] = "Hit Stop", ["feel.json:impact"] = "Impact", ["feel.json:sound"] = "Swing & Landing Sounds",
         ["enemies.json:enemies"] = "Monster Stats & Sizes", ["creatures.json:creatures"] = "Animal Bodies",
     };
 

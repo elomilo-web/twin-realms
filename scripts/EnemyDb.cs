@@ -87,6 +87,17 @@ public static class EnemyDb
         return _defs!.TryGetValue(type, out var d) ? d : new EnemyDef();
     }
 
+    /// <summary>
+    /// 2026-12-04 faster monsters (data/tuning.json): every monster's speed x game.monsters.speedMul (not livestock or animals that only flee),
+    /// its wind-up ("wind" and its own "windPause") x game.enemyAtk.windMul, its cooldown ("cd": recovery and the pause before the next
+    /// blow) x game.enemyAtk.cdMul. All 1 = the numbers in data/enemies.json as written.
+    /// </summary>
+    static void Quicken(EnemyDef d)
+    {
+        if (!d.Livestock && !d.Flee) d.Spd *= Tune.F("monsters.speedMul", 1f);
+        float w = Tune.F("enemyAtk.windMul", 1f); d.Wind *= w; if (d.WindPause >= 0) d.WindPause *= w;
+        d.Cd *= Tune.F("enemyAtk.cdMul", 1f);
+    }
     /// <summary>Dev menu / World Lab: read data/enemies.json again on the next use (new spawns and remade bodies use it).</summary>
     public static void Reset() => _defs = null;
     static void Load()
@@ -100,7 +111,7 @@ public static class EnemyDb
             foreach (var p in doc.RootElement.GetProperty("enemies").EnumerateObject())
             {
                 if (p.Name.StartsWith("_")) continue;   // notes
-                try { var def = JsonSerializer.Deserialize<EnemyDef>(p.Value.GetRawText(), opt) ?? new EnemyDef(); if (def.Proc != "" && def.Model == "") def.Model = "proc:" + def.Proc; _defs[p.Name] = def; }   // a procedural animal counts as a model (its height is "h")
+                try { var def = JsonSerializer.Deserialize<EnemyDef>(p.Value.GetRawText(), opt) ?? new EnemyDef(); if (def.Proc != "" && def.Model == "") def.Model = "proc:" + def.Proc; Quicken(def); _defs[p.Name] = def; }   // a procedural animal counts as a model (its height is "h")
                 catch (Exception e) { GD.PushError($"enemy '{p.Name}': {e.Message}"); }
             }
         }

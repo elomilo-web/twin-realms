@@ -1021,7 +1021,7 @@ public partial class Avatar : Node3D
     /// Plays an attack animation so its blow lands when the attack deals damage: the clip runs at the speed that brings its own hit moment
     /// to hitAt seconds (then keeps that pace). Returns false if there is no such animation (the caller falls back to the old clips).
     /// </summary>
-    public bool PlayAttack(string id, float hitAt, bool restart, float blend = -1f, float pause = 0f)
+    public bool PlayAttack(string id, float hitAt, bool restart, float blend = -1f, float pause = 0f, float follow = -1f)
     {
         if (_ap == null || !AttackDefs().TryGetValue(id, out var d)) return false;
         string n = AtkName(id); if (!_ap.HasAnimation(n)) return false;
@@ -1030,12 +1030,13 @@ public partial class Avatar : Node3D
         float len = (float)_ap.GetAnimation(n).Length, hit = d.Reverse ? 1 - d.Hit : d.Hit;
         bool same = n == Cur;
         _ap.SpeedScale = 1f; _ap.Play(n, blend < 0 ? Blend("toAttack", .1f) : blend, 1f); if (same) _ap.Seek(0, true); Cur = n; _rev = false;
-        // the time warp (AvatarMotion.cs): natural wind-up (held at its top when it must be slower), strike landing at hitAt, natural follow-through
-        _wOn = true; _wName = n; _wEl = 0; _wH = hit * len; _wT = Mathf.Max(.05f, hitAt); _wLen = len; _wPause = pause; _wOff = 0;
-        // a swing that has to land faster than rates.strikeMax x its own speed skips the start of its wind-up instead of playing the whole
-        // clip fast (at 2-2.5x the blade turned 50-90 deg a frame and read as teleporting): the strike itself keeps a natural pace
-        float sMax = Rate("strikeMax", 1.4f), off = pause > 0 ? 0 : Mathf.Max(0, _wH - sMax * _wT);
-        if (off > .01f) { off = Mathf.Min(off, _wH * Rate("skipMax", .7f)); _ap.Seek(off, true); _wOff = off; _wH -= off; }
+        // the time warp (AvatarMotion.cs WarpC): an eased lead-in through the coil, a short snap of a strike landing at hitAt, a quick follow-through
+        // (over `follow` seconds when the caller knows how long the swing and its recovery last)
+        _wOn = true; _wName = n; _wEl = 0; _wH = hit * len; _wT = Mathf.Max(.05f, hitAt); _wLen = len; _wPause = pause; _wOff = 0; _wFollow = follow;
+        // a lead-in that would have to play faster than anim.leadMax starts further into the coil (at most anim.skipMax of it) instead of
+        // whipping through the whole wind-up (was: rates.strikeMax 1.4 on the whole way to the hit, skipMax 0.7)
+        float leadT = Mathf.Max(.01f, _wT - SnapT(_wT)), coil = CoilClip(_wH), off = pause > 0 ? 0 : Mathf.Max(0, coil - Tune.F("anim.leadMax", 2f) * leadT);
+        if (off > .01f) { off = Mathf.Min(off, coil * Tune.F("anim.skipMax", .75f)); _ap.Seek(off, true); _wOff = off; _wH -= off; }
         return true;
     }
     /// <summary>The attack already playing (started early, e.g. the heavy wind-up while the press gathers) now lands its blow hitIn seconds from now; the warp carries on from where it is.</summary>
@@ -1047,7 +1048,7 @@ public partial class Avatar : Node3D
     }
     /// <summary>Jumps the current clip back to frac of its length and lets it run on (a blocked blow knocks the guard back, then it settles again).</summary>
     public void Recoil(string key, float frac) { if (_ap == null) return; string n = Have(Clip(key)); if (Cur != n || !_ap.HasAnimation(n)) return; _ap.Seek(_ap.GetAnimation(n).Length * frac, true); _ap.SpeedScale = 1f; }
-    public void RetimeAttack(float hitIn) { if (_wOn) _wT = Mathf.Max(_wEl + .05f, _wEl + hitIn); }
+    public void RetimeAttack(float hitIn, float follow = -1f) { if (_wOn) { _wT = Mathf.Max(_wEl + .05f, _wEl + hitIn); _wFollow = follow; } }
     /// <summary>Plays a recovery (follow-through) animation over this many seconds, kept near its natural rate (data/avatar.json rates.rec).</summary>
     public void PlayRecovery(string id, float secs)
     {

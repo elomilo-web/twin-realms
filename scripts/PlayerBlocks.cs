@@ -59,10 +59,23 @@ public partial class Player
         StepUp(v);
     }
 
-    /// <summary>Walking into a stair, a slab (or a full block from a slab's top): a half-block step is climbed without jumping.</summary>
-    void StepUp(Vector3 v) { StepLift += BlockStep.StepUp(this, v); }   // the shared step (monsters and pets use it too); StepLift eases the camera/model over it
-    /// <summary>How far the hero was just lifted by a step and is still easing over (the model is drawn this much lower, shrinking to 0).</summary>
-    internal float StepLift;
+    /// <summary>Walking into a ledge up to game.move.stepMax (a whole block, a stair, a slab): climbed like a stair, without jumping.</summary>
+    void StepUp(Vector3 v)
+    {
+        FloorSnapLength = BlockStep.DownMax;   // walking off a block follows it down (no fall, no landing); a jump or a launch never snaps
+        if (_onLadder) return;
+        float up = BlockStep.StepUp(this, v); if (up > 0) _stepEase.Add(up);   // the shared step (monsters and pets use it too); the model and camera ease over it
+    }
+    /// <summary>After the move: a walk off a ledge that the floor snap followed down eases the model down too (instead of a 1 m pop).</summary>
+    void StepDown(float y0, bool wasFloor)
+    {
+        float drop = y0 - GlobalPosition.Y;
+        if (wasFloor && IsOnFloor() && drop > .2f && drop <= BlockStep.DownMax + .05f) _stepEase.Add(-drop);
+        else if (!_onLadder && !Swimming && !Flying && BlockWorld.Enabled) BlockStep.StickDown(this, wasFloor);   // rolled off a block edge: down like a stair, not a fall
+    }
+    StepEase _stepEase;
+    /// <summary>How far the model is drawn below the body while easing over a step (negative: above, after a step down); shrinks to 0.</summary>
+    internal float StepLift => _stepEase.Off;
 
     /// <summary>Wall side (0 +X, 1 -X, 2 +Z, 3 -Z) for a ladder or door being placed: against the clicked wall, else the way the camera faces.</summary>
     byte WallSide(Vector3I n)

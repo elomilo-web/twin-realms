@@ -11,6 +11,9 @@ public static class Feel
     public static float GlowEnergy = .9f, GlowRange = 10f, LockTurn = 6f, Shoulder = .65f, ShoulderUp = .25f;
     // hero movement (feel.json "move"): ground speeds in m/s, sprint stamina drain per second, pause before stamina refills, refill per second
     public static float Run = 5.6f, Sprint = 8f, SprintDrain = 4f, SprintRegenDelay = .3f, StRegen = 24f;
+    // sounds (feel.json "sound"): the weapon swing whoosh set (Sfx.PlaySwing) and the hero's landing thud (Player.Animate)
+    public static bool SwingSet = true, LandSound = true;
+    public static float SwingVol = 1f, SwingQuieterDb = 10f, SwingPitchVar = .06f, SwingVolVarDb = 2f, SwingPitchFollow = .35f, LandMinFall = 6f;
     static bool _loaded, _on;
     static ulong _until;
 
@@ -34,6 +37,13 @@ public static class Feel
             SprintRegenDelay = JsonUtil.F(mv, "sprintRegenDelay", SprintRegenDelay); StRegen = JsonUtil.F(mv, "staminaRegen", StRegen);
         }
         if (r.TryGetProperty("glow", out var g)) { GlowEnergy = JsonUtil.F(g, "energy", GlowEnergy); GlowRange = JsonUtil.F(g, "range", GlowRange); }
+        if (r.TryGetProperty("sound", out var sd))
+        {
+            static bool B(System.Text.Json.JsonElement e, string k, bool d) => e.TryGetProperty(k, out var v) ? v.ValueKind == System.Text.Json.JsonValueKind.True || (v.ValueKind != System.Text.Json.JsonValueKind.False && d) : d;
+            SwingSet = B(sd, "swingSet", SwingSet); SwingVol = JsonUtil.F(sd, "swingVol", SwingVol); SwingQuieterDb = JsonUtil.F(sd, "swingQuieterDb", SwingQuieterDb);
+            SwingPitchVar = JsonUtil.F(sd, "swingPitchVar", SwingPitchVar); SwingVolVarDb = JsonUtil.F(sd, "swingVolVarDb", SwingVolVarDb); SwingPitchFollow = JsonUtil.F(sd, "swingPitchFollow", SwingPitchFollow);
+            LandSound = B(sd, "landSound", LandSound); LandMinFall = JsonUtil.F(sd, "landMinFall", LandMinFall);
+        }
         if (r.TryGetProperty("camera", out var cm)) { LockTurn = JsonUtil.F(cm, "lockTurn", LockTurn); Shoulder = JsonUtil.F(cm, "shoulder", Shoulder); ShoulderUp = JsonUtil.F(cm, "shoulderUp", ShoulderUp); }
         if (r.TryGetProperty("walk", out var w))
         {

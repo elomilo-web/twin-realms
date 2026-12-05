@@ -215,8 +215,9 @@ public partial class DoorSwing : Node3D
 }
 
 /// <summary>
-/// Walking over the blocks without jumping (focus F-16): the hero, monsters and pets step up half a block (stairs, slabs, a full block from a
-/// slab's top) in <see cref="StepUp"/>; villagers walk the block surface (<see cref="GroundY"/>), stairs and slabs included.
+/// Walking over the blocks without jumping (focus F-16; 2026-12-04: a whole 1 m block): the hero, monsters and pets step up ledges up to
+/// game.move.stepMax (stairs, slabs, whole blocks) in <see cref="StepUp"/> and follow drops up to stepDownMax down (floor snap) without
+/// falling; villagers walk the block surface (<see cref="GroundY"/>), stairs and slabs included.
 /// </summary>
 public static class BlockStep
 {
@@ -242,40 +243,116 @@ public static class BlockStep
     }
     static bool Blocks_(BlockArea a, int x, int y, int z) { byte b = a.Get(x, y, z); if (b == 0 || b == 255) return false; var d = Blocks.Def(b); return d.Solid && !d.IsFluid; }
 
-    /// <summary>Walking into a stair, a slab (or a full block from a slab's top): a half-block step is climbed without jumping. Returns the rise (0 = none).</summary>
+    /// <summary>Highest ledge (m) walked up without a jump, like a stair (data/tuning.json game.move.stepMax): one whole 1 m block.</summary>
+    public static float Max => Tune.F("move.stepMax", 1.05f);
+    /// <summary>Seconds the drawn body takes to rise over a step (or sink after a step down); the physics body moves at once.</summary>
+    public static float Time => Mathf.Max(.02f, Tune.F("move.stepTime", .15f));
+    /// <summary>Deepest drop (m) the feet follow down while walking (floor snap) instead of falling: no fall clip, no landing for one block.</summary>
+    public static float DownMax => Mathf.Max(.1f, Tune.F("move.stepDownMax", 1.05f));
+
+    static readonly Dictionary<ulong, float> _radius = new();
+    /// <summary>The body's capsule radius (cached): the probe has to reach past the capsule's side to find the ledge it is pressed against.</summary>
+    static float RadiusOf(CharacterBody3D b)
+    {
+        ulong id = b.GetInstanceId(); if (_radius.TryGetValue(id, out var r)) return r;
+        r = .4f; foreach (var c in b.GetChildren()) if (c is CollisionShape3D { Shape: CapsuleShape3D cap }) { r = cap.Radius; break; }
+        if (_radius.Count > 4096) _radius.Clear(); _radius[id] = r; return r;
+    }
+
+    /// <summary>
+    /// Walking into a ledge up to <see cref="Max"/> high (a whole block, a stair, a slab) with headroom over it: the body is put on top at once,
+    /// like climbing a stair, no jump (the caller eases its drawn model up over <see cref="Time"/> with a <see cref="StepEase"/>). Probes the
+    /// way it moves just past the capsule's side, at its middle and both shoulders; a wall higher than a step straight ahead stops it.
+    /// Returns the rise (0 = none).
+    /// </summary>
     public static float StepUp(CharacterBody3D body, Vector3 v, float reach = .42f, float height = 1.75f)
     {
         if (!body.IsOnFloor() || v.Y > .1f || BlockWorld.I?.Area is not { } a) return 0;
         var hv = new Vector3(v.X, 0, v.Z); if (hv.LengthSquared() < .25f) return 0;
-        var p = body.GlobalPosition + hv.Normalized() * reach; float feet = body.GlobalPosition.Y;
-        int cx = Blocks.Cell(p.X), cy = Blocks.Cell(feet + .05f), cz = Blocks.Cell(p.Z);
-        if (TopAt(a, cx, cy, cz, p.X, p.Z) is not float top) return 0;
-        float rise = top - feet; if (rise < .04f || rise > Tune.F("blocks.stepUp", .56f)) return 0;   // metres: a whole 0.5 m block is one step
-        for (int y = Mathf.CeilToInt((top - .01f) * Blocks.Inv); y <= Blocks.Cell(top + height); y++) if (Blocks_(a, cx, y, cz)) return 0;
-        body.GlobalPosition += Vector3.Up * (rise + .01f);
-        return rise + .01f;
+        var fwd = hv.Normalized(); var side = new Vector3(-fwd.Z, 0, fwd.X);
+        float rad = RadiusOf(body), feet = body.GlobalPosition.Y, max = Max; reach = Mathf.Max(reach, rad + .14f);
+        // the body's own column needs the headroom for the rise too (no lifting the head into a ceiling)
+        var o = body.GlobalPosition;
+        float? Probe(Vector3 p, out bool wall)
+        {
+            wall = false;
+            int cx = Blocks.Cell(p.X), cy = Blocks.Cell(feet + .05f), cz = Blocks.Cell(p.Z);
+            if (TopAt(a, cx, cy, cz, p.X, p.Z) is not float top) { wall = Blocks_(a, cx, cy, cz); return null; }
+            float rise = top - feet; if (rise < .04f) return null;
+            if (rise > max) { wall = true; return null; }
+            for (int y = Mathf.CeilToInt((top - .01f) * Blocks.Inv); y <= Blocks.Cell(top + height); y++) if (Blocks_(a, cx, y, cz)) { wall = true; return null; }
+            return rise;
+        }
+        float? got = Probe(o + fwd * reach, out bool wallAhead);
+        if (got == null && !wallAhead)
+            foreach (float s in new[] { .7f, -.7f }) if (Probe(o + fwd * reach + side * rad * s, out _) is float r2) { got = r2; break; }
+        if (got is not float up) return 0;
+        for (int y = Blocks.Cell(feet + height); y <= Blocks.Cell(feet + height + up); y++) if (Blocks_(a, Blocks.Cell(o.X), y, Blocks.Cell(o.Z))) return 0;
+        body.GlobalPosition += Vector3.Up * (up + .01f);
+        return up + .01f;
     }
 
     /// <summary>
-    /// Where a walker whose feet are at height feet stands at (x, z): the block surface there within a half-block step up (or any drop down to
+    /// After a move: the body just walked off a ledge (on the floor before, not now, not going up) and the block ground under it is at most
+    /// <see cref="DownMax"/> below: it is sent down at game.move.stepDownSpeed like the next stair, instead of a slow fall that plays the fall
+    /// clip (the capsule's round bottom rolls off a block edge, so the floor snap alone cannot follow it). Returns the drop (0 = none).
+    /// </summary>
+    public static float StickDown(CharacterBody3D b, bool wasFloor)
+    {
+        if (!wasFloor || b.IsOnFloor() || b.Velocity.Y > .1f || BlockWorld.I?.Area is not { } a) return 0;
+        var p = b.GlobalPosition; int cx = Blocks.Cell(p.X), cz = Blocks.Cell(p.Z); float max = DownMax;
+        for (int y = Blocks.Cell(p.Y - .02f); y >= Blocks.Cell(p.Y - max - .05f); y--)
+        {
+            if (TopAt(a, cx, y, cz, p.X, p.Z) is float top)
+            {
+                float d = p.Y - top; if (d < .03f || d > max + .05f) return 0;
+                b.Velocity = b.Velocity with { Y = -Mathf.Max(2f, Tune.F("move.stepDownSpeed", 9f)) };
+                return d;
+            }
+            if (Blocks_(a, cx, y, cz)) return 0;
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// Where a walker whose feet are at height feet stands at (x, z): the block surface there within a step up of <see cref="Max"/> (or any drop down to
     /// 3 blocks), or the smooth ground outside the block square. Null when the way is blocked (a wall, a closed door, no headroom).
     /// </summary>
     public static float? GroundY(float x, float z, float feet, float height = 1.7f)
     {
         var a = BlockWorld.I?.Area;
         if (a == null || !BlockWorld.Drawn(x, z)) return World.GroundAt(x, z);
-        int bx = Blocks.Cell(x), bz = Blocks.Cell(z), start = Blocks.Cell(feet + .56f);
+        float max = Max; int bx = Blocks.Cell(x), bz = Blocks.Cell(z), start = Blocks.Cell(feet + max);
         for (int y = start; y >= start - 4 * Blocks.Per; y--)
         {
             byte b = a.Get(bx, y, bz); if (b == 255) return World.GroundAt(x, z);
             if (TopAt(a, bx, y, bz, x, z) is float top)
             {
-                if (top - feet > .58f) return null;   // too high a step
+                if (top - feet > max + .02f) return null;   // too high a step (game.move.stepMax: one whole block)
                 for (int hy = Math.Max(y + 1, Blocks.Cell(top + .01f)); hy <= Blocks.Cell(top + height); hy++) if (Blocks_(a, bx, hy, bz)) return null;
                 return top;
             }
             if (Blocks_(a, bx, y, bz)) return null;   // a fence, a closed door: in the way
         }
         return null;
+    }
+}
+
+/// <summary>
+/// The drawn body over a step (<see cref="BlockStep"/>): the physics body moves up (or snaps down) at once, the model is drawn Off metres lower
+/// (higher after a step down) and catches up over game.move.stepTime with an ease-out, so the model and camera climb instead of popping.
+/// </summary>
+public struct StepEase
+{
+    float _from, _t;
+    /// <summary>Metres the model is drawn below the body right now (negative after a step down).</summary>
+    public float Off;
+    public void Add(float d) { Off = Mathf.Clamp(Off + d, -1.6f, 1.6f); _from = Off; _t = 0; }
+    public float Tick(float dt)
+    {
+        if (_from == 0) return Off = 0;
+        _t += dt; float k = Mathf.Clamp(_t / BlockStep.Time, 0, 1); Off = _from * (1 - k) * (1 - k);
+        if (k >= 1) { _from = 0; Off = 0; }
+        return Off;
     }
 }

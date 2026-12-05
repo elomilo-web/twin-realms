@@ -31,14 +31,20 @@ public partial class AnimeTool : Node
     /// never asks for focus; the owner can keep working while they run (tools: run them with an override.cfg that sets
     /// display/window/size/no_focus and an off-screen position, see docs in tools/blender_gothic). The filmed moves (--animetool-shots)
     /// still need the captured mouse: the game reads its keys only then.</summary>
-    public static bool Quiet => Wanted() && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look") || a.StartsWith("--animetool-clips=") || a.StartsWith("--animetool-grips"));
+    public static bool Quiet => Wanted() && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look") || a.StartsWith("--animetool-clips=") || a.StartsWith("--animetool-grips") || a.StartsWith("--animetool-timing"));
+    /// <summary>--animetool-timing[=sword,dagger,...] [--animetool-mobs=orcWarrior,wolf,...]: a quiet filmed-free bot run (never captures the
+    /// mouse: Player.BotKeys reads the actions pressed by code) that holds the attack key through a light chain and taps a heavy for each weapon
+    /// class, then lets each monster attack the hero, and writes the real timings (game seconds at true speed) to bot_out/animetool/timing.txt:
+    /// press -> hit, active window, swing end, recovery end, next swing, the blade's fastest turn and when, the animation's end; monsters'
+    /// wind-up, strike, recovery, cycle and chase speed.</summary>
+    static string? TimingArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-timing"));
     static string? ShotsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-shots"));
     /// <summary>--animetool-clips=A,B: raw library clips (any clip the hero can play, by name) posed at 12 even points on a second body,
     /// side view: bot_out/animetool/clip_&lt;name&gt;.png. For choosing clips before wiring them in.</summary>
     static string? ClipsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-clips="));
     /// <summary>--animetool-grips[=class,class]: every kit model of each melee class held in the guard pose: a close-up of the hand and the whole weapon, bot_out/animetool/grip_&lt;class&gt;.png.</summary>
     static string? GripsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-grips"));
-    static bool Batching => ShotsArg != null || ClipsArg != null || GripsArg != null || OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look"));
+    static bool Batching => ShotsArg != null || ClipsArg != null || GripsArg != null || TimingArg != null || OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look"));
     public static readonly string[] Actions = { "idle", "run", "sprint", "light5", "light5foe", "heavy", "heavyfoe", "roll", "rollmove", "jump", "jumpmove", "block", "parry", "blockhit", "hit", "hitheavy" };
 
     /// <summary>Where the studio floats (above the village, well clear of any terrain).</summary>
@@ -112,6 +118,7 @@ void fragment(){
         await Secs(1f, true);
         _cam.Current = true;
         if (LookArg is string la) { await LookSheets(la); GetTree().Quit(); return; }
+        if (TimingArg is string tma) { try { await Timing(tma); } finally { Player.BotKeys = false; } GetTree().Quit(); return; }
         if (GripsArg is string ga) { await GripSheets(ga.Contains('=') ? ga.Split('=', 2)[1] : "all"); GetTree().Quit(); return; }
         if (ClipsArg is string ca) { await ClipSheets(ca.Split('=', 2)[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); GetTree().Quit(); return; }
         if (ShotsArg is string arg)
@@ -460,6 +467,98 @@ void fragment(){
         System.IO.File.WriteAllText(dir + "grips.txt", rep.ToString());
         P.Visible = true;
     }
+
+    // ================================================================ quiet timing run (--animetool-timing)
+    async Task Timing(string arg)
+    {
+        string dir = ProjectSettings.GlobalizePath("res://") + "bot_out/animetool/"; DirAccess.MakeDirRecursiveAbsolute(dir);
+        Player.BotKeys = true; _speed = 1; _trace = false; Input.MouseMode = Input.MouseModeEnum.Visible;
+        var weapons = arg.Contains('=') ? arg.Split('=', 2)[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : new[] { "sword", "dagger", "greatsword", "axe", "spear", "unarmed" };
+        var mobsArg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-mobs="));
+        var mobs = mobsArg != null ? mobsArg.Split('=', 2)[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : new[] { "orcWarrior", "bandit", "skeleton", "wolf", "bear", "giantSpider" };
+        var rep = new StringBuilder();
+        rep.AppendLine($"AnimeTool timing {DateTime.Now:yyyy-MM-dd HH:mm} (game seconds at true speed; times from the press / swing start)");
+        rep.AppendLine($"  tuning: swingMul {Tune.F("attack.swingMul", 1.65f)} twoHanded {Tune.F("attack.twoHandedSwingMul", 1.12f)} light {Tune.F("attack.lightWeaponSwingMul", .92f)} power {Tune.F("attack.powerSwingMul", 1.1f)}  pauseTime {Tune.F("feel.pauseTime", .055f)}");
+        rep.AppendLine("  cols: windup = press->hit moment, active = hitbox live, swing = attack timer, rec = recovery after it, next = the next swing starts, blade = fastest blade turn (deg per 1/60 s) and when, anim = the swing clip handed over");
+        foreach (var wt in weapons)
+        {
+            if (wt == "unarmed") Game.D.Eq["weapon"] = null;
+            else { Game.D.Eq["weapon"] = new Item { Name = char.ToUpper(wt[0]) + wt[1..], Slot = "weapon", Wt = wt, Dmg = 10 }; if (Weapons.Get(wt).Hands > 1) Game.D.Eq["shield"] = null; }
+            Game.Notify(); await Secs(.6f);
+            foreach (var mode in new[] { "light", "heavy" })
+            {
+                Reset(); _fixedYaw = 0; await Secs(Tune.F("player.chainWindow", 1.3f) + .5f);   // any chain left open runs out
+                var log = new List<(double t, (float atkT, float dur, float hit, float s0, float s1, float rec, int serial, bool sweep, bool power, string anim) p, float blade, bool done, string cur)>();
+                _gt = 0; Vector3? last = null; double lastT = 0;
+                Task run = mode == "light" ? HoldKey(Inputs.Attack, 3.0f) : Tap(Inputs.Heavy, .12f);
+                float span = mode == "light" ? 3.8f : 2.8f;
+                while (_gt < span)
+                {
+                    await Frames(1);
+                    float deg = 0; var av = P.Av;
+                    if (av?.BladeBase != null && av.BladeTip != null && IsInstanceValid(av.BladeTip))
+                    {
+                        var d = (av.BladeTip.GlobalPosition - av.BladeBase.GlobalPosition).Normalized();
+                        if (last is Vector3 l && _gt > lastT) deg = Mathf.RadToDeg(l.AngleTo(d)) / (float)((_gt - lastT) * 60);
+                        last = d; lastT = _gt;
+                    }
+                    log.Add((_gt, P.AtkProbe(), deg, av?.AttackDone ?? true, av?.Cur ?? ""));
+                }
+                await run;
+                rep.AppendLine($"== {wt} {mode}");
+                var serials = log.Where(x => x.p.atkT > 0).Select(x => x.p.serial).Distinct().ToList();
+                double prevStart = -1; var cadence = new List<double>();
+                for (int k = 0; k < serials.Count; k++)
+                {
+                    int s = serials[k]; int i0 = log.FindIndex(x => x.p.serial == s && x.p.atkT > 0); if (i0 < 0) continue;
+                    var p0 = log[i0].p; double t0 = log[i0].t - (p0.dur - p0.atkT);
+                    int iN = log.FindIndex(i0, x => x.p.serial != s); double next = iN >= 0 ? log[iN].t - (log[iN].p.dur - log[iN].p.atkT) : double.NaN;
+                    int iEnd = log.FindIndex(i0, x => x.p.serial != s || x.p.atkT <= 0); double end = iEnd >= 0 ? log[iEnd].t : double.NaN;
+                    int iRec = iEnd >= 0 ? log.FindIndex(iEnd, x => x.p.serial != s || x.p.rec <= 0) : -1; double recEnd = iRec >= 0 ? log[iRec].t : double.NaN;
+                    var on = log.Skip(i0).TakeWhile(x => x.p.serial == s).Where(x => x.p.sweep).ToList();
+                    var win = log.Skip(i0).TakeWhile(x => x.p.serial == s && x.t < t0 + 1.6).ToList();
+                    var pk = win.OrderByDescending(x => x.blade).FirstOrDefault();
+                    int iDone = log.FindIndex(i0 + 2 < log.Count ? i0 + 2 : i0, x => x.done || x.p.serial != s); double done = iDone >= 0 ? log[iDone].t : double.NaN;
+                    string cur = log.Skip(i0).Take(4).Last().cur;
+                    rep.AppendLine($"  #{k + 1} {(p0.power ? "power" : p0.anim),-10} {cur,-16} windup {p0.hit * p0.dur:0.00}  active {(on.Count > 0 ? $"{on[0].t - t0:0.00}-{on[^1].t - t0:0.00}" : "   -     ")}  swing {end - t0:0.00}  +rec {recEnd - end:0.00}  next {next - t0:0.00}  blade {pk.blade,4:0} @{pk.t - t0:0.00}  anim {done - t0:0.00}");
+                    if (!double.IsNaN(next)) cadence.Add(next - t0);
+                    prevStart = t0;
+                }
+                if (cadence.Count > 0) rep.AppendLine($"  light chain: {cadence.Count + 1} swings, {cadence.Average():0.00} s apart on average");
+                System.IO.File.WriteAllText(dir + "timing.txt", rep.ToString());
+            }
+        }
+        // monsters: each one attacks the standing hero for a while
+        foreach (var id in mobs)
+        {
+            if (!EnemyDb.Has(id)) { rep.AppendLine($"== mob {id}: no such monster"); continue; }
+            Reset(); _fixedYaw = 0; await Secs(.4f);
+            var e = new Enemy { Type = id, Level = 1, AnyRealm = true, NoLeash = true, Position = P.GlobalPosition + new Vector3(0, .1f, -7f) };
+            GetParent().AddChild(e); _foe = e; await Secs(.3f); if (IsInstanceValid(e)) e.Wake();
+            _gt = 0; string st = ""; var tr = new List<(double t, string s)>(); var p0 = e.GlobalPosition; float vMax = 0;
+            while (_gt < 8 && IsInstanceValid(e) && !e.Dead)
+            {
+                await Frames(1); Heal();
+                string s = e.StateName; if (s != st) { tr.Add((_gt, s)); st = s; }
+                // the run in from 7 m: ground covered over the time it took, until the first wind-up (start-up included)
+                if (s == "Wind" && vMax == 0 && _gt > .05) { var gp = e.GlobalPosition; vMax = new Vector2(gp.X - p0.X, gp.Z - p0.Z).Length() / (float)_gt; }
+            }
+            var d = e.Def; rep.AppendLine($"== mob {id} (spd {d.Spd:0.0} wind {d.Wind:0.00} cd {d.Cd:0.00} windPause {d.WindPause:0.00})  chase speed {vMax:0.0} m/s");
+            rep.AppendLine("  " + string.Join("  ", tr.Select(x => $"{x.t:0.00} {x.s}")));
+            var winds = tr.Select((x, i) => (x, i)).Where(q => q.x.s == "Wind").Select(q => q.i).ToList();
+            foreach (var wi in winds.Take(3))
+            {
+                double Next(string s) { var n = tr.Skip(wi + 1).FirstOrDefault(x => x.s == s); return n.s == null ? double.NaN : n.t - tr[wi].t; }
+                int nw = winds.IndexOf(wi) + 1 < winds.Count ? winds[winds.IndexOf(wi) + 1] : -1;
+                rep.AppendLine($"  blow: windup {Next("Strike"):0.00}  strike ends {Next("Recover"):0.00}  recovered {Next("Chase"):0.00}  next wind-up {(nw >= 0 ? tr[nw].t - tr[wi].t : double.NaN):0.00}");
+            }
+            e.QueueFree(); _foe = null; await Frames(2);
+            System.IO.File.WriteAllText(dir + "timing.txt", rep.ToString());
+        }
+        System.IO.File.WriteAllText(dir + "timing.txt", rep.ToString());
+        GD.Print("[ANIMETOOL] timing done: " + dir + "timing.txt");
+    }
+    async Task HoldKey(string a, float secs) { Input.ActionPress(a); await Secs(secs); Input.ActionRelease(a); }
 
     // ================================================================ interactive
     void SetPlay(bool on) { _play = on; Input.MouseMode = on ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible; if (_panel != null) _panel.Modulate = new Color(1, 1, 1, on ? .45f : 1f); }

@@ -25,6 +25,7 @@ public partial class Sfx : Node
         I = this; ProcessMode = ProcessModeEnum.Always;
         for (int i = 0; i < 12; i++) { var p = new AudioStreamPlayer(); AddChild(p); _pool.Add(p); }
         if (Files.Count == 0) ScanSfx();
+        if (SwingSet.Count == 0) ScanSwings();
         ApplyVolumes();   // first: it makes the Music / Effects / Ambient / Voice buses the players below sit on
         BuildAmbience(); Music.Build(this);
     }
@@ -238,12 +239,51 @@ public partial class Sfx : Node
     public static void Play(string id, float vol, float pitch, string? bus)
     {
         if (I == null) return;
+        if (SwingClass(id) is { } sc) { Feel.Load(); if (Feel.SwingSet && SwingSet.TryGetValue(sc, out var sl) && sl.Count > 0) { PlaySwing(sc, sl, vol, pitch); return; } }
         vol *= Gain.GetValueOrDefault(id, 1f);
         if (id == "click" && Files.ContainsKey("ui_click")) id = "ui_click";
         bool file = Files.TryGetValue(id, out var l) && l.Count > 0;
         var stream = file ? l![(int)(GD.Randi() % (uint)l.Count)] : Gen(id);
         foreach (var p in I._pool)
             if (!p.Playing) { p.Stream = stream; p.Bus = bus ?? BusOf(id); p.VolumeDb = Mathf.LinearToDb(Channel(id) * vol * 0.7f + 0.0001f); p.PitchScale = pitch * (0.95f + GD.Randf() * 0.1f); p.Play(); return; }
+    }
+
+    // ------------------------------------------------------------------ weapon swing whooshes (assets/audio/sfx/swing, made by tools/audio/make_swings.py)
+    /// <summary>The quiet swing set by class (light / medium / heavy), from files named class_N.wav.</summary>
+    static readonly Dictionary<string, List<AudioStream>> SwingSet = new();
+    static readonly Dictionary<string, int> _swingLast = new();
+    const string SwingDir = SfxDir + "swing/";
+    static void ScanSwings()
+    {
+        foreach (var f in List(SwingDir))
+        {
+            var id = System.IO.Path.GetFileNameWithoutExtension(f); int us = id.LastIndexOf('_'); if (us > 0) id = id[..us];
+            var s = Load(SwingDir + f); if (s == null) continue;
+            if (!SwingSet.TryGetValue(id, out var l)) SwingSet[id] = l = new List<AudioStream>(); l.Add(s);
+        }
+    }
+    /// <summary>The old whoosh ids (data/weapons.json swings, monster swings, rolls) and the set that now plays for them; null = not a swing.</summary>
+    static string? SwingClass(string id) => id switch
+    {
+        "whoosh_quick" or "punch_swing" => "light",
+        "swing" or "swish_wood" => "medium",
+        "whoosh_heavy" or "whoosh_blunt" => "heavy",
+        _ => null,
+    };
+    /// <summary>The set's files sit about this many dB under the old swing_N.ogg (short-term loudness), so feel.json swingQuieterDb counts from the old level.</summary>
+    const float SwingFileDb = -5.5f;
+    /// <summary>A random whoosh of the class (never the same one twice in a row), with a small random pitch and volume spread (feel.json "sound").</summary>
+    static void PlaySwing(string cls, List<AudioStream> l, float vol, float pitch)
+    {
+        int last = _swingLast.GetValueOrDefault(cls, -1), i = (int)(GD.Randi() % (uint)l.Count);
+        if (l.Count > 1 && i == last) i = (i + 1 + (int)(GD.Randi() % (uint)(l.Count - 1))) % l.Count;
+        _swingLast[cls] = i;
+        pitch = 1f + (pitch - 1f) * Feel.SwingPitchFollow;
+        pitch *= 1f + (GD.Randf() * 2f - 1f) * Feel.SwingPitchVar;
+        float db = Mathf.LinearToDb(vol * Feel.SwingVol * 0.7f + 0.0001f) - Feel.SwingQuieterDb - SwingFileDb + (GD.Randf() * 2f - 1f) * Feel.SwingVolVarDb;
+        if (Log) Note($"swing set {cls}_{i + 1} {db:0.0} dB x{pitch:0.00}");
+        foreach (var p in I!._pool)
+            if (!p.Playing) { p.Stream = l[i]; p.Bus = BusEffects; p.VolumeDb = db; p.PitchScale = Mathf.Max(.3f, pitch); p.Play(); return; }
     }
 
     // ------------------------------------------------------------------ footsteps

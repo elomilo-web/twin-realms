@@ -15,7 +15,7 @@ public partial class Pet : CharacterBody3D, IDamageable
     public float Hp, MaxHp;
     public bool Dead => _ko;
     public Enemy Body = null!;
-    Node3D _vis = null!; Label3D _label = null!;
+    Node3D _vis = null!; Label3D _label = null!; StepEase _stepE;
     bool _ko; float _koT, _gravity, _yaw, _think, _hurtT = 99, _guardT, _buffT, _buffMul = 1;
     Enemy? _foe; Node3D? _lastHitBy; Loot? _loot; readonly HashSet<ulong> _skipLoot = new();
     readonly Dictionary<string, float> _cd = new();
@@ -93,9 +93,15 @@ public partial class Pet : CharacterBody3D, IDamageable
         if (speed > 0 && dir.Length() > .3f) { dir = dir.Normalized(); v.X = dir.X * speed * sm; v.Z = dir.Z * speed * sm; if (!face) faceTo = goal; face = true; }
         else { v.X = Mathf.MoveToward(v.X, 0, 30 * dt); v.Z = Mathf.MoveToward(v.Z, 0, 30 * dt); }
         // a ledge or a wall in the way: hop up (pets have no climbing)
-        bool stepped = speed > 0 && BlockWorld.Enabled && BlockStep.StepUp(this, v, .45f, 1.2f) > 0;   // stairs and slabs: walked up, not hopped
+        FloorSnapLength = BlockStep.DownMax;   // a block walked off: followed down, no hop
+        float stepUp = speed > 0 && BlockWorld.Enabled ? BlockStep.StepUp(this, v, .45f, 1.2f) : 0; bool stepped = stepUp > 0;   // ledges up to a whole block: walked up like stairs, not hopped
+        if (stepped) _stepE.Add(stepUp);
         if (!stepped && IsOnWall() && IsOnFloor() && speed > 0) v.Y = 6f;
+        float stepY0 = GlobalPosition.Y; bool stepFloor0 = IsOnFloor();
         Velocity = v; MoveAndSlide();
+        if (stepFloor0 && IsOnFloor() && stepY0 - GlobalPosition.Y is var stepDrop && stepDrop > .2f && stepDrop <= BlockStep.DownMax + .05f) _stepE.Add(-stepDrop);
+        else if (BlockWorld.Enabled) BlockStep.StickDown(this, stepFloor0);   // rolled off a block edge: down like a stair, no hop
+        _vis.Position = Vector3.Down * _stepE.Tick(dt);   // the drawn pet eases over the step
         if (face) { var f = faceTo - GlobalPosition; if (f.X * f.X + f.Z * f.Z > .01f) _yaw = Mathf.LerpAngle(_yaw, Util.YawTo(f.X, f.Z), 1f - Mathf.Exp(-10f * dt)); }
         else _yaw = Mathf.LerpAngle(_yaw, p.ModelYaw, 1f - Mathf.Exp(-2f * dt));
         Rotation = new Vector3(0, _yaw, 0);

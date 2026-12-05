@@ -64,8 +64,8 @@
              },
     "move":  {
                  "_comment":  "Hero movement. run / sprint: ground speed in m/s (the run and sprint clips play at speed / their own speed in data/avatar.json gait, so raise those together). sprintDrain: stamina per second while sprinting. sprintRegenDelay: seconds after sprinting before stamina refills. staminaRegen: stamina refilled per second.",
-                 "run":  4.6,
-                 "sprint":  6.6,
+                 "run":  6.0,
+                 "sprint":  8.4,
                  "sprintDrain":  4,
                  "sprintRegenDelay":  0.3,
                  "staminaRegen":  24
@@ -76,6 +76,17 @@
                  "range":  10
              },
     "footIK":  { "_comment": "Feet planted on slopes (scripts/FootIK.cs): hips drop up to maxDrop m, a foot rises up to maxLift m, smooth = how fast the hips follow. plant: a foot this close (m) to the floor in the clip is pinned to the ground. bobDamp: share of the run bounce taken off (0 = clip as made).", "enabled": true, "maxDrop": 0.4, "maxLift": 0.5, "smooth": 14, "plant": 0.09, "bobDamp": 0.6 },
+    "sound":  {
+                  "_help":  "Weapon swing whooshes and the landing thud (scripts/Sfx.cs PlaySwing, scripts/Player.cs Animate). swingSet: true = swings use the quiet whoosh set in assets/audio/sfx/swing (light = daggers, fists, claws, whips; medium = swords, spears, staves; heavy = greatswords, axes, hammers; made by tools/audio/make_swings.py), false = the old loud swing sounds. swingVol: extra volume factor for the set (1 = as tuned). swingQuieterDb: how many dB below the old swing sounds the set plays (10 = about a third as loud). swingPitchVar: random pitch spread (0.06 = +-6%). swingVolVarDb: random volume spread in dB (+-). swingPitchFollow: how much of a weapon's own pitch (data/weapons.json sfx, e.g. low for colossal weapons) the set follows (0 = none, 1 = all). landSound: false = the hero never makes a landing thud. landMinFall: metres the hero must fall before landing makes the thud (a normal jump rises about 2 m, up to about 4.7 m with every jump bonus, so jumps are silent; only real drops thud).",
+                  "swingSet":  true,
+                  "swingVol":  1.0,
+                  "swingQuieterDb":  10,
+                  "swingPitchVar":  0.06,
+                  "swingVolVarDb":  2,
+                  "swingPitchFollow":  0.35,
+                  "landSound":  true,
+                  "landMinFall":  6
+              },
     "camera":  {
                    "_comment":  "lockTurn: how fast the camera swings to a locked target (per second). shoulder / shoulderUp: metres the view sits right of and above the hero, so the aim point is not behind them.",
                    "lockTurn":  6,

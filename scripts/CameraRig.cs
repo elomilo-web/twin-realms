@@ -179,7 +179,8 @@ public partial class CameraRig : Node3D
             _frame = _frame.Lerp(frameGoal, kf); _frameDist = Mathf.Lerp(_frameDist, distGoal, kf); _framePitch = Mathf.Lerp(_framePitch, pitchGoal, kf);
             _pivot.Rotation = new Vector3(Mathf.Clamp(_pitch + _framePitch, MinPitch, MaxPitch), 0, 0);
             _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
-            var goal = tp + new Vector3(0, 1.6f + _sneakY, 0) + _lead + _frame;
+            float stepY = Target is Player stepP ? -stepP.StepLift : 0f;   // a block step: the view rises with the eased model, not with the body's jump up
+            var goal = tp + new Vector3(0, 1.6f + _sneakY + stepY, 0) + _lead + _frame;
             GlobalPosition = GlobalPosition.Lerp(goal, 1f - Mathf.Exp(-14f * (float)delta));
         }
         lockTurn:

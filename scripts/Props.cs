@@ -305,7 +305,7 @@ public partial class Npc : Node3D, IInteractable
         var next = GlobalPosition + dir * Mathf.Min(WalkSpeed * dt, left);
         if (BlockStep.GroundY(next.X, next.Z, _groundY) is not float gy) { Goal = null; Stopped = "blocked"; return; }
         _groundY = gy;
-        float y = Mathf.MoveToward(GlobalPosition.Y, gy, (gy > GlobalPosition.Y ? 3.2f : 6f) * dt);   // a half step eases up over ~.15 s
+        float y = Mathf.MoveToward(GlobalPosition.Y, gy, (gy > GlobalPosition.Y ? Mathf.Max(3.2f, BlockStep.Max / BlockStep.Time) : 8f) * dt);   // a whole block eases up over game.move.stepTime
         GlobalPosition = new Vector3(next.X, y, next.Z);
         Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Util.YawTo(dir.X, dir.Z), 1f - Mathf.Exp(-10f * dt)), 0);
         if (!_walking) { _walking = true; _av?.Play("walk"); }

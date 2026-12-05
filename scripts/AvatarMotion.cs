@@ -87,7 +87,7 @@ public partial class Avatar
     public float StrideOf(string gait)
     {
         float ws = _sk != null && IsInstanceValid(_sk) && _sk.IsInsideTree() ? _sk.GlobalTransform.Basis.Scale.Y : 1f;
-        if (Gait("measure", 1) > .5f && _strides.TryGetValue(_libKey, out var d) && d.TryGetValue(gait, out var s) && s * ws > .25f && s * ws < 12f) return s * ws * Gait("measureMul", 1f);
+        if (Gait("measure", 1) > .5f && _strides.TryGetValue(_libKey, out var d) && d.TryGetValue(gait, out var s) && s * ws > .25f && s * ws < 12f) return s * ws * Gait("measureMul", 1f) * Gait("measureMul_" + gait, 1f);   // (per gait: see gait._strides2026_12_04)
         return Gait(gait, gait == "walk" ? .83f : gait == "sprint" ? 3.48f : gait == "crouchMove" ? .9f : 2.68f);
     }
 
@@ -101,6 +101,8 @@ public partial class Avatar
     public float GaitPhase => _ap != null && _ap.IsPlaying() && _ap.HasAnimation(Cur) ? (float)(_ap.CurrentAnimationPosition / Mathf.Max(.01, _ap.CurrentAnimationLength)) : 0f;
     /// <summary>How much faster the body moves than the clip at its fastest natural rate (0 = the legs keep up): HeroPose adds arm swing for it.</summary>
     public float OverSpeed { get; private set; }
+    /// <summary>The locomotion loop playing now (walk, run, sprint, crouchMove, "" = idle) and its playback rate (tests, the bot's speed log).</summary>
+    public string GaitNow => _gait; public float GaitRate => _ap?.SpeedScale ?? 1f;
 
     /// <summary>
     /// Walking / jogging / sprinting / idle from ground speed (m/s). back = backpedal (the loop plays in reverse). sprint (A-02): the mover
@@ -116,12 +118,12 @@ public partial class Avatar
         bool crouch = Crouching && HasClip("crouchIdle") && HasClip("crouchMove");
         float lo = Gait("minBand", .7f), hi = Gait("maxBand", 1.3f), hy = Gait("hysteresis", .08f);
         string g = "";
+        bool sprintOk = !back && !(Gait("sprintNeedsKey", 0) > .5f && sprint == false);
         if (moving)
         {
             if (crouch) g = "crouchMove";
             else
             {
-                bool sprintOk = !back && !(Gait("sprintNeedsKey", 0) > .5f && sprint == false);
                 var order = sprintOk ? new[] { "walk", "run", "sprint" } : new[] { "walk", "run" };
                 g = order[^1];
                 foreach (var k in order) if (speed <= StrideOf(k) * hi) { g = k; break; }
@@ -140,9 +142,10 @@ public partial class Avatar
             if (phase >= 0 && _ap.HasAnimation(want)) _ap.Seek(phase * _ap.GetAnimation(want).Length, false);   // the new gait starts on the same foot
         }
         _gait = g;
-        // the feet keep pace with the ground inside the band; the top gait may stretch to gait.topMax (beyond that the body glides)
+        // the feet keep pace with the ground inside the band; the top gait may stretch to gait.topMax (beyond that the body glides).
+        // The top gait: sprint, or the jog when the sprint clip is not allowed (backpedal; not sprinting with gait.sprintNeedsKey)
         if (g == "") { _ap.SpeedScale = 1f; OverSpeed = 0; return; }
-        float stride = StrideOf(g), top = g is "sprint" || (g == "run" && back) || g == "crouchMove" ? Gait("topMax", 1.5f) : hi;
+        float stride = StrideOf(g), top = g is "sprint" || (g == "run" && !sprintOk) || g == "crouchMove" ? Gait("topMax", 1.5f) : hi;
         float rate = speed / Mathf.Max(.1f, stride);
         _ap.SpeedScale = Mathf.Clamp(rate, lo, top); OverSpeed = Mathf.Max(0, rate / top - 1f);
     }
@@ -160,23 +163,44 @@ public partial class Avatar
     public bool Busy => _ap != null && _ap.IsPlaying() && _ap.HasAnimation(Cur) && _ap.GetAnimation(Cur).LoopMode == Animation.LoopModeEnum.None && (_wOn || Remaining() > BlendOutOf(Cur));
 
     // ------------------------------------------------------------------ attack time warp
-    bool _wOn; string _wName = ""; float _wEl, _wH, _wT, _wLen, _wPause, _wOff, _hpT, _hpMul = 1f;
+    bool _wOn; string _wName = ""; float _wEl, _wH, _wT, _wLen, _wPause, _wOff, _hpT, _hpMul = 1f, _wFollow = -1f;
     /// <summary>The attack clip has played its follow-through (the caller blends into the recovery clip).</summary>
     public bool AttackDone => !_wOn || Cur != _wName;
     /// <summary>On contact: the attack animation slows to mul for secs (the weapon bites; works online, unlike the global hit-stop).</summary>
     public void HitPause(float secs, float mul) { _hpT = Mathf.Max(_hpT, secs); _hpMul = Mathf.Clamp(mul, 0, 1); }
-    /// <summary>The attack's clip time (seconds) at t seconds after the start: see the class summary.</summary>
+    /// <summary>Ribbon timing (2026-12-04, data/tuning.json game.anim.snap* / lead* / follow*): seconds the strike itself takes, from the top of
+    /// the coil to the hit (anim.snapTime; anim.snapTimeHeavy two-handed), at most anim.snapShare of the time to the hit.</summary>
+    float SnapT(float T) => Mathf.Min(TwoHanded ? Tune.F("anim.snapTimeHeavy", .11f) : Tune.F("anim.snapTime", .075f), T * Tune.F("anim.snapShare", .45f));
+    /// <summary>Clip time where the coil tops out and the strike begins (the authored clips coil to 0.60-0.66 of the way to the hit).</summary>
+    static float CoilClip(float H) => H * Tune.F("anim.coilAt", .6f);
+    /// <summary>
+    /// The attack's clip time (seconds, after the skipped start) at t seconds after the start. Flow, then snap (2026-12-04, the owner:
+    /// "flowy but then snappy like ribbon dancing"): the lead-in plays the coil with an ease-in (anim.leadEase) so it gathers pace, the strike
+    /// from the coil's top to the hit is one short fast stroke (SnapT) landing exactly at the hit moment, then the follow-through (carry, a
+    /// beat of hang, the snap back) runs at FollowRate (fitted by the caller to the swing's end + recovery, else anim.followRate). A monster's
+    /// telegraph (pause &gt; 0) or a swing slower than natural (below rates.windMin) coils at its natural rate and holds near the top, drifting.
+    /// Before: the whole wind-up at one even rate, the strike from 0.8 of the way at 1-1.4x, the follow-through at 1-1.5x (the clip's
+    /// authored hang played at nearly full length: slow motion).
+    /// </summary>
     float WarpC(float t)
     {
-        float H = _wH, T = Mathf.Max(.05f, _wT), r = H / T, rMin = Rate("windMin", .67f), hold = Rate("holdAt", .8f);
-        if (t >= T) return H + (t - T) * Mathf.Max(Rate("follow", 1f), Mathf.Min(r, Rate("followMax", 2.5f)));
-        if (_wPause <= 0 && r >= rMin) return r * t;
-        float strikeLen = H * (1 - hold), strikeT = strikeLen / Mathf.Max(1f, r), upRate = Mathf.Max(rMin, r), upT = hold * H / upRate, holdT = T - strikeT - upT;
-        if (holdT <= .01f) return r * t;
-        float drift = Rate("holdDrift", .03f) * H;
+        float H = _wH, T = Mathf.Max(.05f, _wT);
+        if (t >= T) return H + (t - T) * FollowRate();
+        float sT = SnapT(T), leadT = Mathf.Max(.01f, T - sT), coil = Mathf.Clamp(CoilClip(H + _wOff) - _wOff, 0, H * .95f);
+        if (t >= leadT) return coil + (t - leadT) * (H - coil) / Mathf.Max(.01f, sT);
+        float avg = coil / leadT, rMin = Rate("windMin", .67f);
+        if (_wPause <= 0 && avg >= rMin) { float u = t / leadT; return coil * Mathf.Lerp(u, u * u, Mathf.Clamp(Tune.F("anim.leadEase", .35f), 0, 1)); }
+        float drift = Mathf.Min(Rate("holdDrift", .03f) * H, coil), upRate = Mathf.Max(rMin, avg), upT = (coil - drift) / upRate, holdT = leadT - upT;
+        if (holdT <= .01f) return avg * t;
         if (t < upT) return upRate * t;
-        if (t < upT + holdT) return hold * H + drift * (t - upT) / holdT;
-        return hold * H + drift + (t - upT - holdT) * (strikeLen - drift) / Mathf.Max(.01f, strikeT);
+        return coil - drift + drift * (t - upT) / holdT;
+    }
+    /// <summary>Playback rate of the follow-through: the rest of the clip over the caller's time for it, else anim.followRate.</summary>
+    float FollowRate()
+    {
+        float lo = Tune.F("anim.followMin", 1.2f), hi = Tune.F("anim.rateMax", 5f);
+        if (_wFollow > 0) return Mathf.Clamp(Mathf.Max(.05f, _wLen - _wOff - _wH) / _wFollow, lo, hi);
+        return Mathf.Clamp(Tune.F("anim.followRate", 2.2f), lo, hi);
     }
     /// <summary>Runs every frame (AvClock): steers the attack clip along its warp and the hit pause.</summary>
     void MotionTick(float dt)
@@ -187,8 +211,8 @@ public partial class Avatar
         if (Cur != _wName || !_ap.IsPlaying()) { _wOn = false; return; }
         _wEl += dt * mul;
         float c = _wOff + WarpC(_wEl), rate = (WarpC(_wEl + .02f) + _wOff - c) / .02f, pos = (float)_ap.CurrentAnimationPosition;
-        _ap.SpeedScale = Mathf.Clamp((rate + (c - pos) * 8f) * mul, 0f, 4f);
-        if (c >= _wLen - BlendOutOf(Cur) * Mathf.Max(.3f, rate)) _wOn = false;   // the follow-through is (nearly) over: hand over to the recovery
+        _ap.SpeedScale = Mathf.Clamp((rate + (c - pos) * 8f) * mul, 0f, Tune.F("anim.rateMax", 5f));   // (was capped at 4)
+        if (_wEl >= _wT && c >= _wLen - BlendOutOf(Cur) * Mathf.Max(.3f, rate)) _wOn = false;   // the follow-through is (nearly) over: hand over to the recovery (never during the snap of the strike, whose rate is high)
     }
     /// <summary>Drives MotionTick from the frame loop.</summary>
     sealed partial class AvClock : Node { public Avatar Av = null!; public override void _Process(double delta) { if (IsInstanceValid(Av)) Av.MotionTick((float)delta); } }

@@ -18,6 +18,8 @@ namespace TwinRealms;
 public partial class Enemy
 {
     public float Yaw => _yaw;
+    /// <summary>AnimeTool --animetool-timing: the brain's state now (Chase, Wind, Strike, Recover...).</summary>
+    public string StateName => _state.ToString();
     /// <summary>Drawn with the character model (bandits, knights, shades, orcs...): rides the hero's sword clips, can be riposted and backstabbed.</summary>
     public bool Humanoid => _av != null && !Duelist && !Scarletta && !Def.Boss && !Proxy;
     /// <summary>The body for weapon hitboxes: a capsule from the feet, the monster's radius and height.</summary>

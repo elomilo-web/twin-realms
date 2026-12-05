@@ -802,6 +802,7 @@ public partial class Bot : Node
         });
 
         await Step("block world", async () => await BlockChecks());
+        await Step("steps and speed", async () => await StepChecks());   // BotSteps.cs
 
         await Step("save and load", async () =>
         {

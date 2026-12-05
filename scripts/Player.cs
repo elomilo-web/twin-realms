@@ -49,7 +49,7 @@ public partial class Player : CharacterBody3D, IDamageable
     Vector3 _hitKb, _walkV; int _hurtSerial, _avHurt; Enemy? _magnet;   // knockback from blows, hit-clip restarts, the foe a melee swing steps in on
     public static float RunSpeed { get { Feel.Load(); return Feel.Run; } }        // data/feel.json "move"
     public static float SprintSpeed { get { Feel.Load(); return Feel.Sprint; } }
-    float _heavyT; const float HeavyGather = .25f; bool _heavyFresh; string _preHeavy = "";
+    float _heavyT; static float HeavyGather => Tune.F("attack.heavyGather", .25f); bool _heavyFresh; string _preHeavy = "";
     int _blockHitSerial, _avBlockHit; bool _gettingUp;   // the guard knocked back by a blocked blow; the get-up after a knockdown   // heavy attack: seconds between pressing and the swing
     AttackStep? _step;   // the basic-attack chain step being swung (data/attacks.json)
     bool _pressPerfect, _stepPerfect, _allPerfect = true; float _stepTotal;   // combo rhythm: press landed in the last part of the previous step's recovery
@@ -647,7 +647,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (BoatRide(dt)) return;   // in a boat: rowing and steering, nothing else (PlayerSwim.cs, F-21)
         if (FormTick(dt, ref v)) return;   // A-16: transformed into an animal or spirit: the form's own movement and abilities (PlayerForm.cs)
 
-        bool captured = Input.MouseMode == Input.MouseModeEnum.Captured;
+        bool captured = Input.MouseMode == Input.MouseModeEnum.Captured || BotKeys;   // BotKeys: a quiet AnimeTool run presses keys by code
         var input = Input.GetVector(Inputs.Left, Inputs.Right, Inputs.Forward, Inputs.Back);
         float camYaw = Rig?.Yaw ?? 0f;
         var dir = new Vector3(input.X, 0, input.Y).Rotated(Vector3.Up, camYaw);
@@ -854,7 +854,9 @@ public partial class Player : CharacterBody3D, IDamageable
         if (Rig != null && Rig.FirstPerson) { _modelYaw = camYaw; _spinBase = camYaw; }
         BlockSwingFacing();   // A-01: while the pickaxe swings the hero stays turned to the block under the reticle (PlayerBlocks.cs)
 
+        float stepY0 = GlobalPosition.Y; bool stepFloor0 = IsOnFloor();
         Velocity = v; MoveAndSlide();
+        StepDown(stepY0, stepFloor0);   // a block walked off: the model eases down with the floor snap (PlayerBlocks.cs)
         LifeLayer(dt);   // lean, head, arms, lock-on twist, melee bend (HeroPose, PlayerCombat.cs)
         LifeTick(dt);   // F-25: walking, running, swimming, sneaking, creeping, climbing, riding and jumping XP from real movement (PlayerLife.cs)
         Animate(dt);
@@ -879,7 +881,8 @@ public partial class Player : CharacterBody3D, IDamageable
             {
                 float k = Mathf.Clamp((fall - 1.2f) / 6f, 0, 1);
                 Fx.Dust(GlobalPosition, .5f + k * 1.1f); Rig?.Shake(.03f + k * .1f);
-                Sfx.Play("land_thud", .6f + k * .6f, 1f - k * .2f); _landT = .3f;
+                if (Feel.LandSound && fall >= Feel.LandMinFall) Sfx.Play("land_thud", .6f + k * .6f, 1f - k * .2f);   // feel.json sound: jumps land silently, only real drops thud
+                _landT = .3f;
             }
         }
         if (floor) _peakY = GlobalPosition.Y;
@@ -906,7 +909,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (_av != null) { roll = 0; bob = breath = crouch = 0; }   // the model's clips do the roll, bob and crouch
         float tilt = SwimTilt(dt, hv);   // swimming along: the body lies forward about the hips (PlayerSwim.cs)
         _model.Rotation = new Vector3(roll - tilt * 1.3f, _modelYaw, 0);
-        StepLift = Mathf.MoveToward(Mathf.Min(StepLift, .6f), 0f, dt * 4f);   // a block step: the model eases up over ~.12 s instead of popping (PlayerBlocks.StepUp)
+        _stepEase.Tick(dt);   // a block step: the model eases up (or down) over game.move.stepTime instead of popping (PlayerBlocks.StepUp)
         var swimOff = Vector3.Zero;
         if (tilt > .001f) { var piv = new Vector3(0, 1.05f, 0); swimOff = piv - Basis.FromEuler(_model.Rotation) * piv; }
         _model.Position = new Vector3(0, (Mounted ? _mountY : 0f) + bob + breath - crouch * .12f - StepLift, 0) + swimOff;
@@ -1015,8 +1018,9 @@ public partial class Player : CharacterBody3D, IDamageable
                 string an = AtkAnim(_step.Anim); bool th = an != _step.Anim;   // two-handed style: the authored TH_ clip, which carries its own follow-through (no one-handed recovery clip after it)
                 if (!fresh && a.Cur.StartsWith("atk_rec")) return;
                 if (!fresh && a.Cur == Avatar.AtkName(an) && a.AttackDone && _step.Rec != "" && !th) { a.PlayRecovery(_step.Rec, _atkT + _recPending); return; }
-                if (fresh && _atkPower && _preHeavy == an && a.Cur == Avatar.AtkName(an) && !a.AttackDone) { _preHeavy = ""; a.RetimeAttack(_atk.Hit * _atkDur); return; }   // the gathered wind-up carries on into the swing
-                if (a.PlayAttack(an, _atk.Hit * _atkDur, fresh)) return;
+                float follow = (1f - _atk.Hit) * _atkDur + _recPending * Tune.F("anim.followRecShare", 1f);   // the follow-through ends with the recovery (no slow-motion hang)
+                if (fresh && _atkPower && _preHeavy == an && a.Cur == Avatar.AtkName(an) && !a.AttackDone) { _preHeavy = ""; a.RetimeAttack(_atk.Hit * _atkDur, follow); return; }   // the gathered wind-up carries on into the swing
+                if (a.PlayAttack(an, _atk.Hit * _atkDur, fresh, -1f, 0f, follow)) return;
             }
             string shootKey = wa is { } sw && Avatar.Str(sw, "shoot") != "" ? Avatar.Str(sw, "shoot") : w.LeftHand ? "shoot" : "cast";
             string key = w.Ranged ? shootKey : _atkPower ? (w.Hands > 1 ? "powerHeavy" : "power") : w.Hands > 1 ? "heavy" : "melee";
