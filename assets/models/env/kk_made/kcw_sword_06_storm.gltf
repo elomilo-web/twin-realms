@@ -91,7 +91,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_sword_06_storm.001",
+			"name":"kcw_sword_06_storm",
 			"primitives":[
 				{
 					"attributes":{

@@ -106,7 +106,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_crossbow_01_verdant.001",
+			"name":"kcw_crossbow_01_verdant",
 			"primitives":[
 				{
 					"attributes":{

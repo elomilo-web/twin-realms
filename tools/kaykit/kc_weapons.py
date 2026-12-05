@@ -94,7 +94,7 @@ def orb(r, loc, m, scale=(1, 1, 1), sub=2):
     return o
 
 
-def ring(R, r, loc, m, rot=None, n=16):
+def ring(R, r, loc, m, rot=None, n=16, seg=2):
     bm = bmesh.new()
     for i in range(n):
         a = i / n * math.tau; c = Vector((math.cos(a) * R, 0, math.sin(a) * R))
@@ -102,7 +102,7 @@ def ring(R, r, loc, m, rot=None, n=16):
         vs = g["verts"]; bmesh.ops.scale(bm, vec=Vector((r * 2, r * 2, 2 * math.pi * R / n * 1.1)), verts=vs)
         bmesh.ops.rotate(bm, cent=Vector(), matrix=Matrix.Rotation(-a, 3, "Y"), verts=vs)
         bmesh.ops.translate(bm, vec=c, verts=vs)
-    o = _o(bm, m, r * .4); o.location = loc
+    o = _o(bm, m, r * .4, seg); o.location = loc
     if rot: o.rotation_euler = rot
     return o
 
@@ -279,7 +279,7 @@ def t_warhammer(r, p):
 
 def t_flail(r, p):
     grip(p, .22, .028, pommel="ball"); cyl(.035, .1, 0, p.fit, 8, .01)
-    for i in range(5): ring(.028, .009, (0, 0, .14 + i * .05), p.iron, rot=(0, 0, (i % 2) * math.pi / 2))
+    for i in range(5): ring(.028, .009, (0, 0, .14 + i * .05), p.iron, rot=(0, 0, (i % 2) * math.pi / 2), n=10, seg=1)
     z = .45; orb(r.uniform(.08, .11), (0, 0, z), p.iron)
     for i in range(10):
         a = i / 10 * math.tau; el = .5 if i % 2 else -.5
@@ -389,13 +389,40 @@ def t_crossbow(r, p):
     cube((.03, .03, .3), (0, -.05, .25), p.blade, .006); orb(.02, (0, -.05, .41), p.fit)
 
 
+def tube_path(pts, r0, r1, m, n=8, y=0.0):
+    """one smooth tapered tube through (x, z) points (whips, hooks, ropes)."""
+    bm = bmesh.new(); rings = []; N = len(pts) - 1
+    for i, (px, pz) in enumerate(pts):
+        a = math.atan2(pts[min(i + 1, N)][0] - pts[max(i - 1, 0)][0], pts[min(i + 1, N)][1] - pts[max(i - 1, 0)][1])
+        rr = r0 + (r1 - r0) * i / N; rg = []
+        for k in range(n):
+            t = k / n * math.tau; o = Matrix.Rotation(a, 3, "Y") @ Vector((math.cos(t) * rr, math.sin(t) * rr, 0))
+            rg.append(bm.verts.new((px + o.x, y + o.y, pz + o.z)))
+        rings.append(rg)
+    for i in range(N):
+        for k in range(n): bm.faces.new((rings[i][k], rings[i][(k + 1) % n], rings[i + 1][(k + 1) % n], rings[i + 1][k]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _o(bm, m)
+    for f in o.data.polygons: f.use_smooth = True
+    return o
+
+
 def t_whip(r, p):
-    grip(p, .2, .026, pommel=r.choice(["ball", "ring"]))
-    seg = 14; x = 0.0; z = 0.0; ang = 0.0; rr = .022; cur = r.uniform(.04, .09)
-    for i in range(seg):
-        ang += cur; dx = math.sin(ang) * .07; dz = math.cos(ang) * .07
-        cyl(rr, .08, z, p.grip if i % 2 else p.wood, 6, .004, x=x, rot=(0, ang, 0)); x += dx; z += dz; rr *= .93
-    orb(.03, (x, 0, z), p.fit)
+    """audit pass 1: one continuous tapered lash (was 14 thin two-colour bits that read as a dashed line)."""
+    grip(p, .2, .03, pommel=r.choice(["ball", "ring"])); cyl(.038, .05, 0, p.fit, 10, .01)
+    n = 16; cur = r.uniform(.05, .1); pts = []; x = 0.0; z = .05; ang = 0.0
+    for i in range(n + 1):
+        pts.append((x, z)); ang += cur; x += math.sin(ang) * .07; z += math.cos(ang) * .07
+    tube_path(pts, .027, .009, r.choice([p.grip, p.wood]))
+    for i in (4, 8, 12): orb(.027 * (1 - .66 * i / n) * 1.45, (pts[i][0], 0, pts[i][1]), p.fit, sub=1)
+    orb(.02, (pts[-1][0], 0, pts[-1][1]), p.fit)
+
+
+def pole_grip(p, B, r=.05):
+    """the hand end of a big two-hander: wraps above the butt and a cap (audit pass 1: colossal axes / hammers had a bare stick end)."""
+    for i in range(4): cyl(r * 1.12, .03, -B * .55 + i * .07, p.grip, 8, .008)
+    cyl(r * 1.35, .07, -B - .04, p.fit, 8, .015); orb(r * 1.1, (0, 0, -B - .06), p.fit)
 
 
 def t_colossal(r, p):
@@ -406,18 +433,501 @@ def t_colossal(r, p):
 
 
 def t_colossalaxe(r, p):
-    H = 1.5; B = .55; cyl(.048, H + B, -B, p.wood, 8, .012)
+    H = 1.5; B = .55; cyl(.048, H + B, -B, p.wood, 8, .012); pole_grip(p, B, .048)
     z = H - .45
     for s in (1, -1): flat([(s * .04, z), (s * .5, z - .25), (s * .6, z + .2), (s * .5, z + .62), (s * .04, z + .42)], .09, p.blade)
     cube((.15, .15, .5), (0, 0, z + .2), p.iron, .03); orb(.06, (0, -.08, z + .2), p.gem, scale=(1, .6, 1))
 
 
 def t_colossalhammer(r, p):
-    H = 1.45; B = .55; cyl(.05, H + B, -B, p.wood, 8, .012)
+    H = 1.45; B = .55; cyl(.05, H + B, -B, p.wood, 8, .012); pole_grip(p, B, .05)
     w = r.uniform(.6, .75); h = r.uniform(.36, .45)
     cube((w, h, h), (0, 0, H), p.iron, .06)
     for s in (1, -1): cube((.06, h * 1.08, h * 1.08), (s * w * .36, 0, H), p.fit, .015)
     orb(.07, (0, -h / 2, H), p.gem, scale=(1, .5, 1))
+
+
+# ---------------------------------------------------------------- new kinds (2026-12-05 pass 2): each draws one item-name family that
+# the generic types only stood in for (a Tome showed a wand, a Chakram a kunai), plus chibi odd weapons (pan, broom, lute ...).
+def _spikes(c, R, m, n=14, L=.06, r=.028):
+    """cones all round a ball (fibonacci directions)."""
+    for i in range(n):
+        y = 1 - 2 * (i + .5) / n; rr = math.sqrt(1 - y * y); a = i * 2.39996
+        d = Vector((math.cos(a) * rr, math.sin(a) * rr, y))
+        o = cyl(r, L, 0, m, 6, 0, r2=.003); o.location = Vector(c) + d * R * .85
+        o.rotation_mode = "QUATERNION"; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d)
+
+
+def k_tome(r, p):
+    """a spell book held by the spine (the spine runs along the hand at x = 0)."""
+    cov = r.choice([p.cloth, p.grip, wm(r.choice(["7a2a3a", "2a3a7a", "3a5a2a", "4a2a6a", "6a4a2e"]), .7)])
+    W, T_, H = r.uniform(.24, .3), r.uniform(.08, .11), r.uniform(.3, .36)
+    cube((W, T_, H), (W / 2 - .02, 0, H / 2 - .06), cov, .02)
+    cube((W - .03, T_ - .025, H - .03), (W / 2 - .005, 0, H / 2 - .06), wm("f4ecd4", .9), .006)
+    cyl(T_ * .55, H, -.06, cov, 10, .01, x=-.02)                      # rounded spine
+    for sx in (W - .035,):
+        for sz in (-.045, H - .075): cube((.05, T_ + .012, .05), (sx, 0, sz), p.fit, .01)
+    k = r.random(); z = H / 2 - .06; x = W / 2 - .01
+    if k < .4:
+        o = cyl(.055, .02, 0, p.fit, 14, .006, rot=(math.pi / 2, 0, 0)); o.location = (x, -T_ / 2 + .005, z)
+        orb(.032, (x, -T_ / 2 - .02, z), p.gem, scale=(1, .55, 1))
+    elif k < .7:
+        flat([(0, -.07), (.025, -.02), (.07, 0), (.025, .02), (0, .07), (-.025, .02), (-.07, 0), (-.025, -.02)], .02, p.fit, y=-T_ / 2 - .004, x=x, z=z)
+    else:
+        orb(.05, (x, -T_ / 2, z), wm("f4f4f4", .4), scale=(1, .35, .7)); orb(.025, (x, -T_ / 2 - .016, z), p.gem, scale=(1, .4, 1))
+    cube((.03, T_ + .02, .05), (W - .005, 0, z), p.fit, .008)          # clasp
+    if r.random() < .6: cube((.025, .01, .14), (W * .4, T_ / 2 - .015, -.12), p.cloth, .004)   # ribbon bookmark
+
+
+def k_orb(r, p):
+    """a catalyst orb on a small cradle the hand closes on."""
+    cyl(.035, .1, -.08, p.grip, 8, .01); cyl(.05, .03, .02, p.fit, 10, .01)
+    R = r.uniform(.08, .1); z = .05 + R * .9
+    orb(R, (0, 0, z), p.gem, sub=3)
+    np_ = r.choice([3, 4])
+    for i in range(np_):
+        a = i / np_ * math.tau
+        cyl(.012, R * 1.1, .04, p.fit, 6, .004, x=math.cos(a) * .035, y=math.sin(a) * .035, rot=(-math.sin(a) * .5, math.cos(a) * .5, 0))
+    if r.random() < .6: ring(R * 1.45, .012, (0, 0, z), p.fit, rot=(r.uniform(.2, .6), 0, r.uniform(0, 1)), n=20)
+    if r.random() < .4: ring(R * 1.3, .01, (0, 0, z), p.fit, rot=(math.pi / 2, .3, 0), n=20)
+
+
+def k_scepter(r, p):
+    L = r.uniform(.45, .55); cyl(.022, L, -.18, p.fit, 8, .008); cyl(.026, .16, -.16, p.grip, 8, .008)
+    orb(.035, (0, 0, -.19), p.fit); top = -.18 + L
+    for z in (top - .2, top - .02): cyl(.034, .03, z, p.fit, 10, .008)
+    k = r.random()
+    if k < .4:   # crown of prongs round a gem
+        orb(.055, (0, 0, top + .07), p.gem)
+        for i in range(5):
+            a = i / 5 * math.tau
+            cyl(.012, .11, top, p.fit, 6, .003, r2=.006, x=math.cos(a) * .03, y=math.sin(a) * .03, rot=(-math.sin(a) * .45, math.cos(a) * .45, 0))
+    elif k < .7:  # winged
+        orb(.05, (0, 0, top + .05), p.gem)
+        for s in (1, -1): flat([(0, 0), (s * .1, .04), (s * .14, .12), (s * .06, .07)], .025, p.fit, z=top)
+    else:        # star
+        flat([(math.cos(a) * (.09 if i % 2 == 0 else .04), math.sin(a) * (.09 if i % 2 == 0 else .04)) for i, a in
+              enumerate([math.pi / 2 + j * math.pi / 5 for j in range(10)])], .03, p.gem, z=top + .09)
+        cyl(.03, .04, top, p.fit, 8, .008)
+
+
+def k_seal(r, p):
+    """a holy seal: a short handle and a big flat medallion (sun / cross / ring)."""
+    cyl(.025, .2, -.16, p.grip, 8, .008); orb(.035, (0, 0, -.17), p.fit); cyl(.035, .04, .03, p.fit, 8, .01)
+    z = .22; R = r.uniform(.11, .14)
+    o = cyl(R, .035, 0, p.fit, 20, .01, rot=(math.pi / 2, 0, 0)); o.location = (0, .0175, z)
+    o = cyl(R * .7, .045, 0, wm("f8f4e8", .4), 20, .01, rot=(math.pi / 2, 0, 0)); o.location = (0, .022, z)
+    k = r.random()
+    if k < .4:
+        for i in range(12): a = i / 12 * math.tau; cube((.03, .03, .07), (math.cos(a) * R * 1.15, 0, z + math.sin(a) * R * 1.15), p.fit, .006, rot=(0, -a + math.pi / 2, 0))
+    elif k < .75:
+        cube((.04, .05, R * 1.3), (0, -.01, z), p.gem, .008); cube((R * 1.0, .05, .04), (0, -.01, z + .02), p.gem, .008)
+    else:
+        ring(R * .45, .014, (0, -.02, z), p.gem); orb(.03, (0, -.02, z), p.gem)
+
+
+def k_bonewand(r, p):
+    bone = wm(r.choice(["eee4c8", "e0d4b0", "f4ecd8"]), .6)
+    L = r.uniform(.34, .42); cyl(.016, L, -.12, bone, 8, .006)
+    for z in (-.12, -.02, .08, .18): orb(.026, (0, 0, z), bone, scale=(1, 1, .8), sub=1)
+    cyl(.022, .1, -.1, p.grip, 8, .006); top = -.12 + L
+    orb(.055, (0, 0, top + .04), bone, scale=(1, .95, 1.05)); cube((.06, .04, .035), (0, -.015, top - .01), bone, .01)
+    for s in (1, -1): orb(.016, (s * .022, -.045, top + .045), p.gem if r.random() < .6 else wm("26222a", .5), sub=1)
+
+
+def k_crook(r, p):
+    H = r.uniform(1.1, 1.25); B = .38; cyl(.026, H + B, -B, p.wood, 8, .01); cyl(.032, .06, -B, p.fit, 8, .01)
+    R = r.uniform(.1, .13); pts = [(R - R * math.cos(t), H + R * math.sin(t)) for t in [i / 10 * math.pi * 1.15 for i in range(11)]]
+    tube_path([(-x, z) for x, z in pts], .026, .02, p.wood if r.random() < .6 else p.fit)
+    orb(.03, (-pts[-1][0], 0, pts[-1][1]), p.fit)
+    for z in (H - .1, H - .02): cyl(.032, .025, z, p.fit, 8, .006)
+    if r.random() < .5:   # little lantern on the hook
+        hx = -2 * R; cyl(.004, .08, H + R - .1, p.iron, 4, 0, x=hx)
+        cube((.07, .07, .09), (hx, 0, H + R - .15), p.gem, .015); cube((.085, .085, .02), (hx, 0, H + R - .1), p.iron, .006)
+    elif r.random() < .5: cube((.03, .02, .16), (.03, 0, H - .16), p.cloth, .006)
+
+
+def k_skullstaff(r, p):
+    H = r.uniform(1.1, 1.25); B = .38; cyl(.027, H + B, -B, r.choice([p.wood, p.grip]), 8, .01); cyl(.033, .06, -B, p.fit, 8, .01)
+    bone = wm("eee4c8", .6); z = H + .1
+    orb(.1, (0, 0, z), bone, scale=(1, .95, 1)); cube((.1, .08, .06), (0, -.02, z - .09), bone, .02)
+    for s in (1, -1): orb(.028, (s * .04, -.08, z + .005), p.gem, sub=1)
+    orb(.012, (0, -.095, z - .04), wm("26222a"), sub=1)
+    if r.random() < .5:
+        for s in (1, -1):
+            o = cyl(.03, .14, 0, bone, 8, .006, r2=.004, rot=(0, s * .9, 0)); o.location = (s * .07, 0, z + .04)
+    if r.random() < .5:
+        for i in range(3): cube((.05, .012, .1), (.04 * (i - 1), .0, z - .17), p.cloth, .004, rot=(0, (i - 1) * .3, 0))
+
+
+def k_quarterstaff(r, p):
+    """a plain fighting staff held in the middle third (both ends banded)."""
+    A = .8; B = .85; cyl(.03, A + B, -B, p.wood, 10, .01)
+    for z in (-B, -B + .06, A - .06, A - .0): cyl(.036, .035, z - .017, p.fit, 10, .008)
+    for i in range(4): cyl(.034, .025, -.06 + i * .045, p.grip, 10, .006)
+    if r.random() < .5:
+        for z in (-B + .2, A - .2): cyl(.034, .02, z, p.cloth, 10, .005)
+
+
+def k_club(r, p):
+    H = r.uniform(.6, .72); B = .14
+    cyl(.035, B + .1, -B, p.grip, 8, .01); o = cyl(.04, H, -.04, p.wood, 9, .02, r2=.095)
+    orb(.096, (0, 0, H - .04), p.wood, scale=(1, 1, .7))
+    spiked = r.random() < .55
+    for i in range(r.choice([6, 9, 12]) if spiked else 3):
+        a = i * 2.4; z = .15 + (H - .25) * ((i * .37) % 1)
+        rr = .04 + (.095 - .04) * (z + .04) / H
+        if spiked:
+            o = cyl(.022, .06, 0, p.iron, 6, 0, r2=.003); o.location = (math.cos(a) * rr, math.sin(a) * rr, z)
+            o.rotation_euler = (-math.sin(a) * math.pi / 2, math.cos(a) * math.pi / 2, 0)
+        else: orb(.03, (math.cos(a) * rr * .85, math.sin(a) * rr * .85, z), p.wood, sub=1)
+    if r.random() < .5: cyl(.07, .04, H * .4, p.iron, 10, .01, r2=.075)
+
+
+def k_morningstar(r, p):
+    H = r.uniform(.5, .6); B = .2; cyl(.027, H + B, -B, p.wood, 8, .01); orb(.04, (0, 0, -B), p.fit)
+    for i in range(3): cyl(.03, .02, -B + .04 + i * .05, p.grip, 8, .005)
+    R = r.uniform(.1, .12); z = H + R * .7; orb(R, (0, 0, z), p.iron, sub=2)
+    cyl(.045, .06, H - .04, p.fit, 8, .01)
+    _spikes((0, 0, z), R, p.fit, n=r.choice([14, 18]), L=r.uniform(.07, .1), r=.03)
+
+
+def k_bellhammer(r, p):
+    H = r.uniform(.6, .7); B = .25; cyl(.028, H + B, -B, p.wood, 8, .01); orb(.04, (0, 0, -B), p.fit)
+    w = .14; bell = p.fit
+    for s in (1, -1):
+        o = cyl(.05, w, 0, bell, 12, .01, r2=.1 if s > 0 else .07, rot=(0, s * math.pi / 2, 0)); o.location = (0, 0, H)
+    orb(.06, (0, 0, H), bell); orb(.025, (w + .02, 0, H), p.iron)
+    ring(.03, .01, (0, 0, H + .07), p.iron, rot=(0, 0, math.pi / 2))
+
+
+def k_glaive(r, p):
+    """a pole with one big curved single-edged blade on top."""
+    H = r.uniform(1.1, 1.25); B = .85; cyl(.027, H + B, -B, p.wood, 8, .01); cyl(.032, .05, -B, p.iron, 8, .01)
+    cube((.06, .06, .12), (0, 0, H - .02), p.fit, .015)
+    L = r.uniform(.42, .55); flat(blade_pts(L, r.uniform(.12, .16), kind="curved", r=r.uniform(.08, .14), z0=H + .02), .04, p.blade)
+    if r.random() < .6: flat([(-.03, H + .05), (-.13, H + .12), (-.03, H + .14)], .03, p.iron)
+    if r.random() < .5: cube((.03, .02, .16), (.04, 0, H - .18), p.cloth, .006)
+
+
+def k_lance(r, p):
+    """a tournament lance: a long cone with a big vamplate over the hand."""
+    L = r.uniform(1.45, 1.6); B = .45
+    cyl(.03, B, -B, p.grip, 8, .01); cyl(.045, .05, -B - .03, p.fit, 8, .01)
+    cyl(.17, .1, .02, p.fit, 16, .02, r2=.06)                       # vamplate
+    cyl(.07, L, .1, p.wood if r.random() < .5 else p.blade, 12, .01, r2=.012)
+    for i in range(4):                                             # stripes
+        z = .25 + i * .3; rr = .07 - (.058) * (z - .1) / L
+        cyl(rr + .006, .07, z, p.cloth, 12, .006, r2=rr - .006 + .006)
+    orb(.02, (0, 0, .1 + L), p.fit)
+
+
+def k_partisan(r, p):
+    H = r.uniform(1.15, 1.3); B = .9; cyl(.026, H + B, -B, p.wood, 8, .01); cyl(.032, .05, -B, p.iron, 8, .01)
+    cyl(.035, .08, H - .04, p.fit, 8, .01)
+    flat([(-.06, H), (.06, H), (.02, H + .32), (0, H + .4), (-.02, H + .32)], .04, p.blade)
+    k = r.random()
+    if k < .5:
+        for s in (1, -1): flat([(s * .03, H), (s * .17, H - .04), (s * .13, H + .05), (s * .04, H + .1)], .035, p.blade)
+    else:
+        for s in (1, -1): flat([(s * .03, H + .02), (s * .15, H + .1), (s * .17, H + .2), (s * .06, H + .1)], .035, p.fit)
+    if r.random() < .5: cube((.04, .02, .18), (.04, 0, H - .16), p.cloth, .006)
+
+
+def k_kris(r, p):
+    grip(p, .12, .022, pommel=r.choice(["ball", "gem"])); cube((.13, .05, .05), (.02, 0, -.025), p.fit, .015)
+    flat(blade_pts(r.uniform(.3, .36), .07, .2, "wavy"), .035, p.blade)
+
+
+def k_stiletto(r, p):
+    grip(p, .13, .02, pommel="ball"); o = cyl(.05, .02, -.02, p.fit, 12, .006)
+    L = r.uniform(.3, .36); cyl(.016, L, 0, p.blade, 4, .002, r2=.002)
+
+
+def k_seax(r, p):
+    grip(p, .13, .026, wraps=False, pommel=r.choice(["disc", "ball"])); cyl(.032, .02, -.02, p.fit, 8, .006)
+    flat(blade_pts(r.uniform(.3, .38), r.uniform(.07, .09), kind=r.choice(["tanto", "cleaver"])), .035, p.blade)
+
+
+def k_chakram(r, p):
+    """a war quoit: a sharp ring with a grip bar across its middle (the hand closes on the bar)."""
+    R = r.uniform(.2, .25)
+    ring(R, .02, (0, 0, 0), p.blade, n=24)
+    nt = r.choice([8, 12])
+    for i in range(nt):
+        a = i / nt * math.tau
+        flat([(0, 0), (.05, .0), (.0, .07)], .02, p.edge if p.el else p.blade, rot=(0, -a, 0), x=math.cos(a) * R * .92, z=math.sin(a) * R * .92)
+    cube((R * 2 - .02, .035, .045), (0, 0, 0), p.grip, .012)
+    for s in (1, -1): cube((.04, .045, .06), (s * R * .55, 0, 0), p.fit, .01)
+
+
+def k_katar(r, p):
+    """a punch dagger: an H-shaped grip (the bar across at the origin) and a broad triangle blade straight on."""
+    for s in (1, -1): cube((.025, .035, .2), (s * .065, 0, -.04), p.fit, .008)
+    cyl(.022, .13, 0, p.grip, 8, .006, x=-.065, rot=(0, math.pi / 2, 0)); cube((.16, .045, .03), (0, 0, .07), p.fit, .01)
+    L = r.uniform(.3, .38); flat([(-.065, .08), (.065, .08), (.02, .08 + L * .8), (0, .08 + L), (-.02, .08 + L * .8)], .035, p.blade)
+    if r.random() < .5: fuller(p, L * .6, z0=.12, w=.015)
+
+
+def k_knuckles(r, p):
+    """knuckle dusters with short studs (the fist round the origin, studs forward along z)."""
+    cube((.06, .2, .05), (0, 0, .04), p.fit, .02)
+    for i in range(4):
+        y = -.075 + i * .05; ring(.022, .008, (0, y, .0), p.fit, rot=(0, 0, math.pi / 2), n=10)
+        if r.random() < .8: cyl(.02, .05, .06, p.blade, 6, .0, r2=.004, y=y)
+    cube((.04, .17, .03), (-.03, 0, -.03), p.fit, .01)
+
+
+def k_labrys(r, p):
+    """a double-headed crescent axe on a long haft."""
+    H = r.uniform(1.05, 1.2); B = .4; cyl(.038, H + B, -B, p.wood, 8, .012); cyl(.045, .06, -B, p.fit, 8, .01)
+    z = H - .25; W = r.uniform(.36, .44); n = 9
+    for s in (1, -1):
+        pts = [(s * .04, z - .12)] + [(s * (W - .12 * (1 - math.sin(t * math.pi))), z - .27 + .54 * t) for t in [i / n for i in range(n + 1)]] + [(s * .04, z + .12)]
+        flat(pts if s > 0 else pts[::-1], .06, p.blade)
+    cube((.1, .1, .32), (0, 0, z), p.iron, .02); orb(.04, (0, -.055, z), p.gem, scale=(1, .5, 1))
+    cyl(.03, .12, H - .05, p.iron, 6, 0, r2=.006)
+
+
+def k_cleaver(r, p):
+    grip(p, .14, .026, wraps=False, pommel="disc"); cyl(.032, .03, -.02, p.fit, 8, .006)
+    W = r.uniform(.15, .2); L = r.uniform(.3, .36)
+    flat([(-.025, 0), (W, -.01), (W + .01, L), (-.025, L), (-.04, L * .5)], .03, p.blade)
+    o = cyl(.022, .04, 0, wm("26222a"), 10, .004, rot=(math.pi / 2, 0, 0)); o.location = (W * .78, .02, L * .84)
+    cube((.02, .036, L * .9), (-.02, 0, L * .5), p.edge if p.el else p.iron, .004)
+
+
+def k_hatchet(r, p):
+    H = r.uniform(.4, .48); B = .1; cyl(.027, H + B, -B, p.wood, 8, .01); cyl(.032, .04, -B, p.fit, 8, .01)
+    z = H - .15
+    flat([(.02, z - .02), (.15, z - .07), (.19, z + .06), (.15, z + .18), (.02, z + .12)], .04, p.blade)
+    cube((.06, .06, .18), (0, 0, z + .05), p.iron, .012)
+    if r.random() < .6: flat([(-.02, z + .02), (-.09, z + .05), (-.02, z + .1)], .035, p.iron)
+
+
+def k_crescent(r, p):
+    """a pole with a crescent moon blade on top (Crescent, Sickle Staff)."""
+    H = r.uniform(1.15, 1.3); B = .75; cyl(.027, H + B, -B, p.wood, 8, .01); cyl(.034, .06, -B, p.fit, 8, .01)
+    cube((.08, .07, .08), (0, 0, H), p.fit, .02)
+    R = r.uniform(.24, .3); n = 12; outer = []; inner = []
+    for i in range(n + 1):
+        t = math.pi * (.08 + .84 * i / n)
+        outer.append((-math.cos(t) * R, H + .04 + (1 - math.sin(t)) * R * 1.1))
+        inner.append((-math.cos(t) * R * .78, H + .04 + R * .4 + (1 - math.sin(t)) * R * .75))
+    flat(outer + inner[::-1], .035, p.blade)
+    orb(.04, (0, -.04, H + .02), p.gem, scale=(1, .6, 1))
+
+
+def k_harpoon(r, p):
+    H = r.uniform(.6, .7); B = .45; cyl(.022, H + B, -B, p.wood, 8, .008); cyl(.026, .05, H - .03, p.iron, 8, .008)
+    flat([(-.03, H + .02), (.03, H + .02), (0, H + .2)], .03, p.blade)
+    for s in (1, -1): flat([(s * .01, H + .06), (s * .07, H + .0), (s * .02, H + .1)], .025, p.blade)
+    ring(.045, .01, (0, 0, -.3), wm("d8b878", .9), rot=(0, 0, 0), n=12); ring(.04, .01, (0, 0, -.33), wm("d8b878", .9), n=12)
+
+
+def k_handcrossbow(r, p):
+    """a pistol crossbow: grip at the origin, stock forward along +z."""
+    cube((.045, .055, .3), (0, .0, .12), p.wood, .015); cube((.04, .05, .12), (0, .03, -.04), p.grip, .012, rot=(.35, 0, 0))
+    W = r.uniform(.16, .2); z = .25
+    for s in (1, -1): flat([(0, z), (s * W, z - .05), (s * W, z - .03), (0, z + .025)], .03, p.iron)
+    cyl(.003, 2 * W, z - .045, wm("f4efe0"), 4, 0, x=-W, rot=(0, math.pi / 2, 0))
+    cube((.02, .02, .16), (0, -.04, .18), p.blade, .004); cube((.03, .03, .03), (0, -.04, .27), p.fit, .006)
+
+
+def k_repeater(r, p):
+    t_crossbow(r, p)
+    cube((.07, .1, .2), (0, -.1, .2), p.wood, .015); cube((.075, .105, .03), (0, -.1, .31), p.fit, .008)
+    cyl(.012, .14, .26, p.iron, 6, .003, y=-.16, rot=(math.pi / 2 * .0, 0, 0))
+
+
+def k_falchion(r, p):
+    grip(p, .17, pommel=r.choice(["ball", "disc"])); crossguard(p, r.uniform(.22, .3), r.choice(["bar", "curl"]))
+    L = r.uniform(.72, .85); w = r.uniform(.1, .12)
+    pts = [(-w / 2, 0), (w / 2, 0), (w * .75, L * .75), (w * .5, L * .95), (-w / 2 + .01, L), (-w / 2, L * .85)]
+    flat(pts, .045, p.blade)
+
+
+def k_estoc(r, p):
+    grip(p, .26, .025, pommel="disc"); crossguard(p, .3, r.choice(["bar", "curl"]), .045, .04)
+    for s in (1, -1): ring(.05, .01, (s * .03, 0, -.06), p.fit, rot=(0, 0, math.pi / 2), n=12)
+    L = r.uniform(.8, .88); cyl(.024, L, 0, p.blade, 4, .003, r2=.003)
+
+
+def k_flamberge(r, p):
+    L = r.uniform(1.25, 1.45); w = r.uniform(.15, .2)
+    grip(p, .38, .034, pommel=r.choice(["ball", "gem"])); crossguard(p, r.uniform(.5, .62), r.choice(["bar", "curl"]), .09, .08)
+    cube((w * .8, .07, .2), (0, 0, .1), p.blade, .02)
+    for s in (1, -1): flat([(s * w * .4, .17), (s * w * .9, .2), (s * w * .4, .24)], .05, p.fit)
+    flat(blade_pts(L - .2, w, .1, "wavy", z0=.2), .06, p.blade)
+
+
+def k_executioner(r, p):
+    L = r.uniform(1.1, 1.3); w = r.uniform(.24, .3)
+    grip(p, .36, .036, pommel="disc"); crossguard(p, w * 1.6, "bar", .09, .08)
+    flat([(-w / 2, 0), (w / 2, 0), (w / 2 + .02, L), (-w / 2 - .02, L)], .065, p.blade)
+    o = cyl(.035, .08, 0, wm("26222a"), 12, .005, rot=(math.pi / 2, 0, 0)); o.location = (0, .04, L - .12)
+    if r.random() < .6: fuller(p, L * .6, z0=.1, w=w * .15)
+
+
+# odd weapons (weapons.json types pan, broom, torch, spade, pitchfork, fish, cittern, anchor, lamppost, chair, ladder, door): the hand at the
+# origin, the heavy end up +z, sizes as the kit odd_* models
+def k_pan(r, p):
+    cyl(.025, .3, -.06, p.grip if r.random() < .5 else p.wood, 8, .01); orb(.03, (0, 0, -.07), p.fit)
+    R = r.uniform(.13, .16); z = .28 + R
+    o = cyl(R, .04, 0, wm(r.choice(["3a3a42", "26222a", "5c6470"]), .5, .4), 18, .015, rot=(math.pi / 2, 0, 0)); o.location = (0, .02, z)
+    o = cyl(R * .85, .02, 0, wm("4a4a52", .4, .5), 18, .004, rot=(math.pi / 2, 0, 0)); o.location = (0, -.01, z)
+    if r.random() < .4:   # an egg
+        o = cyl(R * .45, .01, 0, wm("f8f8f0"), 14, .004, rot=(math.pi / 2, 0, 0)); o.location = (0, -.02, z)
+        orb(.03, (0, -.035, z), wm("f2b840"), scale=(1, .5, 1))
+
+
+def k_broom(r, p):
+    cyl(.022, 1.3, -.2, p.wood, 8, .008)
+    straw = wm(r.choice(["e8c870", "d8b060", "c8a050"]), .9); z = 1.05
+    cyl(.05, .38, z, straw, 12, .01, r2=.13); cyl(.055, .04, z + .02, wm("8a2a3a"), 10, .006); cyl(.058, .03, z + .1, wm("8a2a3a"), 10, .006)
+    if r.random() < .5: cube((.03, .02, .12), (.03, 0, z - .1), p.cloth, .005)
+
+
+def k_torch(r, p):
+    cyl(.026, .62, -.09, p.wood, 8, .008, r2=.034)
+    for z in (.42, .48): cyl(.04, .04, z, wm("d8b878", .9), 8, .008)
+    flame_o = wm("ff8a2a", .5, 0, 3.0); flame_y = wm("ffe060", .5, 0, 3.0)
+    cyl(.055, .1, .53, p.iron, 8, .01, r2=.06)
+    orb(.075, (0, 0, .67), flame_o, scale=(1, 1, 1.4)); orb(.045, (0, 0, .7), flame_y, scale=(1, 1, 1.4))
+    cyl(.035, .12, .73, flame_o, 6, 0, r2=.004)
+
+
+def k_spade(r, p):
+    cyl(.024, 1.0, -.25, p.wood, 8, .008); cube((.14, .035, .03), (0, 0, -.33), p.wood, .01)
+    for s in (1, -1): cyl(.015, .1, -.33, p.wood, 6, .004, x=s * .06, rot=(0, -s * .3, 0))
+    W = r.uniform(.17, .21); z = .72
+    cyl(.034, .08, z - .04, p.iron, 8, .008)
+    flat([(-W / 2, z), (W / 2, z), (W / 2, z + .2), (0, z + .3), (-W / 2, z + .2)] if r.random() < .5 else
+         [(-W / 2, z), (W / 2, z), (W / 2, z + .28), (-W / 2, z + .28)], .025, p.iron)
+
+
+def k_pitchfork(r, p):
+    cyl(.024, 1.65, -.8, p.wood, 8, .008); z = .85
+    cube((.26, .04, .04), (0, 0, z), p.iron, .01); cyl(.03, .06, z - .05, p.iron, 8, .008)
+    n = r.choice([2, 3, 4]); W = .26
+    for i in range(n):
+        x = -W / 2 + .02 + (W - .04) * i / max(n - 1, 1)
+        cyl(.012, .34, z, p.iron, 6, .003, r2=.004, x=x)
+
+
+def k_fish(r, p):
+    sk, belly = r.choice([("4a7ab0", "e4ecf4"), ("6a8a9a", "f0f0f0"), ("e08a6a", "f8e4d8"), ("8ac8e8", "f0f8ff"), ("c0a040", "f4ecd0")])
+    skin = wm(sk, .4, .3); bel = wm(belly, .5)
+    L = r.uniform(.85, 1.0); z = .07 + L / 2
+    orb(.15, (0, 0, z), skin, scale=(1.0, .7, L / .3 * .95))
+    orb(.13, (0, -.02, z - .02), bel, scale=(.95, .55, L / .3 * .85))
+    flat([(0, .12), (.13, -.06), (.05, .02), (0, -.02), (-.05, .02), (-.13, -.06)], .03, skin)      # tail (held)
+    flat([(0, 0), (.09, .1), (0, .2)], .02, skin, x=.12, z=z - .05); flat([(0, 0), (-.09, .1), (0, .2)], .02, skin, x=-.12, z=z - .05)
+    cube((.02, .09, .2), (0, .09, z), skin, .01)   # back fin
+    for s in (1, -1): orb(.035, (s * .1, -.04, z + L * .36), wm("f8f8f8"), sub=1); orb(.018, (s * .12, -.05, z + L * .36), wm("1a1a20"), sub=1)
+    if r.random() < .3: orb(.16, (0, 0, z), wm("cfefff", .2, 0, .3), scale=(1.06, .76, L / .3 * 1.0))   # frozen in ice
+
+
+def k_cittern(r, p):
+    """a lute swung by its neck: pegbox at the hand, round body at the top."""
+    wood = p.wood; dark = wm("3a2a22", .7)
+    cube((.06, .04, .52), (0, 0, .02), wood, .01); cube((.05, .045, .5), (0, -.006, .03), dark, .006)
+    cube((.07, .05, .14), (0, .02, -.29), wood, .015, rot=(.35, 0, 0))
+    for i in range(3):
+        for s in (1, -1): cyl(.01, .04, -.25 - i * .04, p.fit, 6, .002, x=s * .035, rot=(0, s * math.pi / 2, 0))
+    orb(.2, (0, .02, .52), wood, scale=(1, .45, 1.15)); orb(.17, (0, -.035, .52), wm("e8c088", .6), scale=(1, .12, 1.05))
+    o = cyl(.045, .02, 0, dark, 14, .004, rot=(math.pi / 2, 0, 0)); o.location = (0, -.045, .55)
+    cube((.1, .03, .025), (0, -.05, .38), dark, .006)
+    for x in (-.015, 0, .015): cube((.004, .004, .62), (x, -.05, .1), wm("f4efe0"), 0)
+
+
+def k_anchor(r, p):
+    iron = wm(r.choice(["5c6470", "3a3a42", "6a7a7a"]), .5, .5)
+    ring(.07, .02, (0, 0, -.1), iron, n=14); cyl(.04, 1.15, -.04, iron, 10, .01)
+    cube((.5, .06, .06), (0, 0, .12), iron, .02)                     # stock
+    R = r.uniform(.5, .62); n = 10; top = 1.15; low = top - R * .6   # the crown at the far end, arms curving back towards the hand
+    pts = [(-math.cos(t) * R, low + math.sin(t) * R * .6) for t in [i / n * math.pi for i in range(n + 1)]]
+    tube_path(pts, .05, .05, iron); orb(.07, (0, 0, top), iron)
+    for s in (1, -1): flat([(s * R, low + .02), (s * (R + .13), low + .14), (s * (R + .02), low - .16), (s * (R - .12), low + .1)], .06, iron)
+    if r.random() < .5:
+        for i in range(3): orb(.04, (.06 * (i - 1), -.03, .5 + i * .2), wm("4a8a5a", .9), scale=(1.2, .5, 1.4))   # weed
+
+
+def k_lamppost(r, p):
+    iron = wm(r.choice(["26222a", "3a4a3a", "2a2a40"]), .45, .5)
+    cube((.22, .22, .12), (0, 0, -.6), iron, .03); cyl(.035, 2.0, -.6, iron, 10, .01)
+    for z in (-.4, .4, 1.0): cyl(.05, .04, z, iron, 10, .01)
+    glass = wm("ffe8a0", .2, 0, 2.5); z = 1.4
+    cube((.2, .2, .04), (0, 0, z), iron, .01); cube((.16, .16, .2), (0, 0, z + .12), glass, .02)
+    for sx in (1, -1):
+        for sy in (1, -1): cube((.02, .02, .22), (sx * .09, sy * .09, z + .12), iron, .004)
+    cyl(.13, .08, z + .22, iron, 4, .01, r2=.02, rot=(0, 0, math.pi / 4)); orb(.03, (0, 0, z + .32), iron)
+
+
+def k_chair(r, p):
+    wood = r.choice([p.wood, wm(r.choice(["a0663a", "6e4a2e", "c89a60"]), .75)])
+    n0 = len(_wp)
+    cube((.06, .06, .14), (-.16, -.15, .03), p.grip, .015)   # the hand closes on a wrapped front leg (audit: the origin was air)
+    for sx in (1, -1):
+        for sy in (1, -1): cube((.045, .045, .48), (sx * .16, sy * .15, .2), wood, .01)
+    cube((.42, .4, .06), (0, 0, .47), wood, .015)
+    if r.random() < .5: cube((.38, .36, .05), (0, 0, .51), p.cloth, .02)
+    hb = r.uniform(.5, .7)
+    for sx in (1, -1): cube((.045, .045, hb), (sx * .16, .17, .5 + hb / 2), wood, .01)
+    cube((.4, .05, .08), (0, .17, .5 + hb), wood, .015)
+    for i in range(3): cube((.04, .03, hb - .1), (-.08 + .08 * i, .17, .5 + hb / 2), wood, .008)
+    for o in _wp[n0:]: o.location = o.location + Vector((.16, .15, 0))   # that leg's foot to the origin
+
+
+def k_ladder(r, p):
+    wood = p.wood; L = r.uniform(2.3, 2.6); B = .55
+    for s in (1, -1): cube((.05, .06, L), (s * .22, 0, L / 2 - B), wood, .012)
+    for i in range(int((L - .2) / .3)): cyl(.022, .46, -.3 + i * .3, wood, 8, .005, x=-.23, rot=(0, math.pi / 2, 0))
+    if r.random() < .5:
+        for s in (1, -1): cyl(.03, .1, L - B, p.iron, 6, 0, r2=.005, x=s * .22)
+
+
+def k_door(r, p):
+    wood = r.choice([p.wood, wm(r.choice(["8a5a34", "6e4a2e", "a0663a"]), .8)])
+    H = r.uniform(1.8, 1.95); W = .62
+    for i in range(4): cube((.08, W / 4 - .008, H), (.02, -W / 2 + W / 8 + i * W / 4, H / 2 - .06), wood, .01)
+    for z in (.2, H - .35):
+        cube((.025, W, .08), (-.035, 0, z), p.iron, .008)
+        for y in (-.25, 0, .25): orb(.018, (-.05, y, z), p.iron, sub=1)
+    ring(.05, .012, (-.06, -.18, H / 2), p.iron, rot=(0, 0, math.pi / 2), n=14)
+    if r.random() < .4: cube((.03, .12, .06), (-.03, .0, H * .75), wm("26222a"), .006)   # peep slot
+
+
+# kind -> (builder, variants, element share, game type, item-name pools it draws: [] = every pool of the type)
+KINDS = {"tome": (k_tome, 8, .5, "wand", ["Tome"]), "orb": (k_orb, 6, .6, "wand", ["Orb"]),
+         "scepter": (k_scepter, 6, .5, "wand", ["Scepter", "Rod", "Rune Rod"]), "seal": (k_seal, 5, .4, "wand", ["Sacred Seal", "Hallowed Seal"]),
+         "bonewand": (k_bonewand, 4, .3, "wand", ["Bone Wand"]),
+         "crook": (k_crook, 5, .3, "staff", ["Crook", "Crozier"]), "skullstaff": (k_skullstaff, 5, .4, "staff", ["Skull Staff"]),
+         "quarterstaff": (k_quarterstaff, 4, .2, "staff", ["Quarterstaff"]),
+         "club": (k_club, 6, .2, "mace", ["Club", "Spiked Club"]), "morningstar": (k_morningstar, 6, .3, "mace", ["Morningstar"]),
+         "bellhammer": (k_bellhammer, 4, .2, "mace", ["Bell Hammer"]),
+         "glaive": (k_glaive, 6, .35, "spear", ["Glaive", "Bardiche", "War Scythe"]), "lance": (k_lance, 5, .3, "spear", ["Lance"]),
+         "partisan": (k_partisan, 5, .3, "spear", ["Partisan", "Winged Spear"]),
+         "kris": (k_kris, 4, .4, "dagger", ["Kris"]), "stiletto": (k_stiletto, 4, .3, "dagger", ["Stiletto"]),
+         "seax": (k_seax, 4, .2, "dagger", ["Seax", "Knife"]),
+         "chakram": (k_chakram, 6, .5, "kunai", ["Chakram"]),
+         "katar": (k_katar, 5, .4, "claws", ["Katar"]), "knuckles": (k_knuckles, 4, .3, "claws", ["Knuckles"]),
+         "labrys": (k_labrys, 5, .4, "greataxe", ["Labrys"]),
+         "cleaver": (k_cleaver, 4, .2, "axe", ["Cleaver"]), "hatchet": (k_hatchet, 5, .2, "axe", ["Hatchet"]),
+         "crescent": (k_crescent, 5, .5, "scythe", ["Crescent", "Sickle Staff"]),
+         "harpoon": (k_harpoon, 4, .3, "javelin", ["Harpoon"]),
+         "handcrossbow": (k_handcrossbow, 4, .2, "crossbow", ["Hand Crossbow"]), "repeater": (k_repeater, 4, .2, "crossbow", ["Repeater"]),
+         "falchion": (k_falchion, 5, .3, "sword", ["Falchion"]), "estoc": (k_estoc, 4, .3, "sword", ["Estoc", "Cathedral Estoc"]),
+         "flamberge": (k_flamberge, 5, .5, "greatsword", ["Flamberge"]),
+         "executioner": (k_executioner, 4, .3, "greatsword", ["Executioner", "Great Cleaver"]),
+         "pan": (k_pan, 5, 0, "pan", []), "broom": (k_broom, 4, 0, "broom", []), "torch": (k_torch, 4, 0, "torch", []),
+         "spade": (k_spade, 4, 0, "spade", []), "pitchfork": (k_pitchfork, 4, 0, "pitchfork", []), "fish": (k_fish, 6, 0, "fish", []),
+         "cittern": (k_cittern, 4, 0, "cittern", []), "anchor": (k_anchor, 4, 0, "anchor", []), "lamppost": (k_lamppost, 3, 0, "lamppost", []),
+         "chair": (k_chair, 4, 0, "chair", []), "ladder": (k_ladder, 3, 0, "ladder", []), "door": (k_door, 4, 0, "door", [])}
+
+
+def game_type(kind):
+    return KINDS[kind][3] if kind in KINDS else kind
 
 
 # type -> (builder, variants, element share): ~250 weapons
@@ -434,7 +944,8 @@ ELS = ["ember", "frost", "storm", "verdant", "shadow", "sun"]
 def variants(only=None):
     """[(name, type, builder, seed, element)] for every weapon (stable)."""
     out = []
-    for t, (fn, n, share) in TYPES.items():
+    every = [(t, v[0], v[1], v[2]) for t, v in TYPES.items()] + [(k, v[0], v[1], v[2]) for k, v in KINDS.items()]
+    for t, fn, n, share in every:
         if only and t not in (only if isinstance(only, (list, tuple)) else [only]): continue
         for i in range(n):
             seed = sum(map(ord, t)) * 1000 + i; r = random.Random(seed)
@@ -486,10 +997,14 @@ def export_weapons(types=None):
         for o in bpy.context.scene.objects: o.select_set(o == ob)
         bpy.ops.export_scene.gltf(filepath=os.path.join(WOUT, name + ".gltf"), export_format="GLTF_SEPARATE", use_selection=True,
                                   export_apply=True, export_yup=True, use_active_scene=True)
-        bpy.data.objects.remove(ob, do_unlink=True); done.append({"name": name, "type": t, "element": el})
+        bpy.data.objects.remove(ob, do_unlink=True)
+        e = {"name": name, "type": game_type(t), "element": el}
+        if t in KINDS and KINDS[t][4]: e["kind"] = t; e["pools"] = KINDS[t][4]
+        done.append(e)
     if not types:
-        doc = {"_help": "Chibi weapons (tools/kaykit/kc_weapons.py -> assets/models/env/kk_made/<name>.gltf). Each joins every base-name pool of its "
-                        "type in weapons.json kitModels.byName (Weapons.MergeChibiWeapons) and is drawn as kk_made/<name> at scale 1 (KayKitWeapons). "
+        doc = {"_help": "Chibi weapons (tools/kaykit/kc_weapons.py -> assets/models/env/kk_made/<name>.gltf). An entry with pools joins only those "
+                        "base-name pools of its type in weapons.json kitModels.byName; one without joins every pool of its type that no pooled entry "
+                        "claims (Weapons.MergeChibiWeapons). Drawn as kk_made/<name> at scale 1 (KayKitWeapons). "
                         "use false = leave them out.", "use": True, "weapons": done}
         with open(WLIST, "w", encoding="utf-8") as f: json.dump(doc, f, indent=1)
     return len(done)

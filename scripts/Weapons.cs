@@ -182,9 +182,11 @@ public static class Weapons
     static string KitPath(string name) => $"res://assets/models/kit/weapons/{name}.glb";
 
     /// <summary>
-    /// The chibi weapons (data/kc_weapons.json, tools/kaykit/kc_weapons.py): each joins every base-name pool of its type, at that
-    /// pool's first scale ("Hatchet" stays smaller than "Axe"); a type with no pools gets one that any name matches. Their KayKit
-    /// mapping (kk_made/&lt;name&gt;, scale 1) is added by KayKitWeapons.
+    /// The chibi weapons (data/kc_weapons.json, tools/kaykit/kc_weapons.py). One with "pools" (a kind drawn for certain item names: a
+    /// Tome, a Chakram, a Labrys) joins only those base-name pools of its type (made when missing); one without joins every pool of its
+    /// type that no pooled one claims, so a Tome never shows a plain wand. Each joins at the pool's first scale ("Hatchet" stays smaller
+    /// than "Axe"); a type with no pools gets one that any name matches. Their KayKit mapping (kk_made/&lt;name&gt;, scale 1) is added
+    /// by KayKitWeapons.
     /// </summary>
     static void MergeChibiWeapons()
     {
@@ -193,22 +195,41 @@ public static class Weapons
         var r = doc.RootElement;
         if (r.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False) return;
         if (!r.TryGetProperty("weapons", out var ws) || ws.ValueKind != JsonValueKind.Array) return;
-        var byType = new Dictionary<string, List<string>>();
+        var generic = new Dictionary<string, List<string>>();
+        var pooled = new Dictionary<string, Dictionary<string, List<string>>>();   // type -> pool name -> models
         foreach (var w in ws.EnumerateArray())
         {
             string n = JsonUtil.S(w, "name"), t = JsonUtil.S(w, "type");
             if (n == "" || t == "") continue;
-            if (!byType.TryGetValue(t, out var l)) byType[t] = l = new();
-            l.Add(n);
+            if (w.TryGetProperty("pools", out var ps) && ps.ValueKind == JsonValueKind.Array && ps.GetArrayLength() > 0)
+            {
+                if (!pooled.TryGetValue(t, out var byPool)) pooled[t] = byPool = new(StringComparer.OrdinalIgnoreCase);
+                foreach (var p in ps.EnumerateArray())
+                    if (p.GetString() is { Length: > 0 } pn) { if (!byPool.TryGetValue(pn, out var l)) byPool[pn] = l = new(); l.Add(n); }
+                continue;
+            }
+            if (!generic.TryGetValue(t, out var g)) generic[t] = g = new();
+            g.Add(n);
         }
-        foreach (var (t, names) in byType)
+        foreach (var t in generic.Keys.Concat(pooled.Keys).Distinct().ToList())
         {
             if (!_kitByName.TryGetValue(t, out var pools)) _kitByName[t] = pools = new();
-            if (pools.Count == 0) { pools.Add(("", names.Select(n => new KitPick(n, 1f)).ToList())); continue; }
-            foreach (var (_, picks) in pools)
+            var claimed = pooled.TryGetValue(t, out var byPool) ? byPool : new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (pn, names) in claimed)
             {
-                float s = picks.Count > 0 ? picks[0].Scale : 1f;
+                int i = pools.FindIndex(x => string.Equals(x.name, pn, StringComparison.OrdinalIgnoreCase));
+                if (i < 0) { pools.Add((pn, names.Select(n => new KitPick(n, 1f)).ToList())); continue; }
+                var picks = pools[i].picks; float s = picks.Count > 0 ? picks[0].Scale : 1f;
                 picks.AddRange(names.Select(n => new KitPick(n, s)));
+            }
+            pools.Sort((a, b) => b.name.Length.CompareTo(a.name.Length));   // longest name first, as Load sorts them
+            if (!generic.TryGetValue(t, out var gen)) continue;
+            if (pools.All(x => x.name != "" && claimed.ContainsKey(x.name))) { pools.Add(("", gen.Select(n => new KitPick(n, 1f)).ToList())); continue; }   // none left (or none at all)
+            foreach (var (pn, picks) in pools)
+            {
+                if (pn != "" && claimed.ContainsKey(pn)) continue;
+                float s = picks.Count > 0 ? picks[0].Scale : 1f;
+                picks.AddRange(gen.Select(n => new KitPick(n, s)));
             }
         }
     }

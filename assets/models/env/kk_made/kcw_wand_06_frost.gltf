@@ -77,7 +77,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_wand_06_frost.001",
+			"name":"kcw_wand_06_frost",
 			"primitives":[
 				{
 					"attributes":{

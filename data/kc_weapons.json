@@ -1,5 +1,5 @@
 {
- "_help": "Chibi weapons (tools/kaykit/kc_weapons.py -> assets/models/env/kk_made/<name>.gltf). Each joins every base-name pool of its type in weapons.json kitModels.byName (Weapons.MergeChibiWeapons) and is drawn as kk_made/<name> at scale 1 (KayKitWeapons). use false = leave them out.",
+ "_help": "Chibi weapons (tools/kaykit/kc_weapons.py -> assets/models/env/kk_made/<name>.gltf). An entry with pools joins only those base-name pools of its type in weapons.json kitModels.byName; one without joins every pool of its type that no pooled entry claims (Weapons.MergeChibiWeapons). Drawn as kk_made/<name> at scale 1 (KayKitWeapons). use false = leave them out.",
  "use": true,
  "weapons": [
   {
@@ -1190,6 +1190,1672 @@
   {
    "name": "kcw_colossalhammer_03",
    "type": "colossalhammer",
+   "element": ""
+  },
+  {
+   "name": "kcw_tome_00_frost",
+   "type": "wand",
+   "element": "frost",
+   "kind": "tome",
+   "pools": [
+    "Tome"
+   ]
+  },
+  {
+   "name": "kcw_tome_01_sun",
+   "type": "wand",
+   "element": "sun",
+   "kind": "tome",
+   "pools": [
+    "Tome"
+   ]
+  },
+  {
+   "name": "kcw_tome_02_storm",
+   "type": "wand",
+   "element": "storm",
+   "kind": "tome",
+   "pools": [
+    "Tome"
+   ]
+  },
+  {
+   "name": "kcw_tome_03_ember",
+   "type": "wand",
+   "element": "ember",
+   "kind": "tome",
+   "pools": [
+    "Tome"
+   ]
+  },
+  {
+   "name": "kcw_tome_04_storm",
+   "type": "wand",
+   "element": "storm",
+   "kind": "tome",
+   "pools": [
+    "Tome"
+   ]
+  },
+  {
+   "name": "kcw_tome_05",
+   "type": "wand",
+   "element": "",
+   "kind": "tome",
+   "pools": [
+    "Tome"
+   ]
+  },
+  {
+   "name": "kcw_tome_06_ember",
+   "type": "wand",
+   "element": "ember",
+   "kind": "tome",
+   "pools": [
+    "Tome"
+   ]
+  },
+  {
+   "name": "kcw_tome_07_storm",
+   "type": "wand",
+   "element": "storm",
+   "kind": "tome",
+   "pools": [
+    "Tome"
+   ]
+  },
+  {
+   "name": "kcw_orb_00",
+   "type": "wand",
+   "element": "",
+   "kind": "orb",
+   "pools": [
+    "Orb"
+   ]
+  },
+  {
+   "name": "kcw_orb_01",
+   "type": "wand",
+   "element": "",
+   "kind": "orb",
+   "pools": [
+    "Orb"
+   ]
+  },
+  {
+   "name": "kcw_orb_02",
+   "type": "wand",
+   "element": "",
+   "kind": "orb",
+   "pools": [
+    "Orb"
+   ]
+  },
+  {
+   "name": "kcw_orb_03_ember",
+   "type": "wand",
+   "element": "ember",
+   "kind": "orb",
+   "pools": [
+    "Orb"
+   ]
+  },
+  {
+   "name": "kcw_orb_04_verdant",
+   "type": "wand",
+   "element": "verdant",
+   "kind": "orb",
+   "pools": [
+    "Orb"
+   ]
+  },
+  {
+   "name": "kcw_orb_05_frost",
+   "type": "wand",
+   "element": "frost",
+   "kind": "orb",
+   "pools": [
+    "Orb"
+   ]
+  },
+  {
+   "name": "kcw_scepter_00",
+   "type": "wand",
+   "element": "",
+   "kind": "scepter",
+   "pools": [
+    "Scepter",
+    "Rod",
+    "Rune Rod"
+   ]
+  },
+  {
+   "name": "kcw_scepter_01_sun",
+   "type": "wand",
+   "element": "sun",
+   "kind": "scepter",
+   "pools": [
+    "Scepter",
+    "Rod",
+    "Rune Rod"
+   ]
+  },
+  {
+   "name": "kcw_scepter_02_sun",
+   "type": "wand",
+   "element": "sun",
+   "kind": "scepter",
+   "pools": [
+    "Scepter",
+    "Rod",
+    "Rune Rod"
+   ]
+  },
+  {
+   "name": "kcw_scepter_03_ember",
+   "type": "wand",
+   "element": "ember",
+   "kind": "scepter",
+   "pools": [
+    "Scepter",
+    "Rod",
+    "Rune Rod"
+   ]
+  },
+  {
+   "name": "kcw_scepter_04",
+   "type": "wand",
+   "element": "",
+   "kind": "scepter",
+   "pools": [
+    "Scepter",
+    "Rod",
+    "Rune Rod"
+   ]
+  },
+  {
+   "name": "kcw_scepter_05_ember",
+   "type": "wand",
+   "element": "ember",
+   "kind": "scepter",
+   "pools": [
+    "Scepter",
+    "Rod",
+    "Rune Rod"
+   ]
+  },
+  {
+   "name": "kcw_seal_00",
+   "type": "wand",
+   "element": "",
+   "kind": "seal",
+   "pools": [
+    "Sacred Seal",
+    "Hallowed Seal"
+   ]
+  },
+  {
+   "name": "kcw_seal_01",
+   "type": "wand",
+   "element": "",
+   "kind": "seal",
+   "pools": [
+    "Sacred Seal",
+    "Hallowed Seal"
+   ]
+  },
+  {
+   "name": "kcw_seal_02",
+   "type": "wand",
+   "element": "",
+   "kind": "seal",
+   "pools": [
+    "Sacred Seal",
+    "Hallowed Seal"
+   ]
+  },
+  {
+   "name": "kcw_seal_03",
+   "type": "wand",
+   "element": "",
+   "kind": "seal",
+   "pools": [
+    "Sacred Seal",
+    "Hallowed Seal"
+   ]
+  },
+  {
+   "name": "kcw_seal_04_sun",
+   "type": "wand",
+   "element": "sun",
+   "kind": "seal",
+   "pools": [
+    "Sacred Seal",
+    "Hallowed Seal"
+   ]
+  },
+  {
+   "name": "kcw_bonewand_00_shadow",
+   "type": "wand",
+   "element": "shadow",
+   "kind": "bonewand",
+   "pools": [
+    "Bone Wand"
+   ]
+  },
+  {
+   "name": "kcw_bonewand_01",
+   "type": "wand",
+   "element": "",
+   "kind": "bonewand",
+   "pools": [
+    "Bone Wand"
+   ]
+  },
+  {
+   "name": "kcw_bonewand_02",
+   "type": "wand",
+   "element": "",
+   "kind": "bonewand",
+   "pools": [
+    "Bone Wand"
+   ]
+  },
+  {
+   "name": "kcw_bonewand_03",
+   "type": "wand",
+   "element": "",
+   "kind": "bonewand",
+   "pools": [
+    "Bone Wand"
+   ]
+  },
+  {
+   "name": "kcw_crook_00",
+   "type": "staff",
+   "element": "",
+   "kind": "crook",
+   "pools": [
+    "Crook",
+    "Crozier"
+   ]
+  },
+  {
+   "name": "kcw_crook_01",
+   "type": "staff",
+   "element": "",
+   "kind": "crook",
+   "pools": [
+    "Crook",
+    "Crozier"
+   ]
+  },
+  {
+   "name": "kcw_crook_02",
+   "type": "staff",
+   "element": "",
+   "kind": "crook",
+   "pools": [
+    "Crook",
+    "Crozier"
+   ]
+  },
+  {
+   "name": "kcw_crook_03_frost",
+   "type": "staff",
+   "element": "frost",
+   "kind": "crook",
+   "pools": [
+    "Crook",
+    "Crozier"
+   ]
+  },
+  {
+   "name": "kcw_crook_04_verdant",
+   "type": "staff",
+   "element": "verdant",
+   "kind": "crook",
+   "pools": [
+    "Crook",
+    "Crozier"
+   ]
+  },
+  {
+   "name": "kcw_skullstaff_00_sun",
+   "type": "staff",
+   "element": "sun",
+   "kind": "skullstaff",
+   "pools": [
+    "Skull Staff"
+   ]
+  },
+  {
+   "name": "kcw_skullstaff_01_frost",
+   "type": "staff",
+   "element": "frost",
+   "kind": "skullstaff",
+   "pools": [
+    "Skull Staff"
+   ]
+  },
+  {
+   "name": "kcw_skullstaff_02",
+   "type": "staff",
+   "element": "",
+   "kind": "skullstaff",
+   "pools": [
+    "Skull Staff"
+   ]
+  },
+  {
+   "name": "kcw_skullstaff_03_verdant",
+   "type": "staff",
+   "element": "verdant",
+   "kind": "skullstaff",
+   "pools": [
+    "Skull Staff"
+   ]
+  },
+  {
+   "name": "kcw_skullstaff_04",
+   "type": "staff",
+   "element": "",
+   "kind": "skullstaff",
+   "pools": [
+    "Skull Staff"
+   ]
+  },
+  {
+   "name": "kcw_quarterstaff_00",
+   "type": "staff",
+   "element": "",
+   "kind": "quarterstaff",
+   "pools": [
+    "Quarterstaff"
+   ]
+  },
+  {
+   "name": "kcw_quarterstaff_01",
+   "type": "staff",
+   "element": "",
+   "kind": "quarterstaff",
+   "pools": [
+    "Quarterstaff"
+   ]
+  },
+  {
+   "name": "kcw_quarterstaff_02",
+   "type": "staff",
+   "element": "",
+   "kind": "quarterstaff",
+   "pools": [
+    "Quarterstaff"
+   ]
+  },
+  {
+   "name": "kcw_quarterstaff_03",
+   "type": "staff",
+   "element": "",
+   "kind": "quarterstaff",
+   "pools": [
+    "Quarterstaff"
+   ]
+  },
+  {
+   "name": "kcw_club_00_verdant",
+   "type": "mace",
+   "element": "verdant",
+   "kind": "club",
+   "pools": [
+    "Club",
+    "Spiked Club"
+   ]
+  },
+  {
+   "name": "kcw_club_01",
+   "type": "mace",
+   "element": "",
+   "kind": "club",
+   "pools": [
+    "Club",
+    "Spiked Club"
+   ]
+  },
+  {
+   "name": "kcw_club_02",
+   "type": "mace",
+   "element": "",
+   "kind": "club",
+   "pools": [
+    "Club",
+    "Spiked Club"
+   ]
+  },
+  {
+   "name": "kcw_club_03",
+   "type": "mace",
+   "element": "",
+   "kind": "club",
+   "pools": [
+    "Club",
+    "Spiked Club"
+   ]
+  },
+  {
+   "name": "kcw_club_04",
+   "type": "mace",
+   "element": "",
+   "kind": "club",
+   "pools": [
+    "Club",
+    "Spiked Club"
+   ]
+  },
+  {
+   "name": "kcw_club_05",
+   "type": "mace",
+   "element": "",
+   "kind": "club",
+   "pools": [
+    "Club",
+    "Spiked Club"
+   ]
+  },
+  {
+   "name": "kcw_morningstar_00",
+   "type": "mace",
+   "element": "",
+   "kind": "morningstar",
+   "pools": [
+    "Morningstar"
+   ]
+  },
+  {
+   "name": "kcw_morningstar_01",
+   "type": "mace",
+   "element": "",
+   "kind": "morningstar",
+   "pools": [
+    "Morningstar"
+   ]
+  },
+  {
+   "name": "kcw_morningstar_02",
+   "type": "mace",
+   "element": "",
+   "kind": "morningstar",
+   "pools": [
+    "Morningstar"
+   ]
+  },
+  {
+   "name": "kcw_morningstar_03",
+   "type": "mace",
+   "element": "",
+   "kind": "morningstar",
+   "pools": [
+    "Morningstar"
+   ]
+  },
+  {
+   "name": "kcw_morningstar_04",
+   "type": "mace",
+   "element": "",
+   "kind": "morningstar",
+   "pools": [
+    "Morningstar"
+   ]
+  },
+  {
+   "name": "kcw_morningstar_05",
+   "type": "mace",
+   "element": "",
+   "kind": "morningstar",
+   "pools": [
+    "Morningstar"
+   ]
+  },
+  {
+   "name": "kcw_bellhammer_00",
+   "type": "mace",
+   "element": "",
+   "kind": "bellhammer",
+   "pools": [
+    "Bell Hammer"
+   ]
+  },
+  {
+   "name": "kcw_bellhammer_01",
+   "type": "mace",
+   "element": "",
+   "kind": "bellhammer",
+   "pools": [
+    "Bell Hammer"
+   ]
+  },
+  {
+   "name": "kcw_bellhammer_02",
+   "type": "mace",
+   "element": "",
+   "kind": "bellhammer",
+   "pools": [
+    "Bell Hammer"
+   ]
+  },
+  {
+   "name": "kcw_bellhammer_03",
+   "type": "mace",
+   "element": "",
+   "kind": "bellhammer",
+   "pools": [
+    "Bell Hammer"
+   ]
+  },
+  {
+   "name": "kcw_glaive_00_sun",
+   "type": "spear",
+   "element": "sun",
+   "kind": "glaive",
+   "pools": [
+    "Glaive",
+    "Bardiche",
+    "War Scythe"
+   ]
+  },
+  {
+   "name": "kcw_glaive_01",
+   "type": "spear",
+   "element": "",
+   "kind": "glaive",
+   "pools": [
+    "Glaive",
+    "Bardiche",
+    "War Scythe"
+   ]
+  },
+  {
+   "name": "kcw_glaive_02",
+   "type": "spear",
+   "element": "",
+   "kind": "glaive",
+   "pools": [
+    "Glaive",
+    "Bardiche",
+    "War Scythe"
+   ]
+  },
+  {
+   "name": "kcw_glaive_03_verdant",
+   "type": "spear",
+   "element": "verdant",
+   "kind": "glaive",
+   "pools": [
+    "Glaive",
+    "Bardiche",
+    "War Scythe"
+   ]
+  },
+  {
+   "name": "kcw_glaive_04",
+   "type": "spear",
+   "element": "",
+   "kind": "glaive",
+   "pools": [
+    "Glaive",
+    "Bardiche",
+    "War Scythe"
+   ]
+  },
+  {
+   "name": "kcw_glaive_05_ember",
+   "type": "spear",
+   "element": "ember",
+   "kind": "glaive",
+   "pools": [
+    "Glaive",
+    "Bardiche",
+    "War Scythe"
+   ]
+  },
+  {
+   "name": "kcw_lance_00",
+   "type": "spear",
+   "element": "",
+   "kind": "lance",
+   "pools": [
+    "Lance"
+   ]
+  },
+  {
+   "name": "kcw_lance_01_ember",
+   "type": "spear",
+   "element": "ember",
+   "kind": "lance",
+   "pools": [
+    "Lance"
+   ]
+  },
+  {
+   "name": "kcw_lance_02",
+   "type": "spear",
+   "element": "",
+   "kind": "lance",
+   "pools": [
+    "Lance"
+   ]
+  },
+  {
+   "name": "kcw_lance_03",
+   "type": "spear",
+   "element": "",
+   "kind": "lance",
+   "pools": [
+    "Lance"
+   ]
+  },
+  {
+   "name": "kcw_lance_04_shadow",
+   "type": "spear",
+   "element": "shadow",
+   "kind": "lance",
+   "pools": [
+    "Lance"
+   ]
+  },
+  {
+   "name": "kcw_partisan_00",
+   "type": "spear",
+   "element": "",
+   "kind": "partisan",
+   "pools": [
+    "Partisan",
+    "Winged Spear"
+   ]
+  },
+  {
+   "name": "kcw_partisan_01_storm",
+   "type": "spear",
+   "element": "storm",
+   "kind": "partisan",
+   "pools": [
+    "Partisan",
+    "Winged Spear"
+   ]
+  },
+  {
+   "name": "kcw_partisan_02",
+   "type": "spear",
+   "element": "",
+   "kind": "partisan",
+   "pools": [
+    "Partisan",
+    "Winged Spear"
+   ]
+  },
+  {
+   "name": "kcw_partisan_03",
+   "type": "spear",
+   "element": "",
+   "kind": "partisan",
+   "pools": [
+    "Partisan",
+    "Winged Spear"
+   ]
+  },
+  {
+   "name": "kcw_partisan_04_frost",
+   "type": "spear",
+   "element": "frost",
+   "kind": "partisan",
+   "pools": [
+    "Partisan",
+    "Winged Spear"
+   ]
+  },
+  {
+   "name": "kcw_kris_00_storm",
+   "type": "dagger",
+   "element": "storm",
+   "kind": "kris",
+   "pools": [
+    "Kris"
+   ]
+  },
+  {
+   "name": "kcw_kris_01_shadow",
+   "type": "dagger",
+   "element": "shadow",
+   "kind": "kris",
+   "pools": [
+    "Kris"
+   ]
+  },
+  {
+   "name": "kcw_kris_02_shadow",
+   "type": "dagger",
+   "element": "shadow",
+   "kind": "kris",
+   "pools": [
+    "Kris"
+   ]
+  },
+  {
+   "name": "kcw_kris_03_verdant",
+   "type": "dagger",
+   "element": "verdant",
+   "kind": "kris",
+   "pools": [
+    "Kris"
+   ]
+  },
+  {
+   "name": "kcw_stiletto_00_shadow",
+   "type": "dagger",
+   "element": "shadow",
+   "kind": "stiletto",
+   "pools": [
+    "Stiletto"
+   ]
+  },
+  {
+   "name": "kcw_stiletto_01",
+   "type": "dagger",
+   "element": "",
+   "kind": "stiletto",
+   "pools": [
+    "Stiletto"
+   ]
+  },
+  {
+   "name": "kcw_stiletto_02",
+   "type": "dagger",
+   "element": "",
+   "kind": "stiletto",
+   "pools": [
+    "Stiletto"
+   ]
+  },
+  {
+   "name": "kcw_stiletto_03",
+   "type": "dagger",
+   "element": "",
+   "kind": "stiletto",
+   "pools": [
+    "Stiletto"
+   ]
+  },
+  {
+   "name": "kcw_seax_00",
+   "type": "dagger",
+   "element": "",
+   "kind": "seax",
+   "pools": [
+    "Seax",
+    "Knife"
+   ]
+  },
+  {
+   "name": "kcw_seax_01_sun",
+   "type": "dagger",
+   "element": "sun",
+   "kind": "seax",
+   "pools": [
+    "Seax",
+    "Knife"
+   ]
+  },
+  {
+   "name": "kcw_seax_02",
+   "type": "dagger",
+   "element": "",
+   "kind": "seax",
+   "pools": [
+    "Seax",
+    "Knife"
+   ]
+  },
+  {
+   "name": "kcw_seax_03",
+   "type": "dagger",
+   "element": "",
+   "kind": "seax",
+   "pools": [
+    "Seax",
+    "Knife"
+   ]
+  },
+  {
+   "name": "kcw_chakram_00_ember",
+   "type": "kunai",
+   "element": "ember",
+   "kind": "chakram",
+   "pools": [
+    "Chakram"
+   ]
+  },
+  {
+   "name": "kcw_chakram_01_ember",
+   "type": "kunai",
+   "element": "ember",
+   "kind": "chakram",
+   "pools": [
+    "Chakram"
+   ]
+  },
+  {
+   "name": "kcw_chakram_02_shadow",
+   "type": "kunai",
+   "element": "shadow",
+   "kind": "chakram",
+   "pools": [
+    "Chakram"
+   ]
+  },
+  {
+   "name": "kcw_chakram_03",
+   "type": "kunai",
+   "element": "",
+   "kind": "chakram",
+   "pools": [
+    "Chakram"
+   ]
+  },
+  {
+   "name": "kcw_chakram_04_ember",
+   "type": "kunai",
+   "element": "ember",
+   "kind": "chakram",
+   "pools": [
+    "Chakram"
+   ]
+  },
+  {
+   "name": "kcw_chakram_05",
+   "type": "kunai",
+   "element": "",
+   "kind": "chakram",
+   "pools": [
+    "Chakram"
+   ]
+  },
+  {
+   "name": "kcw_katar_00",
+   "type": "claws",
+   "element": "",
+   "kind": "katar",
+   "pools": [
+    "Katar"
+   ]
+  },
+  {
+   "name": "kcw_katar_01",
+   "type": "claws",
+   "element": "",
+   "kind": "katar",
+   "pools": [
+    "Katar"
+   ]
+  },
+  {
+   "name": "kcw_katar_02",
+   "type": "claws",
+   "element": "",
+   "kind": "katar",
+   "pools": [
+    "Katar"
+   ]
+  },
+  {
+   "name": "kcw_katar_03",
+   "type": "claws",
+   "element": "",
+   "kind": "katar",
+   "pools": [
+    "Katar"
+   ]
+  },
+  {
+   "name": "kcw_katar_04",
+   "type": "claws",
+   "element": "",
+   "kind": "katar",
+   "pools": [
+    "Katar"
+   ]
+  },
+  {
+   "name": "kcw_knuckles_00",
+   "type": "claws",
+   "element": "",
+   "kind": "knuckles",
+   "pools": [
+    "Knuckles"
+   ]
+  },
+  {
+   "name": "kcw_knuckles_01_frost",
+   "type": "claws",
+   "element": "frost",
+   "kind": "knuckles",
+   "pools": [
+    "Knuckles"
+   ]
+  },
+  {
+   "name": "kcw_knuckles_02",
+   "type": "claws",
+   "element": "",
+   "kind": "knuckles",
+   "pools": [
+    "Knuckles"
+   ]
+  },
+  {
+   "name": "kcw_knuckles_03",
+   "type": "claws",
+   "element": "",
+   "kind": "knuckles",
+   "pools": [
+    "Knuckles"
+   ]
+  },
+  {
+   "name": "kcw_labrys_00",
+   "type": "greataxe",
+   "element": "",
+   "kind": "labrys",
+   "pools": [
+    "Labrys"
+   ]
+  },
+  {
+   "name": "kcw_labrys_01",
+   "type": "greataxe",
+   "element": "",
+   "kind": "labrys",
+   "pools": [
+    "Labrys"
+   ]
+  },
+  {
+   "name": "kcw_labrys_02_ember",
+   "type": "greataxe",
+   "element": "ember",
+   "kind": "labrys",
+   "pools": [
+    "Labrys"
+   ]
+  },
+  {
+   "name": "kcw_labrys_03",
+   "type": "greataxe",
+   "element": "",
+   "kind": "labrys",
+   "pools": [
+    "Labrys"
+   ]
+  },
+  {
+   "name": "kcw_labrys_04",
+   "type": "greataxe",
+   "element": "",
+   "kind": "labrys",
+   "pools": [
+    "Labrys"
+   ]
+  },
+  {
+   "name": "kcw_cleaver_00",
+   "type": "axe",
+   "element": "",
+   "kind": "cleaver",
+   "pools": [
+    "Cleaver"
+   ]
+  },
+  {
+   "name": "kcw_cleaver_01",
+   "type": "axe",
+   "element": "",
+   "kind": "cleaver",
+   "pools": [
+    "Cleaver"
+   ]
+  },
+  {
+   "name": "kcw_cleaver_02",
+   "type": "axe",
+   "element": "",
+   "kind": "cleaver",
+   "pools": [
+    "Cleaver"
+   ]
+  },
+  {
+   "name": "kcw_cleaver_03",
+   "type": "axe",
+   "element": "",
+   "kind": "cleaver",
+   "pools": [
+    "Cleaver"
+   ]
+  },
+  {
+   "name": "kcw_hatchet_00",
+   "type": "axe",
+   "element": "",
+   "kind": "hatchet",
+   "pools": [
+    "Hatchet"
+   ]
+  },
+  {
+   "name": "kcw_hatchet_01_ember",
+   "type": "axe",
+   "element": "ember",
+   "kind": "hatchet",
+   "pools": [
+    "Hatchet"
+   ]
+  },
+  {
+   "name": "kcw_hatchet_02_shadow",
+   "type": "axe",
+   "element": "shadow",
+   "kind": "hatchet",
+   "pools": [
+    "Hatchet"
+   ]
+  },
+  {
+   "name": "kcw_hatchet_03",
+   "type": "axe",
+   "element": "",
+   "kind": "hatchet",
+   "pools": [
+    "Hatchet"
+   ]
+  },
+  {
+   "name": "kcw_hatchet_04",
+   "type": "axe",
+   "element": "",
+   "kind": "hatchet",
+   "pools": [
+    "Hatchet"
+   ]
+  },
+  {
+   "name": "kcw_crescent_00_verdant",
+   "type": "scythe",
+   "element": "verdant",
+   "kind": "crescent",
+   "pools": [
+    "Crescent",
+    "Sickle Staff"
+   ]
+  },
+  {
+   "name": "kcw_crescent_01_frost",
+   "type": "scythe",
+   "element": "frost",
+   "kind": "crescent",
+   "pools": [
+    "Crescent",
+    "Sickle Staff"
+   ]
+  },
+  {
+   "name": "kcw_crescent_02_verdant",
+   "type": "scythe",
+   "element": "verdant",
+   "kind": "crescent",
+   "pools": [
+    "Crescent",
+    "Sickle Staff"
+   ]
+  },
+  {
+   "name": "kcw_crescent_03_verdant",
+   "type": "scythe",
+   "element": "verdant",
+   "kind": "crescent",
+   "pools": [
+    "Crescent",
+    "Sickle Staff"
+   ]
+  },
+  {
+   "name": "kcw_crescent_04_frost",
+   "type": "scythe",
+   "element": "frost",
+   "kind": "crescent",
+   "pools": [
+    "Crescent",
+    "Sickle Staff"
+   ]
+  },
+  {
+   "name": "kcw_harpoon_00",
+   "type": "javelin",
+   "element": "",
+   "kind": "harpoon",
+   "pools": [
+    "Harpoon"
+   ]
+  },
+  {
+   "name": "kcw_harpoon_01",
+   "type": "javelin",
+   "element": "",
+   "kind": "harpoon",
+   "pools": [
+    "Harpoon"
+   ]
+  },
+  {
+   "name": "kcw_harpoon_02_ember",
+   "type": "javelin",
+   "element": "ember",
+   "kind": "harpoon",
+   "pools": [
+    "Harpoon"
+   ]
+  },
+  {
+   "name": "kcw_harpoon_03_sun",
+   "type": "javelin",
+   "element": "sun",
+   "kind": "harpoon",
+   "pools": [
+    "Harpoon"
+   ]
+  },
+  {
+   "name": "kcw_handcrossbow_00",
+   "type": "crossbow",
+   "element": "",
+   "kind": "handcrossbow",
+   "pools": [
+    "Hand Crossbow"
+   ]
+  },
+  {
+   "name": "kcw_handcrossbow_01",
+   "type": "crossbow",
+   "element": "",
+   "kind": "handcrossbow",
+   "pools": [
+    "Hand Crossbow"
+   ]
+  },
+  {
+   "name": "kcw_handcrossbow_02",
+   "type": "crossbow",
+   "element": "",
+   "kind": "handcrossbow",
+   "pools": [
+    "Hand Crossbow"
+   ]
+  },
+  {
+   "name": "kcw_handcrossbow_03",
+   "type": "crossbow",
+   "element": "",
+   "kind": "handcrossbow",
+   "pools": [
+    "Hand Crossbow"
+   ]
+  },
+  {
+   "name": "kcw_repeater_00",
+   "type": "crossbow",
+   "element": "",
+   "kind": "repeater",
+   "pools": [
+    "Repeater"
+   ]
+  },
+  {
+   "name": "kcw_repeater_01",
+   "type": "crossbow",
+   "element": "",
+   "kind": "repeater",
+   "pools": [
+    "Repeater"
+   ]
+  },
+  {
+   "name": "kcw_repeater_02_frost",
+   "type": "crossbow",
+   "element": "frost",
+   "kind": "repeater",
+   "pools": [
+    "Repeater"
+   ]
+  },
+  {
+   "name": "kcw_repeater_03",
+   "type": "crossbow",
+   "element": "",
+   "kind": "repeater",
+   "pools": [
+    "Repeater"
+   ]
+  },
+  {
+   "name": "kcw_falchion_00_sun",
+   "type": "sword",
+   "element": "sun",
+   "kind": "falchion",
+   "pools": [
+    "Falchion"
+   ]
+  },
+  {
+   "name": "kcw_falchion_01",
+   "type": "sword",
+   "element": "",
+   "kind": "falchion",
+   "pools": [
+    "Falchion"
+   ]
+  },
+  {
+   "name": "kcw_falchion_02",
+   "type": "sword",
+   "element": "",
+   "kind": "falchion",
+   "pools": [
+    "Falchion"
+   ]
+  },
+  {
+   "name": "kcw_falchion_03",
+   "type": "sword",
+   "element": "",
+   "kind": "falchion",
+   "pools": [
+    "Falchion"
+   ]
+  },
+  {
+   "name": "kcw_falchion_04_verdant",
+   "type": "sword",
+   "element": "verdant",
+   "kind": "falchion",
+   "pools": [
+    "Falchion"
+   ]
+  },
+  {
+   "name": "kcw_estoc_00",
+   "type": "sword",
+   "element": "",
+   "kind": "estoc",
+   "pools": [
+    "Estoc",
+    "Cathedral Estoc"
+   ]
+  },
+  {
+   "name": "kcw_estoc_01",
+   "type": "sword",
+   "element": "",
+   "kind": "estoc",
+   "pools": [
+    "Estoc",
+    "Cathedral Estoc"
+   ]
+  },
+  {
+   "name": "kcw_estoc_02",
+   "type": "sword",
+   "element": "",
+   "kind": "estoc",
+   "pools": [
+    "Estoc",
+    "Cathedral Estoc"
+   ]
+  },
+  {
+   "name": "kcw_estoc_03_frost",
+   "type": "sword",
+   "element": "frost",
+   "kind": "estoc",
+   "pools": [
+    "Estoc",
+    "Cathedral Estoc"
+   ]
+  },
+  {
+   "name": "kcw_flamberge_00_sun",
+   "type": "greatsword",
+   "element": "sun",
+   "kind": "flamberge",
+   "pools": [
+    "Flamberge"
+   ]
+  },
+  {
+   "name": "kcw_flamberge_01_verdant",
+   "type": "greatsword",
+   "element": "verdant",
+   "kind": "flamberge",
+   "pools": [
+    "Flamberge"
+   ]
+  },
+  {
+   "name": "kcw_flamberge_02",
+   "type": "greatsword",
+   "element": "",
+   "kind": "flamberge",
+   "pools": [
+    "Flamberge"
+   ]
+  },
+  {
+   "name": "kcw_flamberge_03",
+   "type": "greatsword",
+   "element": "",
+   "kind": "flamberge",
+   "pools": [
+    "Flamberge"
+   ]
+  },
+  {
+   "name": "kcw_flamberge_04",
+   "type": "greatsword",
+   "element": "",
+   "kind": "flamberge",
+   "pools": [
+    "Flamberge"
+   ]
+  },
+  {
+   "name": "kcw_executioner_00_frost",
+   "type": "greatsword",
+   "element": "frost",
+   "kind": "executioner",
+   "pools": [
+    "Executioner",
+    "Great Cleaver"
+   ]
+  },
+  {
+   "name": "kcw_executioner_01_ember",
+   "type": "greatsword",
+   "element": "ember",
+   "kind": "executioner",
+   "pools": [
+    "Executioner",
+    "Great Cleaver"
+   ]
+  },
+  {
+   "name": "kcw_executioner_02_frost",
+   "type": "greatsword",
+   "element": "frost",
+   "kind": "executioner",
+   "pools": [
+    "Executioner",
+    "Great Cleaver"
+   ]
+  },
+  {
+   "name": "kcw_executioner_03",
+   "type": "greatsword",
+   "element": "",
+   "kind": "executioner",
+   "pools": [
+    "Executioner",
+    "Great Cleaver"
+   ]
+  },
+  {
+   "name": "kcw_pan_00",
+   "type": "pan",
+   "element": ""
+  },
+  {
+   "name": "kcw_pan_01",
+   "type": "pan",
+   "element": ""
+  },
+  {
+   "name": "kcw_pan_02",
+   "type": "pan",
+   "element": ""
+  },
+  {
+   "name": "kcw_pan_03",
+   "type": "pan",
+   "element": ""
+  },
+  {
+   "name": "kcw_pan_04",
+   "type": "pan",
+   "element": ""
+  },
+  {
+   "name": "kcw_broom_00",
+   "type": "broom",
+   "element": ""
+  },
+  {
+   "name": "kcw_broom_01",
+   "type": "broom",
+   "element": ""
+  },
+  {
+   "name": "kcw_broom_02",
+   "type": "broom",
+   "element": ""
+  },
+  {
+   "name": "kcw_broom_03",
+   "type": "broom",
+   "element": ""
+  },
+  {
+   "name": "kcw_torch_00",
+   "type": "torch",
+   "element": ""
+  },
+  {
+   "name": "kcw_torch_01",
+   "type": "torch",
+   "element": ""
+  },
+  {
+   "name": "kcw_torch_02",
+   "type": "torch",
+   "element": ""
+  },
+  {
+   "name": "kcw_torch_03",
+   "type": "torch",
+   "element": ""
+  },
+  {
+   "name": "kcw_spade_00",
+   "type": "spade",
+   "element": ""
+  },
+  {
+   "name": "kcw_spade_01",
+   "type": "spade",
+   "element": ""
+  },
+  {
+   "name": "kcw_spade_02",
+   "type": "spade",
+   "element": ""
+  },
+  {
+   "name": "kcw_spade_03",
+   "type": "spade",
+   "element": ""
+  },
+  {
+   "name": "kcw_pitchfork_00",
+   "type": "pitchfork",
+   "element": ""
+  },
+  {
+   "name": "kcw_pitchfork_01",
+   "type": "pitchfork",
+   "element": ""
+  },
+  {
+   "name": "kcw_pitchfork_02",
+   "type": "pitchfork",
+   "element": ""
+  },
+  {
+   "name": "kcw_pitchfork_03",
+   "type": "pitchfork",
+   "element": ""
+  },
+  {
+   "name": "kcw_fish_00",
+   "type": "fish",
+   "element": ""
+  },
+  {
+   "name": "kcw_fish_01",
+   "type": "fish",
+   "element": ""
+  },
+  {
+   "name": "kcw_fish_02",
+   "type": "fish",
+   "element": ""
+  },
+  {
+   "name": "kcw_fish_03",
+   "type": "fish",
+   "element": ""
+  },
+  {
+   "name": "kcw_fish_04",
+   "type": "fish",
+   "element": ""
+  },
+  {
+   "name": "kcw_fish_05",
+   "type": "fish",
+   "element": ""
+  },
+  {
+   "name": "kcw_cittern_00",
+   "type": "cittern",
+   "element": ""
+  },
+  {
+   "name": "kcw_cittern_01",
+   "type": "cittern",
+   "element": ""
+  },
+  {
+   "name": "kcw_cittern_02",
+   "type": "cittern",
+   "element": ""
+  },
+  {
+   "name": "kcw_cittern_03",
+   "type": "cittern",
+   "element": ""
+  },
+  {
+   "name": "kcw_anchor_00",
+   "type": "anchor",
+   "element": ""
+  },
+  {
+   "name": "kcw_anchor_01",
+   "type": "anchor",
+   "element": ""
+  },
+  {
+   "name": "kcw_anchor_02",
+   "type": "anchor",
+   "element": ""
+  },
+  {
+   "name": "kcw_anchor_03",
+   "type": "anchor",
+   "element": ""
+  },
+  {
+   "name": "kcw_lamppost_00",
+   "type": "lamppost",
+   "element": ""
+  },
+  {
+   "name": "kcw_lamppost_01",
+   "type": "lamppost",
+   "element": ""
+  },
+  {
+   "name": "kcw_lamppost_02",
+   "type": "lamppost",
+   "element": ""
+  },
+  {
+   "name": "kcw_chair_00",
+   "type": "chair",
+   "element": ""
+  },
+  {
+   "name": "kcw_chair_01",
+   "type": "chair",
+   "element": ""
+  },
+  {
+   "name": "kcw_chair_02",
+   "type": "chair",
+   "element": ""
+  },
+  {
+   "name": "kcw_chair_03",
+   "type": "chair",
+   "element": ""
+  },
+  {
+   "name": "kcw_ladder_00",
+   "type": "ladder",
+   "element": ""
+  },
+  {
+   "name": "kcw_ladder_01",
+   "type": "ladder",
+   "element": ""
+  },
+  {
+   "name": "kcw_ladder_02",
+   "type": "ladder",
+   "element": ""
+  },
+  {
+   "name": "kcw_door_00",
+   "type": "door",
+   "element": ""
+  },
+  {
+   "name": "kcw_door_01",
+   "type": "door",
+   "element": ""
+  },
+  {
+   "name": "kcw_door_02",
+   "type": "door",
+   "element": ""
+  },
+  {
+   "name": "kcw_door_03",
+   "type": "door",
    "element": ""
   }
  ]

@@ -91,7 +91,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_rapier_01_storm.001",
+			"name":"kcw_rapier_01_storm",
 			"primitives":[
 				{
 					"attributes":{

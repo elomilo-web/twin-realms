@@ -91,7 +91,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_staff_01_storm.001",
+			"name":"kcw_staff_01_storm",
 			"primitives":[
 				{
 					"attributes":{

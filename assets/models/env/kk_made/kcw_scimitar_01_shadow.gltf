@@ -64,7 +64,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_scimitar_01_shadow.001",
+			"name":"kcw_scimitar_01_shadow",
 			"primitives":[
 				{
 					"attributes":{

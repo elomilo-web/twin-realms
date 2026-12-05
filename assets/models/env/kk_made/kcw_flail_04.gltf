@@ -64,7 +64,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_flail_04.001",
+			"name":"kcw_flail_04",
 			"primitives":[
 				{
 					"attributes":{
@@ -153,7 +153,7 @@
 		{
 			"bufferView":6,
 			"componentType":5126,
-			"count":17322,
+			"count":4842,
 			"max":[
 				0.10345886647701263,
 				0.5587829351425171,
@@ -161,7 +161,7 @@
 			],
 			"min":[
 				-0.10345886647701263,
-				0.10300000011920929,
+				0.10293328762054443,
 				-0.10878290981054306
 			],
 			"type":"VEC3"
@@ -169,13 +169,13 @@
 		{
 			"bufferView":7,
 			"componentType":5126,
-			"count":17322,
+			"count":4842,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":8,
 			"componentType":5123,
-			"count":26160,
+			"count":6840,
 			"type":"SCALAR"
 		}
 	],
@@ -218,26 +218,26 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":207864,
+			"byteLength":58104,
 			"byteOffset":69768,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":207864,
-			"byteOffset":277632,
+			"byteLength":58104,
+			"byteOffset":127872,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":52320,
-			"byteOffset":485496,
+			"byteLength":13680,
+			"byteOffset":185976,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":537816,
+			"byteLength":199656,
 			"uri":"kcw_flail_04.bin"
 		}
 	]

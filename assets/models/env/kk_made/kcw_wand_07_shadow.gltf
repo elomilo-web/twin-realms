@@ -77,7 +77,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_wand_07_shadow.001",
+			"name":"kcw_wand_07_shadow",
 			"primitives":[
 				{
 					"attributes":{

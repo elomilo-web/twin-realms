@@ -64,7 +64,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_dagger_02_shadow.001",
+			"name":"kcw_dagger_02_shadow",
 			"primitives":[
 				{
 					"attributes":{

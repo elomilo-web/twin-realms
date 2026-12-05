@@ -22,6 +22,37 @@ from mathutils import Vector, Matrix
 GEAR_OUT = os.path.join(REPO, "assets", "models", "char", "gear")
 GEAR_JSON = os.path.join(REPO, "data", "kc_gear.json")
 
+# ---------------------------------------------------------------- skirt skinning (audit pass 1)
+# kk_heroes.weight blends the two nearest of a part's bones; a skirt / tasset / hem across both thighs then flips between the thighs at the
+# middle and twists across the legs when one steps (kc_audit pose_action). Here a part tagged with both thighs hangs from the pelvis and
+# follows its own side's thigh only a little, more towards the hem. Other parts keep the old weighting.
+_weight_blend = globals().get("_weight_blend") or weight   # stays the kk_heroes one when this file is run again
+
+
+def _skirt_weight(o):
+    bones = list(o.get("bones", []))
+    for b in bones: o.vertex_groups.new(name=b)
+    upper = [b for b in bones if b.startswith("spine")]
+    mw = o.matrix_world
+    for v in o.data.vertices:
+        p = mw @ v.co
+        th = "thigh_l" if p.x > 0 else "thigh_r"
+        t = max(0.0, min(1.0, (.6 - p.z) / .42))
+        side = max(0.0, min(1.0, abs(p.x) / .2))
+        k = .6 * t * t * side
+        if upper and p.z > .62:   # tabards: the top follows the chest
+            u = min(1.0, (p.z - .62) / .25); ub = min(upper, key=lambda b: _seg_dist(p, *J[b]))
+            o.vertex_groups[ub].add([v.index], u, "REPLACE"); o.vertex_groups["pelvis"].add([v.index], 1 - u, "REPLACE"); continue
+        o.vertex_groups["pelvis"].add([v.index], 1 - k, "REPLACE")
+        if k > 0: o.vertex_groups[th].add([v.index], k, "REPLACE")
+
+
+def weight(o):
+    bones = set(o.get("bones", []))
+    if {"thigh_l", "thigh_r", "pelvis"} <= bones: return _skirt_weight(o)
+    return _weight_blend(o)
+
+
 # ---------------------------------------------------------------- palettes
 CLOTH = ["c8343a", "34489a", "3e8a3a", "6a44b0", "d8a030", "2a7a9a", "8a2a5a", "e8e0d0", "5a4436", "2e2a38", "b05a2a", "4a6a8a", "7a8a42",
          "a83a6a", "3a5ad0", "f08a2a", "1e5a4a", "8a6a9a"]
@@ -120,7 +151,7 @@ def a_cuirass(r):
     if r.random() < .7: out += pauldrons(p.metal, r=r.uniform(.17, .21), flat=r.uniform(.6, .8), trim=p.trim if r.random() < .5 else None)
     if r.random() < .5: out += skirt(p.cloth, top=.6, bot=r.uniform(.28, .36), w=.7, d=.54, flare=1.22)
     e = r.choice(EMBLEMS)
-    if e: out += emblem(e, p.trim, y=-.295)
+    if e: out += emblem(e, p.trim, y=-.284)
     return out
 
 
@@ -134,7 +165,7 @@ def a_plate(r):
     for i in range(r.choice([2, 3])):   # tassets
         out.append(tag(box("tasset", V(0, -.02, .5 - i * .07), (.7, .55, .08), m, bevel=.03, taper=(.95, .95)), "pelvis", "thigh_l", "thigh_r"))
     out.append(tag(torus("gorget", V(0, .01, 1.21), .3, .06, m, scale=(1.12, 1.05, 1)), "spine_03"))
-    if r.random() < .5: out += emblem(r.choice(["cross", "sun", "diamond"]), p.trim, y=-.305)
+    if r.random() < .5: out += emblem(r.choice(["cross", "sun", "diamond"]), p.trim, y=-.294)
     return out
 
 
@@ -145,7 +176,7 @@ def a_chain(r):
     out.append(tag(torus("coif", V(0, .01, 1.2), .3, .085, chain, scale=(1.12, 1.05, 1)), "spine_03"))
     out += belt(p.leather, z=.62, w=.72, d=.56, buckle=p.trim)
     # mail rings: a few raised rows
-    for z in (.72, .86, 1.0): out.append(tag(box("mrow", V(0, -.27, z), (.6, .02, .025), gm("7a8088", .5, .5), bevel=.008), "spine_02", "spine_01"))
+    for z in (.72, .86, 1.0): out.append(tag(box("mrow", V(0, -.258, z), (.6, .02, .025), gm("7a8088", .5, .5), bevel=.008), "spine_02", "spine_01"))
     return out
 
 
@@ -165,11 +196,11 @@ def a_robe(r):
     out.append(tag(tube("hem", V(0, .01, bot), V(0, .01, bot + .06), .52, .5, p.trim, seg=20, bevel=.01), "thigh_l", "thigh_r", "pelvis"))
     out += belt(p.trim if r.random() < .5 else p.cloth2, z=.68, w=.7, d=.54, h=.08)
     k = r.random()
-    if k < .35: out += [tag(box("stole", V(s * .13, -.285, .78), (.1, .03, .82), p.cloth2, bevel=.01), "spine_02", "spine_01", "pelvis") for s in (1, -1)]
+    if k < .35: out += [tag(box("stole", V(s * .13, -.262, .78), (.1, .03, .82), p.cloth2, bevel=.01), "spine_02", "spine_01", "pelvis") for s in (1, -1)]
     elif k < .7: out.append(tag(torus("collar", V(0, .02, 1.21), .3, .075, p.trim), "spine_03"))
     else: out.append(tag(ball("mantle", V(0, .03, 1.17), .36, p.cloth2, scale=(1.25, 1.05, .45)), "spine_03"))
     e = r.choice(EMBLEMS)
-    if e: out += emblem(e, p.trim, y=-.29)
+    if e: out += emblem(e, p.trim, y=-.264)
     return out
 
 
@@ -186,8 +217,8 @@ def a_coat(r):
     p = Pal(r); out = shell(p.cloth, w=.7, d=.54) + sleeves(p.cloth, cuff=p.cloth2, flare=1.15) + pants(p.leather if r.random() < .5 else gm("3a3446"))
     for s in (1, -1):   # long tails front and back
         out.append(tag(box("tail", V(s * .2, .0, r.uniform(.24, .32)), (.26, .56, .36), p.cloth, bevel=.04), "pelvis", f"thigh_{'l' if s > 0 else 'r'}"))
-    out.append(tag(box("lapel", V(0, -.285, .96), (.12, .03, .5), p.cloth2, bevel=.01), "spine_02", "spine_03"))
-    for z in (.72, .84, .96, 1.08): out.append(tag(ball("btn", V(.09, -.29, z), .025, p.trim), "spine_02", "spine_01"))
+    out.append(tag(box("lapel", V(0, -.272, .96), (.12, .03, .5), p.cloth2, bevel=.01), "spine_02", "spine_03"))
+    for z in (.72, .84, .96, 1.08): out.append(tag(ball("btn", V(.09, -.276, z), .025, p.trim), "spine_02", "spine_01"))
     out += belt(p.dleather, z=.62, w=.74, d=.58, buckle=p.trim)
     if r.random() < .5: out.append(tag(torus("collar", V(0, .03, 1.22), .3, .07, p.cloth2, scale=(1.1, 1.05, 1)), "spine_03"))
     return out
@@ -199,7 +230,7 @@ def a_jerkin(r):
     out += belt(p.dleather, z=.62, w=.72, d=.56, buckle=p.metal)
     k = r.random()
     if k < .5: out += [strap(p.dleather, (.28, -.3, 1.18), (-.28, -.3, .66))]
-    else: out += [tag(box("lace", V(0, -.295, .92), (.06, .02, .34), p.dleather, bevel=.005), "spine_02")]
+    else: out += [tag(box("lace", V(0, -.278, .92), (.06, .02, .34), p.dleather, bevel=.005), "spine_02")]
     if r.random() < .5: out += skirt(p.leather, top=.6, bot=.34, w=.7, d=.54, flare=1.2)
     if r.random() < .4: out.append(tag(ball("furc", V(0, .05, 1.18), .3, p.fur, scale=(1.25, 1.0, .5)), "spine_03"))
     return out
@@ -209,7 +240,7 @@ def a_jerkin(r):
 def a_monk(r):
     p = Pal(r); gi = gm(r.choice(["f08a2a", "e05a2a", "d8b070", "3a5ad0"]))
     out = shell(gi) + sleeves(gi, fore=False) + pants(gm("d8b070"))
-    out.append(tag(box("gi_v", V(0, -.28, 1.0), (.18, .02, .3), gm("f0e8d8"), bevel=.01, taper=(1.6, 1)), "spine_02", "spine_03"))
+    out.append(tag(box("gi_v", V(0, -.258, 1.0), (.18, .02, .3), gm("f0e8d8"), bevel=.01, taper=(1.6, 1)), "spine_02", "spine_03"))
     out += belt(gm("8a3a1a"), z=.6, w=.72, d=.56, h=.12) + skirt(gm("d8b070"), top=.58, bot=.3, w=.7, d=.54, flare=1.25)
     out += necklace(gm("9a6a3c"), bead_m=gm("9a6a3c"), beads=9, z=1.2, R=.29)
     return out
@@ -231,8 +262,8 @@ def a_lamellar(r):
 def a_chrono(r):
     p = Pal(r); robe = gm(r.choice(["3a6ab0", "2a4a7a", "5a3a8a"])); gold = gm("f2d060", .3, .6)
     out = shell(robe) + sleeves(robe, cuff=gold, flare=1.2) + skirt(robe, top=.68, bot=.08, w=.68, d=.52, flare=1.38) + belt(gold, z=.66, w=.7, d=.54, h=.08)
-    out += [tag(torus("clock", V(0, -.3, .92), .12, .025, gold, rot=Q("X", math.pi / 2)), "spine_02"),
-            tag(ball("clockf", V(0, -.295, .92), .11, gm("ffffff"), scale=(1, .25, 1)), "spine_02")]
+    out += [tag(torus("clock", V(0, -.27, .92), .12, .025, gold, rot=Q("X", math.pi / 2)), "spine_02"),
+            tag(ball("clockf", V(0, -.262, .92), .11, gm("ffffff"), scale=(1, .25, 1)), "spine_02")]
     for z in (.3, .5): out.append(tag(tube("ring", V(0, .01, z), V(0, .01, z + .03), .46 + (.5 - z) * .2, .46 + (.5 - z) * .2, gold, seg=20, bevel=0), "thigh_l", "thigh_r", "pelvis"))
     return out
 
@@ -252,14 +283,14 @@ def a_minstrel(r):
     out += [tag(ball("puff", V(s * .3, 0, 1.12), .2, doublet, scale=(1.25, 1.15, 1.05)), f"upperarm_{'l' if s > 0 else 'r'}") for s in (1, -1)]
     for s in (1, -1): out.append(tag(box("tail", V(s * .2, .0, .3), (.26, .56, .36), doublet, bevel=.04), "pelvis", f"thigh_{'l' if s > 0 else 'r'}"))
     out += belt(p.leather, z=.62, w=.72, d=.56, buckle=gm("f2b840", .3, .7))
-    out.append(tag(box("lace", V(0, -.29, .92), (.07, .02, .4), sleeve, bevel=.01), "spine_02"))
+    out.append(tag(box("lace", V(0, -.258, .92), (.07, .02, .4), sleeve, bevel=.01), "spine_02"))
     return out
 
 
 # ---------------------------------------------------------------- head families
 def h_hood(r):
     p = Pal(r); out = hood(p.cloth, tip=r.random() < .7)
-    if r.random() < .3: out.append(tag(box("mask", V(0, -.44, 1.5), (.82, .06, .26), p.cloth2 if r.random() < .5 else p.cloth, bevel=.05), "Head"))
+    if r.random() < .3: out.append(tag(box("mask", V(0, -.37, 1.45), (.86, .22, .22), p.cloth2 if r.random() < .5 else p.cloth, bevel=.05), "Head"))
     if r.random() < .3: out.append(tag(torus("hband", V(0, .04, 2.02), .62, .03, p.trim, scale=(1, .96, 1)), "Head"))
     return out
 
@@ -308,7 +339,7 @@ def h_greathelm(r):
     if r.random() < .6: out.append(tag(box("vert", V(0, -.52, 1.55), (.06, .05, .3), p.trim, bevel=.01), "Head"))
     if r.random() < .5:
         for z in (1.55, 1.48, 1.41): out.append(tag(box("breath", V(.22, -.52, z), (.12, .04, .025), gm("1a1a20"), bevel=.005), "Head"))
-    out.append(tag(torus("gband", V(0, .02, 1.96), .57, .035, p.trim, scale=(1, .92, 1)), "Head"))
+    out.append(tag(box("gband", V(0, .02, 1.96), (1.15, 1.05, .07), p.trim, bevel=.3, seg=3), "Head"))
     top = r.random()
     if top < .3:
         for s in (1, -1): out += horn(gm("eee4c8", .5), [V(s * .52, 0, 2.0), V(s * .8, -.05, 2.15), V(s * .88, -.1, 2.45)], .11)
@@ -332,8 +363,9 @@ def h_crown(r):
     for i in range(n):
         a = 2 * math.pi * i / n
         base = V(math.sin(a) * .5, .02 - math.cos(a) * .48, 2.24)
-        out.append(tag(cone("pt", base, base + V(0, 0, r.uniform(.14, .22)), .07, m, seg=6), "Head"))
-        out.append(tag(ball("ptb", base + V(0, 0, .2), .03, p.gem), "Head"))
+        ph = r.uniform(.14, .22)
+        out.append(tag(cone("pt", base, base + V(0, 0, ph), .07, m, seg=6), "Head"))
+        out.append(tag(ball("ptb", base + V(0, 0, ph), .035, p.gem), "Head"))
     out.append(tag(ball("cgem", V(0, -.52, 2.17), .055, p.gem, scale=(1, .6, 1)), "Head"))
     return out
 
@@ -455,11 +487,18 @@ def f_sandals(r):
     for s in (1, -1):
         sd = "l" if s > 0 else "r"
         out.append(tag(box("sole", V(s * .17, -.045, .015), (.22, .32, .03), m, bevel=.01), f"foot_{sd}", f"ball_{sd}"))
-        out.append(tag(box("strap", V(s * .17, -.1, .08), (.2, .04, .03), m, bevel=.008, rot=Q("X", .5)), f"foot_{sd}", f"ball_{sd}"))
+        out.append(tag(box("strap", V(s * .17, -.12, .118), (.21, .06, .03), m, bevel=.01, rot=Q("X", .35)), f"foot_{sd}", f"ball_{sd}"))
+        out.append(tag(tube("ankle", V(s * .17, 0, .12), V(s * .17, 0, .15), .112, .108, m, bevel=.008), f"calf_{sd}"))
+        out.append(tag(box("tstrap", V(s * .17, -.07, .1), (.035, .14, .03), m, bevel=.01, rot=Q("X", .5)), f"foot_{sd}", f"ball_{sd}"))
     return out
 
 
 # ---------------------------------------------------------------- capes
+def cord(m):
+    """a thin cord round the neck that holds a cape (else it hangs in the air behind the back)."""
+    return [tag(torus("cord", V(0, .03, 1.19), .3, .025, m, scale=(1.1, 1.0, 1)), "spine_03")]
+
+
 def c_cloak(r):
     p = Pal(r); out = cape(p.cloth, top=1.2, bot=r.uniform(.12, .2), flare=r.uniform(1.35, 1.5))
     out.append(tag(torus("hooddown", V(0, .14, 1.22), .3, .1, p.cloth, scale=(1.12, 1.05, .8)), "spine_03"))
@@ -468,8 +507,10 @@ def c_cloak(r):
 
 
 def c_cape(r):
-    p = Pal(r); out = cape(p.cloth, top=1.18, bot=r.uniform(.3, .5), flare=r.uniform(1.2, 1.35), collar=p.trim if r.random() < .5 else None)
-    if r.random() < .5: out.append(tag(box("trim", V(0, .31, r.uniform(.3, .5) + .03), (.8, .04, .05), p.trim, bevel=.01), "pelvis", "spine_01"))
+    p = Pal(r); bot = r.uniform(.3, .5); fl = r.uniform(1.2, 1.35); col = p.trim if r.random() < .5 else None
+    out = cape(p.cloth, top=1.18, bot=bot, flare=fl, collar=col)
+    if r.random() < .5: out.append(tag(box("trim", V(0, .29, bot + .03), (.62 * fl + .02, .07, .06), p.trim, bevel=.01), "pelvis", "spine_01"))
+    if not col: out += cord(p.trim)
     return out
 
 
@@ -490,7 +531,8 @@ def c_shroud(r):
 
 
 def c_drape(r):
-    p = Pal(r); return cape(p.cloth, top=1.18, bot=.2, w=.4, flare=1.1) + [tag(box("sash", V(0, -.28, .95), (.12, .03, .55), p.cloth, bevel=.01, rot=Q("Y", .5)), "spine_02", "spine_03")]
+    p = Pal(r); return cape(p.cloth, top=1.18, bot=.2, w=.4, flare=1.1) + cord(p.cloth) + \
+        [tag(box("sash", V(0, -.275, .95), (.12, .07, .55), p.cloth, bevel=.015, rot=Q("Y", .5)), "spine_02", "spine_03")]
 
 
 # ---------------------------------------------------------------- the catalogue: slot -> [(family id, item-name words, builder, variants, hideHair)]

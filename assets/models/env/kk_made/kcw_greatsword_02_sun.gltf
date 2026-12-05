@@ -91,7 +91,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_greatsword_02_sun.001",
+			"name":"kcw_greatsword_02_sun",
 			"primitives":[
 				{
 					"attributes":{

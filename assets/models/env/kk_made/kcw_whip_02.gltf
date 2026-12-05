@@ -64,7 +64,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_whip_02.001",
+			"name":"kcw_whip_02",
 			"primitives":[
 				{
 					"attributes":{
@@ -97,147 +97,147 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":3996,
+			"count":1728,
 			"max":[
-				0.40320712327957153,
-				0.8812834620475769,
-				0.028106633573770523
+				0.03270663321018219,
+				0,
+				0.03270663321018219
 			],
 			"min":[
-				-0.028106633573770523,
+				-0.03270663321018219,
 				-0.20000000298023224,
-				-0.028106633573770523
+				-0.03270663321018219
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":3996,
+			"count":1728,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5123,
-			"count":6084,
+			"count":2640,
 			"type":"SCALAR"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":84,
+			"count":660,
 			"max":[
-				0.4208998680114746,
-				0.9004637598991394,
-				0.049400005489587784
+				0.5908857583999634,
+				0.9721877574920654,
+				0.05700000002980232
 			],
 			"min":[
-				-0.04698226600885391,
-				-0.2702000141143799,
-				-0.049400005489587784
+				-0.054210301488637924,
+				-0.281000018119812,
+				-0.05700000002980232
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":4,
 			"componentType":5126,
-			"count":84,
+			"count":660,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":5,
 			"componentType":5123,
-			"count":480,
+			"count":1488,
 			"type":"SCALAR"
 		},
 		{
 			"bufferView":6,
 			"componentType":5126,
-			"count":2268,
+			"count":136,
 			"max":[
-				0.353639155626297,
-				0.8323945999145508,
-				0.020956583321094513
+				0.5762374401092529,
+				0.9600540399551392,
+				0.027000000700354576
 			],
 			"min":[
-				-0.01879645511507988,
-				-0.000849483534693718,
-				-0.020956583321094513
+				-0.02694038674235344,
+				0.04820678010582924,
+				-0.027000000700354576
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":7,
 			"componentType":5126,
-			"count":2268,
+			"count":136,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":8,
 			"componentType":5123,
-			"count":3444,
+			"count":804,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":47952,
+			"byteLength":20736,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":47952,
-			"byteOffset":47952,
+			"byteLength":20736,
+			"byteOffset":20736,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":12168,
-			"byteOffset":95904,
+			"byteLength":5280,
+			"byteOffset":41472,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":1008,
-			"byteOffset":108072,
+			"byteLength":7920,
+			"byteOffset":46752,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1008,
-			"byteOffset":109080,
+			"byteLength":7920,
+			"byteOffset":54672,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":960,
-			"byteOffset":110088,
+			"byteLength":2976,
+			"byteOffset":62592,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":27216,
-			"byteOffset":111048,
+			"byteLength":1632,
+			"byteOffset":65568,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":27216,
-			"byteOffset":138264,
+			"byteLength":1632,
+			"byteOffset":67200,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":6888,
-			"byteOffset":165480,
+			"byteLength":1608,
+			"byteOffset":68832,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":172368,
+			"byteLength":70440,
 			"uri":"kcw_whip_02.bin"
 		}
 	]

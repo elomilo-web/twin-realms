@@ -64,7 +64,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_mace_00_storm.001",
+			"name":"kcw_mace_00_storm",
 			"primitives":[
 				{
 					"attributes":{

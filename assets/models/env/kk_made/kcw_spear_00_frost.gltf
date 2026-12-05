@@ -92,7 +92,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_spear_00_frost.001",
+			"name":"kcw_spear_00_frost",
 			"primitives":[
 				{
 					"attributes":{

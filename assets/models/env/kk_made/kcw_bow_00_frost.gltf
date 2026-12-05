@@ -78,7 +78,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_bow_00_frost.001",
+			"name":"kcw_bow_00_frost",
 			"primitives":[
 				{
 					"attributes":{

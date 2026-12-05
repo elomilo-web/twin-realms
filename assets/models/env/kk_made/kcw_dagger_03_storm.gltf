@@ -91,7 +91,7 @@
 	],
 	"meshes":[
 		{
-			"name":"kcw_dagger_03_storm.001",
+			"name":"kcw_dagger_03_storm",
 			"primitives":[
 				{
 					"attributes":{
