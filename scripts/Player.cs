@@ -161,6 +161,8 @@ public partial class Player : CharacterBody3D, IDamageable
         }
     }
     Avatar? _av; int _atkSerial, _avAtk, _castSerial, _avCast; bool _avRolling;
+    /// <summary>The bow stays at the ready (raised, an arrow nocked) until this Game.PlayTime; the shot started from it.</summary>
+    double _bowReadyUntil; bool _bowFromReady;
     /// <summary>For test bots: the clip the model is playing and the model's facing (radians).</summary>
     public Avatar? Av => _av; public string AvClip => _av?.Cur ?? ""; public float ModelYaw => _modelYaw; public bool Backpedal => _backpedal;
     /// <summary>The way the hero faces, flat.</summary>
@@ -1027,6 +1029,13 @@ public partial class Player : CharacterBody3D, IDamageable
         // the heavy press gathers (HeavyGather) before the swing: its wind-up starts now, so the body coils instead of standing still
         if (_heavyT > 0 && !atk && !w.Ranged && Attacks.PowerAnimOf(w.Id) is { Length: > 0 } pa0 && AtkAnim(pa0) is { } pa && a.PlayAttack(pa, _heavyT + Tune.F("attack.heavyPreHit", .45f), _heavyFresh)) { _heavyFresh = false; _preHeavy = pa; return; }
         if (!atk && _heavyT <= 0) _preHeavy = "";
+        // the bow at the ready between shots: raised, an arrow nocked and a little drawn, the legs on their own clip; it lowers (AvatarBow)
+        // once weaponAnims.bow.ready seconds pass without a shot
+        if (!atk && Game.PlayTime < _bowReadyUntil && floor && Avatar.WeaponAnim(w.Id) is { } rbw && Avatar.Str(rbw, "pose") == "bow" && !Sprinting)
+        {
+            a.BowPose(JsonUtil.F(rbw, "readyDraw", .3f), 0f, BowAim(), "hold");
+            a.Move(hv, floor, false, false, _backpedal, false); return;
+        }
         if (atk)
         {
             bool fresh = _atkSerial != _avAtk; _avAtk = _atkSerial;
@@ -1035,11 +1044,19 @@ public partial class Player : CharacterBody3D, IDamageable
             {
                 // bow (procedural, scripts/AvatarBow.cs): raise, draw to the cheek through the wind-up, hold, release at the shot, then lower
                 float t = (1f - _atkT / Mathf.Max(.01f, _atkDur)) * _atkDur, tHit = _atk.Hit * _atkDur;
-                float ds = Mathf.Min(JsonUtil.F(bw, "raise", .2f) * .6f, tHit * .4f), de = Mathf.Max(ds + .02f, tHit * JsonUtil.F(bw, "drawEnd", .88f));
-                float u = Mathf.Clamp((t - ds) / (de - ds), 0, 1); u = u * u * (3 - 2 * u);
+                if (fresh) _bowFromReady = Game.PlayTime < _bowReadyUntil;   // the bow is already up with an arrow nocked: no raise, the draw starts at once
+                float r0 = _bowFromReady ? JsonUtil.F(bw, "readyDraw", .3f) : 0f;
+                float ds = _bowFromReady ? 0f : Mathf.Min(JsonUtil.F(bw, "raise", .2f) * .6f, tHit * .4f), de = Mathf.Max(ds + .02f, tHit * JsonUtil.F(bw, "drawEnd", .88f));
+                float u = Mathf.Clamp((t - ds) / (de - ds), 0, 1); u = u * u * (3 - 2 * u); u = r0 + (1f - r0) * u;
                 bool released = t >= tHit;
                 if (!released || t < tHit + JsonUtil.F(bw, "hold", .12f))
                     a.BowPose(released ? 1f : u, released ? 1f : 0f, BowAim(), released ? "release" : t < ds ? "raise" : u < 1f ? "draw" : "hold");
+                else
+                {   // after the follow-through the string hand nocks the next arrow and the bow stays up, ready (weaponAnims.bow.ready s)
+                    float n = Mathf.Clamp((t - tHit - JsonUtil.F(bw, "hold", .12f)) / .15f, 0, 1);
+                    a.BowPose(JsonUtil.F(bw, "readyDraw", .3f) * n, 0f, BowAim(), "hold");
+                }
+                _bowReadyUntil = Game.PlayTime + JsonUtil.F(bw, "ready", 1.4f);
                 a.Move(hv, floor, false, false, _backpedal, false);   // the legs keep their own clip under the arms
                 return;
             }
