@@ -236,8 +236,12 @@ def weight(o):
 
 
 def join(name, parts, arm):
-    """Weights every part, joins them into one skinned mesh named name."""
-    parts = [p for p in parts if p]
+    """Weights every part, joins them into one skinned mesh named name (nested lists are flattened)."""
+    def flat(xs):
+        for x in xs:
+            if isinstance(x, (list, tuple)): yield from flat(x)
+            elif x: yield x
+    parts = list(flat(parts))
     if not parts: return None
     for p in parts: weight(p)
     bpy.ops.object.select_all(action="DESELECT")
@@ -264,6 +268,7 @@ def legs(c, boots="boot", pants="pants"):
         out.append(tag(tube("calf", V(s * .168, 0, .30), V(s * .17, .0, .14), .112, .1, c[pants]), f"calf_{sd}"))
         out.append(tag(box("boot", V(s * .17, -.05, .085), (.23, .34, .18), c[boots], bevel=.07, seg=3), f"foot_{sd}", f"ball_{sd}"))
         out.append(tag(tube("cuff", V(s * .17, .0, .2), V(s * .17, 0, .13), .125, .125, c[boots], bevel=.03), f"calf_{sd}"))
+        out.append(tag(box("sole", V(s * .17, -.05, .018), (.24, .35, .04), c["sole"], bevel=.015), f"foot_{sd}", f"ball_{sd}"))
     return out
 
 
@@ -303,8 +308,7 @@ def head(c):
 
 def hair_short(c, style="tuft"):
     """Male hair: a cap over the head top and back, fringe tufts."""
-    out = [box("cap", V(0, .03, 1.99), (1.05, .93, .56), c["hair"], bevel=.25, seg=4)]
-    out.append(box("back", V(0, .15, 1.66), (1.04, .64, .62), c["hair"], bevel=.24, seg=3))
+    out = [box("hair", V(0, .06, 1.88), (1.06, .9, .8), c["hair"], bevel=.32, seg=5)]
     fy = HEAD_C.y - HEAD_S.y / 2
     if style == "tuft":
         for i, x in enumerate((-.3, -.12, .08, .27)):
@@ -323,15 +327,15 @@ def hair_short(c, style="tuft"):
 
 def hair_long(c):
     """Female hair: cap, side-swept fringe, long locks over the shoulders, a ponytail."""
-    out = [box("cap", V(0, .03, 2.0), (1.06, .94, .56), c["hair"], bevel=.25, seg=4)]
-    out.append(box("back", V(0, .16, 1.56), (1.08, .66, .84), c["hair"], bevel=.26, seg=3))
+    out = [box("hair", V(0, .06, 1.86), (1.08, .92, .84), c["hair"], bevel=.32, seg=5)]
+    out.append(box("flow", V(0, .3, 1.38), (.92, .3, .5), c["hair"], bevel=.14, seg=3, taper=(1.12, 1.0)))
     fy = HEAD_C.y - HEAD_S.y / 2
     out.append(ball("fringe", V(-.12, fy + .08, 2.0), .22, c["hair"], scale=(1.9, .6, .7), rot=Matrix.Rotation(.25, 3, "Y").to_quaternion()))
     out.append(ball("fringe2", V(.28, fy + .1, 1.96), .14, c["hair"], scale=(1.0, .6, .9)))
     for s in (1, -1):
         out.append(box("lock", V(s * .48, -.08, 1.5), (.14, .24, .62), c["hair"], bevel=.06))
-    out.append(ball("tie", V(0, .5, 1.92), .07, c["hairtie"]))
-    tail = ball("pony", V(0, .6, 1.62), .16, c["hair"], scale=(.9, .8, 2.0))
+    out.append(ball("tie", V(0, .54, 1.98), .08, c["hairtie"]))
+    tail = ball("pony", V(0, .68, 1.66), .17, c["hair"], scale=(.85, .8, 1.9), rot=Q("X", -.25))
     for o in out: tag(o, "Head")
     tag(tail, "Head", "neck_01")
     return out + [tail]
@@ -451,17 +455,34 @@ def horn(m, pts, r0, r1=.01, bones=("Head",)):
     return out
 
 
-def dome(m, z=1.8, r=.6, sx=1.0, sy=.96, sz=.86, cut=-.12):
-    return tag(ball("dome", V(0, .02, z), r, m, scale=(sx, sy, sz), cut=cut, seg=24, rings=14), "Head")
+def dome(m, z=1.8, r=.6, sx=1.0, sy=.96, sz=.86, cut=-.12, guard=True):
+    """A rounded helmet; guard = a plate wrapping the back and sides of the head below it (no bald nape)."""
+    d = tag(ball("dome", V(0, .02, z), r, m, scale=(sx, sy, sz), cut=cut, seg=24, rings=14), "Head")
+    if not guard: return d
+    g = box("guard", V(0, .12, 1.62), (1.1, .74, .56), m, bevel=.24, seg=3)
+    trim(g, lambda p: p.y > -.2)
+    thicken(g, .04)
+    return [d, tag(g, "Head")]
 
 
 def hood(m, tip=True, depth=.62):
     h = ball("hood", V(0, .04, 1.8), 1.0, m, scale=(.72, .68, .66), seg=24, rings=14)
     trim(h, lambda p: not (p.y < -.28 and ((p.x / .5) ** 2 + ((p.z - 1.68) / .4) ** 2) < 1.0))
+    thicken(h, .05)
     out = [tag(h, "Head")]
-    if tip: out.append(tag(cone("htip", V(0, .5, 2.02), V(0, .86, 1.72), .22, m), "Head"))
-    out.append(tag(torus("hrim", V(0, -.5, 1.68), .5, .055, m, rot=Q("X", math.pi / 2), scale=(1.0, .8, 1.0)), "Head"))
+    if tip:
+        out.append(tag(tube("htip", V(0, .5, 2.08), V(0, .78, 1.92), .26, .13, m, seg=14, bevel=0), "Head"))
+        out.append(tag(ball("htipend", V(0, .8, 1.9), .13, m, seg=12, rings=8), "Head"))
     return out
+
+
+def thicken(o, t):
+    """Gives an open shell (a trimmed hood) an inner wall t thick, so its edge reads as cloth, not a paper rim."""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=t)
+    bm.to_mesh(o.data); bm.free()
+    for p in o.data.polygons: p.use_smooth = True
+    return o
 
 
 def wizard_hat(m, band=None, tip=(0, .25, 2.95)):
@@ -480,7 +501,7 @@ def base_mats():
             "steel": mat("Steel", "c4ccd6", .35, .55), "dsteel": mat("DarkSteel", "6c7480", .4, .5), "gold": mat("Gold", "f2b840", .3, .7),
             "leather": mat("Leather", "a0663a", .7), "dleather": mat("DarkLeather", "5e3c26", .7), "boot": mat("Boot", "54382a", .7),
             "wood": mat("Wood", "9a6a3c", .8), "bone": mat("Bone", "eee4c8", .6), "fur": mat("Fur", "d2b48a", .9), "dfur": mat("DarkFur", "7a5a40", .9),
-            "rope": mat("Rope", "d8b878", .9), "black": mat("Black", "26222a", .6)}
+            "rope": mat("Rope", "d8b878", .9), "black": mat("Black", "26222a", .6), "sole": mat("Sole", "3a2a22", .8)}
 
 
 def P(cls, **cols):
@@ -577,10 +598,10 @@ def build_parts(cls, c):
         B += [tag(box("stole", V(s * .13, -.26, .75), (.1, .03, .82), p["cape"], bevel=.01), "spine_02", "spine_01", "pelvis") for s in (1, -1)]
         B += belt(p["trim"], z=.66, h=.07) + necklace(p["trim"], pendant=p["trim"], z=1.2)
         C += cape(p["cape"], collar=p["trim"])
-        H += [tag(box("mitre", V(0, .02, 2.32), (.6, .5, .55), p["robe"], bevel=.1, taper=(.6, .9)), "Head"),
-              tag(box("mband", V(0, .02, 2.08), (.66, .56, .1), p["trim"], bevel=.03), "Head"),
-              tag(box("mc1", V(0, -.25, 2.33), (.06, .03, .26), p["trim"], bevel=.01), "Head"),
-              tag(box("mc2", V(0, -.24, 2.36), (.18, .03, .06), p["trim"], bevel=.01), "Head")]
+        H += [tag(box("mitre", V(0, .04, 2.42), (.82, .66, .72), p["robe"], bevel=.12, taper=(.55, .9)), "Head"),
+              tag(box("mband", V(0, .04, 2.1), (.9, .74, .14), p["trim"], bevel=.04), "Head"),
+              tag(box("mc1", V(0, -.29, 2.44), (.08, .04, .34), p["trim"], bevel=.012), "Head"),
+              tag(box("mc2", V(0, -.28, 2.48), (.24, .04, .08), p["trim"], bevel=.012), "Head")]
     elif cls == "druid":
         p = P(cls, robe="4e9a3e", cape="7a5230", leaf="78c84a", pants="5a4a2a")
         B += legs({**c, **p}, boots="dleather") + torso({**c, "tunic": p["robe"]}) + arms({**c, "tunic": p["robe"]})
@@ -615,7 +636,7 @@ def build_parts(cls, c):
             B.append(tag(cone("collarspike", V(x, .05, 1.18), V(x * 1.4, .12, 1.45 - abs(x) * .3), .07, p["cape"], seg=6), "spine_03"))
         C += cape(p["cape"], top=1.18, bot=.15, flare=1.4)
         H += hood(p["robe"], tip=False)
-        for s in (1, -1): H += horn(c["black"], [V(s * .35, -.1, 2.15), V(s * .55, -.05, 2.35), V(s * .5, .1, 2.55)], .08)
+        for s in (1, -1): H += horn(c["black"], [V(s * .4, -.12, 2.22), V(s * .66, -.08, 2.42), V(s * .74, .05, 2.66), V(s * .62, .14, 2.84)], .11, .02)
     elif cls == "lancer":
         p = P(cls, tunic="3a6aa8", cape="e0b040", pants="4a4a5a")
         B += legs({**c, **p}, boots="steel") + torso({**c, **p}) + arms({**c, **p}, hand="steel", upper="steel")
@@ -687,7 +708,8 @@ def build_parts(cls, c):
         for z in (.75, .9, 1.05): B.append(tag(box("lacing", V(0, -.262, z), (.6, .02, .03), p["lace"], bevel=.005), "spine_02"))
         hair = "topknot"; hatname = "Helmet"
         H += [dome(p["armor"], z=1.86, r=.6, sz=.75, cut=-.05)]
-        H += [tag(box("shikoro", V(0, .15, 1.72), (1.25, .95, .2), p["armor"], bevel=.05, taper=(.8, .8)), "Head")]
+        H += [tag(box("shikoro", V(0, .16, 1.7), (1.3, 1.0, .18), p["armor"], bevel=.05, taper=(.82, .82)), "Head"),
+              tag(box("shikoro2", V(0, .2, 1.54), (1.36, 1.0, .16), p["armor"], bevel=.05, taper=(.9, .9)), "Head")]
         H += [tag(poly_extrude("crest", [(-.5, .3), (-.3, .05), (0, 0), (.3, .05), (.5, .3), (.25, .12), (0, .08), (-.25, .12)], .04, p["lace"], plane="xz", at=(0, -.52, 2.02)), "Head")]
     elif cls == "chronomancer":
         p = P(cls, robe="3a6ab0", cape="e0c070", trim="f2d060", pants="2a3a5a", sand="f8e0a0")
@@ -961,3 +983,14 @@ def build_all(export_=True, classes=None):
     if export_:
         p = os.path.join(OUT, "KC_RaceParts.glb"); export(arm, p); written.append(p)
     return written
+
+
+def solo(classes, female=False, hats=True, spacing=1.7):
+    """A close look at one or two classes (inspection passes)."""
+    lineup(classes, spacing=spacing, hats=hats)
+    for cl in classes:
+        ch = _char(cl)
+        h = bpy.data.objects.get(f"{ch}_Hair"); hf = bpy.data.objects.get(f"{ch}_HairF")
+        helm = hats and bpy.data.objects.get(f"{ch}_Helmet") is not None
+        if h: h.hide_set(female or helm)
+        if hf: hf.hide_set((not female) or helm)
