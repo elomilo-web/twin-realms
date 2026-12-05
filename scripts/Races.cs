@@ -51,7 +51,7 @@ public static class Races
     public static Appearance LookFor(string race, string cls, bool female)
     {
         var ap = Get(race).Look.Copy(); var c = Classes.Get(cls);
-        ap.Female = female; ap.Class = cls; ap.Tunic = c.Tunic; ap.Cape = c.Cape; ap.Pants = c.Tunic.Darkened(.6f).Lerp(new Color(.25f, .2f, .18f), .5f);
+        ap.Female = female; ap.Class = cls; ap.Race = race; ap.Tunic = c.Tunic; ap.Cape = c.Cape; ap.Pants = c.Tunic.Darkened(.6f).Lerp(new Color(.25f, .2f, .18f), .5f);
         return ap;
     }
 }

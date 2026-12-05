@@ -106,18 +106,74 @@ public partial class Avatar
         if (_sk.FindBone("Head") >= 0) _sk.AddChild(new HeadLook { Name = "HeadLook", Av = this });
         KayShape(ap);
         Color? mul = tint; if (KayTint is { } kt) mul = (mul ?? Colors.White) * kt;
+        bool kc = KayRaceKit(ap);   // the chibi class heroes (KC_*.glb): race parts, race colours, male / female hair
         foreach (var c in _sk.GetChildren())
         {
             if (c is not MeshInstance3D mi) continue;
             string nm = mi.Name.ToString(), part = nm.Contains('_') ? nm[(nm.LastIndexOf('_') + 1)..] : nm;
-            if (KList("hideWithHelm", part)) { _kkHelm.Add(mi); _kkHead.Add(mi); mi.Visible = false; }
+            if (nm.StartsWith("Race_")) part = "Race";
+            if (KList("hideWithHelm", part)) { _kkHelm.Add(mi); _kkHead.Add(mi); mi.Visible = false; if (part == "Helmet") _kkFullHelm = true; }
             else if (KList("capeParts", part)) _kkCape.Add(mi);
-            else if (part == "Head" || part == "Mask") _kkHead.Add(mi);
+            else if (part == "Head" || part == "Mask" || part == "Race") _kkHead.Add(mi);
+            else if (part == "Hair" || part == "HairF") { _kkHead.Add(mi); _kkHair.Add(mi); mi.Visible = (part == "HairF") == ap.Female; }
+            if (kc) KayRecolour(mi, ap);   // leaves its own copies as surface overrides
             if (mul is { } m)
                 for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
-                    if (mi.GetActiveMaterial(s) is BaseMaterial3D b) { var d = (BaseMaterial3D)b.Duplicate(); d.AlbedoColor *= m; mi.SetSurfaceOverrideMaterial(s, d); }
+                {
+                    if (mi.GetSurfaceOverrideMaterial(s) is BaseMaterial3D own) own.AlbedoColor *= m;
+                    else if (mi.GetActiveMaterial(s) is BaseMaterial3D b) { var d = (BaseMaterial3D)b.Duplicate(); d.AlbedoColor *= m; mi.SetSurfaceOverrideMaterial(s, d); }
+                }
         }
         return true;
+    }
+
+    readonly List<MeshInstance3D> _kkHair = new();
+    bool _kkFullHelm;
+
+    /// <summary>
+    /// Chibi class heroes (tools/kaykit/kk_heroes.py, KC_*.glb): when the model has a female hair part, the race kit
+    /// (kaykit.raceParts, KC_RaceParts.glb) lends its Race_* meshes for this body's ears, horns, tail, wings, tusks, beard and race
+    /// extra; they are moved onto this skeleton (same bones). False = not such a model.
+    /// </summary>
+    bool KayRaceKit(Appearance ap)
+    {
+        bool isKc = false;
+        foreach (var c in _sk.GetChildren()) if (c is MeshInstance3D mi && mi.Name.ToString().EndsWith("_HairF")) { isKc = true; break; }
+        if (!isKc) return false;
+        string kit = KayCfg is { } k ? S(k, "raceParts") : "";
+        if (kit == "" || !ResourceLoader.Exists(kit)) return true;
+        var want = new HashSet<string> { "Race_Ears_" + (ap.Ears != "" ? ap.Ears : "human") };
+        if (ap.HornKind != "") want.Add("Race_Horns_" + ap.HornKind);
+        if (ap.Tail != "") want.Add("Race_Tail_" + ap.Tail);
+        if (ap.Wings != "") want.Add("Race_Wings_" + ap.Wings);
+        if (ap.Tusks) want.Add("Race_Tusks");
+        if (ap.Beard) want.Add("Race_Beard");
+        if (ap.Race != "") want.Add("Race_Extra_" + ap.Race);
+        var src = GD.Load<PackedScene>(kit).Instantiate<Node3D>();
+        if (src.FindChild("Skeleton3D", true, false) is Skeleton3D ksk)
+            foreach (var c in ksk.GetChildren())
+                if (c is MeshInstance3D mi && want.Contains(mi.Name.ToString()))
+                {
+                    ksk.RemoveChild(mi); _sk.AddChild(mi); mi.Skeleton = mi.GetPathTo(_sk);
+                }
+        src.Free();
+        return true;
+    }
+
+    /// <summary>Race colours on a chibi class hero: materials KC_Skin, KC_Hair, KC_Eyes take the race's skin, hair and eye colours
+    /// (glowing eyes for glow races).</summary>
+    static void KayRecolour(MeshInstance3D mi, Appearance ap)
+    {
+        for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
+        {
+            if (mi.GetActiveMaterial(s) is not BaseMaterial3D b) continue;
+            string n = b.ResourceName;
+            Color? col = n.StartsWith("KC_Skin") ? ap.Skin : n.StartsWith("KC_Hair") ? ap.Hair : n.StartsWith("KC_Eyes") ? ap.Eyes : null;
+            if (col is not { } cc) continue;
+            var d = (BaseMaterial3D)b.Duplicate(); d.AlbedoColor = cc;
+            if (n.StartsWith("KC_Eyes") && ap.GlowEyes) { d.EmissionEnabled = true; d.Emission = cc; d.EmissionEnergyMultiplier = 2f; }
+            mi.SetSurfaceOverrideMaterial(s, d);
+        }
     }
 
     /// <summary>The chibi proportions and the drawn height of a KayKit body (BuildKay, and again live from the World Lab: KayReshape).</summary>
@@ -195,6 +251,9 @@ public partial class Avatar
     {
         bool helm = eq("head") != null;
         foreach (var mi in _kkHelm) if (IsInstanceValid(mi)) mi.Visible = helm;
+        // chibi class heroes: a full helmet hides the hair (hats and hoods sit on it); the female hair part shows for female bodies
+        foreach (var mi in _kkHair)
+            if (IsInstanceValid(mi)) mi.Visible = !(helm && _kkFullHelm) && mi.Name.ToString().EndsWith("_HairF") == Look.Female;
         var cp = eq("cape"); string mode = KayCfg is { } c ? S(c, "cape", "always") : "always";
         bool wings = cp != null && (cp.Wings || Rule("cape", cp.Name) is { } cr && S(cr, "proc") == "wings");
         foreach (var mi in _kkCape) if (IsInstanceValid(mi)) mi.Visible = !wings && (mode == "always" || cp != null);

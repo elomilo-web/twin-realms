@@ -17,6 +17,8 @@ public class Appearance
     public float Shoulders = 1f, Legs = 1f; public Vector3 HeadShape = Vector3.One; public int HairStyle = -1; public bool IrisTint; public HeroLook? Custom;
     // the hero's class id (Races.LookFor): picks the KayKit model (data/avatar.json kaykit.byClass, AvatarKay.cs)
     public string Class = "";
+    // the race id (Races.LookFor): picks the race's own extra piece on a chibi class hero (KC_RaceParts.glb Race_Extra_<race>)
+    public string Race = "";
     public Appearance Copy() => (Appearance)MemberwiseClone();
 }
 
