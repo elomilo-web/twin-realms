@@ -15,7 +15,7 @@
   "lockedChests": { "_help": "A-10: this share of the treasure chests in the world and the dungeons is locked (picked with a lockpick, Interact); a locked chest gives 'bonus' times the loot; 'diff' = lock difficulty 0..1 (narrower sweet spot).", "chance": 0.25, "bonus": 1.5, "diff": 0.4 }
  },
  "skills": {
-  "mining":      { "n": "Mining",      "group": "life",   "icon": "ore",     "desc": "Digging blocks and mining ore veins and crystals.", "perLevel": { "digP": 2, "mineDropChance": 0.6, "mineGemChance": 0.05 }, "perk": "digs faster; a chance of an extra drop or a gem" },
+  "mining":      { "n": "Mining",      "group": "life",   "icon": "ore",     "desc": "Digging blocks and mining ore veins and crystals.", "perLevel": { "digP": 2, "mineDropChance": 0.6, "mineGemChance": 0.006 }, "perk": "digs faster; a chance of an extra drop or a gem" },
   "fishing":     { "n": "Fishing",     "group": "life",   "icon": "fish",    "desc": "Landing fish, junk and treasure.", "perLevel": { "fishEase": 0.35, "fishLuck": 0.25 }, "perk": "a wider reel zone; rarer catches (counts as extra fishing levels in the loot tables)" },
   "cooking":     { "n": "Cooking",     "group": "life",   "icon": "food",    "desc": "Cooking recipes at a campfire or a cooking station.", "perLevel": { "foodP": 2, "foodDurP": 2, "foodDoubleChance": 0.8 }, "perk": "stronger and longer food buffs; a chance of a double portion" },
   "herbalism":   { "n": "Herbalism",   "group": "life",   "icon": "herb",    "desc": "Gathering herbs, mushrooms and berries.", "perLevel": { "gatherSpeedP": 1.5, "gatherExtraChance": 1 }, "perk": "gathers faster; a chance of one more" },

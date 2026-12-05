@@ -3,7 +3,7 @@ Purpose: Player builds spells from cards (carrier + effect + modifiers, optional
 ## Files
 - `scripts/Spellcraft.cs` (424 lines): crafted-spell model, card data, validation, spell tree. Key: `Text()` L32, `Load()` L52, `Rank()` L103, `TreeFree()` L107, `CanBuy()` L112, `Buy()` L121, `ResetTree()` L127
 - `scripts/PlayerSpellcraft.cs` (66 lines): runtime casting of crafted spells, second section chaining (Two Worlds II style). Partial of the Player class.
-- `scripts/UiSpellcraft.cs` (282 lines): Spellcraft menu (B). Key: `ScLoad()` L20, `OpenSpellcraft()` L28, `CardTile()` L248, `PreviewNums()` L265
+- `scripts/UiSpellcraft.cs` (282 lines): Spellcraft menu. Since 2026-12-05 it opens ONLY from a Skill Crafting Table block (data/blocks_ui.json skill_table, station "spell", Ui.OpenSkillTable in UiStations.cs; one at Dorrin's forge in Oakhaven); the B key just says so. Still mentioning the key: Skills.cs L167 and Spellcraft.cs L498 messages. Key: `ScLoad()` L20, `OpenSpellcraft()` L28, `CardTile()` L248, `PreviewNums()` L265
 ## Scenes / nodes
 Menu built in code under Main/Ui; casts spawn projectile/area nodes via skills_vfx.
 ## Data

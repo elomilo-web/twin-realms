@@ -6,14 +6,14 @@
   "quality": [0.35, 0.65, 1.0, 1.0],
   "defaults": { "core": "#ffffff", "glow": "#9fc4ff", "edge": "#6f9bff", "dark": "#1a1030", "set": "magic", "add": true, "gravity": 0, "spin": 90, "spikes": 4, "runes": 8, "scroll": 6, "amount": 16, "life": 0.5, "speed": 3, "size": 0.3 },
   "elements": {
-   "physical":  { "core": "#fffaf0", "glow": "#ffd9a0", "edge": "#f2b45a", "dark": "#2a1a10", "set": "spark", "gravity": -6, "spikes": 4, "runes": 6 },
-   "fire":      { "core": "#fff4c8", "glow": "#ff8a1e", "edge": "#ff4a12", "dark": "#3a0a00", "set": "fire", "add": false, "gravity": 3, "spikes": 6, "runes": 8, "scroll": 7 },
-   "frost":     { "core": "#ffffff", "glow": "#8fe0ff", "edge": "#3fb0ff", "dark": "#0a2040", "set": "star", "gravity": -1, "spikes": 6, "runes": 12, "scroll": 4 },
-   "lightning": { "core": "#ffffff", "glow": "#c8b8ff", "edge": "#7f6bff", "dark": "#14104a", "set": "spark", "gravity": 0, "spikes": 8, "runes": 10, "scroll": 14, "speed": 5 },
-   "poison":    { "core": "#f2ffc8", "glow": "#8fe03a", "edge": "#3fae2a", "dark": "#10300a", "set": "smoke", "add": false, "gravity": 0.6, "spikes": 0, "runes": 7, "scroll": 3 },
-   "shadow":    { "core": "#f0d8ff", "glow": "#a050ff", "edge": "#6a20d0", "dark": "#12001e", "set": "twirl", "gravity": 0.4, "spikes": 5, "runes": 9, "scroll": 5 },
-   "holy":      { "core": "#ffffff", "glow": "#ffe58a", "edge": "#ffc23a", "dark": "#3a2a00", "set": "light", "gravity": 1.2, "spikes": 8, "runes": 12, "scroll": 5 },
-   "arcane":    { "core": "#ffffff", "glow": "#ff9cf2", "edge": "#d24bff", "dark": "#200a30", "set": "magic", "spikes": 4, "runes": 8 }
+   "physical":  { "core": "#fffaf0", "glow": "#ffd9a0", "edge": "#f2b45a", "dark": "#2a1a10", "set": "toy_cube", "gravity": -6, "spikes": 4, "runes": 6 },
+   "fire":      { "core": "#fff4c8", "glow": "#ff8a1e", "edge": "#ff4a12", "dark": "#3a0a00", "set": "toy_fire", "add": false, "gravity": 3, "spikes": 6, "runes": 8, "scroll": 7 },
+   "frost":     { "core": "#ffffff", "glow": "#8fe0ff", "edge": "#3fb0ff", "dark": "#0a2040", "set": "toy_frost", "gravity": -1, "spikes": 6, "runes": 12, "scroll": 4 },
+   "lightning": { "core": "#ffffff", "glow": "#c8b8ff", "edge": "#7f6bff", "dark": "#14104a", "set": "toy_bolt", "gravity": 0, "spikes": 8, "runes": 10, "scroll": 14, "speed": 5 },
+   "poison":    { "core": "#f2ffc8", "glow": "#8fe03a", "edge": "#3fae2a", "dark": "#10300a", "set": "toy_poison", "add": false, "gravity": 0.6, "spikes": 0, "runes": 7, "scroll": 3 },
+   "shadow":    { "core": "#f0d8ff", "glow": "#a050ff", "edge": "#6a20d0", "dark": "#12001e", "set": "toy_shadow", "gravity": 0.4, "spikes": 5, "runes": 9, "scroll": 5 },
+   "holy":      { "core": "#ffffff", "glow": "#ffe58a", "edge": "#ffc23a", "dark": "#3a2a00", "set": "toy_holy", "gravity": 1.2, "spikes": 8, "runes": 12, "scroll": 5 },
+   "arcane":    { "core": "#ffffff", "glow": "#ff9cf2", "edge": "#d24bff", "dark": "#200a30", "set": "toy_magic", "spikes": 4, "runes": 8 }
   },
   "shapes": {
    "projectile": { "amount": 28, "life": 0.35, "speed": 0.6, "size": 0.32 },
@@ -22,24 +22,24 @@
    "aoe":        { "amount": 26, "life": 0.8, "speed": 2.5, "size": 0.3 },
    "linger":     { "amount": 14, "life": 1.2, "speed": 1.0, "size": 0.32 },
    "buff":       { "amount": 22, "life": 1.0, "speed": 1.8, "size": 0.22, "gravity": 2.5 },
-   "debuff":     { "amount": 14, "life": 1.1, "speed": 0.6, "size": 0.35, "set": "smoke", "add": false, "gravity": -0.6 },
-   "heal":       { "amount": 26, "life": 1.3, "speed": 1.2, "size": 0.2, "core": "#ffffff", "glow": "#8dff9a", "edge": "#ffd75a", "set": "star", "add": true, "gravity": 2.2, "spikes": 4 },
+   "debuff":     { "amount": 14, "life": 1.1, "speed": 0.6, "size": 0.35, "set": "toy_puff", "add": false, "gravity": -0.6 },
+   "heal":       { "amount": 26, "life": 1.3, "speed": 1.2, "size": 0.2, "core": "#ffffff", "glow": "#8dff9a", "edge": "#ffd75a", "set": "toy_heal", "add": true, "gravity": 2.2, "spikes": 4 },
    "summon":     { "amount": 30, "life": 0.9, "speed": 5, "size": 0.25, "gravity": 4 },
    "impact":     { "amount": 20, "life": 0.4, "speed": 7, "size": 0.18 }
   },
   "overrides": {
    "fire.projectile": { "amount": 40, "size": 0.42, "speed": 1.0 },
    "fire.nova": { "size": 0.6 },
-   "fire.impact": { "set": "spark", "add": true, "gravity": -5 },
+   "fire.impact": { "set": "toy_fire", "add": true, "gravity": -5 },
    "frost.nova": { "amount": 48 },
    "lightning.beam": { "scroll": 22, "amount": 26 },
    "lightning.impact": { "amount": 28, "speed": 11 },
-   "poison.impact": { "set": "smoke", "speed": 2.5, "size": 0.35, "life": 0.7 },
+   "poison.impact": { "set": "toy_poison", "speed": 2.5, "size": 0.35, "life": 0.7 },
    "poison.linger": { "amount": 20, "size": 0.5 },
-   "shadow.debuff": { "set": "twirl" },
-   "shadow.impact": { "set": "twirl", "speed": 4 },
+   "shadow.debuff": { "set": "toy_shadow" },
+   "shadow.impact": { "set": "toy_shadow", "speed": 4 },
    "holy.heal": { "glow": "#fff0a0" },
-   "physical.linger": { "set": "dirt", "add": false, "gravity": -2 }
+   "physical.linger": { "set": "toy_cube", "add": false, "gravity": -2 }
   },
   "buffColors": { "allP": "#ff6a4a", "spellP": "#d24bff", "critD": "#ff9a3a", "def": "#a8c4e8", "mr": "#a8c4e8", "tenacity": "#e0b070", "thorns": "#c8b8ff", "move": "#6ff0ff", "aspd": "#ffd060", "castSpd": "#ff9cf2", "cdr": "#c8b8ff", "leech": "#ff3050", "hpP": "#ff3050", "poisonChance": "#8fe03a", "statusImmune": "#ffffff", "ccImmune": "#ffffff", "res_fire": "#8fe0ff" }
  },
@@ -299,6 +299,19 @@
  },
  "_banned_help": "Sheets no spell may use: fire_orb, ice_orb and shadow_orb are upright, flat-bottomed blobs that face the camera, so in flight they read as a flying bottle (FOCUS F-08). SpellFx.For never returns them and the audit at load logs any skill that names one. Spell projectiles in flight are drawn by Projectile.cs instead (element-tinted orb, comet streak and an element particle trail, see Projectile.TravelFx).",
  "banned": ["fire_orb", "ice_orb", "shadow_orb"],
+ "_toyHelp": "Bright chibi toy look (2026-12-05, the owner: 'spell effects still use a bottle; make all spell and skill effects match the style'). flipbooks false = the hand-drawn gothic sheets above are not drawn (heal_rise and smite_pillar were glowing columns that read as bottles); every moment plays the code-drawn effect library (scripts/SpellStyles.cs) instead, per toyFx: sheet -> 'shape:element:size' (shapes impact, nova, aoe, linger, buff, heal, rays, cast, puff, none; element '' = the skill's own; size multiplies the sheet's drawn size). effekseer false = no Effekseer anime effects on spells (their holy column and wind tornado were bottle shapes too; data/effekseer.json keeps them). toy.sets = particle texture sets swapped for chunky toy shapes made in code (Vfx.ToyTex: flame blobs, ice shards, lightning zigzags, shadow wisps, holy twinkles, heal crosses and leaves, poison bubbles, block-bit cubes, round puffs); toy.on false = the Kenney soft sprites again.",
+ "flipbooks": false,
+ "effekseer": false,
+ "toy": { "on": true, "sets": { "spark": "toy_spark", "star": "toy_star", "magic": "toy_magic", "twirl": "toy_shadow", "light": "toy_holy", "fire": "toy_fire", "smoke": "toy_puff" } },
+ "toyFx": {
+  "fire_burst": "impact:fire", "fire_orb": "none", "meteor_blast": "nova:fire:0.8", "frost_nova": "nova:frost", "ice_shatter": "impact:frost", "ice_orb": "none",
+  "lightning_bolt": "none", "lightning_hit": "impact:lightning", "heal_rise": "none", "shadow_orb": "none", "shadow_burst": "impact:shadow", "drain_beam": "none",
+  "slash_arc": "none", "slash_heavy": "none", "slash_shadow": "impact:shadow", "thrust_streak": "none", "hit_spark": "impact:physical:0.45",
+  "shockwave": "nova::0.8", "shockwave_gold": "nova:holy:0.8", "circle_arcane": "linger", "circle_holy": "linger:holy", "circle_hex": "linger",
+  "smite_pillar": "impact:holy", "poison_cloud": "aoe:poison:0.8", "whirlwind": "linger", "buff_aura": "none", "poison_aura": "none",
+  "smoke_puff": "puff:physical", "shadow_puff": "puff:shadow", "cast_gather": "cast", "cast_gather_fire": "cast:fire", "sparkle": "cast:holy:0.7",
+  "thorn_roots": "aoe::0.8", "arcane_burst": "impact:arcane", "earth_spikes": "aoe:physical:0.8", "thorn_hit": "impact"
+ },
  "skills": {
   "fire": {
    "cast": "cast_gather_fire",

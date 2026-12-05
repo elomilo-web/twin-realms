@@ -16,6 +16,7 @@ uniform float wind = 1.0;
 uniform float sway = 0.22;
 varying float h;
 global uniform float wind_strength;
+global uniform float wind_wave;   // travelling gust front strength (look.json env windWave; WorldEnv sets it)
 global uniform vec4 vox_rect;   // the block world's square: no grass over the blocks (it would float over dug holes)
 void vertex(){
   h = UV.y;
@@ -24,7 +25,7 @@ void vertex(){
   float t = TIME * 1.7;
   float gust = sin(t * 0.37 + wp.x * 0.045 + wp.z * 0.03) * 0.5 + 0.5;
   float s = sin(t + wp.x * 0.35 + wp.z * 0.22) * 0.6 + sin(t * 2.3 + wp.x * 1.1 + wp.z * 0.7) * 0.25;
-  float wave = pow(sin((dot(wp.xz, vec2(0.89, 0.46)) - TIME * 3.0) * 0.2513) * 0.5 + 0.5, 3.0);
+  float wave = pow(sin((dot(wp.xz, vec2(0.89, 0.46)) - TIME * 3.0) * 0.2513) * 0.5 + 0.5, 3.0) * wind_wave;
   vec3 off = vec3(s * 0.8 + 0.35, 0.0, s * 0.45) * h * h * sway * wind * wind_strength * (0.5 + gust + wave * 0.8);
   mat3 im = inverse(mat3(MODEL_MATRIX));
   VERTEX += im * off;
@@ -60,6 +61,7 @@ uniform float root_blend = 0.75;
 varying float h;
 varying vec3 root_col;
 global uniform float wind_strength;
+global uniform float wind_wave;   // travelling gust front strength (look.json env windWave; WorldEnv sets it)
 global uniform vec4 vox_rect;   // the block world's square: no grass over the blocks
 uniform float vox_cut = 1.0;    // 0 on the block world's own tufts (BlockWorld.TuftMat), which live inside the square
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -77,7 +79,7 @@ void vertex(){
   float gust = vn(wp.xz * 0.05 + vec2(t * 0.35, t * 0.12));
   float flutter = sin(t * 3.1 + wp.x * 1.7 + wp.z * 1.3 + UV.x * 6.0) * 0.18;
   vec2 dir = normalize(vec2(1.0, 0.45));
-  float wave = pow(sin((dot(wp.xz, vec2(0.89, 0.46)) - TIME * 3.0) * 0.2513) * 0.5 + 0.5, 3.0);   // travelling gust front: ~25 m long, ~3 m/s
+  float wave = pow(sin((dot(wp.xz, vec2(0.89, 0.46)) - TIME * 3.0) * 0.2513) * 0.5 + 0.5, 3.0) * wind_wave;   // travelling gust front: ~25 m long, ~3 m/s
   float bend = (0.25 + gust * 1.1 + flutter + wave * 0.9) * sway * wind * wind_strength;
   vec3 off = vec3(dir.x, 0.0, dir.y) * bend * h * h;
   off.y = -bend * bend * h * h * 0.35;
@@ -108,6 +110,9 @@ void fragment(){
     {
         if (_windReg) return; _windReg = true;
         RenderingServer.GlobalShaderParameterAdd("wind_strength", RenderingServer.GlobalShaderParameterType.Float, 1.0f);
+        // the travelling gust front (a sharp band every 25 m rolling over every blade, bush and tree at once) read as a light ripple
+        // sweeping the whole world (2026-12-05); its strength is look.json env windWave (0.35; 1 = the old full front)
+        RenderingServer.GlobalShaderParameterAdd("wind_wave", RenderingServer.GlobalShaderParameterType.Float, 0.35f);
     }
 
     const string LeafShader = @"
@@ -126,13 +131,14 @@ uniform float amp = 0.12;
 uniform float lean_amp = 0.2;
 uniform float flut = 1.0;
 global uniform float wind_strength;
+global uniform float wind_wave;   // travelling gust front strength (look.json env windWave; WorldEnv sets it)
 void vertex(){
   vec3 o = MODEL_MATRIX[3].xyz;
   float ph = o.x * 0.37 + o.z * 0.53;
   float hh = clamp(VERTEX.y / tree_h, 0.0, 1.0);
   vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
   float t = TIME;
-  float wave = pow(sin((dot(wp.xz, vec2(0.89, 0.46)) - t * 3.0) * 0.2513) * 0.5 + 0.5, 3.0);
+  float wave = pow(sin((dot(wp.xz, vec2(0.89, 0.46)) - t * 3.0) * 0.2513) * 0.5 + 0.5, 3.0) * wind_wave;
   float lean = sin(t * 0.45 + ph) * 0.6 + 0.4 + wave * 0.9;   // slow whole-canopy lean, pushed by gust fronts
   vec3 off = vec3(0.89, 0.0, 0.46) * lean * lean_amp * hh * hh;
   off += vec3(sin(t * 1.9 * flut + ph + wp.x * 0.8 + wp.y * 0.6), sin(t * 1.4 * flut + ph * 1.3 + wp.z * 0.7) * 0.4, sin(t * 2.3 * flut + ph * 0.7 + wp.z * 0.9 + wp.y * 0.5)) * amp * hh * (0.6 + wave * 0.8);

@@ -3,9 +3,16 @@
  "world": {
   "_help": "size = metres per block edge (1 m: back from 0.5 on 2026-12-04 after the owner found 0.5 m too fine; buildings are laid from 1 m blueprint cells, so only 1 / whole numbers keep them in place: 1, 0.5, 0.333). Changing it needs a restart; saves made on another size drop their placed blocks (BlockWorld.CheckGrid). Everything else here counts BLOCKS, not metres: chunk = blocks per chunk side; radius = chunks loaded around the player in each direction (the rest of the world stays the smooth far terrain); minY/maxY = bedrock floor and build ceiling in block rows (-48..320 = -24..160 m); dirtDepth = blocks of subsoil under the top block; bedrock = layers of bedrock at the bottom; meshPerFrame = finished chunk meshes put in the scene per frame; tick = seconds between water/fire updates, maxFluid/maxFire = cells updated per tick at most, maxBurning = blocks on fire at once. reach is metres. Chunk 32 x radius 5 keeps the old 16 m chunks and the 80 m block view radius in metres (radius 10 of 16-block chunks would be the same area but 4x the chunk nodes, bodies and draw calls); a chunk holds 8x the blocks it did (368 rows x 32 x 32, about 0.75 MB of ids + meta; ~225 loaded = ~170 MB), so watch memory and meshing time; maxFluid / maxFire / maxBurning were raised for the 8x finer grid.",
   "size": 1.0,
-  "chunk": 16, "radius": 5, "minY": -24, "maxY": 160, "dirtDepth": 3, "bedrock": 1, "meshPerFrame": 2,
+  "_depthHelp": "2026-12-05 (the owner: 'overworld should be 75 blocks deep, last two layers are bedrock and cannot be mined or destroyed'): a fixed world floor. minY = -75 = 75 block rows under ground level (row 0 = sea level, where the lowlands meet the sea; hills stand higher, so they have more stone under them). The lowest 'bedrock' rows (2: rows -75 and -74) are bedrock: unbreakable (hardness -1), and BlockArea.Set refuses any change to a bedrock block or a bedrock row (digging, skills, fire, lava, water, the network, admin). Caves, ores, mineshafts and spawner rooms are made in the stone above (data/blocks_mining.json 'gen'). Chunks hold maxY - minY rows (235 x 16 x 16 ids + meta, ~120 KB each); the mesher skips fully enclosed blocks before any face work.",
+  "chunk": 16, "radius": 5, "minY": -75, "maxY": 160, "dirtDepth": 3, "bedrock": 2, "meshPerFrame": 2,
   "tick": 0.25, "maxFluid": 500, "maxFire": 120, "maxBurning": 220, "maxStatusFx": 120,
   "reach": 6.0, "placeCooldown": 0.18
+ },
+ "fpTool": {
+  "_help": "2026-12-05 (the owner: 'in mining mode tools are way too big and hang and take up most of the screen'): in first person in mining mode the hero's own arm and held tool are hidden and a small copy of what is held is drawn in the lower right corner, Minecraft style (scripts/FpTool.cs). on = false brings back the old arm-and-tool view. pos = metres from the eye in the camera's frame (x right, y up, z back: -z is ahead); it sits this close so it never sinks into a wall in front of you. len = the held thing's length in metres at that distance (smaller = smaller on screen). rot = degrees about x, y, z (x tips the head forward, y turns it in toward the middle, z rolls it). swingDeg / swingDip / swingIn = how far the dig swing turns it down (degrees), dips it (metres) and pulls it toward the middle (metres). sway = how much it lags a fast turn of the view; bob = its bob while walking (metres). arm = also draw a small sleeve and fist holding it (armColor, sleeveColor).",
+  "on": true, "pos": [0.135, -0.118, -0.235], "len": 0.15, "rot": [62, 24, -8],
+  "swingDeg": 58, "swingDip": 0.025, "swingIn": 0.03, "sway": 0.06, "bob": 0.006,
+  "arm": true, "armColor": "#f0c8a0", "sleeveColor": "#5a6a8a"
  },
  "surface": {
   "_help": "what the top block is for each ground type the game already knows (World.SurfaceAt / Lands.StepSurface), what lies under it, and the beds under water",
@@ -14,6 +21,7 @@
   "underwater": "sand", "deepWater": "gravel", "deepAt": 4
  },
  "ores": {
+  "_help_veins": "2026-12-05: NOT USED while data/blocks_mining.json gen.veins exists (ore veins by depth, scripts/CaveGen.cs); kept as the fallback scatter.",
   "_help": "ores in the stone: chance per stone block deeper than 'below' blocks under the surface (blocks: doubled for 0.5 m blocks so the depth in metres stays). The chance is per block and was left as it was: at 0.5 m there are 8 times as many blocks per cubic metre, so 8 times as many ore blocks (each one pack item) per cubic metre of stone; divide the chances by up to 8 to keep ore as rare per metre dug as before)",
   "coal_ore": { "below": 5, "chance": 0.012 },
   "iron_ore": { "below": 9, "chance": 0.008 },
@@ -137,6 +145,7 @@
   "smithing_table":  { "out": 1, "shape": ["II", "PP", "PP"], "key": { "I": "ironscrap", "P": "planks" }, "cost": { "ironscrap": 2, "planks": 4 } },
   "forge":           { "out": 1, "shape": ["CCC", "C C", "CCC"], "key": { "C": "cobblestone" }, "cost": { "cobblestone": 8 } },
   "alchemy_table":   { "out": 1, "shape": ["GAG", "PPP", "P P"], "key": { "G": "glass", "A": "arcanedust", "P": "planks" }, "cost": { "glass": 2, "arcanedust": 1, "planks": 5 } },
+  "skill_table":     { "out": 1, "shape": ["ACA", "PPP", "P P"], "key": { "A": "arcanedust", "C": "crystal", "P": "planks" }, "cost": { "arcanedust": 2, "crystal": 1, "planks": 5 } },
   "chest_small":     { "out": 1, "hand": true, "cost": { "planks": 4, "log": 1 } },
   "chest_large":     { "out": 1, "shape": ["PPP", "PCP", "PPP"], "key": { "P": "planks", "C": "chest" }, "cost": { "planks": 8, "chest": 1 } },
   "home_chest":      { "out": 1, "shape": ["OOO", "ORO", "OOO"], "key": { "O": "dark_planks", "R": "runeshard" }, "cost": { "dark_planks": 8, "runeshard": 1 } },
@@ -215,7 +224,14 @@
    "crafting_table": { "top": "p.crafting_top", "side": "p.planks", "bottom": "p.planks_dark" },
    "smithing_table": { "top": "metal.top", "side": "p.planks_dark", "bottom": "p.planks_dark" },
    "forge": { "top": "stone_dark.top", "side": "p.forge.side", "bottom": "stone_dark.bottom" },
-   "alchemy_table": { "top": "p.alchemy_top", "side": "p.planks_dark", "bottom": "p.planks_dark" }
+   "alchemy_table": { "top": "p.alchemy_top", "side": "p.planks_dark", "bottom": "p.planks_dark" },
+   "skill_table": { "top": "p.alchemy_top", "side": "p.planks", "bottom": "p.planks_dark", "tint": "#c8ecff" },
+   "copper_ore": { "from": "p.copper_ore" }, "silver_ore": { "from": "p.silver_ore" }, "mithril_ore": { "from": "p.mithril_ore", "glow": 0.15 }, "adamant_ore": { "from": "p.adamant_ore", "glow": 0.2 },
+   "ruby_ore": { "from": "p.ruby_ore", "glow": 0.3 }, "sapphire_ore": { "from": "p.sapphire_ore", "glow": 0.3 }, "emerald_ore": { "from": "p.emerald_ore", "glow": 0.3 },
+   "topaz_ore": { "from": "p.topaz_ore", "glow": 0.3 }, "diamond_ore": { "from": "p.diamond_ore", "glow": 0.35 }, "onyx_ore": { "from": "p.onyx_ore", "glow": 0.3 },
+   "crystal_cyan": { "all": "p.crystal_cyan", "glow": 0.9 }, "crystal_violet": { "all": "p.crystal_violet", "glow": 0.9 }, "crystal_rose": { "all": "p.crystal_rose", "glow": 0.9 },
+   "crystal_amber": { "all": "p.crystal_amber", "glow": 0.9 }, "crystal_green": { "all": "p.crystal_green", "glow": 0.9 },
+   "monster_spawner": { "all": "p.cage", "alpha": 0.99, "tint": "#ffe0d8" }
   },
   "regions": {
    "stone.top": [0.27, 0.046, 0.355, 0.094], "stone.side": [0.27, 0.06, 0.355, 0.15], "stone.bottom": [0.27, 0.142, 0.355, 0.184],
@@ -299,6 +315,7 @@
    "smithing_table": { "top": "metal.top", "side": "planks_dark" },
    "forge": { "from": "gravel", "side": "bricks_B.side" },
    "alchemy_table": { "top": "purple", "side": "planks_dark" },
+   "skill_table": { "top": { "r": "purple", "tint": "#a8e4ff" }, "side": "planks" },
    "chest": { "top": "planks", "side": { "r": "planks", "tint": "#d4c8bc" }, "bottom": "metal.side" },
    "chest_small": { "top": "planks", "side": "planks", "bottom": "metal.side" },
    "chest_large": { "top": "planks_dark", "side": "planks_dark", "bottom": "metal.side" },

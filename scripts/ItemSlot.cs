@@ -14,6 +14,8 @@ public partial class ItemSlot : Control
     // DropGem makes it a drop target for a dragged gem key.
     public string Gem = ""; public bool Socket, Selected; public string DragGem = ""; public Action<string>? DropGem;
     bool _over;
+    /// <summary>A material cell's tooltip says what the material is used for (MatUses.cs: "Used in: Cooking, Alchemy, Crafting").</summary>
+    public override string _GetTooltip(Vector2 atPosition) => MatUses.Tip(TooltipText, Gem == "" ? IconId : "", Item != null);
     public override Variant _GetDragData(Vector2 atPosition)
     {
         if (DragGem == "") return default;

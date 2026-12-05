@@ -81,8 +81,10 @@ public sealed class BlockArea
     public bool Set(int x, int y, int z, byte id, byte meta = 0)
     {
         if (y < Gen.MinY || y >= Gen.MaxY) return false;
+        if (BedrockRow(y) || (id == Blocks.Bedrock && id != 0)) return false;   // 2026-12-05: the bedrock floor never changes, and nothing places bedrock
         var c = ChunkAt(x, z); if (c == null) { Record(x, y, z, id, meta); return false; }
         int lx = x - c.Cx * S, lz = z - c.Cz * S, i = c.Index(lx, y, lz);
+        if (c.Id[i] == Blocks.Bedrock && Blocks.Bedrock != 0) return false;      // any bedrock block (dungeon edges too): unbreakable, unreplaceable, by anything
         if (c.Id[i] == id && c.Meta[i] == meta) return true;
         c.Id[i] = id; c.Meta[i] = meta; c.Version++;
         if (id != 0 && y + 1 > c.Top) c.Top = y + 1;
@@ -93,6 +95,8 @@ public sealed class BlockArea
         return true;
     }
     void Dirty(int x, int z) { var n = ChunkAt(x, z); if (n != null) BlockWorld.I?.MarkDirty(this, n); }
+    /// <summary>The overworld's bedrock floor: its lowest world.bedrock rows (the generator fills them with bedrock; nothing may change them).</summary>
+    public bool BedrockRow(int y) => Gen is OverworldGen og && y < og.MinY + og.BedrockRows;
     void Record(int x, int y, int z, byte id, byte meta)
     {
         long k = BKey(x, y, z);
@@ -112,7 +116,9 @@ public sealed class BlockArea
         {
             ushort v; lock (_diffLock) { if (!Diff.TryGetValue(k, out v)) continue; }
             var (x, y, z) = Unkey(k); if (!c.Has(y)) continue;
-            int i = c.Index(x - c.Cx * S, y, z - c.Cz * S); c.Id[i] = (byte)(v & 255); c.Meta[i] = (byte)(v >> 8);
+            int i = c.Index(x - c.Cx * S, y, z - c.Cz * S);
+            if (c.Id[i] == Blocks.Bedrock || BedrockRow(y)) continue;   // a saved change (an older world size) never digs the bedrock floor
+            c.Id[i] = (byte)(v & 255); c.Meta[i] = (byte)(v >> 8);
             if ((v & 255) != 0 && y + 1 > c.Top) c.Top = y + 1;
         }
     }

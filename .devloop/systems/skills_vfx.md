@@ -28,3 +28,7 @@ data/skills.json, data/skilltree.json, data/spellfx.json, data/gear_fx.json, dat
 - Soft-particle depth fade in `Vfx.SpriteMat()` to remove hard billboard edges.
 - Split `PlayerSkillsExtra.cs` per kind into separate files; share a `SkillNode` base for `_Ready/_Process`.
 - Projectile trails with blackened smoke for 'e' owner in `Projectile._Ready()` so enemy shots read as threats.
+## 2026-12-05 toy effects pass ("spells still use a bottle")
+- Bottles were: SpellStyles.Pillar (see-through cylinder with bright silhouette = glass bottle under Heal/Buff/Summon), Vfx.HealPillar / HealPillarAt / HolyImpact tapered cylinders (smite, duel potion), the heal_rise / smite_pillar flipbooks, the Effekseer holy column / wind tornado, and the bolt comet streak (soft dot stretched 4:1 behind the orb).
+- Now: Pillar shader = separate light rays of random heights winding up (pb.x twist); `SpellStyles.Rays()` (holy rays) and `SpellStyles.Cast()` (hand flourish) added; Vfx pillars use Rays; bolt streaks use the tapered `Vfx.Comet` texture.
+- spellfx.json `flipbooks: false` and `effekseer: false`: SpellFx Skill/SkillAttach/Play/Attach route every sheet through `toyFx` ("shape:element:size") to the SpellStyles library (shapes the skill kind already draws, SpellStyles.KindShapes, are skipped). `toy.sets` swaps the Kenney soft sprites for chunky code-made shapes (Vfx.ToyTex: g_flame, g_shard, g_bolt, g_wisp, g_twinkle, g_star, g_plus, g_leaf, g_bubble, g_cube, g_puff, g_dot; sets toy_*). Element styles use toy_* sets.

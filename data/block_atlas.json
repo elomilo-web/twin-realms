@@ -722,6 +722,150 @@
   "p.forge.side": [
    3,
    11
+  ],
+  "p.copper_ore.top": [
+   4,
+   11
+  ],
+  "p.silver_ore.top": [
+   5,
+   11
+  ],
+  "p.mithril_ore.top": [
+   6,
+   11
+  ],
+  "p.adamant_ore.top": [
+   7,
+   11
+  ],
+  "p.ruby_ore.top": [
+   8,
+   11
+  ],
+  "p.sapphire_ore.top": [
+   9,
+   11
+  ],
+  "p.emerald_ore.top": [
+   10,
+   11
+  ],
+  "p.topaz_ore.top": [
+   11,
+   11
+  ],
+  "p.diamond_ore.top": [
+   12,
+   11
+  ],
+  "p.onyx_ore.top": [
+   13,
+   11
+  ],
+  "p.copper_ore.side": [
+   14,
+   11
+  ],
+  "p.silver_ore.side": [
+   15,
+   11
+  ],
+  "p.mithril_ore.side": [
+   0,
+   12
+  ],
+  "p.adamant_ore.side": [
+   1,
+   12
+  ],
+  "p.ruby_ore.side": [
+   2,
+   12
+  ],
+  "p.sapphire_ore.side": [
+   3,
+   12
+  ],
+  "p.emerald_ore.side": [
+   4,
+   12
+  ],
+  "p.topaz_ore.side": [
+   5,
+   12
+  ],
+  "p.diamond_ore.side": [
+   6,
+   12
+  ],
+  "p.onyx_ore.side": [
+   7,
+   12
+  ],
+  "p.copper_ore.bottom": [
+   8,
+   12
+  ],
+  "p.silver_ore.bottom": [
+   9,
+   12
+  ],
+  "p.mithril_ore.bottom": [
+   10,
+   12
+  ],
+  "p.adamant_ore.bottom": [
+   11,
+   12
+  ],
+  "p.ruby_ore.bottom": [
+   12,
+   12
+  ],
+  "p.sapphire_ore.bottom": [
+   13,
+   12
+  ],
+  "p.emerald_ore.bottom": [
+   14,
+   12
+  ],
+  "p.topaz_ore.bottom": [
+   15,
+   12
+  ],
+  "p.diamond_ore.bottom": [
+   0,
+   13
+  ],
+  "p.onyx_ore.bottom": [
+   1,
+   13
+  ],
+  "p.crystal_cyan": [
+   2,
+   13
+  ],
+  "p.crystal_violet": [
+   3,
+   13
+  ],
+  "p.crystal_rose": [
+   4,
+   13
+  ],
+  "p.crystal_amber": [
+   5,
+   13
+  ],
+  "p.crystal_green": [
+   6,
+   13
+  ],
+  "p.cage": [
+   7,
+   13
   ]
  }
 }

@@ -50,20 +50,26 @@ public partial class World
         };
         // high-end lighting (data/look.json env): bounce light (SDFGI), screen-space indirect light, light shafts in a thin haze, sharper sky light
         ((Sky)_env.Sky).RadianceSize = Sky.RadianceSizeEnum.Size256;
-        _env.SdfgiEnabled = LF("gi", 1f) > 0; _env.SdfgiUseOcclusion = true; _env.SdfgiEnergy = LF("giEnergy", .9f); _env.SdfgiBounceFeedback = .5f;
-        _env.SdfgiCascades = 6; _env.SdfgiMinCellSize = .2f;
-        _env.SsilEnabled = LF("ssil", 1f) > 0; _env.SsilIntensity = LF("ssil", 1f); _env.SsilRadius = 5f;
+        // ripple fix (2026-12-05): SDFGI occlusion and the tiny 0.2 m cells drew soft light/dark bands that slid over the ground as the
+        // cascades scrolled with the camera; now off / 0.4 m by default (look.json env giOcclusion, giCellSize, giBounce)
+        _env.SdfgiEnabled = LF("gi", 1f) > 0; _env.SdfgiUseOcclusion = LF("giOcclusion", 0f) > 0; _env.SdfgiEnergy = LF("giEnergy", .9f); _env.SdfgiBounceFeedback = LF("giBounce", .3f);
+        _env.SdfgiCascades = 6; _env.SdfgiMinCellSize = LF("giCellSize", .4f);
+        _env.SsilEnabled = LF("ssil", 1f) > 0; _env.SsilIntensity = LF("ssil", 1f); _env.SsilRadius = LF("ssilRadius", 3f);
         _env.SsaoDetail = .6f; _env.SsaoHorizon = .06f; _env.SsaoLightAffect = .15f;
         _env.VolumetricFogEnabled = LF("volFog", .004f) > 0; _env.VolumetricFogDensity = LF("volFog", .004f); _env.VolumetricFogAnisotropy = .6f;
-        _env.VolumetricFogLength = 160f; _env.VolumetricFogGIInject = .5f; _env.VolumetricFogSkyAffect = 0f; _env.VolumetricFogTemporalReprojectionEnabled = true;
+        _env.VolumetricFogLength = 160f; _env.VolumetricFogGIInject = LF("volFogGI", 0f); _env.VolumetricFogSkyAffect = 0f; _env.VolumetricFogTemporalReprojectionEnabled = true;
+        _env.VolumetricFogDetailSpread = LF("volFogSpread", 1.2f);   // (2 = Godot's default: froxel slices bunched near the camera; banding rings further out)
         Env = new WorldEnvironment { Environment = _env }; AddChild(Env);
+        Flora.EnsureWind(); RenderingServer.GlobalShaderParameterSet("wind_wave", LF("windWave", .35f));   // ripple fix: the gust front over grass and trees
         // bright chibi toy look: gentle tilt-shift depth of field (look.json env dof*), focused on the hero, off in first person (UpdateDof)
         _dof = new CameraAttributesPractical { DofBlurAmount = LF("dofAmount", .05f), DofBlurFarEnabled = false, DofBlurNearEnabled = false };
         Env.CameraAttributes = _dof;
-        // crisp shadows suit the toon look; soft (PCSS) shadows add sampling noise that toon banding turns into a checker pattern
+        // crisp shadows suit the toon look; soft (PCSS) shadows add sampling noise that toon banding turns into a checker pattern.
+        // Ripple fix (2026-12-05): bias 0.03 was too low for the flat 0.5 m block tops: self-shadowing ("shadow acne") drew moire stripes
+        // across every lit face that crawled as the sun moved. Bias / normal bias now from look.json env shadowBias / shadowNormalBias.
         Sun = new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMaxDistance = LF("shadowDistance", 260f), LightEnergy = 1.2f, LightAngularDistance = LF("sunSoftness", 0f),
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits, DirectionalShadowBlendSplits = true, DirectionalShadowSplit1 = .04f, DirectionalShadowSplit2 = .12f, DirectionalShadowSplit3 = .35f,
-            ShadowBias = .03f, ShadowNormalBias = 1.2f, LightVolumetricFogEnergy = LF("sunShafts", 1.2f) };
+            ShadowBias = LF("shadowBias", .1f), ShadowNormalBias = LF("shadowNormalBias", 2f), LightVolumetricFogEnergy = LF("sunShafts", 1.2f) };
         AddChild(Sun);
     }
 
@@ -241,7 +247,7 @@ void fragment(){
 
     /// <summary>The camera far plane for the view distance setting (metres).</summary>
     static float FarPlane => Mathf.Max(Game.Set.ViewDist + 200f, 600f);
-    float _lastRealmT = -1f, _lastNight = -1f;
+    float _lastRealmT = -1f, _lastNight = -1f; Vector3 _sunRot = new(999, 999, 0); int _filterFixed;
     CameraAttributesPractical? _dof; float _dofFocus = -1f; bool _dofOn;
     /// <summary>
     /// Tilt-shift depth of field (data/look.json env): dof 1/0 on/off; the far blur starts dofFarStart metres behind the hero (focus =
@@ -266,6 +272,19 @@ void fragment(){
     void UpdateVisuals(float dt, bool force)
     {
         UpdateDof();
+        // ripple fix: the KayKit block tiles (Blocks.KkTile) and the pixel creature atlas use nearest-with-mipmaps filtering. Seen at a
+        // grazing angle across a flat field of 0.5 m blocks, the plain (isotropic) mip choice drew moire waves and hard mip-step rings
+        // round the camera that swam as it moved. Anisotropic filtering keeps the crisp pixels without them (look.json env anisoTiles).
+        if (_filterFixed > Mats.Count) _filterFixed = 0;   // the list was cleared (looks reloaded)
+        if (_filterFixed < Mats.Count && LF("anisoTiles", 1f) > 0)
+        {
+            for (; _filterFixed < Mats.Count; _filterFixed++)
+            {
+                var fm = Mats[_filterFixed].m;
+                if (fm.TextureFilter == BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps) fm.TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmapsAnisotropic;
+                else if (fm.TextureFilter == BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps) fm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+            }
+        }
         if (_suspend) return;
         // sun angle: noon at 0.5, midnight 0.0/1.0
         float ang = (TimeOfDay - 0.25f) * Mathf.Tau; float elev = Mathf.Sin(ang);
@@ -277,7 +296,11 @@ void fragment(){
         // golden hour: bell over low-sun elevations (dawn/dusk bands only; zero at midday, night and in the shadow realm)
         float gold = (1f - Smooth(0f, .42f, Mathf.Abs(elev - .1f))) * (1f - RealmT);
         float sunS = Mathf.Clamp(Mathf.Abs(elev) * 0.9f + 0.1f, 0.06f, 1f) * (1f - gold * LF("goldLowSun", .3f));
-        Sun.RotationDegrees = new Vector3(-Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(sunS, 0.05f, 1f))), Mathf.RadToDeg(ang) + 90f, 0);
+        // ripple fix: the sun turned a hair every frame, so the shadow map was re-rasterised at a new angle every frame and every shadow edge
+        // (and any leftover acne) shimmered and crawled across the world; now it only moves in steps of look.json env sunStep degrees
+        var sunRot = new Vector3(-Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(sunS, 0.05f, 1f))), Mathf.RadToDeg(ang) + 90f, 0);
+        float sunStep = LF("sunStep", .25f);
+        if (force || sunStep <= 0 || Mathf.Max(Mathf.Abs(sunRot.X - _sunRot.X), Mathf.Abs(sunRot.Y - _sunRot.Y)) >= sunStep) { _sunRot = sunRot; Sun.RotationDegrees = sunRot; }
         // warm sunlight, more golden while the sun is low (morning and evening), orange at dusk (data/look.json sunNoon / sunLow / sunDusk)
         var dayCol = LC("sunNoon", "fff1dc").Lerp(LC("sunLow", "ffc98a"), 1f - Smooth(.12f, .6f, elev)).Lerp(LC("sunDusk", "ff8c4a"), dusk).Lerp(LC("goldSun", "ff9a40"), gold * day * .85f); var moon = LC("moonColor", "9fb2dc"); var shadowCol = LC("sunShadow", "b8b0ec");
         Sun.LightColor = dayCol.Lerp(moon, Smooth(.35f, 0f, day)).Lerp(shadowCol, RealmT);

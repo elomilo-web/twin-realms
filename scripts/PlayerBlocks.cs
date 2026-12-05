@@ -120,6 +120,7 @@ public partial class Player
         if (!captured || !BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
         if (Aim() is not { } t || (Blocks.Centre(t.b) - (GlobalPosition + Vector3.Up)).Length() > 3.6f) return false;
         byte id = a.Get(t.b.X, t.b.Y, t.b.Z); bool door = BlockUse.IsDoor(id), chest = BlockUse.IsChest(id);
+        if (PlatformBlockUse(a, t.b, id) is { } platUsed) return platUsed;   // build platforms (BuildPlatform.cs): the platform menu
         if (SteadBlockUse(a, t.b, t.n, id) is { } steadUsed) return steadUsed;   // A-24..A-27 (Stead.cs): crops, tilling, gates, stations, home and party chests
         if (!door && !chest) return false;
         var c = BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z); bool locked = BlockUse.Locked(a, c), may = BlockUse.MayOpen(a, c, BlockUse.Me, BlockUse.Admin);
@@ -159,6 +160,7 @@ public partial class Player
         bool on = BuildMode && BlockWorld.Enabled && BlockWorld.I?.Area != null;
         _av?.ShowTool(on && !Mounted ? ToolDb.HeldModel(Held) : null);   // what is held (PlayerTools.cs): a tool, bare hands, a weapon from the pack; the worn weapon = null
         _swingT = Mathf.Max(0, _swingT - dt);
+        FpTool.Tick(this, _av, on, _swingT > 0 ? 1f - _swingT / SwingTime : 0f, dt);   // 2026-12-05: first person: a small tool in the lower right instead of the hand's full-size one
         if (on) { BarInput(captured, dt); ToolBeltInput(captured, dt); }
         SteadTick(dt, captured);   // A-24 / A-25 / A-28 (Stead.cs): crops grow, the ranch runs, the design tools
         BlockHud(); bool lockUsed = BlockUseInput(captured);

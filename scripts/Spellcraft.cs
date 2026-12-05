@@ -495,7 +495,7 @@ public static class Spellcraft
     {
         var c = Card(card); if (c == null) return; var d = Game.D; d.Cards[card] = d.Cards.GetValueOrDefault(card) + n;
         var col = CardColor(c);
-        Ui.Note($"Spell card: {c.Name} ({Cap(c.Type)})" + (n > 1 ? $" x{n}" : "") + $"   ·   {Inputs.KeyOf(Inputs.SpellcraftUi)} to craft", col);
+        Ui.Note($"Spell card: {c.Name} ({Cap(c.Type)})" + (n > 1 ? $" x{n}" : "") + "   ·   craft at a Skill Crafting Table", col);
         var p = Player.Instance; if (p != null) FloatText.Spawn(p, (at ?? p.GlobalPosition) + new Vector3(0, 1.8f, 0), "Card: " + c.Name, col, 1f);
         Sfx.Play("pickup");
     }

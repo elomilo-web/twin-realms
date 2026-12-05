@@ -66,8 +66,9 @@ public static class BuildLibrary
     }
 
     // ---------------------------------------------------------------- designs
-    public static Design? Capture(BlockArea a, Vector3I mn, Vector3I mx, string name)
+    public static Design? Capture(BlockArea a, Vector3I mn, Vector3I mx, string name, int maxBlocks = -1)
     {
+        int cap = maxBlocks > 0 ? maxBlocks : MaxBlocks;   // build platforms (BuildPlatform.cs) allow bigger blueprints
         var d = new Design { Name = name, W = mx.X - mn.X + 1, H = mx.Y - mn.Y + 1, D = mx.Z - mn.Z + 1 }; var pal = new Dictionary<string, int>();
         for (int y = mn.Y; y <= mx.Y; y++) for (int z = mn.Z; z <= mx.Z; z++) for (int x = mn.X; x <= mx.X; x++)
         {
@@ -75,7 +76,7 @@ public static class BuildLibrary
             if (def.IsFluid || def.Shape == "crop" || !def.Breakable) continue;
             if (!pal.TryGetValue(def.Key, out int pi)) { pal[def.Key] = pi = d.Pal.Count; d.Pal.Add(def.Key); }
             d.Cells.Add(new[] { x - mn.X, y - mn.Y, z - mn.Z, pi, a.GetMeta(x, y, z) & ~BlockUse.LockBit });
-            if (d.Cells.Count > MaxBlocks) return null;
+            if (d.Cells.Count > cap) return null;
         }
         return d.Cells.Count == 0 ? null : d;
     }
@@ -104,6 +105,36 @@ public static class BuildLibrary
             var (rx, rz) = Structures.Rot(c[0], c[2], rot);
             yield return (new Vector3I(origin.X + rx, origin.Y + c[1], origin.Z + rz), id, Structures.RotMeta(id, (byte)c[4], rot));
         }
+    }
+    /// <summary>
+    /// BlockFx.CanPlace for a whole design at once (the same rules: no dungeon / arena, loaded, not a town, free or fluid, not a kept-clear
+    /// path, no hero, friend or monster inside), but the bodies are gathered once for the design's box instead of once per cell, so a big
+    /// blueprint is checked in one quick pass. Returns how many cells cannot take a block and the first reason.
+    /// </summary>
+    public static (int bad, string first) CanPlaceAll(BlockArea a, List<Vector3I> cells)
+    {
+        if (BlockFx.NoEdit() is { } no) return (cells.Count, no);
+        if (cells.Count == 0) return (0, "");
+        var lo = cells[0]; var hi = cells[0];
+        foreach (var p in cells) { lo = new Vector3I(Math.Min(lo.X, p.X), Math.Min(lo.Y, p.Y), Math.Min(lo.Z, p.Z)); hi = new Vector3I(Math.Max(hi.X, p.X), Math.Max(hi.Y, p.Y), Math.Max(hi.Z, p.Z)); }
+        var box = new Aabb(Blocks.Min(lo), Blocks.Min(hi + Vector3I.One) - Blocks.Min(lo));
+        var bodies = new List<(Aabb b, string why)>();
+        void Body(Node3D n, float r, float h, string why) { var q = n.GlobalPosition; var bb = new Aabb(new Vector3(q.X - r, q.Y, q.Z - r), new Vector3(2 * r, h, 2 * r)); if (bb.Intersects(box)) bodies.Add((bb, why)); }
+        if (Player.Instance is { } pl) Body(pl, .35f, 1.8f, "You are standing there");
+        if (Engine.GetMainLoop() is SceneTree tree) foreach (var n in tree.GetNodesInGroup("enemies")) if (n is Enemy e && !e.Dead) Body(e, e.Def.R * e.ScaleF(), Mathf.Max(1f, e.HeightM()), "A monster is there");
+        foreach (var h in Net.I?.Heroes.Values ?? Enumerable.Empty<RemoteHero>()) if (GodotObject.IsInstanceValid(h)) Body(h, .35f, 1.8f, "A friend is there");
+        int bad = 0; string first = "";
+        foreach (var p in cells)
+        {
+            string? why = null; byte cur = a.Get(p.X, p.Y, p.Z);
+            if (cur == 255) why = "Too far";
+            else if (TownZones.Deny(p.X, p.Z) is { } town) why = town;
+            else if (cur != 0 && !Blocks.Def(cur).IsFluid) why = "Something is there";
+            else if (a.Gen.KeepClear(p.X, p.Y, p.Z)) why = "This way must stay clear";
+            else if (bodies.Count > 0) { var cb = new Aabb(Blocks.Min(p), Vector3.One * Blocks.Size); foreach (var (bb, w) in bodies) if (cb.Intersects(bb)) { why = w; break; } }
+            if (why != null) { bad++; if (first == "") first = why; }
+        }
+        return (bad, first);
     }
     public static bool CellFree(BlockArea a, Vector3I p)
     {
@@ -173,6 +204,7 @@ public partial class Player
         {
             if (_selBox != null && IsInstanceValid(_selBox)) _selBox.Visible = false;
             if (_dGhost != null && IsInstanceValid(_dGhost)) _dGhost.Visible = false;
+            PlatformGhostHide();   // BuildPlatform.cs
             BuildLibrary.Placing = null; return;
         }
         if (BuildLibrary.Box is not { } b) { if (_selBox != null && IsInstanceValid(_selBox)) _selBox.Visible = false; return; }
@@ -196,6 +228,7 @@ public partial class Player
             if ((k1 || k2) && AimNow() is { } t) BuildLibrary.SetCorner(k1, t.b);
             if (kl) { Ui.I?.OpenDesigns(); return true; }
         }
+        if (PlatformInput(dt, captured)) return true;   // the Build Platform kit on the hotbar (BuildPlatform.cs)
         var d = BuildLibrary.Placing;
         if (d == null) { if (_dGhost != null && IsInstanceValid(_dGhost)) _dGhost.Visible = false; return false; }
         HideBlockFx();
@@ -239,8 +272,7 @@ public partial class Player
         if (BlockFx.NoEdit() is { } no) return no;
         var w = BlockWorld.I; if (w == null) return "No block world here";
         var cells = BuildLibrary.WorldCells(d, origin, rot).ToList(); if (cells.Count == 0) return "The design holds no blocks this world knows";
-        int blocked = 0; string first = "";
-        foreach (var c in cells) if (BlockFx.CanPlace(c.p.X, c.p.Y, c.p.Z) is { } bw) { blocked++; if (first == "") first = bw; }
+        var (blocked, first) = BuildLibrary.CanPlaceAll(a, cells.Select(c => c.p).ToList());
         if (blocked > 0) return $"{blocked} of {cells.Count} blocks cannot go there: {first}";
         var need = BuildLibrary.Materials(d); var mats = Game.D.Mats;
         var miss = need.Where(kv => mats.GetValueOrDefault(kv.Key) < kv.Value).Select(kv => $"{kv.Value - mats.GetValueOrDefault(kv.Key)} {GatherDb.Mat(kv.Key).Name}").ToList();

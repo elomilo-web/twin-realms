@@ -168,6 +168,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _body = new Node3D { Name = "Body" }; AddChild(_body);
         var main = Mat(col); var dark = Mat(col.Darkened(0.5f)); var glow = Mat(wraith || Def.Emissive ? new Color(0.7f, 0.4f, 1f) : new Color(1f, 0.3f, 0.2f), 2f);
         if (Proxy) { }   // a duel stand-in has no body of its own: the remote hero is drawn instead
+        else if (IsDummy && BuildDummyBody()) { }   // a training dummy (TrainingDummy.cs)
         else if (Duelist && Avatar.Available) BuildDuelist();   // the Shadow Duel boss wears the hero (EnemyDuelist.cs)
         else if (Scarletta && Avatar.Available) BuildScarletta();   // the raid boss of the Rotting Hollow (EnemyScarletta.cs)
         else if (IsRaid && Avatar.Available) BuildRaid();             // the raid bosses of data/raids.json (EnemyRaid.cs)
@@ -641,6 +642,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public void TakeHit(HitInfo h)
     {
         if (Dead) return;
+        if (IsDummy) { DummyHit(h); return; }   // a training dummy: counts the hit, never dies (TrainingDummy.cs)
         if (h.IsPlayer && !h.Remote) Targeting.NoteHostile(this);   // auto target "monsters you hit"
         if (h.IsPlayer && !h.Remote && h.Attacker is not Pet) Titles.OnHeroHit(this, h);   // raid title passives: Noonfire, Rime Touch (Titles.cs)
         if (Puppet) { PuppetHit(h); return; }
@@ -783,6 +785,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     {
         float dt = (float)delta;
         if (PetBody) { PetBodyTick(dt); return; }
+        if (IsDummy) { DummyTick(dt); return; }   // a training dummy: no AI, never dies (TrainingDummy.cs)
         bool act = (AnyRealm || Def.Realm == World.Realm) && TimeOk();   // (animals of the day or the night: EnemyCreature.cs)
         if (act != Active) { Active = act; Visible = act; if (!Dead) { CollisionLayer = act ? 2u : 0u; } }
         if (!Active) return;

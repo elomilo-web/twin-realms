@@ -1,0 +1,12 @@
+{
+ "_help": "Build platforms (scripts/BuildPlatform.cs). Blocks.Load merges this file's 'blocks' after data/blocks.json. build_platform = the crafted kit (Crafting > Blocks, cost in 'recipes'); select it on the build-mode hotbar and Heavy attack sets a size x size platform of 'platform' blocks in front of you, flush with the ground you aim at, with a 'platform_console' at its low corner. Platform and console blocks cannot be dug. Interact (E) on any platform block opens its menu: save what stands on it (up to 'height' blocks high, at most 'maxBlocks' blocks) as a blueprint of the Build Library, clear it (the blocks go back to your pack), or pick the platform up when it is empty (the kit comes back and the ground under it is put back). 'replace': true lets the platform go through natural ground and plants at its level (they come back when it is picked up); false = every cell must be air. Blueprints are placed from the Build Library (Backslash in build mode) like any design: ghost, quarter turns, all blocks or none, paid from the pack.",
+ "blocks": {
+  "build_platform":   { "n": "Build Platform", "hardness": 1.0, "tool": "axe", "step": "wood", "drops": "build_platform", "mat": { "color": "#6fa8dc", "kk": { "top": "decorative_block_blue.top", "side": "striped_block_blue.side", "bottom": "wood.bottom" } } },
+  "platform":         { "n": "Platform", "hardness": -1, "step": "stone", "mat": { "color": "#9fc5e8", "kk": { "top": "colored_block_blue.top", "side": "striped_block_blue.side", "bottom": "stone.bottom" } } },
+  "platform_console": { "n": "Platform Console", "hardness": -1, "step": "stone", "light": { "color": "ffd070", "range": 5, "energy": 0.8 }, "mat": { "color": "#f1c232", "glow": 0.4, "kk": { "top": "decorative_block_yellow.top", "side": "striped_block_yellow.side", "bottom": "stone.bottom" } } }
+ },
+ "recipes": {
+  "build_platform": { "out": 1, "cost": { "planks": 20, "cobblestone": 20, "ironscrap": 2 } }
+ },
+ "platform": { "size": 60, "height": 64, "maxBlocks": 60000, "replace": true }
+}

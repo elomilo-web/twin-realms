@@ -56,6 +56,18 @@ void fragment() {
             foreach (var p in fx.EnumerateObject())
                 _defs[p.Name] = new Def((int)JsonUtil.F(p.Value, "frames", 16), JsonUtil.F(p.Value, "fps", 24), p.Value.TryGetProperty("loop", out var lp) && lp.ValueKind == JsonValueKind.True,
                                         JsonUtil.S(p.Value, "kind", "billboard"), JsonUtil.F(p.Value, "size", 2f));
+        // bright chibi look (2026-12-05): the hand-drawn gothic sheets and the Effekseer anime effects are off; every moment plays the toy
+        // effect library instead (toyFx: sheet -> "shape:element:size", see ToyPlay). "flipbooks": true / "effekseer": true bring them back.
+        var root = doc.RootElement;
+        _flip = !root.TryGetProperty("flipbooks", out var fb) || fb.ValueKind != JsonValueKind.False;
+        _efk = !root.TryGetProperty("effekseer", out var ef) || ef.ValueKind != JsonValueKind.False;
+        if (root.TryGetProperty("toyFx", out var tf) && tf.ValueKind == JsonValueKind.Object)
+            foreach (var p in tf.EnumerateObject())
+            {
+                if (p.Name.StartsWith("_") || p.Value.GetString() is not { } spec) continue;
+                var a = spec.Split(':');
+                _toy[p.Name] = (a[0], a.Length > 1 ? a[1] : "", a.Length > 2 && float.TryParse(a[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sm) ? sm : 1f);
+            }
         if (doc.RootElement.TryGetProperty("banned", out var bn) && bn.ValueKind == JsonValueKind.Array)
             foreach (var x in bn.EnumerateArray()) if (x.GetString() is { Length: > 0 } s) _banned.Add(s);
         if (doc.RootElement.TryGetProperty("skills", out var sk))
@@ -70,6 +82,48 @@ void fragment() {
 
     // sheets no spell may use (data/spellfx.json "banned": the upright orb blobs that read as a flying bottle, FOCUS F-08)
     static readonly HashSet<string> _banned = new();
+    static bool _flip = true, _efk = true;
+    static readonly Dictionary<string, (string shape, string el, float size)> _toy = new();
+    /// <summary>False: the flipbook sheets are not drawn; each plays its toy effect (data/spellfx.json flipbooks / toyFx).</summary>
+    public static bool Flipbooks { get { Load(); return _flip; } }
+    /// <summary>False: no Effekseer effects on spells (data/spellfx.json effekseer).</summary>
+    public static bool UseEffekseer { get { Load(); return _efk; } }
+
+    /// <summary>
+    /// The toy look of one flipbook moment (flipbooks off): data/spellfx.json toyFx gives the sheet's shape, element ("" = the skill's)
+    /// and size. Shapes: impact, nova, aoe, linger, buff, heal, rays, cast, puff, none. r = the sheet's drawn radius at this scale.
+    /// moment "hit": the library impact already played (SpellFx.Skill), so plain impacts are not doubled.
+    /// </summary>
+    static void ToyPlay(string name, Vector3 pos, float scale, float life, Node3D? follow, string moment, string type, string kind = "")
+    {
+        if (!_toy.TryGetValue(name, out var t) || t.shape == "none") return;
+        if (moment == "hit" && t.shape == "impact") return;
+        // the skill kind's own code already draws this shape (SpellStyles.KindShapes: zones their linger circle, novas their ring...): not twice
+        if (kind != "" && SpellStyles.KindShapes.TryGetValue(kind, out var ks) && System.Array.IndexOf(ks, t.shape) >= 0) return;
+        string el = t.el != "" ? t.el : type != "" ? type : "arcane";
+        float r = Mathf.Max(.6f, SizeOf(name) * scale * .5f * t.size), pw = Mathf.Clamp(scale * t.size, .6f, 2f);
+        var at = follow != null && GodotObject.IsInstanceValid(follow) ? follow.GlobalPosition : pos;
+        switch (t.shape)
+        {
+            case "impact": SpellStyles.Impact(pos, el, pw); break;
+            case "nova": SpellStyles.Nova(pos, r, el, pw); break;
+            case "aoe": SpellStyles.Aoe(pos, r, el, pw, life > 0 ? Mathf.Min(life, 2f) : .3f); break;
+            case "linger":
+                if (follow != null && GodotObject.IsInstanceValid(follow)) SpellStyles.Linger(Vector3.Zero, r, life > 0 ? life : 2f, el, pw, follow);
+                else SpellStyles.Linger(pos, r, life > 0 ? life : 2f, el, pw);
+                break;
+            case "buff": if (follow != null && GodotObject.IsInstanceValid(follow)) SpellStyles.Buff(follow, el, pw); else SpellStyles.Impact(pos, el, pw); break;
+            case "heal": if (follow != null && GodotObject.IsInstanceValid(follow)) SpellStyles.Heal(follow, pw); else SpellStyles.Heal(pos, pw); break;
+            case "rays": { var g = SpellStyles.Get(el, "aoe"); SpellStyles.Rays(new Vector3(at.X, SpellStyles.FloorY(at), at.Z), g.Core, g.Glow, Mathf.Max(.5f, r * .45f), 5.5f * t.size, .6f, .25f, 10); SpellStyles.Impact(pos, el, pw); break; }
+            case "cast": SpellStyles.Cast(follow != null && GodotObject.IsInstanceValid(follow) ? at + Vector3.Up * 1.1f : pos, el, pw); break;
+            case "puff":
+            {
+                var g = SpellStyles.Get(el, "impact"); var c = el == "physical" ? new Color(.95f, .92f, .86f) : g.Glow.Lerp(Colors.White, .3f);
+                Vfx.Sparks(pos, Vfx.Ramp((0, new Color(c, .9f)), (.6f, new Color(c, .6f)), (1, new Color(c, 0))), 10, 2.6f, .55f, .42f * Mathf.Sqrt(pw), .6f, false, 180f, null, .3f, "toy_puff");
+                break;
+            }
+        }
+    }
     public static bool Banned(string name) { Load(); return _banned.Contains(name); }
 
     /// <summary>
@@ -146,8 +200,10 @@ void fragment() {
         if (moment == "hit" && Skills.Get(Spellcraft.FxOf(skillId)) is { } hk) SpellStyles.Impact(pos, hk.Type, SpellStyles.PowerOf(skillId) * (life > 0 ? .7f : 1f));
         string n = For(skillId, moment); if (n == "") return null;
         if (!Remote) Net.I?.Fx(Spellcraft.FxOf(skillId), moment, pos, scale, life, false);   // (friends do not know our crafted spells, only what they look like)   // multiplayer: friends nearby see our skills (Settings > Game)
-        if (moment is "hit" or "ground" && Skills.Get(Spellcraft.FxOf(skillId)) is { } sd) Vfx.ElementImpact(sd.Type, pos, scale * 1.5f);   // holy / shadow / poison impact extras (no-op for other elements)
-        if (Effekseer.Skill(skillId, moment, pos, scale, life) && Effekseer.Replace) return null;   // Effekseer effect for this moment (data/effekseer.json) instead of the flipbook
+        var sd = Skills.Get(Spellcraft.FxOf(skillId));
+        if (moment is "hit" or "ground" && sd != null) Vfx.ElementImpact(sd.Type, pos, scale * 1.5f);   // holy / shadow / poison impact extras (no-op for other elements)
+        if (_efk && Effekseer.Skill(skillId, moment, pos, scale, life) && Effekseer.Replace) return null;   // Effekseer effect for this moment (data/effekseer.json) instead of the flipbook
+        if (!_flip) { ToyPlay(n, pos, scale, life, null, moment, sd?.Type ?? "", sd?.Kind ?? ""); return null; }   // the bright toy look
         return Play(n, pos, scale, life);
     }
 
@@ -157,7 +213,8 @@ void fragment() {
         string n = For(skillId, moment); if (n == "") return null;
         // effects on our own hero follow our drawn hero on friends' screens (projectile trails are drawn by the shared projectile itself)
         if (!Remote && to is Player) Net.I?.Fx(Spellcraft.FxOf(skillId), moment, offset ?? Vector3.Zero, scale, life, true);
-        if (Effekseer.Skill(skillId, moment, to.GlobalPosition, scale, life, to, offset) && Effekseer.Replace) return null;   // Effekseer effect on the node instead of the flipbook
+        if (_efk && Effekseer.Skill(skillId, moment, to.GlobalPosition, scale, life, to, offset) && Effekseer.Replace) return null;   // Effekseer effect on the node instead of the flipbook
+        if (!_flip) { var ak = Skills.Get(Spellcraft.FxOf(skillId)); ToyPlay(n, to.GlobalTransform * (offset ?? Vector3.Zero), scale, life, to, moment, ak?.Type ?? "", ak?.Kind ?? ""); return null; }
         return Attach(n, to, offset, scale, life);
     }
 
@@ -170,6 +227,7 @@ void fragment() {
     /// </summary>
     public static SpellFxSprite? Play(string name, Vector3 pos, float scale = 1f, float life = 0f)
     {
+        Load(); if (!_flip) { ToyPlay(name, pos, scale, life, null, "", ""); return null; }   // toy look (melee hit sparks and the like)
         var s = Make(name, scale); if (s == null) return null;
         var root = Game.Root; if (root == null) { s.Free(); return null; }
         s.Life = life > 0 ? life : s.Loop ? 2f : 0f;
@@ -180,6 +238,7 @@ void fragment() {
     /// <summary>An animation that follows a node (a projectile, the hero) and is freed with it. offset is in the node's own space. life > 0 fades it out sooner.</summary>
     public static SpellFxSprite? Attach(string name, Node3D to, Vector3? offset = null, float scale = 1f, float life = 0f)
     {
+        Load(); if (!_flip) { ToyPlay(name, to.GlobalTransform * (offset ?? Vector3.Zero), scale, life, to, "", ""); return null; }
         var s = Make(name, scale); if (s == null) return null;
         s.Life = life; to.AddChild(s); s.Position = offset ?? Vector3.Zero;
         return s;
@@ -189,6 +248,7 @@ void fragment() {
     public static SpellFxSprite? Beam(string name, Vector3 a, Vector3 b)
     {
         Load(); if (!_defs.TryGetValue(name, out var d)) return null;
+        if (!_flip) return null;   // toy look: the callers draw the element ribbon (SpellStyles.Beam) themselves
         var s = Make(name, 1f); if (s == null) return null;
         var root = Game.Root; if (root == null) { s.Free(); return null; }
         root.AddChild(s); s.Stretch(a, b, d.Size);

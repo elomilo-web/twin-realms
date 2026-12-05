@@ -71,6 +71,18 @@ public partial class Ui
         }
     }
 
+    /// <summary>Over every crafting list: the "Only craftable" switch (remembered, UiPrefs) and how many of the list can be made now.
+    /// The caller hides the rest when UiPrefs.CraftableOnly is on.</summary>
+    void CraftableBar(Node parent, int can, int all, Action rebuild)
+    {
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); parent.AddChild(row);
+        var cb = new CheckBox { Text = "Only craftable", ButtonPressed = UiPrefs.CraftableOnly, FocusMode = Control.FocusModeEnum.None, TooltipText = "Hide what you cannot make right now (missing materials, level or station). Remembered between sessions." };
+        cb.AddThemeFontSizeOverride("font_size", UiTheme.Small);
+        cb.Toggled += on => { Sfx.Play("click"); UiPrefs.CraftableOnly = on; rebuild(); };
+        row.AddChild(cb);
+        var l = Lbl($"{can} of {all} craftable", UiTheme.Small, can > 0 ? Good : Dim, row); l.VerticalAlignment = VerticalAlignment.Center;
+    }
+
     // ---------------------------------------------------------------- pickup filter
     static readonly string[] FilterSlots = { "weapon", "shield", "head", "armor", "hands", "feet", "cape", "trinket" };
     /// <summary>F-41: the pickup filter is the pack's Filter tab now (it used to be a window of its own, 640 x 470).</summary>
@@ -139,7 +151,7 @@ public partial class Ui
         var d = Game.D;
         if (tab == "hand")
         {
-            var all = CraftRecs("blocks", out _, out empty); intro = "Hand crafting: the basics. Everything else needs a station: a Crafting Table (blocks, tools), a Smithing Table (gear), a Forge (smelting), an Alchemy Table (potions).";
+            var all = CraftRecs("blocks", out _, out empty); intro = "Hand crafting: the basics. Everything else needs a station: a Crafting Table (blocks, tools), a Smithing Table (gear), a Forge (smelting), an Alchemy Table (potions), a Skill Crafting Table (your own spells: one stands at Dorrin's forge in Oakhaven).";
             return all.Where(r => r.Hand).ToList();
         }
         var c = LootTables.Root.GetProperty("crafting");
@@ -153,7 +165,7 @@ public partial class Ui
             {
                 // block world (data/blocks.json "recipes"): costs are block ids or gather materials
                 intro = "Blocks, furniture and tools. Dig blocks in build mode (" + Inputs.KeyOf(Inputs.BuildMode) + ") to collect them.";
-                foreach (var p in Blocks.Root.GetProperty("recipes").EnumerateObject())
+                foreach (var p in Blocks.Section("recipes"))   // blocks.json and every blocks_*.json
                 {
                     if (p.Value.ValueKind != JsonValueKind.Object) continue;
                     string outId = JsonUtil.S(p.Value, "block", p.Name); if (!Blocks.Exists(outId)) continue;
@@ -181,8 +193,7 @@ public partial class Ui
                     });
                 }
                 // things made from blocks that are not blocks (data/blocks.json "items"): the boat (F-21, Boat.cs), kept in the materials bag
-                if (Blocks.Root.TryGetProperty("items", out var bItems))
-                    foreach (var p in bItems.EnumerateObject())
+                foreach (var p in Blocks.Section("items"))   // blocks.json and every blocks_*.json
                     {
                         if (p.Value.ValueKind != JsonValueKind.Object) continue;
                         string key = p.Name, nm = p.Value.TryGetProperty("n", out var nmE) ? nmE.GetString() ?? key : key; int n = (int)JsonUtil.F(p.Value, "out", 1);
@@ -216,6 +227,7 @@ public partial class Ui
                 }
                 InstrumentRecipes(recs);   // F-40: lute, flute, drum, harp (Instruments.cs, data/instruments.json)
                 PlaceRecipes(recs);        // furniture to set down (ItemPlace.cs, data/placeables.json)
+                PlatformRecipes(recs);     // the Build Platform kit (BuildPlatform.cs, data/blocks_build.json "recipes")
                 // the tools (data/blocks.json dig pickaxes / axes / shovels / hoes): the next tiers whose tier before is owned, as alternatives (PlayerTools.cs)
                 ToolCraftRows(recs, d);
                 empty = "No block recipes yet.";

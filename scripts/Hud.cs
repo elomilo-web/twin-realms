@@ -194,6 +194,7 @@ public partial class HudCanvas : Control
         SlantBar(new Rect2(bx0 + 28, by0 + 36, bw0 * .62f, 7), p.Mp / d.MaxMp(), new Color("3c5c98"), 5, 0, _gMp);
         SlantBar(new Rect2(bx0 + 28, by0 + 47, bw0 * .62f, 5), p.St / d.MaxSt(), new Color("5c7a3c"), 4, 0, _gSt);
         Txt(new Vector2(bx0, by0 + 44), "MP", fs(.75f), UiTheme.Dim);
+        HungerBar(new Rect2(bx0 + 40 + bw0 * .62f, by0 + 38, bw0 * .38f - 44, 8), fs(.7f));   // PlayerHunger.cs: the food meter beside MP / stamina
         DrawRect(new Rect2(px + 1, py + ph - 4, pw - 2, 2), new Color(0, 0, 0, .4f)); DrawRect(new Rect2(px + 1, py + ph - 4, (pw - 2) * Mathf.Clamp((float)d.Xp / d.XpNeed(), 0, 1), 2), UiTheme.Highlight);
         // realm, clock, place and gold sit under the compass (the notes column starts just below the status window)
         float cBarH = fs(1.4f) + 16, infoY = pad + cBarH + fs(.85f) + 8;
@@ -266,6 +267,7 @@ public partial class HudCanvas : Control
             }
             float tx = sz.X / 2 - tw / 2, ic = Mathf.Max(18, u * 1.6f);
             foreach (var s in tgt.Status.List) { StatusChip(new Vector2(tx, ty + 14 + Mathf.Max(7, u * .75f) + extra), ic, s.Def.Col, s.Def.Name[..1], s.T, s.Stacks); tx += ic + 3; }
+            if (tgt.IsDummy) Txt(new Vector2(sz.X / 2 - tw / 2, ty + 14 + Mathf.Max(7, u * .75f) + extra + (tgt.Status.List.Count > 0 ? ic + 6 : 0) + fs(1f)), tgt.DummyHudLine, fs(1f), UiTheme.Highlight, HorizontalAlignment.Center, tw);   // training dummy DPS (TrainingDummy.cs)
         }
         if (Net.Active) DrawLobby(sz, u, pad, fs(1f));
         // crosshair: drawn at BlockAim.Reticle, the very screen point the block-aim ray (dig, place, outline, ghost) and the spell aim start from

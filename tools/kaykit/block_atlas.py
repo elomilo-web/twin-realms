@@ -555,6 +555,28 @@ def mouth_over(img):
     return np.clip(out * (1 - m[..., None]) + f * m[..., None], 0, 1)
 
 
+def t_crystal(col, seed):
+    """A glowing crystal face: faceted cells (voronoi), each a little brighter or darker, pale edges between the facets."""
+    d1, d2, idx = voronoi(jitter_pts(3, seed, .9))
+    edge = smooth(0, 9, d2 - d1)
+    h = bevel(edge * 6 + per_id(idx, seed, -.4, .4) * 5, 12, 8)
+    alb = flat(col) * per_id(idx, seed + 1, -.2, .22)[..., None]
+    alb = alb * (.78 + .22 * edge)[..., None] + (1 - edge)[..., None] * rgb("#ffffff") * .4
+    return shade(np.clip(alb, 0, 1), h), None
+
+
+def t_cage(seed=71):
+    """The monster spawner: dark iron bars on a grid, see-through between them (alpha)."""
+    bars = np.zeros((S, S), np.float32)
+    n, w = 4, 18
+    for i in range(n + 1):
+        c = i * (S - 1) / n
+        bars = np.maximum(bars, smooth(w / 2 + 2, w / 2 - 2, np.abs(xx - c)))
+        bars = np.maximum(bars, smooth(w / 2 + 2, w / 2 - 2, np.abs(yy - c)))
+    alb = flat("#8a8ea4") * (.8 + .4 * noise(12, seed))[..., None]
+    return shade(alb, bars * 8), np.clip(bars * 1.2, 0, 1)
+
+
 # ------------------------------------------------------------------ build
 def finish(c, a=None):
     c = np.clip(c, 0, 1)
@@ -644,6 +666,22 @@ def main():
     P["forest.side"] = (recolor(gs, gm, "#6c9a36", .8), None)
     P["rune.side"] = (glyph_over(pack["stone_dark.side"]), None)
     P["forge.side"] = (mouth_over(pack["bricks_B.side"]), None)
+
+    # mining (2026-12-05, data/blocks_mining.json): ores and gem ores recoloured from the gold-in-stone faces (gem ores on darker
+    # stone with bright stones), glowing crystal blocks, the monster spawner's iron cage. Appended last: the cells above never move.
+    ores = {"copper_ore": "#e8783a", "silver_ore": "#eef4fa", "mithril_ore": "#6ff0ff", "adamant_ore": "#c05aff"}
+    gems = {"ruby_ore": "#ff2a44", "sapphire_ore": "#3a6cff", "emerald_ore": "#22e070", "topaz_ore": "#ffb21e", "diamond_ore": "#e6ffff", "onyx_ore": "#8a4ad8"}
+    for v, g in gold.items():
+        m = smooth(.18, .32, g[..., 0] - g[..., 2])
+        for k, col in ores.items():
+            P[f"{k}.{v}"] = (np.clip(recolor(g, m, col, .78) * 1.04, 0, 1), None)
+        for k, col in gems.items():
+            o = recolor(g, m, col, .9)
+            o = o * (1 - m[..., None]) * np.array([.62, .6, .66], np.float32) + np.clip(o * 1.25, 0, 1) * m[..., None]
+            P[f"{k}.{v}"] = (np.clip(o, 0, 1), None)
+    for k, col in {"cyan": "#5ff0ff", "violet": "#b47aff", "rose": "#ff6ab4", "amber": "#ffb43a", "green": "#5aff8a"}.items():
+        P[f"crystal_{k}"] = t_crystal(col, 80 + len(k))
+    P["cage"] = t_cage()
 
     for k, (c, a) in P.items():
         tiles["p." + k] = finish(c, a)

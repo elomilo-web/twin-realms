@@ -260,7 +260,7 @@ public static class PlacedItems
     {
         var d = n.Def; string name = NameOf(n.R);
         if (d == null || d.Station == "") return "Pick up " + name;
-        string use = d.Station switch { "table" or "smith" or "alchemy" or "forge" => "Use the " + d.Name, "cook" => "Cook", "chest" => "Open the " + d.Name, "stash" => "Open home storage", "party" => "Open the party chest", "bed" => "Sleep", _ => "Use" };
+        string use = d.Station switch { "table" or "smith" or "alchemy" or "forge" or "jeweler" => "Use the " + d.Name, "cook" => "Cook", "chest" => "Open the " + d.Name, "stash" => "Open home storage", "party" => "Open the party chest", "bed" => "Sleep", _ => "Use" };
         return $"{use}   (hold: pick it up)";
     }
     /// <summary>A tap of Interact on a station, chest or bed.</summary>
@@ -269,7 +269,7 @@ public static class PlacedItems
         var d = n.Def; if (d == null) return; var r = n.R; bool mine = r.Owner == "" || r.Owner == Me || !Net.IsClient;
         switch (d.Station)
         {
-            case "table": case "smith": case "alchemy": Ui.I?.OpenStation(d.Station); break;
+            case "table": case "smith": case "alchemy": case "jeweler": Ui.I?.OpenStation(d.Station); break;
             case "forge":
                 if (!mine) { Ui.Note($"{r.Owner}'s forge: only they can use it", new Color(1f, .6f, .5f)); return; }
                 Ui.I?.OpenForge(ChestKey(r)); break;

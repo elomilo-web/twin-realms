@@ -203,18 +203,26 @@ void fragment() {
 	vec3 c = ca.rgb * core * 2.2 + cb.rgb * (glow * 1.3 + spk * 2.0 + ringf);
 	ALBEDO = c * pa.z; ALPHA = clamp(core + glow + spk + ringf, 0.0, 1.0) * pa.z;
 }";
+    // Light rays (2026-12-05, bright chibi look): separate streaks of light of different heights, winding a little as they rise (pb.x =
+    // twist), with bright dashes running up them. The old pillar was a see-through cylinder with bright silhouette edges: with the ring
+    // at its foot it read as a glass bottle standing on the hero ("spells still use a bottle"). pa = (fade, dash speed, rays, seed).
     const string PillarBody = @"
+varying float hh; varying float ang;
+void vertex() { hh = VERTEX.y + 0.5; ang = atan(VERTEX.z, VERTEX.x) / 6.2831853 + 0.5; }
 void fragment() {
-	float h = UV.y;
-	float av = pow(1.0 - h, 1.4) * smoothstep(0.0, 0.06, h) * 0.55;
-	float f = 1.0 - abs(dot(NORMAL, VIEW));
-	float s = fract(UV.x * pa.z + pa.w);
-	float lines = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.1, 0.18, s));
-	float mv = fract(h * 1.5 - TIME * pa.y + floor(UV.x * pa.z) * 0.37);
-	float dash = smoothstep(0.55, 0.75, mv) * (1.0 - smoothstep(0.85, 1.0, mv));
-	vec3 c = cb.rgb * (0.25 + pow(f, 2.0) * 1.4) + ca.rgb * lines * dash * 1.8;
-	float al = clamp(0.18 + pow(f, 2.0) * 0.9 + lines * dash, 0.0, 1.0) * av * pa.x;
-	ALBEDO = c * av * pa.x; ALPHA = al;
+	float n = max(pa.z, 3.0);
+	float u = ang * n + pa.w * 7.0 + hh * pb.x;
+	float id = floor(u); float s = fract(u);
+	float rnd = fract(sin(id * 12.9898 + floor(pa.w * 13.0) * 3.7 + 4.1) * 43758.5453);
+	float w = 0.08 + 0.12 * rnd;
+	float ray = 1.0 - smoothstep(w * 0.45, w, abs(s - 0.5));
+	float top = 0.45 + 0.55 * rnd;
+	float vfade = smoothstep(0.0, 0.07, hh) * (1.0 - smoothstep(top * 0.55, top, hh));
+	float mv = fract(hh * 2.2 - TIME * pa.y + rnd * 3.0);
+	float dash = smoothstep(0.55, 0.8, mv) * (1.0 - smoothstep(0.88, 1.0, mv));
+	float k = ray * vfade;
+	vec3 c = cb.rgb * k * (1.1 + dash * 0.6) + ca.rgb * k * dash * 1.6;
+	ALBEDO = c * pa.x; ALPHA = clamp(k * (0.7 + dash * 0.3), 0.0, 1.0) * pa.x;
 }";
     const string BeamBody = @"
 void fragment() {
@@ -260,10 +268,50 @@ void fragment() {
         var m = Mi(Quad, FlareMat); parent.AddChild(m); m.Scale = Vector3.One * size;
         C(m, a, b); P(m, "pa", new Vector4(core, spikes, 1f, GD.Randf() * 3f)); return m;
     }
-    static MeshInstance3D Pillar(Node3D parent, Color a, Color b, float r, float h, float scroll = 1.5f)
+    static MeshInstance3D Pillar(Node3D parent, Color a, Color b, float r, float h, float scroll = 1.5f, float twist = .45f)
     {
         var m = Mi(Cyl, PillarMat); parent.AddChild(m); m.Scale = new Vector3(r, h, r); m.Position = Vector3.Up * h * .5f;
-        C(m, a, b); P(m, "pa", new Vector4(1f, scroll, 9f, GD.Randf())); return m;
+        C(m, a, b); P(m, "pa", new Vector4(1f, scroll, 9f, GD.Randf())); P(m, "pb", new Vector4(twist, 0, 0, 0)); return m;
+    }
+
+    /// <summary>
+    /// Holy rays: streaks of light rising from a spot (heals, smites, holy hits), drawn in and faded out over life seconds.
+    /// parent: follows that node (at = local offset). Replaces the old glowing cylinders, which read as bottles.
+    /// </summary>
+    public static FxNode? Rays(Vector3 at, Color core, Color glow, float r, float h, float life = .8f, float twist = .4f, int count = 8, Node3D? parent = null)
+    {
+        if (Game.Root == null || (parent != null && !GodotObject.IsInstanceValid(parent))) return null;
+        life = Mathf.Max(.2f, life);
+        var n = Spawn(new FxNode { Life = life }, at, parent);
+        var col = Pillar(n, core, glow, r, h, 2.2f, twist); float seed = GD.Randf();
+        n.Tick = (f, k) =>
+        {
+            float t = f.T, env = Mathf.Clamp(Mathf.Min(t / .1f, (life - t) / (life * .55f)), 0, 1), grow = Ease(Mathf.Min(1f, t / .22f));
+            P(col, "pa", new Vector4(env, 2.2f, count, seed));
+            float rr = r * (.75f + .25f * env), hh = h * (.35f + .65f * grow);
+            col.Scale = new Vector3(rr, hh, rr); col.Position = Vector3.Up * hh * .5f;
+        };
+        return n;
+    }
+
+    /// <summary>A small cast flourish at the hand: a spinning element sparkle, a ring snapping in and chunky motes drawn into it.</summary>
+    public static FxNode? Cast(Vector3 at, string el, float power = 1f, Node3D? parent = null)
+    {
+        if (Game.Root == null) return null;
+        var s = Get(el, "impact"); float sz = Sz(power) * .8f;
+        var n = Spawn(new FxNode { Life = .5f }, at, parent);
+        var fl = Flare(n, s.Core, s.Glow, .9f * sz, Mathf.Max(4, s.Spikes), .22f);
+        var ring = Decal(n, s.Core, s.Edge, .7f * sz, 0, GD.Randf() * 6f, 8, 0, .2f); ring.RotationDegrees = new Vector3(90, 0, 0);   // stands up, facing the way the node faces
+        float rot0 = GD.Randf() * 3f;
+        n.Tick = (f, k) =>
+        {
+            float a = Mathf.Clamp(1.2f - k * 1.2f, 0, 1), e = Ease(Mathf.Min(1f, k * 2.2f));
+            P(fl, "pa", new Vector4(.22f * a, Mathf.Max(4, s.Spikes), a, rot0 + k * 4f)); fl.Scale = Vector3.One * .9f * sz * (.5f + .7f * e);
+            P(ring, "pa", new Vector4(1f - .8f * e, a, 1, 0));
+        };
+        // motes start out on a sphere and rush inward (negative radial speed)
+        Parts(n, Pm("cast" + El(el), s, Emit.Sphere, .55f * sz, 0f, 180, Vector3.Up, -2.4f * sz), s, s.Amount * .6f, .35f, s.Size * sz * .8f, true, 2f);
+        return n;
     }
 
     // particles: process materials and sprite quads cached by key

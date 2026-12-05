@@ -339,6 +339,82 @@ public static class BlockStep
 }
 
 /// <summary>
+/// Buckets (data/blocks_farm.json items; materials in data/gather.json): an empty bucket in the pack (wooden: water only, iron: water and
+/// lava) takes a water or lava source block under the reticle (Interact; the block goes, the bucket is full: "bucket_wood_water",
+/// "bucket_water", "bucket_lava"); a full one pours its source back onto the face of an aimed block (Interact in mining mode where the
+/// block has no other use), and the bucket is empty again. Cows and goats fill nothing: milking keeps the bucket and gives milk (Ranch.cs).
+/// The usual edit rules apply (dungeons, arena, town zones, the online server's no-dig rule).
+/// </summary>
+public static class Buckets
+{
+    public const string Wood = "bucket_wood", Iron = "bucket_iron", WoodWater = "bucket_wood_water", Water = "bucket_water", Lava = "bucket_lava";
+    static Dictionary<string, int> M => Game.D.Mats;
+    public static bool HasEmpty => M.GetValueOrDefault(Wood) > 0 || M.GetValueOrDefault(Iron) > 0;
+    /// <summary>The full bucket that would be poured (water before lava), or "".</summary>
+    public static string Full => M.GetValueOrDefault(WoodWater) > 0 ? WoodWater : M.GetValueOrDefault(Water) > 0 ? Water : M.GetValueOrDefault(Lava) > 0 ? Lava : "";
+    static void Swap(string from, string to) { var m = M; m[from] = m.GetValueOrDefault(from) - 1; if (m[from] <= 0) m.Remove(from); m[to] = m.GetValueOrDefault(to) + 1; }
+
+    /// <summary>The first fluid source cell under the reticle before anything solid, within reach (block units), or null.</summary>
+    public static Vector3I? SourceAim(Player p, float reach = 4.2f)
+    {
+        var a = BlockWorld.I?.Area; if (a == null || BlockAim.Ray(p.GetViewport()) is not { } r) return null;
+        var eye = p.GlobalPosition + Vector3.Up * 1.5f; float start = Mathf.Max(0, (eye - r.o).Dot(r.d) - .5f);   // from about the hero on, not from the camera
+        for (float t = start; t < start + reach + .6f; t += .08f)
+        {
+            var w = r.o + r.d * t; if (w.DistanceTo(eye) > reach) { if (t > start + 1f) break; continue; }
+            int x = Blocks.Cell(w.X), y = Blocks.Cell(w.Y), z = Blocks.Cell(w.Z); byte id = a.Get(x, y, z);
+            if (id == 0) continue; if (id == 255) return null;
+            var d = Blocks.Def(id);
+            if (d.IsFluid) { byte m = a.GetMeta(x, y, z); if ((m & 7) == 0 && (m & BlockWorld.Falling) == 0) return new Vector3I(x, y, z); continue; }
+            if (d.Solid) return null;
+        }
+        return null;
+    }
+    /// <summary>The prompt text for filling at this source, or null when no bucket in the pack can take it.</summary>
+    public static string? FillPrompt(BlockArea a, Vector3I c)
+    {
+        byte id = a.Get(c.X, c.Y, c.Z); var m = M;
+        if (id == Blocks.Water) return m.GetValueOrDefault(Wood) > 0 || m.GetValueOrDefault(Iron) > 0 ? "Fill a bucket with water" : null;
+        if (id == Blocks.Lava) return m.GetValueOrDefault(Iron) > 0 ? "Fill the iron bucket with lava" : m.GetValueOrDefault(Wood) > 0 ? "A wooden bucket would burn: lava needs an iron bucket" : null;
+        return null;
+    }
+    static string? Why(BlockArea a, int x, int y, int z)
+    {
+        if (BlockFx.NoEdit() is { } no) return no;
+        if (TownZones.Deny(x, z) is { } town) return town;
+        if (OnlineRules.DenyDig(a, x, y, z) is { } on) return on;
+        return a.Gen.Protected(x, y, z) ? "This ground is protected" : null;
+    }
+    public static void Fill(BlockArea a, Vector3I c)
+    {
+        byte id = a.Get(c.X, c.Y, c.Z); var w = BlockWorld.I; if (w == null) return; var m = M;
+        bool water = id == Blocks.Water, lava = id == Blocks.Lava; if (!water && !lava) return;
+        if (lava && m.GetValueOrDefault(Iron) <= 0) { Ui.Note("Lava needs an iron bucket", new Color(1f, .6f, .5f)); return; }
+        if (Why(a, c.X, c.Y, c.Z) is { } no) { Ui.Note(no, new Color(1f, .6f, .5f)); return; }
+        string from = lava || m.GetValueOrDefault(Wood) <= 0 ? Iron : Wood, to = lava ? Lava : from == Wood ? WoodWater : Water;
+        if (!w.Change(c.X, c.Y, c.Z, 0)) return;
+        Swap(from, to); Sfx.Play("splash", .6f, lava ? .7f : 1.1f);
+        Ui.Note($"Filled: {GatherDb.Mat(to).Name}", GatherDb.Mat(to).Col.Lightened(.3f)); Game.Notify();
+    }
+    /// <summary>The prompt for pouring the carried bucket into the cell in front of face n of block b, or null when there is none to pour or no room.</summary>
+    public static string? PourPrompt(BlockArea a, Vector3I b, Vector3I n)
+    {
+        string f = Full; if (f == "") return null; var c = b + n; byte cur = a.Get(c.X, c.Y, c.Z);
+        if (cur != 0) return null;
+        return f == Lava ? "Pour out the lava" : "Pour out the water";
+    }
+    public static void Pour(BlockArea a, Vector3I b, Vector3I n)
+    {
+        string f = Full; var w = BlockWorld.I; if (f == "" || w == null) return; var c = b + n;
+        if (BlockFx.CanPlace(c.X, c.Y, c.Z) is { } why) { Ui.Note(why, new Color(1f, .6f, .5f)); return; }
+        if (Why(a, c.X, c.Y, c.Z) is { } no) { Ui.Note(no, new Color(1f, .6f, .5f)); return; }
+        byte id = f == Lava ? Blocks.Lava : Blocks.Water; if (id == 0 || !w.Change(c.X, c.Y, c.Z, id, 0)) return;
+        Swap(f, f == WoodWater ? Wood : Iron); Sfx.Play("splash", .6f, f == Lava ? .7f : 1f);
+        Game.Notify();
+    }
+}
+
+/// <summary>
 /// The drawn body over a step (<see cref="BlockStep"/>): the physics body moves up (or snaps down) at once, the model is drawn Off metres lower
 /// (higher after a step down) and catches up over game.move.stepTime with an ease-out, so the model and camera climb instead of popping.
 /// </summary>

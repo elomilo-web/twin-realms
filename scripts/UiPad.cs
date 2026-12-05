@@ -62,7 +62,7 @@ public partial class Ui
         if (GetViewport().GuiGetFocusOwner() is Control cur && l.Contains(cur)) return;
         int i = _focusPanel == _panelName && _focusIdx >= 0 && _focusIdx < l.Count ? _focusIdx : 0;
         // prefer a real choice over the title bar's X when nothing was focused before
-        if (i == 0 && l.Count > 1 && l[0] is Button xb && xb.Text == "X") i = 1;
+        if (i == 0 && l.Count > 1) { int k = l.FindIndex(c => !(c is Button xb && xb.Text == "X") && !c.HasMeta("navtab")); if (k >= 0) i = k; }   // nor a menu-bar tab (Ui.NavBar)
         // a window built around one big custom view (skill tree, map) starts in that view
         if (!(_focusPanel == _panelName && _focusIdx >= 0)) { int pv = l.FindIndex(c => c is TreeView or MapView); if (pv >= 0) i = pv; }
         l[i].GrabFocus();
@@ -127,7 +127,7 @@ public partial class Ui
         if (jb.ButtonIndex == JoyButton.B)
         {
             if (set) { _capture = null; _padCapture = null; if (InGame) OpenPause(); else ShowTitle(); return true; }
-            if (InGame && _panelName != "title") { Close(); return true; }
+            if (InGame && _panelName != "title") { if (!GoBack()) Close(); return true; }   // like Esc: back to the window this one was opened from, else close
             return false;
         }
         if (set && jb.ButtonIndex is JoyButton.LeftShoulder or JoyButton.RightShoulder)

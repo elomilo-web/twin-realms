@@ -1,4 +1,4 @@
-﻿# Player
+# Player
 Purpose: The hero controller: movement, roll, weapons (sword/bow/wand/staff), block/parry, spells, potions, downed/raid rules, macros and input binding.
 ## Files
 - `scripts/Player.cs` (792 lines): CharacterBody3D hero, god-class for locomotion + combat dispatch. Key: `_Ready()` L56, `Facing()` L134, `AddXp()` L145, `TakeHit()` L160, `Revive()` L245, `Teleport()` L256, `ToggleMount()` L264, `AimPoint()` L273, `ResolveMelee()` L354, `FireWeapon()` L401, `_PhysicsProcess()` L478
@@ -23,3 +23,11 @@ data/feel.json (run/sprint speeds via Feel), data/tuning.json, data/progression.
 - Footstep surface events (stone, grass, mud) from `_PhysicsProcess()` to the audio system.
 - Gothic armour sets: swap `HeroRig.ApplyGear()` look for cloaks, hoods and worn leather instead of flat tunic.
 - Add input buffering (0.15s) for attack/roll in `_PhysicsProcess()` to tighten responsiveness.
+## 2026-12-05 capes (AvatarCape.cs)
+- Chibi hero capes (kaykit capeParts and kc_gear cape pieces) are re-skinned onto an added bone `cape_swing` (child of spine_03, hinge at the cape top). `CapeSwing` (SkeletonModifier3D, last on the skeleton) swings it as a stiff plate: gravity + wind from the avatar's own speed, spring-damped, clamped 2.5-78 deg back, pushed behind pelvis/thigh/knee/shin/foot circles (radius capped by rest room) and above the skeleton floor when sitting. Optional tunables: data/avatar.json kaykit.capeSwing {use, minDeg, maxDeg, drag, spring, damping, offset, flutter, legR, footR}. Wings hide the cape meshes, so the bone rests.
+
+## Hunger (2026-12-05, scripts/PlayerHunger.cs, data/hunger.json)
+- Meter 0..100 saved as PlayerStats.Stead.Hunger (-1 = full). Drains 0.9/min, x2.2 sprinting, x1.6 fighting, x1.8 swimming, paused in towns (townMul 0) and the arena.
+- Well fed (>=75): +1 HP/s. Hungry (<=25): "hunger" debuff stRegenP -40. Starving (0): -0.6 HP/s, never below 1 HP.
+- Eat: dishes (Cooking.Eat fills the dish's hunger value) or raw foods by clicking them in the pack (UiStations.SteadPackCell hook). Auto-eat below 20 when not fighting. HUD: food bar beside MP/stamina (Hud.cs calls HudCanvas.HungerBar).
+- Hooks in Stead.cs SteadTick: HungerTick, TrampleTick (farmland), BucketFillInput.

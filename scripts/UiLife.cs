@@ -79,12 +79,18 @@ public partial class Ui
         CookHeader(v, d, "fire");
         bool fire = Player.Instance?.AtFire ?? false;
         if (!fire) Row(v, "You need a fire: a campfire or a cooking station (Crafting > Blocks) within a few steps.", new Color(1f, .6f, .5f), 14);
+        // "Only craftable" (UiCraft.cs CraftableBar): hides dishes that cannot be cooked right now (missing ingredients or no fire)
+        var listed = Cooking.Order.Where(id => Cooking.Knows(d, id) || Cooking.All[id].Kind == "discover").ToList();
+        int canCook = fire ? listed.Count(id => Cooking.Resolve(d, Cooking.All[id]) != null) : 0; bool only = UiPrefs.CraftableOnly;
+        CraftableBar(v, canCook, listed.Count, OpenCooking);
+        if (only && canCook == 0 && listed.Count > 0) CraftHint(v, fire ? "Nothing you can cook right now. Untick Only craftable to see every dish and its ingredients." : "Nothing can be cooked without a fire.", 13);
         var grid = new GridContainer { Columns = 2 }; grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 8); v.AddChild(grid);
         foreach (var id in Cooking.Order)
         {
             var r = Cooking.All[id]; bool known = Cooking.Knows(d, id);
             if (!known && r.Kind != "discover") continue;   // level and book recipes show in the cooking book until learned
             var pay = Cooking.Resolve(d, r);
+            if (only && (pay == null || !fire)) continue;
             var card = CardBox(grid); card.CustomMinimumSize = new Vector2(450, 0); var cv = new VBoxContainer(); cv.AddThemeConstantOverride("separation", 3); card.AddChild(cv);
             var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); cv.AddChild(top);
             top.AddChild(new ItemSlot { IconId = r.Name, Tint = r.Col, CustomMinimumSize = new Vector2(40, 40), Count = d.Mats.GetValueOrDefault(r.Food) });

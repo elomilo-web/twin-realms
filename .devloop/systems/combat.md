@@ -6,6 +6,7 @@ Purpose: Hit data, damage mitigation, status effects, hit-stop game feel and the
 - `scripts/Feel.cs` (67 lines): hit-stop and recoil tuning. Key: `Load()` L17, `ForHit()` L46, `HitStop()` L55, `Tick()` L65
 - `scripts/Attacks.cs` (186 lines): attack chain styles per weapon, sockets, mods, resolve to AttackStep. Key: `Build()` L81, `Resolve()` L136, `SetChain()` L114, `UnlockStep()` L96, `RankUp()` L108, `Steps()` L73
 - `scripts/UiAttacks.cs` (92 lines): basic-attacks menu to edit chains. Key: `OpenAttacks()` L16
+- Training dummies (scripts/TrainingDummy.cs, data/training.json): hits go through the normal Enemy.Incoming / ApplyStatuses path, so the DPS meter shows real mitigated damage (dummy armor/mr/res in enemies.json "trainingDummy"); DoT ticks count as "DoT".
 ## Scenes / nodes
 Built in code; damage numbers spawned as world-space labels at hit position. Melee resolved in Player.ResolveMelee (see [[player]]).
 ## Data

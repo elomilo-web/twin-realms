@@ -1,0 +1,7 @@
+{
+ "_help": "Blocks added by the UI / crafting work (Blocks.Load merges every data/blocks_*.json after data/blocks.json; format as blocks.json 'blocks'). skill_table = the Skill Crafting Table: a station block (data/stations.json 'spell'); Interact on it opens Spellcraft, the only place spells and skills are crafted. Its recipe is in data/blocks.json 'recipes', its KayKit tile look in data/blocks.json kaykit.tiles / flat.",
+ "blocks": {
+  "skill_table": { "n": "Skill Crafting Table", "step": "wood", "hardness": 1.5, "tool": "axe", "drops": "skill_table", "light": { "color": "7ad8ff", "range": 4.5, "energy": 0.8 },
+                   "mat": { "top": { "gothic": "G_Slate", "color": "#5ac8f0", "glow": 0.6, "tile": 1 }, "side": { "gothic": "G_Planks", "color": "#c08a54", "tile": 1 }, "bottom": { "gothic": "G_Planks", "color": "#7a5634", "tile": 1 } } }
+ }
+}

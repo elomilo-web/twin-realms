@@ -13,6 +13,7 @@ Purpose: Data-driven enemies (melee, ranged, summoner, dragon, wildlife), bespok
 - `scripts/Targeting.cs` (109 lines): Tab/middle-mouse lock-on, ring marker, auto-target. Key: `Toggle()` L23, `Set()` L31, `Pick()` L50, `PickAuto()` L69, `Tick()` L90
 - `scripts/Threat.cs` (95 lines): playtime-driven ambush escalation. Key: `Level` L22, `SpawnFor()` L45, `Tick()` L47, `Ambush()` L74
 - `scripts/Wildlife.cs` (36 lines): herd placement (deer, rabbits, boars, shade stags). Key: `Spawn()` L9
+- `scripts/TrainingDummy.cs` (2026-12-05, partial Enemy + `TrainingDummies` node + `DummyMeter`): training dummies. Enemy type `trainingDummy` with `IsDummy`: Enemy.TakeHit -> `DummyHit`, _PhysicsProcess -> `DummyTick` (no AI, pinned, never dies, hp refills), body via `BuildDummyBody` (BuildShape hook). DPS meter (rolling window, total, biggest, time, type split) as a floating Label3D + statuses with stacks/time; Hud target bar shows `DummyHudLine`. Town dummies in Oakhaven and placed "dummy" placeables (data/training.json). The manager sits under the World node, NOT World.Over, so IndexEnemies never makes them network enemies; each machine has its own.
 ## Scenes / nodes
 Built in code: Enemy nodes (CharacterBody3D) with model or primitive body, name label (e.g. "Wolf Lv20"), lock-on ring (Targeting.Ring), boss arena/lair nodes created by Builder/DungeonLair.
 ## Data

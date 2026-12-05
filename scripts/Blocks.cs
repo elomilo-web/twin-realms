@@ -36,6 +36,13 @@ public static class Blocks
     static readonly Dictionary<string, byte> _ids = new();
     static JsonDocument? _doc; static JsonElement _root;
     public static JsonElement Root { get { Load(); return _root; } }
+    /// <summary>One section ("recipes", "items") of data/blocks.json and then of every data/blocks_*.json: the extra block files bring their own recipes.</summary>
+    public static IEnumerable<JsonProperty> Section(string name)
+    {
+        Load();
+        if (_root.TryGetProperty(name, out var s) && s.ValueKind == JsonValueKind.Object) foreach (var p in s.EnumerateObject()) yield return p;
+        foreach (var xd in _extraDocs) if (xd.RootElement.TryGetProperty(name, out var x) && x.ValueKind == JsonValueKind.Object) foreach (var p in x.EnumerateObject()) yield return p;
+    }
     public static byte Water, Lava, Bedrock, Stone, Dirt, Ice, Obsidian;
     public static bool HasLights;
     public static int Chunk = 16, Radius = 5, MinY = -24, MaxY = 160;
@@ -71,8 +78,16 @@ public static class Blocks
         _doc = JsonUtil.Load("res://data/blocks.json"); _root = _doc.RootElement;
         Defs.Add(new BlockDef { Id = 0, Key = "air", Name = "Air", Solid = false, See = true, Hardness = -1 });
         _ids["air"] = 0; _ids[""] = 0;
-        foreach (var p in _root.GetProperty("blocks").EnumerateObject())
+        // data/blocks.json, then every data/blocks_*.json (more block kinds from other systems: homes, farming, mining...)
+        var entries = new List<JsonProperty>(); foreach (var p in _root.GetProperty("blocks").EnumerateObject()) entries.Add(p);
+        foreach (var extra in ExtraFiles())
         {
+            var xd = JsonUtil.Load(extra); if (xd == null) continue; _extraDocs.Add(xd);
+            if (xd.RootElement.TryGetProperty("blocks", out var xb)) foreach (var p in xb.EnumerateObject()) if (!p.Name.StartsWith("_") && !_ids.ContainsKey(p.Name)) entries.Add(p);
+        }
+        foreach (var p in entries)
+        {
+            if (p.Name.StartsWith("_")) continue;
             if (Defs.Count >= 255) { GD.PushWarning("[BLOCKS] more than 254 block types; the rest are ignored"); break; }
             var e = p.Value; var d = new BlockDef
             {
@@ -102,6 +117,14 @@ public static class Blocks
         RegisterMaterials();
     }
     static bool B(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
+    static readonly List<JsonDocument> _extraDocs = new();   // kept alive: block defs hold JsonElements from them
+    /// <summary>The extra block files (data/blocks_*.json), sorted so block ids are the same on every machine.</summary>
+    static List<string> ExtraFiles()
+    {
+        var l = new List<string>();
+        foreach (var f in DirAccess.GetFilesAt("res://data")) { var n = f.EndsWith(".remap") ? f[..^6] : f; if (n.StartsWith("blocks_") && n.EndsWith(".json") && !l.Contains("res://data/" + n)) l.Add("res://data/" + n); }
+        l.Sort(StringComparer.Ordinal); return l;
+    }
 
     public static byte Id(string key) { Load(); return _ids.TryGetValue(key, out var i) ? i : (byte)0; }
     /// <summary>A block id for a "turns into" name: "" = air, "?" = no change (returns -1).</summary>
@@ -332,6 +355,7 @@ public static class Blocks
     static JsonElement? KkTileSpec(BlockDef b)
     {
         KkInit(); if (!KkAtlasMode || (_tilesTried && _tileImg == null)) return null;   // tiles not readable: the flat look
+        if (b.Mat.ValueKind == JsonValueKind.Object && b.Mat.TryGetProperty("kk", out var own) && own.ValueKind == JsonValueKind.Object) return own;   // a block of a data/blocks_*.json names its tiles in its own "mat": { "kk": { ... } }
         if (_kk is not { } k || !k.TryGetProperty("tiles", out var tl) || tl.ValueKind != JsonValueKind.Object || !tl.TryGetProperty(b.Key, out var s) || s.ValueKind != JsonValueKind.Object) return null;
         return s;
     }

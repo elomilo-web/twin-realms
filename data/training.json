@@ -1,0 +1,11 @@
+{
+ "_help": "Training dummies (scripts/TrainingDummy.cs). A dummy is an enemy of type 'enemy' (data/enemies.json, flagged in code as a dummy): it is locked on with Tab, picked by auto target, struck by swings, shots, spells and skill areas, takes statuses, shows damage numbers, and never moves, attacks, dies, drops loot, gives experience or counts for quests. Its health refills when the meter resets. The meter above it: DPS over the last 'window' seconds, total, biggest hit, time, average and the split by damage type; it resets after 'resetAfter' seconds without a hit (the last result stays shown dimmed). The floating panel shows within 'showRange' metres. 'model' / 'height' = the env model drawn for the town dummies (placed dummies are drawn by the placeable itself). 'placeables' = placeable ids (data/placeables.json) that become real dummies when set down. 'town' = [x, z, yaw degrees] in metres of the dummies standing in Oakhaven; they snap onto the block ground.",
+ "enemy": "trainingDummy",
+ "model": "kk_made/dummy",
+ "height": 1.8,
+ "window": 5,
+ "resetAfter": 6,
+ "showRange": 16,
+ "placeables": ["dummy"],
+ "town": [ [-6.0, -3.6, 200], [-7.8, -4.8, 210], [-4.2, -4.9, 190] ]
+}

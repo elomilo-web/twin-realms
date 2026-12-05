@@ -97,23 +97,93 @@ public partial class Ui : CanvasLayer
     {
         if (PadMenuInput(e)) { GetViewport().SetInputAsHandled(); return; }   // B backs out, LB / RB switch settings tabs (UiPad.cs)
         if (!InGame) return;
-        if (e.IsActionPressed(Inputs.Pause)) { if (_panel != null) Close(); else OpenPause(); GetViewport().SetInputAsHandled(); return; }
+        if (e.IsActionPressed(Inputs.Pause)) { if (_panel != null) { if (!GoBack()) Close(); } else OpenPause(); GetViewport().SetInputAsHandled(); return; }   // Esc: a sub-window goes back to the window that opened it, anything else closes
         if (e.IsActionPressed(Inputs.Pack)) { Toggle("pack", OpenPack); } else if (e.IsActionPressed(Inputs.Journal)) Toggle("journal", OpenJournal);
         else if (e.IsActionPressed(Inputs.Map)) Toggle("map", OpenMap); else if (e.IsActionPressed(Inputs.Tree)) Toggle("tree", OpenTree);
         else if (e.IsActionPressed(Inputs.SkillsUi)) Toggle("skills", OpenSkills);
         else if (e.IsActionPressed(Inputs.AttacksUi)) Toggle("attacks", () => OpenAttacks(null));
         else if (e.IsActionPressed(Inputs.ModsUi)) Toggle("mods", OpenMods);
-        else if (e.IsActionPressed(Inputs.SpellcraftUi)) Toggle("spellcraft", () => OpenSpellcraft(null));
+        else if (e.IsActionPressed(Inputs.SpellcraftUi)) { if (_panelName == "spellcraft") Close(); else Note(SkillTableHint, new Color(1f, .85f, .55f)); }   // spells are crafted only at a Skill Crafting Table (UiStations.cs)
         else if (e.IsActionPressed(Inputs.PetsUi)) Toggle("pets", () => OpenPets(null));
     }
-    void Toggle(string name, Action open) { if (_panelName == name) Close(); else if (_panel == null && Player.Instance != null && !Player.Instance.Dead) open(); }
+    /// <summary>A menu hotkey: closes that menu (or any window of its menu-bar tab) when it is open, otherwise opens it in place of the
+    /// window that is open (no stacking), except over windows that must be finished first (talks, trades, lockpicking).</summary>
+    void Toggle(string name, Action open)
+    {
+        if (_panelName == name || (_panel != null && UiTheme.NavOf(_panelName) is { } cur && cur == UiTheme.NavOf(name))) { Close(); return; }
+        if (Player.Instance == null || Player.Instance.Dead || (_panel != null && NoReplace(_panelName))) return;
+        open();
+    }
+    static bool NoReplace(string panel) => panel is "title" or "dialog" or "lockpick" or "ask" or "trade" or "pettrade";
+
+    // ---------------------------------------------------------------- going back (Esc / pad B)
+    // A window opened from inside another one (Macros from Skills, Settings from the pause menu, Repair from a smithing table...) notes
+    // the window it came from; Esc goes back there. A main menu (a menu-bar tab) starts afresh, so Esc closes it. Close() forgets all.
+    readonly List<(string name, Action open)> _back = new(); bool _goingBack;
+    void NoteBack(string name)
+    {
+        if (!InGame) { _back.Clear(); return; }
+        if (_goingBack || _panel == null || _panelName == "" || _panelName == name) return;   // going back, a fresh open, or a rebuild
+        int i = _back.FindIndex(b => b.name == name);
+        if (i >= 0) { _back.RemoveRange(i, _back.Count - i); return; }   // back up by a button: forget what was above it
+        if (UiTheme.NavOf(name) != null) { _back.Clear(); return; }
+        static int Family(string p) => p is "settings" or "controls" or "pad" ? 1 : p is "cooking_fire" or "cooking_book" ? 2 : 0;
+        if (Family(name) != 0 && Family(name) == Family(_panelName)) return;   // tabs of one window (Settings pages, the cooking tabs): a switch, not a step deeper
+        if (_rebuild == null || _panelName is "title" or "dialog" or "lockpick" or "ask") return;   // those cannot be rebuilt
+        _back.Add((_panelName, _rebuild)); if (_back.Count > 12) _back.RemoveAt(0);
+    }
+    /// <summary>Opens the window the current one was opened from. False when there is none.</summary>
+    bool GoBack()
+    {
+        if (_back.Count == 0) return false;
+        var (_, open) = _back[^1]; _back.RemoveAt(_back.Count - 1);
+        _goingBack = true; try { open(); } finally { _goingBack = false; }
+        Sfx.UiClosed(); return true;
+    }
+
+    // ---------------------------------------------------------------- the menu bar (data/ui_theme.json "nav")
+    /// <summary>The row of main-menu tabs under the title of every main menu: the open one lit, each with its key.</summary>
+    void NavBar(VBoxContainer parent, string cur)
+    {
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 3); parent.AddChild(row);
+        foreach (var t in UiTheme.Nav)
+        {
+            var tab = t; bool on = t.Id == cur;
+            string key = t.Key != "" && InputMap.HasAction(t.Key) ? Inputs.KeyOf(t.Key) : "";
+            var b = Btn(key != "" && key != "-" ? $"{t.Name}  {key}" : t.Name, () => { if (!on) OpenNav(tab.Id); }, true);
+            b.SetMeta("navtab", true); b.AddThemeFontSizeOverride("font_size", UiTheme.NavTabSize);
+            b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; b.ClipText = true; b.CustomMinimumSize = new Vector2(40, UiTheme.CtlH);
+            b.TooltipText = key != "" && key != "-" ? $"{t.Name}  (key: {key})" : t.Name;
+            var norm = on ? UiTheme.Box(UiTheme.ButtonHover, UiTheme.Highlight, 1, 6, 2, 0) : UiTheme.Box(UiTheme.Button with { A = UiTheme.Button.A * .7f }, UiTheme.AccentSoft with { A = .3f }, 1, 6, 2, 0);
+            b.AddThemeStyleboxOverride("normal", norm); if (on) { b.AddThemeStyleboxOverride("hover", norm); b.AddThemeStyleboxOverride("pressed", norm); }
+            b.AddThemeColorOverride("font_color", on ? UiTheme.Highlight : UiTheme.Dim);
+            row.AddChild(b);
+        }
+    }
+    /// <summary>Opens a main menu by its menu-bar id (data/ui_theme.json nav.tabs), in place of the open window.</summary>
+    public void OpenNav(string id)
+    {
+        switch (id)
+        {
+            case "pack": OpenPack(); break;
+            case "char": OpenCharacterPanel(); break;
+            case "skills": OpenSkills(); break;
+            case "attacks": OpenAttacks(null); break;
+            case "tree": OpenTree(); break;
+            case "mods": OpenMods(); break;
+            case "pets": OpenPets(null); break;
+            case "craft": OpenCraftNav(); break;   // UiStations.cs
+            case "journal": OpenJournal(); break;
+            case "map": OpenMap(); break;
+        }
+    }
 
     // ---------------------------------------------------------------- panel frame
     /// <summary>Slim left column over a darkened, desaturated live world (pause menu). Returns the column's content box.</summary>
     VBoxContainer FrameSlim(string name, Action rebuild)
     {
         bool again = _panelName == name && _panel != null;   // a rebuild of the open window (after a click): no open animation, scroll kept
-        _scrapMode = false; RememberFocus(); CloseNoUnpause(); _panelName = name; _rebuild = rebuild; Sfx.UiPanel(name); _focusPending = true; Callable.From(PadFocus).CallDeferred(); _padTabs.Clear();
+        NoteBack(name); _scrapMode = false; RememberFocus(); CloseNoUnpause(); _panelName = name; _rebuild = rebuild; Sfx.UiPanel(name); _focusPending = true; Callable.From(PadFocus).CallDeferred(); _padTabs.Clear();
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Stop, Theme = MakeTheme() }; root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var sh = new Shader { Code = "shader_type canvas_item;\nuniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;\nvoid fragment() {\n vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;\n float g = dot(c, vec3(0.299, 0.587, 0.114));\n c = mix(c, vec3(g), 0.6) * 0.65;\n COLOR = vec4(c, 1.0);\n}\n" };
         var dim = new ColorRect { Color = Colors.White, Material = new ShaderMaterial { Shader = sh }, MouseFilter = Control.MouseFilterEnum.Ignore }; dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); root.AddChild(dim);
@@ -136,7 +206,9 @@ public partial class Ui : CanvasLayer
     {
         if (name != "pack") _scrapMode = false;   // Disassemble stays on only while you stay in the pack
         bool again = _panelName == name && _panel != null;   // a rebuild of the open window (after a click): no open animation, scroll and focus kept
-        RememberFocus(); CloseNoUnpause(); _panelName = name; _rebuild = rebuild; Sfx.UiPanel(name); _focusPending = true; Callable.From(PadFocus).CallDeferred(); _padTabs.Clear();   // controller: focus the first button (or the one focused before a rebuild); LB / RB tab rows register again
+        var navTab = InGame ? UiTheme.NavOf(name) : null;   // a main menu: the shared menu bar under its title, and (nav.uniform) the shared size
+        if (navTab != null && UiTheme.NavUniform) size = UiTheme.NavSize;
+        NoteBack(name); RememberFocus(); CloseNoUnpause(); _panelName = name; _rebuild = rebuild; Sfx.UiPanel(name); _focusPending = true; Callable.From(PadFocus).CallDeferred(); _padTabs.Clear();   // controller: focus the first button (or the one focused before a rebuild); LB / RB tab rows register again
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Stop, Theme = MakeTheme() }; root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         bool create = name == "title" && title.StartsWith("NEW HERO"), cine = name == "dialog";
         bool left = name == "title" && (title == "TWIN REALMS" || create);   // title screen: narrow translucent panel on the left, 3D backdrop visible on the right
@@ -196,6 +268,7 @@ public partial class Ui : CanvasLayer
         }
         if (name != "title") { GetTree().Paused = !Net.Active; /* a shared world never pauses */ Input.MouseMode = Input.MouseModeEnum.Visible; }
         if (left || cine) return v;
+        if (navTab != null) NavBar(v, navTab.Id);   // pinned above the scrolling body like the title row
         // RULE (user, 2026-11-25): a window never stretches. CustomMinimumSize is only a minimum and a PanelContainer grows to its
         // content, so long skill lists / descriptions pushed windows off screen. The body lives in a ScrollContainer (its min size
         // does not follow its content): the window stays at the requested size (clamped to the screen) and extra content scrolls.
@@ -207,7 +280,7 @@ public partial class Ui : CanvasLayer
         return body;
     }
     // leaving the menus turns Disassemble back off; a window opened again later starts at the top
-    public void Close() { Sfx.UiClosed(); _confirmQuit = false; _confirmUnstuck = false; _scrapMode = false; CloseNoUnpause(); _keptScroll = null; if (InGame) { GetTree().Paused = false; Input.MouseMode = Input.MouseModeEnum.Captured; } }
+    public void Close() { Sfx.UiClosed(); _back.Clear(); _confirmQuit = false; _confirmUnstuck = false; _scrapMode = false; CloseNoUnpause(); _keptScroll = null; if (InGame) { GetTree().Paused = false; Input.MouseMode = Input.MouseModeEnum.Captured; } }
     void CloseNoUnpause() { HideTip(); SaveScroll(); if (_panel != null) { _panel.QueueFree(); _panel = null; _panelName = ""; _rebuild = null; } }
 
     // ---------------------------------------------------------------- scroll positions across rebuilds
@@ -860,6 +933,7 @@ public partial class Ui : CanvasLayer
     {
         // the map is square; size it to the window height left after the title and hint rows
         var vp = GetViewport().GetVisibleRect().Size; float side = Mathf.Clamp(vp.Y - 150, 240, 680);
+        if (UiTheme.NavOf("map") != null && UiTheme.NavUniform) side = Mathf.Clamp(Mathf.Min(vp.Y - UiTheme.ScreenMargin * 2, UiTheme.NavSize.Y) - 184, 240, 680);   // the shared main-menu size, less the title, the menu bar and the hint rows
         var v = Frame("map", "Map", new Vector2(side + 40, side + 110), OpenMap); var d = Game.D;
         Row(v, Dungeon.Active ? "This floor as far as you have explored it. Scroll to zoom, drag to pan." : "Click a discovered place to fast travel. Scroll to zoom, drag to pan.", Dim, 15);
         var frame = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };

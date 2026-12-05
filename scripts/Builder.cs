@@ -37,6 +37,7 @@ public static class Builder
         WorldSites.Build(over);    // A-36: chapels, graveyards, carts, corpses, statues, stones, cellars, war camps, relics, message stones, vistas
         Structures.Finish(over);   // F-19: every block structure is stamped; the far meshes build and the block world may start
         Breakables.Finish(over);   // A-36: the breakable props stream in near the hero from here
+        TrainingDummies.Build(over);   // training dummies in Oakhaven, and placed dummies made real targets (TrainingDummy.cs, data/training.json)
     }
 
     // ---------------------------------------------------------------- F-19 block structures (scripts/StructGen.cs)

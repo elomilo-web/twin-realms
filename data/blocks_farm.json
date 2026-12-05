@@ -1,0 +1,36 @@
+{
+ "_help": "More homestead blocks (merged by Blocks.Load after data/blocks.json; same fields as its 'blocks'). New crops (shape crop: the seed item is the block, growth in data/farm.json 'crops'), the sprinkler (farmland within farm.json sprinkler.range blocks counts as watered). A block's KayKit tiles sit in its own mat.kk ({ top, side, bottom, all: tile names of data/block_atlas.json, tint, glow }). 'recipes' and 'items' work like the ones in data/blocks.json (the crafting window reads both files). Buckets (BlockUse.cs Buckets): Interact on a water or lava source with an empty bucket fills it, Interact on a block face with a full one pours it; a wooden bucket carries water only.",
+ "blocks": {
+  "crop_melon":     { "n": "Melon Seeds", "step": "grass", "hardness": 0.1, "solid": false, "see": true, "shape": "crop", "drops": "", "cropH": 0.3, "cropFruit": 0.6,
+                      "mat": { "top": { "color": "#6ac04a", "rough": 0.9 }, "side": { "color": "#4a8a34", "rough": 1.0 }, "bottom": { "color": "#4a8a34", "rough": 1.0 }, "kk": { "top": "colored_block_green.top", "side": "p.leaf_dark" } } },
+  "crop_onion":     { "n": "Onion Sets", "step": "grass", "hardness": 0.1, "solid": false, "see": true, "shape": "crop", "drops": "", "cropH": 0.6, "cropFruit": 0.14,
+                      "mat": { "top": { "color": "#e8c8a0", "rough": 1.0 }, "side": { "color": "#7ab048", "rough": 1.0 }, "bottom": { "color": "#7ab048", "rough": 1.0 }, "kk": { "top": "p.potato", "side": "p.leaf" } } },
+  "crop_cabbage":   { "n": "Cabbage Seeds", "step": "grass", "hardness": 0.1, "solid": false, "see": true, "shape": "crop", "drops": "", "cropH": 0.35, "cropFruit": 0.45,
+                      "mat": { "top": { "color": "#9ad86a", "rough": 1.0 }, "side": { "color": "#5a9a3a", "rough": 1.0 }, "bottom": { "color": "#5a9a3a", "rough": 1.0 }, "kk": { "top": "p.leaf_pale", "side": "p.leaf" } } },
+  "crop_corn":      { "n": "Corn Kernels", "step": "grass", "hardness": 0.1, "solid": false, "see": true, "shape": "crop", "drops": "", "cropH": 1.0, "cropFruit": 0.16,
+                      "mat": { "top": { "color": "#f4d040", "rough": 1.0 }, "side": { "color": "#78a838", "rough": 1.0 }, "bottom": { "color": "#78a838", "rough": 1.0 }, "kk": { "top": "colored_block_yellow.top", "side": "p.leaf" } } },
+  "crop_bloodroot": { "n": "Bloodroot Cutting", "step": "grass", "hardness": 0.1, "solid": false, "see": true, "shape": "crop", "drops": "", "cropH": 0.55, "cropFruit": 0.12,
+                      "mat": { "top": { "color": "#c8283a", "glow": 0.15, "rough": 1.0 }, "side": { "color": "#3a5a30", "rough": 1.0 }, "bottom": { "color": "#3a5a30", "rough": 1.0 }, "kk": { "top": "colored_block_red.top", "side": "p.leaf_dark" } } },
+  "crop_frostmint": { "n": "Frostmint Sprig", "step": "grass", "hardness": 0.1, "solid": false, "see": true, "shape": "crop", "drops": "", "cropH": 0.5, "cropFruit": 0,
+                      "mat": { "top": { "color": "#8ae0f0", "glow": 0.2, "rough": 1.0 }, "side": { "color": "#6ab0a0", "rough": 1.0 }, "bottom": { "color": "#6ab0a0", "rough": 1.0 }, "kk": { "top": "p.ice", "side": "p.leaf_pale" } } },
+  "sprinkler":      { "n": "Sprinkler", "step": "stone", "hardness": 1.5, "tool": "pickaxe", "see": true, "shape": "slab", "drops": "sprinkler",
+                      "mat": { "gothic": "G_Stone", "color": "#a8b0b8", "tile": 1, "kk": { "top": "water.top", "side": "metal.side", "bottom": "metal.bottom" } } }
+ },
+ "recipes": {
+  "_help": "like data/blocks.json 'recipes' (seeds from produce on the hand grid; the sprinkler at a crafting table)",
+  "crop_melon":     { "out": 3, "hand": true, "cost": { "melon": 1 } },
+  "crop_onion":     { "out": 2, "hand": true, "cost": { "onion": 1 } },
+  "crop_cabbage":   { "out": 2, "hand": true, "cost": { "cabbage": 1 } },
+  "crop_corn":      { "out": 2, "hand": true, "cost": { "corn": 1 } },
+  "crop_bloodroot": { "out": 1, "hand": true, "cost": { "bloodroot": 2 } },
+  "crop_frostmint": { "out": 1, "hand": true, "cost": { "frostmint": 2 } },
+  "sprinkler":      { "out": 1, "shape": ["IGI", " B "], "key": { "I": "ironbar", "G": "glass", "B": "bucket_water" }, "cost": { "ironbar": 2, "glass": 1, "bucket_water": 1 } }
+ },
+ "items": {
+  "_help": "like data/blocks.json 'items': things made at the crafting table that are not blocks (kept in the materials bag)",
+  "bucket_wood":  { "n": "Wooden Bucket", "sub": "Carries water (not lava) and milk: Interact on a water source to fill it, on a block to pour it, on a cow or goat to milk it", "out": 1, "cost": { "planks": 3 } },
+  "bucket_iron":  { "n": "Iron Bucket", "sub": "Carries water, lava and milk: Interact on a source to fill it, on a block to pour it, on a cow or goat to milk it", "out": 1, "cost": { "ironbar": 3 } },
+  "compost":      { "n": "Rich Compost", "sub": "Fertilizer: Interact on a growing crop to speed it along (data/farm.json fertilizers)", "out": 2, "cost": { "leaves": 3, "dirt": 1 } },
+  "growth_tonic": { "n": "Growth Tonic", "sub": "Strong fertilizer: a growing crop jumps most of the way to ripe", "out": 2, "cost": { "compost": 2, "bloodroot": 1, "sunleaf": 1 } }
+ }
+}

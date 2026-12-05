@@ -20,7 +20,7 @@ public static class Cooking
     public const string Skill = "cooking";
     public sealed class Recipe
     {
-        public string Id = "", Name = "", Learn = "start"; public readonly Dictionary<string, int> Cost = new(); public float Heal, Dur = 120; public int Xp = 5, Value = 10, Level, Price;
+        public string Id = "", Name = "", Learn = "start"; public readonly Dictionary<string, int> Cost = new(); public float Heal, Dur = 120, Hunger = -1; public int Xp = 5, Value = 10, Level, Price;
         public readonly Dictionary<string, float> Buff = new(); public Color Col = Colors.White;
         public string Food => "food_" + Id;
         public string Kind => Learn.StartsWith("level") ? "level" : Learn.StartsWith("book") ? "book" : Learn;
@@ -38,7 +38,7 @@ public static class Cooking
         Range = JsonUtil.F(r, "range", 3.2f);
         foreach (var p in r.GetProperty("recipes").EnumerateObject())
         {
-            var e = p.Value; var rc = new Recipe { Id = p.Name, Name = JsonUtil.S(e, "n", p.Name), Heal = JsonUtil.F(e, "heal"), Dur = JsonUtil.F(e, "dur", 120), Xp = (int)JsonUtil.F(e, "xp", 5), Value = (int)JsonUtil.F(e, "value", 10), Learn = JsonUtil.S(e, "learn", "start"), Col = Color.FromHtml(JsonUtil.S(e, "color", "#d0a070")) };
+            var e = p.Value; var rc = new Recipe { Id = p.Name, Name = JsonUtil.S(e, "n", p.Name), Heal = JsonUtil.F(e, "heal"), Dur = JsonUtil.F(e, "dur", 120), Xp = (int)JsonUtil.F(e, "xp", 5), Value = (int)JsonUtil.F(e, "value", 10), Learn = JsonUtil.S(e, "learn", "start"), Col = Color.FromHtml(JsonUtil.S(e, "color", "#d0a070")), Hunger = JsonUtil.F(e, "hunger", -1) };
             if (e.TryGetProperty("cost", out var c)) foreach (var k in c.EnumerateObject()) rc.Cost[k.Name] = k.Value.GetInt32();
             if (e.TryGetProperty("buff", out var b)) foreach (var k in b.EnumerateObject()) rc.Buff[k.Name] = k.Value.GetSingle();
             var parts = rc.Learn.Split(':');
@@ -123,7 +123,7 @@ public static class Cooking
         var d = Game.D; var r = ByFood(food); var p = Player.Instance;
         if (r == null || p == null || p.Dead || d.Mats.GetValueOrDefault(food) <= 0) return false;
         d.Mats[food]--; if (d.Mats[food] <= 0) d.Mats.Remove(food);
-        p.EatFood(r);
+        p.EatFood(r); Hunger.Fill(Hunger.DishValue(r));   // PlayerHunger.cs: a dish fills the hunger meter
         Game.Notify(); return true;
     }
 

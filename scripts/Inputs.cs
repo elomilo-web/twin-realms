@@ -44,7 +44,7 @@ public static class Inputs
         (Macro1, "Macro 1 (tap: play once, hold: loop)"), (Macro2, "Macro 2 (tap: play once, hold: loop)"),
         (PotHp, "Health potion"), (PotMp, "Mana potion"), (Use, "Interact"), (Realm, "Shift realm"), (Mount, "Horse"),
         (Lock, "Lock on / next target"), (Unlock, "Release lock-on"),
-        (Pack, "Pack"), (Journal, "Journal"), (Map, "Map"), (Tree, "Skill tree"), (SkillsUi, "Skills"), (AttacksUi, "Basic attacks"), (ModsUi, "Modifier tree"), (SpellcraftUi, "Spellcraft"), (Pause, "Menu"),
+        (Pack, "Pack"), (Journal, "Journal"), (Map, "Map"), (Tree, "Skill tree"), (SkillsUi, "Skills"), (AttacksUi, "Basic attacks"), (ModsUi, "Modifier tree"), (SpellcraftUi, "Spellcraft (says where: spells are crafted at a Skill Crafting Table)"), (Pause, "Menu"),
         (Flag, "Flag for review (screenshot + report)"),
         (BuildMode, "Build mode (dig and place blocks)"), (BlockRotate, "Rotate block (build mode)"),
         (PetsUi, "Pets"), (ThrowCube, "Throw Soul Cube"), (CubeNext, "Next Soul Cube tier"), (PetStay, "Pet: follow / stay"), (PetMerge, "Soul Merge: become your pet / change back"),

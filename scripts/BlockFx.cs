@@ -47,11 +47,13 @@ public static class BlockFx
         if (NoEdit() != null) return false;   // A-07: no land destruction in dungeons or the arena
         byte id = a.Get(x, y, z); if (id == 0 || id == 255) return false; var def = Blocks.Def(id);
         if (!def.Breakable || def.IsFluid || a.Gen.Protected(x, y, z)) return false;
+        if (id == Blocks.Bedrock || a.BedrockRow(y)) return false;   // the bedrock floor (BlockArea.Set refuses it too)
         if (TownZones.Blocks(x, z) || OnlineRules.DenyDig(a, x, y, z) != null) return false;   // F-18 protected town zone, F-44 no mining on the online server
         if (BlockUse.Protects(a, x, y, z) && !BlockUse.MayOpen(a, BlockUse.Anchor(a, x, y, z), BlockUse.Me, BlockUse.Admin)) return false;   // a locked door or chest: only its owner digs it out
         w.Change(x, y, z, 0);
         string item = Blocks.DropItem(def.Drops);
         if (item != "" && GD.Randf() < def.DropChance) GatherDb.Give(item, 1, Blocks.Centre(x, y, z));   // one item per block, whatever the block size
+        MineSites.Dug(def, x, y, z);   // 2026-12-05: a gem ore drops a real gem, a monster spawner stops and drops loot
         var col = Blocks.Tint(def); var g = new Gradient(); g.SetColor(0, col); g.SetColor(1, new Color(col, 0));
         var c = Blocks.Centre(x, y, z);
         Vfx.Sparks(c, g, 12, 3, .4f, .4f, -9f, false, 180f, null, .12f, "dirt");

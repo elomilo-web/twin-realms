@@ -137,5 +137,23 @@ public partial class Ui
                 Pay(cc); var g = GemDb.Roll(0); GemDb.Give(d, g); Note($"Cut a {GemDb.Name(g)}: {GemDb.StatText(g)}", GemDb.Col(g).Lightened(.2f)); Sfx.Play("pickup"); Game.Notify(); return true;
             },
         });
+        // the Jeweler's Table: a chosen kind from crystals, Gem Dust and a flavour material (data/gems.json "jeweler")
+        GemDb.Load();
+        foreach (var jr in GemDb.Jeweler)
+        {
+            if (!GemDb.Types.TryGetValue(jr.Gem, out var gt)) continue;
+            var jc = new Dictionary<string, int>(jr.Cost); string sample = GemDb.Key(gt.Id, gt.Arg == "" ? "" : GemDb.Args(gt).FirstOrDefault() ?? "", jr.Tier), nm = $"{GemDb.TierNames[Math.Clamp(jr.Tier, 0, GemDb.MaxTier)]} {gt.Name}";
+            recs.Add(new CraftRec
+            {
+                Group = "Jewelcraft   a chosen kind of gem", Title = $"Craft a {nm}", Sub = gt.Arg == "" ? GemDb.StatText(sample) : $"Raises one {gt.Arg} (picked for you)", Btn = "Craft", Cost = jc,
+                Icon = "gem:" + sample, Col = gt.Col, Tier = jr.Tier + 1, Repeat = true,
+                Do = () =>
+                {
+                    if (!CanPay(jc)) { Note("Not enough materials", ErrRed); return false; }
+                    if (GemDb.RollType(jr.Gem, jr.Tier) is not { } g) { Note("No such gem can be made yet", ErrRed); return false; }
+                    Pay(jc); GemDb.Give(d, g); Note($"Crafted a {GemDb.Name(g)}: {GemDb.StatText(g)}", GemDb.Col(g).Lightened(.2f)); Sfx.Play("pickup"); Game.Notify(); return true;
+                },
+            });
+        }
     }
 }

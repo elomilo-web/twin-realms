@@ -31,7 +31,17 @@ public static class BlockMesher
 
     // clockwise seen from outside = Godot's front face
     static void Tri(BlockMeshData.Surf s, int b0) { s.I.Add(b0); s.I.Add(b0 + 2); s.I.Add(b0 + 1); s.I.Add(b0); s.I.Add(b0 + 3); s.I.Add(b0 + 2); }
-    static void Face6(List<Vector3> f, Vector3 a, Vector3 b, Vector3 c, Vector3 d) { f.Add(a); f.Add(c); f.Add(b); f.Add(a); f.Add(d); f.Add(c); }
+    /// <summary>
+    /// A face with corner shade: split along the diagonal whose two corners are most alike. Always splitting 0-2 smeared one dark
+    /// (or one bright) corner along the diagonal into a long streak, and those streaks lined up block after block into diagonal bands.
+    /// </summary>
+    static void TriAo(BlockMeshData.Surf s, int b0, Color[] lc)
+    {
+        float d02 = Mathf.Abs(lc[0].G - lc[2].G), d13 = Mathf.Abs(lc[1].G - lc[3].G);
+        if (d02 <= d13 + 1e-4f) { Tri(s, b0); return; }
+        s.I.Add(b0); s.I.Add(b0 + 3); s.I.Add(b0 + 1); s.I.Add(b0 + 1); s.I.Add(b0 + 3); s.I.Add(b0 + 2);   // the 1-3 diagonal, same winding
+    }
+    static void Face6(List<Vector3> f,Vector3 a, Vector3 b, Vector3 c, Vector3 d) { f.Add(a); f.Add(c); f.Add(b); f.Add(a); f.Add(d); f.Add(c); }
 
     /// <summary>Material slot of a block face: id * 3 + (0 top, 1 side, 2 bottom). Fluids: their own id * 3.</summary>
     public static int Slot(byte id, int face, byte meta)
@@ -80,6 +90,12 @@ public static class BlockMesher
                     byte id = c.Id[c.Index(lx, y, lz)]; if (id == 0 || id >= defs.Count) continue;
                     var def = defs[id]; int x = x0 + lx, z = z0 + lz;
                     if (def.IsFluid) { Fluid(def, id, x, y, z); continue; }
+                    if (def.Opaque && lx > 0 && lz > 0 && lx < S - 1 && lz < S - 1 && y > c.MinY && y < yTop - 1 && def.Shape.Length == 0)
+                    {   // 2026-12-05 (75-deep world): a plain cube shut in by opaque blocks on all six sides has no face to draw; skip it fast
+                        int ci = c.Index(lx, y, lz), sy = S * S; byte n0 = c.Id[ci - 1], n1 = c.Id[ci + 1], n2 = c.Id[ci - S], n3 = c.Id[ci + S], n4 = c.Id[ci - sy], n5 = c.Id[ci + sy];
+                        if (n0 < defs.Count && defs[n0].Opaque && n1 < defs.Count && defs[n1].Opaque && n2 < defs.Count && defs[n2].Opaque && n3 < defs.Count && defs[n3].Opaque
+                            && n4 < defs.Count && defs[n4].Opaque && n5 < defs.Count && defs[n5].Opaque) continue;
+                    }
                     if (!Hidden.IsEmpty && Hidden.ContainsKey(BlockArea.BKey(x, y, z))) continue;
                     byte meta = c.Meta[c.Index(lx, y, lz)];
                     // per-block hash: brightness +-9% and a slight warm/cool hue shift, same on every face of the block
@@ -319,7 +335,7 @@ public static class BlockMesher
                             continue;
                         }
                         for (int k = 0; k < 4; k++) { s.V.Add(pos[k]); s.N.Add(new Vector3(n.X, n.Y, n.Z)); var vc = hi[k] || f < 2 ? lc[k] : lc[k] * foot; s.C.Add(new Color(vc.R, vc.G, vc.B)); }
-                        Tri(s, b0);
+                        TriAo(s, b0, lc);
                         if (def.Solid) Face6(faces, pos[0], pos[1], pos[2], pos[3]);
                     }
                     if (acc.kind == 2 && open != 0)

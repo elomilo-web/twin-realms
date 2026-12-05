@@ -20,6 +20,24 @@
  "openTime": 0.18,
  "iconSaturation": 1.15,
  "iconValue": 1.0,
+ "nav": {
+  "_help": "The shared menu bar at the top of every main menu (scripts/Ui.cs NavBar): click a tab (or press its key) to switch menus without closing; the open one is lit. id = which menu it opens (pack, char, skills, attacks, tree, mods, pets, craft, journal, map); n = label; key = the input action whose key is shown on the tab (\"\" = none); panels = the window names that light this tab (default: the id). uniform true = every main menu has the same size (size, logical px, clamped to the screen) so switching tabs does not jump; false = each keeps its own size. Esc in a sub-window (opened from another window, e.g. Macros from Skills, Settings from the pause menu) goes back to it; in a main menu it closes.",
+  "uniform": true,
+  "size": [1120, 640],
+  "fontSize": 14,
+  "tabs": [
+   { "id": "pack",    "n": "Pack",       "key": "ui_pack",    "panels": ["pack"] },
+   { "id": "char",    "n": "Character",  "key": "",           "panels": ["char", "life", "totals"] },
+   { "id": "skills",  "n": "Skills",     "key": "ui_skills",  "panels": ["skills"] },
+   { "id": "attacks", "n": "Attacks",    "key": "ui_attacks", "panels": ["attacks"] },
+   { "id": "tree",    "n": "Skill tree", "key": "ui_tree",    "panels": ["tree"] },
+   { "id": "mods",    "n": "Modifiers",  "key": "ui_mods",    "panels": ["mods"] },
+   { "id": "pets",    "n": "Pets",       "key": "ui_pets",    "panels": ["pets"] },
+   { "id": "craft",   "n": "Crafting",   "key": "",           "panels": ["craft"] },
+   { "id": "journal", "n": "Journal",     "key": "ui_journal", "panels": ["journal"] },
+   { "id": "map",     "n": "Map",        "key": "ui_map",     "panels": ["map"] }
+  ]
+ },
  "_pastel": { "panel": "#5a3e2aee", "panelHeader": "#7a5434f4", "button": "#6e4a30e8", "buttonHover": "#8e6440f0", "buttonPressed": "#f2c45aff", "accent": "#f2c45a", "accentSoft": "#f2c45a66", "highlight": "#ffd870", "iconSaturation": 1.0 },
  "_dark": { "panel": "#0d0b09e6", "panelHeader": "#1c1712f0", "button": "#16120ed8", "buttonHover": "#2e2518e0", "buttonPressed": "#b8954cff", "accent": "#b8954c", "accentSoft": "#b8954c55", "glow": "#00000000", "title": "#e8dcc0", "text": "#d8ccb0", "dim": "#8a7f6a", "highlight": "#e0c27a", "backdrop": "#050403b8", "grid": "#00000000", "corner": 1, "glowSize": 0, "openTime": 0.22, "iconSaturation": 0.5, "iconValue": 0.82 }
 }

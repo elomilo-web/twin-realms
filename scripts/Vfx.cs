@@ -39,13 +39,159 @@ public static class Vfx
         ["slash"] = new[] { "slash_01", "slash_02", "slash_03" },
     };
     static readonly Dictionary<string, Texture2D?> _texCache = new();
-    /// <summary>A random texture of a set (or Soft when the set is "" or its files are missing).</summary>
+    /// <summary>A random texture of a set (or Soft when the set is "" or its files are missing). With the toy look on
+    /// (data/spellfx.json "toy"), the old soft sets are swapped for the chunky toy shapes first (toy.sets).</summary>
     public static Texture2D Tex(string set)
     {
+        set = ToySet(set);
         if (set == "" || !Sets.TryGetValue(set, out var names)) return Soft;
         string n = names[(int)(GD.Randi() % (uint)names.Length)];
-        if (!_texCache.TryGetValue(n, out var t)) { string p = $"res://assets/vfx/particles/{n}.png"; _texCache[n] = t = ResourceLoader.Exists(p) ? GD.Load<Texture2D>(p) : null; }
+        if (!_texCache.TryGetValue(n, out var t))
+        {
+            if (n.StartsWith("g_")) _texCache[n] = t = ToyTex(n);
+            else { string p = $"res://assets/vfx/particles/{n}.png"; _texCache[n] = t = ResourceLoader.Exists(p) ? GD.Load<Texture2D>(p) : null; }
+        }
         return t ?? Soft;
+    }
+
+    // ---- bright chibi toy look (2026-12-05): chunky particle shapes made in code, white so each effect tints them by element ----
+    /// <summary>The toy sets: flame blobs, ice shards, leaf swirls, lightning zigzags, shadow wisps, holy twinkles, bubbles, cubes, puffs.</summary>
+    static readonly Dictionary<string, string[]> ToySets = new()
+    {
+        ["toy_spark"] = new[] { "g_cube", "g_dot", "g_twinkle" }, ["toy_cube"] = new[] { "g_cube" }, ["toy_star"] = new[] { "g_star", "g_twinkle" },
+        ["toy_magic"] = new[] { "g_star", "g_dot", "g_twinkle" }, ["toy_fire"] = new[] { "g_flame" }, ["toy_frost"] = new[] { "g_shard", "g_twinkle" },
+        ["toy_bolt"] = new[] { "g_bolt", "g_twinkle" }, ["toy_poison"] = new[] { "g_bubble", "g_dot" }, ["toy_shadow"] = new[] { "g_wisp", "g_dot" },
+        ["toy_holy"] = new[] { "g_twinkle", "g_star" }, ["toy_heal"] = new[] { "g_plus", "g_leaf" }, ["toy_leaf"] = new[] { "g_leaf" }, ["toy_puff"] = new[] { "g_puff" },
+    };
+    static Dictionary<string, string>? _toyMap;
+    /// <summary>data/spellfx.json "toy": on, sets { old set -> toy set }. Read once.</summary>
+    static string ToySet(string set)
+    {
+        if (_toyMap == null)
+        {
+            _toyMap = new();
+            foreach (var (k, v) in ToySets) Sets[k] = v;
+            try
+            {
+                using var doc = JsonUtil.Load("res://data/spellfx.json");
+                if (doc.RootElement.TryGetProperty("toy", out var toy) && !(toy.TryGetProperty("on", out var on) && on.ValueKind == System.Text.Json.JsonValueKind.False)
+                    && toy.TryGetProperty("sets", out var ss) && ss.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    foreach (var p in ss.EnumerateObject()) if (p.Value.GetString() is { Length: > 0 } to) _toyMap[p.Name] = to;
+            }
+            catch (System.Exception e) { GD.PrintErr("[VFX] spellfx.json toy: " + e.Message); }
+        }
+        return set != "" && _toyMap.TryGetValue(set, out var m) ? m : set;
+    }
+
+    /// <summary>One chunky toy sprite (64 px, white with a darker rim and a soft top-left light), drawn from a signed distance shape.</summary>
+    static Texture2D ToyTex(string name)
+    {
+        const int N = 64; float px = 2f / N;
+        var img = Image.CreateEmpty(N, N, false, Image.Format.Rgba8);
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                var p = new Vector2((x + .5f) / N * 2f - 1f, 1f - (y + .5f) / N * 2f);
+                float d = ToySd(name, p, out float shade);
+                float a = Mathf.Clamp(.5f - d / px, 0f, 1f);
+                if (a <= 0f) { img.SetPixel(x, y, new Color(1, 1, 1, 0)); continue; }
+                float light = Mathf.Lerp(.84f, 1f, Mathf.Clamp(.5f + .55f * (-p.X * .6f + p.Y * .8f), 0f, 1f));   // lit from the top left
+                float rim = d > -2.4f * px ? .7f : 1f;                                                            // a darker toy outline
+                float v = Mathf.Clamp(shade * light * rim, 0f, 1f);
+                img.SetPixel(x, y, new Color(v, v, v, a));
+            }
+        img.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(img);
+    }
+    static float Circ(Vector2 p, Vector2 c, float r) => (p - c).Length() - r;
+    static float BoxSd(Vector2 p, Vector2 b) { var q = new Vector2(Mathf.Abs(p.X) - b.X, Mathf.Abs(p.Y) - b.Y); return new Vector2(Mathf.Max(q.X, 0), Mathf.Max(q.Y, 0)).Length() + Mathf.Min(Mathf.Max(q.X, q.Y), 0f); }
+    /// <summary>Signed distance to a closed polygon (negative inside).</summary>
+    static float PolySd(Vector2 p, Vector2[] v)
+    {
+        float d = (p - v[0]).LengthSquared(), s = 1f;
+        for (int i = 0, j = v.Length - 1; i < v.Length; j = i, i++)
+        {
+            var e = v[j] - v[i]; var w = p - v[i];
+            var b = w - e * Mathf.Clamp(w.Dot(e) / e.Dot(e), 0f, 1f); d = Mathf.Min(d, b.LengthSquared());
+            bool c1 = p.Y >= v[i].Y, c2 = p.Y < v[j].Y, c3 = e.X * w.Y > e.Y * w.X;
+            if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+        }
+        return s * Mathf.Sqrt(d);
+    }
+    static Vector2[] StarPts(int n, float ro, float ri, float rot = 0f)
+    {
+        var v = new Vector2[n * 2];
+        for (int i = 0; i < n * 2; i++) { float a = rot + Mathf.Pi / 2 + i * Mathf.Pi / n, r = i % 2 == 0 ? ro : ri; v[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r; }
+        return v;
+    }
+    static Vector2[]? _star5, _twinkle, _bolt, _shard, _flame;
+    static float ToySd(string name, Vector2 p, out float shade)
+    {
+        shade = 1f;
+        switch (name)
+        {
+            case "g_dot": return Circ(p, Vector2.Zero, .78f);
+            case "g_puff": return Mathf.Min(Mathf.Min(Circ(p, new Vector2(0, -.18f), .55f), Circ(p, new Vector2(-.4f, .08f), .42f)), Mathf.Min(Circ(p, new Vector2(.4f, .06f), .44f), Circ(p, new Vector2(.02f, .34f), .42f)));
+            case "g_cube":
+            {   // a little iso cube: lit top, mid left, dark right face (a Minecraft block bit)
+                var hex = new Vector2[6]; for (int i = 0; i < 6; i++) { float a = Mathf.Pi / 2 + i * Mathf.Pi / 3; hex[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * .86f; }
+                shade = p.Y - .577f * Mathf.Abs(p.X) > 0f ? 1f : p.X < 0 ? .8f : .63f;
+                return PolySd(p, hex) + .03f;
+            }
+            case "g_star": return PolySd(p, _star5 ??= StarPts(5, .92f, .44f)) - .05f;
+            case "g_twinkle": return PolySd(p, _twinkle ??= StarPts(4, .95f, .2f)) - .02f;
+            case "g_flame":
+            {   // a teardrop flame with a brighter inner tongue (two-tone toy fire)
+                _flame ??= new[] { new Vector2(0, .95f), new Vector2(-.47f, -.12f), new Vector2(.47f, -.12f) };
+                float outer = Mathf.Min(Circ(p, new Vector2(0, -.32f), .55f), PolySd(p, _flame));
+                float inner = Mathf.Min(Circ(p, new Vector2(0, -.42f), .3f), PolySd(p, new[] { new Vector2(0, .35f), new Vector2(-.26f, -.38f), new Vector2(.26f, -.38f) }));
+                shade = inner < 0 ? 1f : .78f; return outer;
+            }
+            case "g_shard":
+                _shard ??= new[] { new Vector2(0, .96f), new Vector2(.34f, .12f), new Vector2(0, -.96f), new Vector2(-.34f, .12f) };
+                shade = p.X > 0 ? .76f : 1f; return PolySd(p, _shard);
+            case "g_bolt":
+                _bolt ??= new[] { new Vector2(.28f, .96f), new Vector2(-.46f, -.06f), new Vector2(-.04f, -.06f), new Vector2(-.26f, -.96f), new Vector2(.48f, .12f), new Vector2(.06f, .12f) };
+                return PolySd(p, _bolt) - .02f;
+            case "g_leaf":
+            {   // a lens-shaped leaf, turned, with a darker midrib
+                float c = Mathf.Cos(.6f), s = Mathf.Sin(.6f); var q = new Vector2(c * p.X - s * p.Y, s * p.X + c * p.Y);
+                float d = Mathf.Max(Circ(q, new Vector2(.5f, 0), .92f), Circ(q, new Vector2(-.5f, 0), .92f));
+                if (Mathf.Abs(q.X) < .05f && Mathf.Abs(q.Y) < .62f) shade = .72f;
+                return d;
+            }
+            case "g_wisp": return Mathf.Max(Circ(p, new Vector2(-.05f, -.05f), .78f), -Circ(p, new Vector2(.3f, .28f), .62f));   // a crescent curl
+            case "g_plus": return Mathf.Min(BoxSd(p, new Vector2(.27f, .78f)), BoxSd(p, new Vector2(.78f, .27f))) - .08f;
+            case "g_bubble":
+            {
+                float ring = Mathf.Abs((p).Length() - .7f) - .13f, hl = Circ(p, new Vector2(-.3f, .3f), .14f);
+                if (hl < 0) shade = 1f; else if (ring < 0) shade = .85f;
+                return Mathf.Min(ring, hl);
+            }
+        }
+        return Circ(p, Vector2.Zero, .7f);
+    }
+
+    static ImageTexture? _comet;
+    /// <summary>A comet tail (wide at the head, UV.x = 1, tapering to a point at the tail): spell bolt streaks. The old streak used the
+    /// round soft dot stretched 4:1, which with the orb at its end read as a flying bottle.</summary>
+    public static ImageTexture Comet
+    {
+        get
+        {
+            if (_comet != null) return _comet;
+            const int W = 128, H = 32; var img = Image.CreateEmpty(W, H, false, Image.Format.Rgba8);
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float u = (x + .5f) / W, dv = Mathf.Abs((y + .5f) / H * 2f - 1f);
+                    float hw = .06f + .7f * Mathf.Pow(u, 1.6f);
+                    float a = Mathf.Clamp((hw - dv) / Mathf.Max(.02f, hw * .45f), 0f, 1f) * Mathf.Pow(u, 1.2f) * (1f - Mathf.SmoothStep(.9f, 1f, u));
+                    img.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+            img.GenerateMipmaps();
+            return _comet = ImageTexture.CreateFromImage(img);
+        }
     }
     static readonly Dictionary<(Texture2D, bool), StandardMaterial3D> _mats = new();
     /// <summary>Billboard particle material: additive glow, or normal alpha for smoke. set = a texture set (see Sets). Shared per texture.</summary>
@@ -307,8 +453,8 @@ public static class Vfx
 
     // ---- holy / shadow / poison impacts: shared meshes + materials, capped decals and live effects ----
     static ImageTexture? _sigilTex, _crackTex, _puddleTex;
-    static StandardMaterial3D? _holyMat, _voidMat, _wispMat, _bubbleMat;
-    static CylinderMesh? _columnMesh; static SphereMesh? _ballMesh, _bubbleMesh;
+    static StandardMaterial3D? _voidMat, _wispMat, _bubbleMat;
+    static SphereMesh? _ballMesh, _bubbleMesh;
     static readonly Queue<Decal> _sigils = new(), _cracks = new(), _puddles = new();
     const int MaxGroundMarks = 6, MaxColumns = 4, MaxVoids = 4;
     static int _columns, _voids;
@@ -343,15 +489,11 @@ public static class Vfx
         }, 5, .05f), pos, radius * 2f, 4f);
         if (_columns >= MaxColumns) return;
         _columns++;
-        _columnMesh ??= new CylinderMesh { TopRadius = .55f, BottomRadius = .75f, Height = 1f, RadialSegments = 14, Rings = 1, CapTop = false, CapBottom = false };
-        _holyMat ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = new Color(1f, .9f, .6f, .45f), CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-        float h = 7f, w = Mathf.Max(.8f, radius * .45f);
-        var col = Add(new MeshInstance3D { Mesh = _columnMesh, MaterialOverride = _holyMat, Scale = new Vector3(w * .4f, h, w * .4f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, pos + Vector3.Up * h * .5f);
-        var tw = col.CreateTween().SetParallel();
-        tw.TweenProperty(col, "scale", new Vector3(w, h, w), .15f).SetEase(Tween.EaseType.Out);
-        tw.TweenProperty(col, "transparency", 1f, .45f).SetDelay(.15f);
-        tw.Chain().TweenCallback(Callable.From(() => { _columns = Mathf.Max(0, _columns - 1); if (GodotObject.IsInstanceValid(col)) col.QueueFree(); }));
-        Sparks(pos + Vector3.Up * .2f, Ramp((0, new Color(1f, .95f, .7f, 0)), (.2f, new Color(1f, .9f, .55f, .9f)), (1, new Color(1f, .8f, .35f, 0))), 18, 2.6f, 1.3f, .16f, 1.2f, true, 12f, Vector3.Up, radius * .6f, "spark");
+        // holy rays (was a glowing open cylinder, which read as a bottle): streaks of gold light rising out of the spot
+        float w = Mathf.Max(.8f, radius * .45f);
+        SpellStyles.Rays(pos, new Color(1f, .98f, .85f), new Color(1f, .82f, .35f), w * .8f, 5f, .6f, .25f, 9);
+        var root = Game.Root; if (root != null) root.GetTree().CreateTimer(.6f, false).Timeout += () => _columns = Mathf.Max(0, _columns - 1); else _columns--;
+        Sparks(pos + Vector3.Up * .2f, Ramp((0, new Color(1f, .95f, .7f, 0)), (.2f, new Color(1f, .9f, .55f, .9f)), (1, new Color(1f, .8f, .35f, 0))), 18, 2.6f, 1.3f, .22f, 1.2f, true, 12f, Vector3.Up, radius * .6f, "toy_holy");
     }
 
     /// <summary>Shadow impact: a violet-black sphere collapsing 1.4 -> .2 (0.4 s), wisps spiralling in, a dark crack on the ground (5 s), a dim violet pulse. Max 4 alive.</summary>
@@ -481,25 +623,20 @@ public static class Vfx
     {
         var pos = follow.GlobalPosition;
         Flash(pos + Vector3.Up * 1.5f, new Color(.6f, 1f, .5f), 2.2f, 7f, .6f);
-        // thin bright core beam inside a faint wide shell, both narrowing to the top and fading fast
-        foreach (var (rad, a, t) in new[] { (.25f, .5f, .45f), (.85f, .14f, .6f) })
-        {
-            var col = Add(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = rad * .3f, BottomRadius = rad, Height = 4.5f, RadialSegments = 20, CapTop = false, CapBottom = false }, MaterialOverride = Glow(new Color(.6f, 1f, .5f), a), Scale = new Vector3(.3f, .2f, .3f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, pos + Vector3.Up * 2.25f);
-            var tw = col.CreateTween().SetParallel(); tw.TweenProperty(col, "scale", new Vector3(1f, 1f, 1f), .18f).SetEase(Tween.EaseType.Out); tw.TweenProperty(col.MaterialOverride, "albedo_color:a", 0f, t).SetDelay(.12f); Later(col, t + .2f);
-        }
+        // rays of green-gold light rising round the hero (was two glowing open cylinders, which read as a bottle over the hero)
+        SpellStyles.Rays(Vector3.Up * .05f, new Color(1f, 1f, .8f), new Color(.45f, 1f, .5f), .7f, 3.2f, .9f, .6f, 9, follow);
         Ring(pos + Vector3.Up * .1f, 2.2f, new Color(1f, .9f, .45f), .6f);
-        Sparks(pos + Vector3.Up * .3f, Ramp((0, new Color(1, 1, .7f)), (.5f, new Color(.5f, 1f, .5f)), (1, new Color(.4f, 1f, .4f, 0))), 36, 4f, 1.2f, .4f, 2.5f, true, 25f, Vector3.Up, .8f, "star");
-        Sparks(pos + Vector3.Up * 1f, Ramp((0, new Color(1, 1, .8f, 0)), (.3f, new Color(.6f, 1f, .5f, .6f)), (1, new Color(.4f, 1f, .4f, 0))), 4, .5f, .8f, 2.6f, 1f, true, 20f, Vector3.Up, .2f, "light");   // a soft bloom around the hero
+        Sparks(pos + Vector3.Up * .3f, Ramp((0, new Color(1, 1, .7f)), (.5f, new Color(.5f, 1f, .5f)), (1, new Color(.4f, 1f, .4f, 0))), 30, 4f, 1.2f, .26f, 2.5f, true, 25f, Vector3.Up, .8f, "toy_heal");   // chunky crosses and leaves floating up
     }
 
     /// <summary>A column of light striking down at a point (Smite), with a ground ring.</summary>
     public static void HealPillarAt(Vector3 pos, Color c, float radius)
     {
         Flash(pos + Vector3.Up * 2f, c, 5f, radius * 4, .5f);
-        var col = Add(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = radius * .35f, BottomRadius = radius * .55f, Height = 9f, RadialSegments = 20, CapTop = false, CapBottom = false }, MaterialOverride = Glow(c, .6f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, pos + Vector3.Up * 4.5f);
-        var tw = col.CreateTween().SetParallel(); tw.TweenProperty(col, "scale", new Vector3(.2f, 1, .2f), .35f).SetEase(Tween.EaseType.In); tw.TweenProperty(col.MaterialOverride, "albedo_color:a", 0f, .35f); Later(col, .4f);
+        // a burst of light rays (was a 9 m tapered glowing cylinder: a giant bottle; also the duel potion's heal)
+        SpellStyles.Rays(pos, c.Lerp(Colors.White, .7f), c, Mathf.Max(.5f, radius * .5f), 6f, .6f, .2f, 10);
         Ring(pos + Vector3.Up * .1f, radius, c, .4f);
-        Sparks(pos + Vector3.Up * .3f, Ramp((0, Colors.White), (1, new Color(c, 0))), 30, 6f, .6f, .4f, -2f, true, 180f, null, .1f, "star");
+        Sparks(pos + Vector3.Up * .3f, Ramp((0, Colors.White), (1, new Color(c, 0))), 30, 6f, .6f, .3f, -2f, true, 180f, null, .1f, "toy_star");
         GroundMark(pos, "circle", radius * 2.2f, new Color(c, .8f), .3f, .8f, true);
     }
 

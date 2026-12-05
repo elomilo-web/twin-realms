@@ -1,4 +1,4 @@
-﻿# Loot
+# Loot
 Purpose: Items, rarity, affixes-on-drop, ground pickups, storage chests, smith upgrades, pack extras and crafting from disassembly scraps; weapon hand poses and model kits.
 ## Files
 - `scripts/Items.cs` (131 lines): Item class, rarity, rolling. Key: `Describe()` L34, `RarityColor()` L55, `Load()` L58, `Roll()` L73, `BaseName()` L124
@@ -28,3 +28,8 @@ data/items.json, data/loot.json (tables, uniques, "crafting"), data/weapons.json
 - Item set bonus display in `Items.Describe()` L34.
 - Split Weapons.cs poses from kit model lookup.
 - Drag-and-drop between pack and equip slots in `ItemSlot._GuiInput()` L23.
+
+## Gems rarer, Jeweler's Table (2026-12-05)
+- gems.json drop: chance .003, dungeon .008 (+.0006/floor), boss .12; life.json mining mineGemChance .006 %/level; fishing.json gem weight .25. Gem ores (blocks_mining.json, mining agent) stay very rare.
+- New station "jeweler" (stations.json; block jeweler_table, placeable jeweler_table): the "gems" tab moved there from the smith. gems.json "jeweler": craft a chosen Chipped gem kind from crystals + Gem Dust + a flavour material (GemDb.Jeweler, GemDb.RollType; UiGems.GemRecipes "Jewelcraft" group). cutDust 15.
+- Every material has a use: MatUses.cs indexes every cost/need/in/craftCost/key in data/*.json plus smelt, fuel, raw food, fertilizer, ranch food; ItemSlot tooltips show "Used in: ...". MatUses.Unused() lists any material left without a use. New ores: forge smelts copperore -> copperbar, silverore -> silverbar, mithrilore -> mithrilbar, adamantore -> runedbar; copper also in copper blocks, storm ward potion and the craftstone; silver ore in the shade ward; mithril/adamant ore in diamond/black diamond jewelcraft.

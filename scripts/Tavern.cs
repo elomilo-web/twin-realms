@@ -108,7 +108,7 @@ public static class Tavern
     /// <summary>Stations at Dorrin's forge: a forge block by the hearth, a smithing table and a crafting table (single structure blocks on the ground).</summary>
     static void TownStations()
     {
-        foreach (var (key, x, z) in new[] { ("forge", 25, 1), ("smithing_table", 26, 4), ("crafting_table", 21, 0) })
+        foreach (var (key, x, z) in new[] { ("forge", 25, 1), ("smithing_table", 26, 4), ("crafting_table", 21, 0), ("skill_table", 22, 3) })   // skill_table: the Skill Crafting Table (Spellcraft; data/blocks_ui.json)
         {
             byte id = I(key); if (id == 0) continue; var b = new Blueprint(); b.Set(0, 0, 0, id); b.Set(0, 1, 0, 0);
             Structures.Place(b, x, Structures.Floor(World.GroundAt(x + .5f, z + .5f)), z);

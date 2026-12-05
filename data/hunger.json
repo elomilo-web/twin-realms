@@ -1,0 +1,18 @@
+{
+ "_help": "Hunger (scripts/PlayerHunger.cs). The meter runs from 0 (starving) to max. It drains 'drain' points per minute of play, times the multipliers that apply (sprint, combat, swim; mounted counts as walking), and only townMul as fast inside a town zone (0 = paused). Eating restores it: cooked dishes give their data/cooking.json 'hunger' (or dishBase + dishPerHeal x their heal share when they have none), raw foods the points under 'raw' (click them in the pack's Materials tab). Effects: at or above wellFed the hero regenerates wellFedRegen health per second (shown as the buff 'Well fed'); at or below hungry stamina refills hungryStRegenP percent slower; at 0 the hero loses starveDps health per second but never below 1 (starvation never kills). autoEat: when the meter falls to autoEat.below and the pack holds food, the hero eats the food that fits best by itself (raw foods first unless preferDishes). off: true switches hunger off entirely. Not in dungeons' boss intros, the arena or while dead. A new hero (or an older save) starts full.",
+ "off": false,
+ "max": 100,
+ "drain": 0.9,
+ "sprintMul": 2.2, "combatMul": 1.6, "swimMul": 1.8, "townMul": 0.0, "dungeonMul": 1.0,
+ "wellFed": 75, "wellFedRegen": 1.0,
+ "hungry": 25, "hungryStRegenP": -40,
+ "starveDps": 0.6,
+ "dishBase": 18, "dishPerHeal": 60,
+ "autoEat": { "on": true, "below": 20, "preferDishes": false },
+ "hud": { "label": "FOOD", "full": "e8a040", "low": "c04030" },
+ "raw": {
+  "berries": 4, "carrot": 6, "potato": 4, "pumpkin": 10, "melon": 12, "corn": 5, "cabbage": 7, "onion": 3,
+  "egg": 4, "milk": 6, "meat": 5, "redcap": 3,
+  "fish_*": 6
+ }
+}

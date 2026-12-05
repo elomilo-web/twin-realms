@@ -164,7 +164,7 @@ public static class Skills
     {
         var d = Game.D; var s = Get(id); done = "";
         if (s == null || !d.Skills.TryGetValue(id, out var st)) return "Not learned";
-        if (st.Rank <= 1 && s.Crafted) return $"{s.Name} is a crafted spell: take it apart in Spellcraft ({Inputs.KeyOf(Inputs.SpellcraftUi)}) to get its cards back";
+        if (st.Rank <= 1 && s.Crafted) return $"{s.Name} is a crafted spell: take it apart at a Skill Crafting Table to get its cards back";
         if (st.Rank > 1)
         {
             st.Rank--; d.RankPts++; while (st.Sup.Count > Sockets(st.Rank)) st.Sup.RemoveAt(st.Sup.Count - 1);

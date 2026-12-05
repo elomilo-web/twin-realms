@@ -34,7 +34,8 @@ public static class Ranch
     /// <summary>Makes a livestock animal of a kind at a point (baby or grown), in the scene. Set by the animals system; without it saved
     /// animals stay records and no babies are born.</summary>
     public static Func<string, Vector3, bool, ILivestock?>? Spawner;
-    sealed class Kind { public string Food = "", Produce = ""; public float Every = 300; public int Max = 3; }
+    sealed class Kind { public string Food = "", Produce = ""; public float Every = 300; public int Max = 3; public bool Milk; }
+    static readonly Dictionary<ulong, float> _milked = new();   // animal node -> when it was last milked (play time; wild ones too)
     static readonly Dictionary<string, Kind> _kinds = new(); static bool _loaded;
     static readonly Dictionary<string, ILivestock> _live = new();
     static readonly Dictionary<ILivestock, float> _led = new();
@@ -46,7 +47,7 @@ public static class Ranch
         if (_loaded) return; _loaded = true;
         if (Farm.Node("ranch.animals") is { ValueKind: JsonValueKind.Object } an)
             foreach (var p in an.EnumerateObject())
-                _kinds[p.Name] = new Kind { Food = JsonUtil.S(p.Value, "food"), Produce = JsonUtil.S(p.Value, "produce"), Every = Mathf.Max(1f, JsonUtil.F(p.Value, "every", 300)), Max = (int)JsonUtil.F(p.Value, "max", 3) };
+                _kinds[p.Name] = new Kind { Food = JsonUtil.S(p.Value, "food"), Produce = JsonUtil.S(p.Value, "produce"), Every = Mathf.Max(1f, JsonUtil.F(p.Value, "every", 300)), Max = (int)JsonUtil.F(p.Value, "max", 3), Milk = p.Value.TryGetProperty("milk", out var mk) && mk.ValueKind == JsonValueKind.True };
     }
     public static bool IsLivestock(string kind) { Load(); return _kinds.ContainsKey(kind); }
     public static string FoodOf(string kind) { Load(); return _kinds.TryGetValue(kind, out var k) ? k.Food : ""; }
@@ -155,6 +156,15 @@ public static class Ranch
         int ready = rec != null && k.Produce != "" && !rec.Baby ? Math.Min(k.Max, (int)((now - rec.ProdT) / k.Every)) : 0;
         if (led) { text = key + "Stop leading the " + best.Kind; act = () => StopLead(best, tag, now); }
         else if (ready > 0) { text = key + $"Collect {ready} {GatherDb.Mat(k.Produce).Name}"; act = () => { rec!.ProdT = now; GatherDb.Give(k.Produce, ready, best.Body.GlobalPosition); LifeSkills.Award(Farm.Skill, Farm.N("xp.collect", 4)); Sfx.Play("pickup", .7f); }; }
+        else if (k.Milk && !best.Baby && Buckets.HasEmpty && now - _milked.GetValueOrDefault(best.Body.GetInstanceId(), -99999f) > R("milk.every", 240f))
+        {   // milking with an empty bucket (kept): any grown cow or goat, wild or yours
+            text = key + $"Milk the {best.Kind}"; ulong bid = best.Body.GetInstanceId();
+            act = () =>
+            {
+                _milked[bid] = now; int lo = 1, hi = 2; if (Farm.Node("ranch.milk.n") is { ValueKind: JsonValueKind.Array } mn && mn.GetArrayLength() >= 2) { lo = mn[0].GetInt32(); hi = Math.Max(lo, mn[1].GetInt32()); } int n = lo + (int)(GD.Randi() % (uint)(hi - lo + 1));
+                GatherDb.Give("milk", n, best.Body.GlobalPosition); LifeSkills.Award(Farm.Skill, Farm.N("xp.milk", 3)); Sfx.Play("splash", .4f, 1.4f);
+            };
+        }
         else if (rec != null && food && !rec.Baby && now - rec.BreedT > R("breedCooldown", 600f) && now - rec.LoveT > R("loveTime", 60f)) { text = key + $"Feed {fn} (breed)"; act = () => Feed(best, rec, k, now, tag); }
         else if (food) { text = key + $"Lead the {best.Kind} ({fn})"; act = () => { _led[best] = now + R("leadTime", 60f); best.SetHome(null, null); best.Lead(p); Ui.Note($"The {best.Kind} follows you: walk it into a fenced pen and close the gate", Ui.Dim); }; }
         else text = rec != null ? $"{name} (yours){(rec.Baby ? ", young" : k.Produce != "" ? ", nothing to collect yet" : "")}" : $"{name}: carry {fn} to lead it";

@@ -1,4 +1,4 @@
-﻿# Progression
+# Progression
 Purpose: Character growth and content gating: races, classes, titles, skill tree stats, modifier tree, affixes, dungeon tiers, quests and wave valor.
 ## Files
 - `scripts/Tree.cs` (133 lines): aggregated skill tree bonuses. Key: `Load()` L52, `Recalc()` L77, `CanAlloc()` L87, `CanDealloc()` L95, `StatText()` L108
@@ -28,3 +28,8 @@ data/classes.json, data/races.json, data/modtree.json, data/progression.json, da
 - Respec cost curve in `Tree.Recalc()` L77.
 - Affix tier colours and reroll lock in `Affixes.Reroll()` L38.
 - Scale-validation tool printing HpCurve/DmgCurve per level.
+
+## Survival pass (2026-12-05)
+- Cooking: cooking.json has 35 recipes (new: corn, cabbage, onion, melon, bloodroot, frostmint, milk, egg, antler dishes) and a "hunger" value per dish.
+- Alchemy: 9 new potions in stations.json (vigor, clarity, bark, feather, storm/venom/shade/dawn wards, hawk) using bloodroot, frostmint, hide, feather, the cores, antler, copper and silver ore.
+- Farming XP also for fertilizing and milking (farm.json xp).

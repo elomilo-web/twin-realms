@@ -222,6 +222,7 @@ public partial class BlockWorld : Node3D
             int n = 0; foreach (var c in _dirty.ToList()) { if (n++ >= 4) break; _dirty.Remove(c); if (c.State < 5) continue; Show(a, c, BlockMesher.Build(a, c)); }
         }
         if (Blocks.HasLights) LightTick(a, p.GlobalPosition, (float)delta);
+        MineSites.Tick(a, (float)delta, overworld);   // 2026-12-05: monster spawners near a hero (host / single player)
         _tick -= (float)delta;
         if (_tick <= 0) { _tick = Blocks.F("world.tick", .25f); if (!Net.IsClient) { FluidTick(a); FireTick(a, Blocks.F("world.tick", .25f)); } StatusTick(Blocks.F("world.tick", .25f)); FlushNet(a); }
         StatusFx();
@@ -272,6 +273,7 @@ public partial class BlockWorld : Node3D
         c.Shape!.Shape = md.Faces.Length > 0 ? new ConcavePolygonShape3D { Data = md.Faces } : null;
         c.MeshedVersion = md.Version; c.State = 5;
         ScanLights(c);
+        MineSites.Shown(a, c);   // 2026-12-05: generated loot chests (boats, mineshafts, spawner rooms) fill for this hero
     }
 
     // ---------------------------------------------------------------- light blocks (data "light": torch): real OmniLight3Ds, the nearest few

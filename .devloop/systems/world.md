@@ -34,3 +34,8 @@ data/look.json, lands.json, flora.json, gather.json, ambient.json, env.json, que
 - Add ruin silhouettes and dead trees on horizon in `Builder.BuildAll()` for landmarks.
 - Water: add foam/shore depth fade to `water_stylized.gdshader`.
 - Flora: density falloff + wind variation in `Flora.BuildChunk()`.
+## 2026-12-05 look pass (world ripple + vivid grade)
+- Ripple/wave fix (WorldEnv.cs, look.json env `_rippleHelp`): sun shadow bias 0.03/1.2 -> shadowBias 0.1 / shadowNormalBias 2 (acne moire on flat block tops); sun only re-aims every `sunStep` 0.25 deg (per-frame re-aim made shadow edges crawl); sunSoftness 0 (PCSS noise + toon bands = crawling checker); SDFGI occlusion off, cells 0.4 m (`giOcclusion`, `giCellSize`, `giBounce`); volumetric fog `volFogSpread` 1.2, `volFogGI` 0; nearest-mipmap block tiles / pixel atlases switched to anisotropic in UpdateVisuals (`anisoTiles`); grass/bush/tree gust front scaled by global shader param `wind_wave` (`windWave` 0.35, Flora.cs); BlockMesher.TriAo flips the quad diagonal to the most alike corners (vertex-AO streaks).
+- Vivid grade: look.json env exposure 1.0, white 5, contrast 1.2, saturation 1.42, ssao 1.3, almost no fog/aerial, sunDay 2.05, ambientDay 0.42 in saturated blue 5c9af4, giEnergy 0.45; sky dayTop 1a68ec / dayHorizon 84c4fa; terrain_kaykit saturation 1.24. Previous values: env `_rich`.
+## 2026-12-05 underground
+- Overworld blocks go 75 below sea level to a 2-row bedrock floor; caves, lava lakes, water pockets, ore veins, crystals, gem ores, mineshafts, spawner rooms and boats come from CaveGen.cs / data/blocks_mining.json (see blockworld.md). Caves keep under the surface near towns, roads, lands places, POIs and water.

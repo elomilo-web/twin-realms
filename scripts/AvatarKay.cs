@@ -126,6 +126,7 @@ public partial class Avatar
                 }
         }
         if (kc) KcHair(ap);   // the creator's hair style: which hair part shows, plus its toy pieces (AvatarHead.cs)
+        foreach (var mi in _kkCape) CapeRig(mi);   // the cape swings on its own bone and stays clear of the legs (AvatarCape.cs)
         return true;
     }
 
@@ -201,7 +202,7 @@ public partial class Avatar
     {
         if (!IsKay || _sk == null || !IsInstanceValid(_sk) || Body == null || !IsInstanceValid(Body)) return;
         foreach (var c in _sk.GetChildren()) if (c is BodyShape or KayTorso or KayLimbs) { _sk.RemoveChild(c); c.QueueFree(); }
-        KayShape(Look);
+        KayShape(Look); CapeLast();
         foreach (var slot in new[] { "weapon", "shield", "tool", "held" })
             foreach (var n in SlotNodes(slot)) if (n is Node3D h && IsInstanceValid(h)) h.Scale = Vector3.One * (KF("weaponScale", 1f) / _kkScale);
     }
@@ -400,6 +401,7 @@ public partial class Avatar
                                 if (mi.GetActiveMaterial(s) is BaseMaterial3D bm) { var d = (BaseMaterial3D)bm.Duplicate(); d.AlbedoColor *= t; mi.SetSurfaceOverrideMaterial(s, d); }
                     }
             src.Free();
+            if (slot == "cape") foreach (var mi in list) CapeRig(mi);   // gear capes swing clear of the legs too (AvatarCape.cs)
             _kcGear[slot] = (key, list);
         }
         return hideHair;

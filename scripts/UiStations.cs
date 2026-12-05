@@ -20,6 +20,7 @@ public partial class Ui
 
     public void OpenStation(string station, string? tab = null)
     {
+        if (station == "spell") { OpenSkillTable(); return; }   // the Skill Crafting Table: the one place spells are crafted
         Stations.Load(); var def = Stations.Get(station); station = def.Id;
         if (def.Tabs.Length == 0) { Note($"Press {Inputs.KeyOf(Inputs.Use)} on the {def.Name} block itself", Dim); return; }
         if (tab == null || !def.Tabs.Contains(tab)) tab = def.Tabs[0];
@@ -185,12 +186,17 @@ public partial class Ui
         // ---- right: the recipe book
         var book = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; book.AddThemeConstantOverride("separation", 4); cols.AddChild(book);
         Lbl($"RECIPE BOOK ({recs.Count})", 13, UiTheme.Highlight, book);
-        var ls = Scroll(book, 400); ls.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled; var list = Inner(ls); list.AddThemeConstantOverride("separation", 4);
+        bool Makeable(CraftRec r) => r.Blocked == null && CanPay(r.Cost);
+        int canMake = recs.Count(Makeable); bool only = UiPrefs.CraftableOnly;
+        CraftableBar(book, canMake, recs.Count, Re);   // "Only craftable" + "12 of 40 craftable" (UiCraft.cs)
+        var ls = Scroll(book, 370); ls.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled; var list = Inner(ls); list.AddThemeConstantOverride("separation", 4);
         if (recs.Count == 0) CraftHint(list, empty);
+        else if (only && canMake == 0) CraftHint(list, "Nothing you can make right now. Untick Only craftable to see every recipe and what it needs.");
         string lastGroup = "";
         foreach (var r0 in recs)
         {
-            var r = r0; if (r.Group != "" && r.Group != lastGroup) { lastGroup = r.Group; Lbl(r.Group, 12, UiTheme.Highlight, list); }
+            var r = r0; if (only && !Makeable(r)) continue;   // the switch hides what cannot be made now (the grid still finds every recipe)
+            if (r.Group != "" && r.Group != lastGroup) { lastGroup = r.Group; Lbl(r.Group, 12, UiTheme.Highlight, list); }
             bool ok = r.Blocked == null && CanPay(r.Cost), on = r == cur;
             var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
             pc.AddThemeStyleboxOverride("panel", UiTheme.Box(ok ? new Color(.2f, .16f, .1f, .92f) : new Color(.07f, .06f, .06f, .85f), on ? UiTheme.Highlight : ok ? new Color(.55f, .46f, .3f, .8f) : new Color(.3f, .26f, .22f, .6f), on ? 2 : 1, 6, 4));
@@ -202,6 +208,23 @@ public partial class Ui
             var sum = Lbl(r.Cost.Count == 0 ? "no ingredients" : string.Join(", ", r.Cost.Select(kv => $"{kv.Value} {GatherDb.Mat(kv.Key).Name}")), 11, ok ? new Color(.82f, .74f, .55f) : new Color(.5f, .48f, .46f), tv); sum.ClipText = true; sum.CustomMinimumSize = new Vector2(100, 0); sum.MouseFilter = Control.MouseFilterEnum.Ignore;
             pc.GuiInput += e => { if (e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left) { Sfx.Play("click"); Fill(r); Re(); } };
         }
+    }
+
+    /// <summary>
+    /// The Skill Crafting Table (data/stations.json "spell", block skill_table): Interact on it opens Spellcraft. Spells and skills are
+    /// crafted only here: the old hotkey, the Skills menu button and the menus no longer open it (the hotkey says where to go).
+    /// </summary>
+    public void OpenSkillTable() => OpenSpellcraft(null);
+    /// <summary>Said when the old Spellcraft hotkey is pressed away from a table.</summary>
+    public static string SkillTableHint => "Spells are crafted at a Skill Crafting Table";
+
+    /// <summary>The menu bar's Crafting tab: the best crafting station within reach (crafting, smithing, alchemy table), else hand crafting.</summary>
+    void OpenCraftNav()
+    {
+        Stations.Load();
+        if (_stn != "" && _stn != "hand" && _stn != "spell" && Stations.Near(_stn)) { OpenStation(_stn, _stnTab); return; }   // the one used last, if it is still here
+        foreach (var st in new[] { "table", "smith", "alchemy" }) if (Stations.Near(st)) { OpenStation(st); return; }
+        OpenStation("hand");
     }
 
     /// <summary>The smithing table's and the forge's bench row: Create weapon (UiForge.cs), Repair gear with how many pieces need it (UiSmithRepair.cs), the smith's bench.</summary>
@@ -279,6 +302,7 @@ public partial class Ui
     // ---------------------------------------------------------------- the pack's Materials tab: potions are drunk with a click
     void SteadPackCell(ItemSlot cell, string mat)
     {
+        Hunger.PackCell(cell, mat, OpenPack);   // PlayerHunger.cs: raw foods are eaten with a click
         Stations.Load(); if (!Stations.Potions.TryGetValue(mat, out var po)) return;
         cell.TooltipText += $"\nClick: drink ({Stations.PotionText(po)})";
         cell.Clicked += _ => { if (Stations.Drink(mat)) OpenPack(); };

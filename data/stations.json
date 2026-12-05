@@ -4,11 +4,13 @@
  "stations": {
   "hand":    { "n": "Hand Crafting",  "block": "",               "grid": 2, "tabs": ["hand"] },
   "table":   { "n": "Crafting Table", "block": "crafting_table", "grid": 3, "tabs": ["blocks"] },
-  "smith":   { "n": "Smithing Table", "block": "smithing_table", "grid": 3, "tabs": ["gear", "elem", "sets", "gems"] },
+  "smith":   { "n": "Smithing Table", "block": "smithing_table", "grid": 3, "tabs": ["gear", "elem", "sets"] },
+  "jeweler": { "n": "Jeweler's Table", "block": "jeweler_table", "grid": 3, "tabs": ["gems"], "_note": "gems are very rare finds; here they are fused, broken, cut from dust and crafted from crystals and cores (data/gems.json jeweler). Block in data/blocks_home.json, placeable in data/placeables.json." },
   "alchemy": { "n": "Alchemy Table",  "block": "alchemy_table",  "grid": 3, "tabs": ["pots"] },
-  "forge":   { "n": "Forge",          "block": "forge",          "grid": 0, "tabs": [] }
+  "forge":   { "n": "Forge",          "block": "forge",          "grid": 0, "tabs": [] },
+  "spell":   { "n": "Skill Crafting Table", "block": "skill_table", "grid": 0, "tabs": [], "_note": "Interact opens Spellcraft (UiStations.OpenSkillTable): the only place spells and skills are crafted. Block in data/blocks_ui.json, recipe in data/blocks.json recipes, one stands at Dorrin's forge in Oakhaven (Tavern.TownStations)." }
  },
- "tabNames": { "hand": "Hand recipes", "blocks": "Blocks and tools", "gear": "Gear", "elem": "Elemental", "sets": "Set pieces", "gems": "Gems", "pots": "Potions and pets" },
+ "tabNames": { "hand": "Hand recipes", "blocks": "Blocks and tools", "gear": "Gear", "elem": "Elemental", "sets": "Set pieces", "gems": "Gems and jewels", "pots": "Potions and pets" },
  "forge": {
   "slot": 64,
   "fuel": { "blk_coal_ore": 80, "blk_log": 16, "timber": 16, "blk_planks": 8, "blk_dark_planks": 8, "blk_fence": 6 },
@@ -17,6 +19,10 @@
    "ironscrap":       { "need": 3, "out": "ironbar",  "n": 1, "time": 8,  "xp": 2 },
    "blk_iron_ore":    { "need": 2, "out": "ironbar",  "n": 1, "time": 10, "xp": 3 },
    "blk_gold_ore":    { "need": 2, "out": "bar_gold",  "n": 1, "time": 14, "xp": 5 },
+   "copperore":       { "need": 2, "out": "copperbar",  "n": 1, "time": 8,  "xp": 2 },
+   "silverore":       { "need": 2, "out": "silverbar",  "n": 1, "time": 16, "xp": 6 },
+   "mithrilore":      { "need": 3, "out": "mithrilbar", "n": 1, "time": 24, "xp": 12 },
+   "adamantore":      { "need": 3, "out": "runedbar",   "n": 1, "time": 40, "xp": 25 },
    "blk_sand":        { "need": 1, "out": "blk_glass", "n": 1, "time": 5,  "xp": 1 },
    "blk_cobblestone": { "need": 1, "out": "blk_stone", "n": 1, "time": 4,  "xp": 1 }
   }
@@ -30,6 +36,15 @@
   "stone":   { "out": 1, "cost": { "ironscrap": 2, "redcap": 2 },                                 "buff": { "def": 15 },                  "dur": 240, "xp": 8 },
   "might":   { "out": 1, "cost": { "meat": 1, "venomcore": 1, "redcap": 1 },                      "buff": { "meleeP": 12, "rangedP": 12 }, "dur": 180, "xp": 10 },
   "mind":    { "out": 1, "cost": { "moonpetal": 2, "arcanedust": 1 },             "mana": 0.25,   "buff": { "spellP": 12, "regenMp": 2 }, "dur": 180, "xp": 10 },
-  "night":   { "out": 2, "cost": { "moonpetal": 1, "crystal": 1 },                                "light": 16,                            "dur": 300, "xp": 8 }
+  "night":   { "out": 2, "cost": { "moonpetal": 1, "crystal": 1 },                                "light": 16,                            "dur": 300, "xp": 8 },
+  "vigor":   { "out": 1, "cost": { "bloodroot": 2, "meat": 1 },                   "heal": 0.35,   "buff": { "hp": 40, "regenHp": 3 },     "dur": 240, "xp": 10 },
+  "clarity": { "out": 1, "cost": { "frostmint": 2, "moonpetal": 1 },              "mana": 0.4,    "buff": { "regenMp": 4 },               "dur": 240, "xp": 10 },
+  "bark":    { "out": 1, "cost": { "hide": 2, "redcap": 1 },                                      "buff": { "def": 20 },                  "dur": 240, "xp": 9 },
+  "feather": { "out": 2, "cost": { "feather": 2, "berries": 1 },                  "stamina": 0.5, "buff": { "move": 8, "stRegenP": 20 },  "dur": 180, "xp": 7 },
+  "storm":   { "out": 2, "cost": { "stormcore": 1, "copperore": 1 },                                 "buff": { "res_lightning": 30 },            "dur": 300, "xp": 8 },
+  "venom":   { "out": 2, "cost": { "venomcore": 1, "redcap": 1 },                                 "buff": { "res_poison": 30 },            "dur": 300, "xp": 8 },
+  "shade":   { "out": 2, "cost": { "shadowcore": 1, "silverore": 1 },                             "buff": { "res_shadow": 30 },           "dur": 300, "xp": 8 },
+  "dawn":    { "out": 2, "cost": { "holycore": 1, "sunleaf": 1 },                                 "buff": { "res_holy": 30 },             "dur": 300, "xp": 8 },
+  "hawk":    { "out": 1, "cost": { "antler": 1, "crystal": 1, "scalehide": 1 },                   "buff": { "crit": 6, "rangedP": 10 },   "dur": 240, "xp": 12 }
  }
 }

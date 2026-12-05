@@ -27,11 +27,15 @@ public sealed class OverworldGen : IBlockGen
         foreach (var p in s.GetProperty("top").EnumerateObject()) _top[p.Name] = Blocks.Id(p.Value.GetString() ?? "grass");
         foreach (var p in s.GetProperty("under").EnumerateObject()) _under[p.Name] = Blocks.Id(p.Value.GetString() ?? "dirt");
         _underwater = Blocks.Id(JsonUtil.S(s, "underwater", "sand")); _deep = Blocks.Id(JsonUtil.S(s, "deepWater", "gravel")); _deepAt = JsonUtil.F(s, "deepAt", 4);
-        _dirt = (int)Blocks.F("world.dirtDepth", 3); _bed = (int)Blocks.F("world.bedrock", 1);
-        foreach (var p in r.GetProperty("ores").EnumerateObject())
-            if (p.Value.ValueKind == JsonValueKind.Object) _ores.Add((Blocks.Id(p.Name), (int)JsonUtil.F(p.Value, "below", 6), JsonUtil.F(p.Value, "chance", .005f)));
+        _dirt = (int)Blocks.F("world.dirtDepth", 3); _bed = Math.Max(1, (int)Blocks.F("world.bedrock", 2));
+        // the old per-block ore scatter, only when data/blocks_mining.json has no ore veins (CaveGen)
+        if (!CaveGen.HasVeins && r.TryGetProperty("ores", out var ores))
+            foreach (var p in ores.EnumerateObject())
+                if (p.Value.ValueKind == JsonValueKind.Object) _ores.Add((Blocks.Id(p.Name), (int)JsonUtil.F(p.Value, "below", 6), JsonUtil.F(p.Value, "chance", .005f)));
         _extent = Lands.Extent;
     }
+    /// <summary>Rows of bedrock at the bottom (world.bedrock): BlockArea refuses every change to them.</summary>
+    public int BedrockRows => _bed;
 
     public bool InBounds(int cx, int cz) { float e = _extent + 16, cm = Blocks.Chunk * Blocks.Size; return Math.Abs(cx * cm) < e && Math.Abs(cz * cm) < e; }
     public bool Protected(int x, int y, int z) => false;
@@ -88,29 +92,36 @@ public sealed class OverworldGen : IBlockGen
 
     public void Fill(BlockChunk c)
     {
-        int S = c.S; byte stone = Blocks.Stone, bed = Blocks.Bedrock, waterId = Blocks.Water;
+        int S = c.S; byte bed = Blocks.Bedrock, waterId = Blocks.Water;
+        var cols = new CaveGen.Col[S * S];
         for (int lz = 0; lz < S; lz++)
             for (int lx = 0; lx < S; lx++)
             {
                 int x = c.Cx * S + lx, z = c.Cz * S + lz;
                 var (top, t, u, water) = Column(x, z);
-                top = Math.Clamp(top, MinY + 2, MaxY - 2); water = Math.Min(water, MaxY - 2);
+                top = Math.Clamp(top, MinY + _bed + 4, MaxY - 2); water = Math.Min(water, MaxY - 2);
                 for (int y = MinY; y < top; y++)
                 {
                     byte id;
-                    if (y < MinY + _bed) id = bed;
+                    if (y < MinY + _bed) id = bed;                      // the bedrock floor (2026-12-05: the lowest world.bedrock rows, never changed)
                     else if (y == top - 1) id = t;
                     else if (y >= top - 1 - _dirt) id = u;
                     else
                     {
-                        id = stone; int depth = top - 1 - y; uint h = Hash(x, y, z); float r = (h & 0xffffff) / 16777216f;
-                        foreach (var (oid, below, ch) in _ores) if (depth >= below && r < ch) { id = oid; break; }
+                        id = CaveGen.StoneAt(x, y, z);                   // stone, deep stone further down
+                        if (_ores.Count > 0)
+                        {
+                            int depth = top - 1 - y; uint h = Hash(x, y, z); float r = (h & 0xffffff) / 16777216f;
+                            foreach (var (oid, below, ch) in _ores) if (depth >= below && r < ch) { id = oid; break; }
+                        }
                     }
                     c.Id[c.Index(lx, y, lz)] = id;
                 }
                 for (int y = top; y < water; y++) c.Id[c.Index(lx, y, lz)] = waterId;   // sources (meta 0)
                 int hi = Math.Max(top, water); if (hi > c.Top) c.Top = hi;
+                cols[lz * S + lx] = new CaveGen.Col { Top = top, Water = water, TopId = t };
             }
+        CaveGen.Fill(c, this, cols);   // 2026-12-05: caves, lava lakes, water pockets, ore veins, crystals, gem ores, mineshafts, spawner rooms, boats (data/blocks_mining.json)
         Structures.Apply(c, this);   // F-19: towns, castles, bridges, shrines built from blocks, part of the generated world
     }
 }

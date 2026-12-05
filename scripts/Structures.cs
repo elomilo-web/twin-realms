@@ -245,6 +245,8 @@ public static class Structures
         for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) if (_occ.Contains(((long)(x + dx) << 32) ^ (uint)(z + dz))) return false;
         return true;
     }
+    /// <summary>True when any block structure lays blocks into this chunk (CaveGen keeps its caves, boats and shafts away from them). Read-only once Ready.</summary>
+    public static bool HasJob(int cx, int cz) => On && _jobs.ContainsKey(BlockArea.CKey(cx, cz));
     /// <summary>The floor level for a smooth ground height, in whole metres (the blueprint grid; Place multiplies by Blocks.Per).</summary>
     public static int Floor(float h) => Mathf.FloorToInt(h + .5f);
 

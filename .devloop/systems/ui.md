@@ -25,6 +25,12 @@ data/ui_theme.json (panel, line, text colours, sizes); data/settings via UiSyste
 - visuals 6/10: #1: gothic framed bars + damage ghost + low-HP pulse; inventory/menus still plain
 - feel 6/10: clear hotkeys and hints; no open/close animation or sound feedback.
 - code 5/10: Ui.cs 827-line god-class with lambdas; Hud draws everything in one _Draw.
+## Menu flow (2026-12-05)
+- Menu bar: every main menu (data/ui_theme.json `nav.tabs`: pack, character, skills, attacks, skill tree, modifiers, pets, crafting, journal, map) shows one shared tab row under its title with each tab's key (`Ui.NavBar`, `Ui.OpenNav`); `nav.uniform` + `nav.size` give them all one size (false = each keeps its own).
+- Hotkeys replace the open window instead of doing nothing (`Ui.Toggle`; not over talks, trades, lockpicking); the same key (or any key of the same tab) closes.
+- Esc / pad B: a sub-window opened from another window goes back to it (`NoteBack` / `GoBack`, e.g. Macros > Skills, Settings > pause, Repair > smithing table); a main menu closes. Settings pages and the cooking tabs count as one window.
+- Crafting lists (station recipe book in UiStations.cs, cooking at a fire in UiLife.cs) have "Only craftable" + "N of M craftable" (`Ui.CraftableBar`, UiCraft.cs), remembered in user://ui_prefs.json (`UiPrefs`, scripts/UiPrefs.cs).
+- Spellcraft opens only from a Skill Crafting Table (block `skill_table` in data/blocks_ui.json, station "spell" in data/stations.json -> `Ui.OpenSkillTable`; recipe in data/blocks.json; one at Dorrin's forge, Tavern.TownStations). The Spellcraft key only shows "Spells are crafted at a Skill Crafting Table"; the Skills menu button is a hint label now.
 ## Ideas
 - Hotbar: add cooldown sweep and rarity-less ornate frame in `Hud._Draw()` L56, replace flat bars with fraying-edge textured fills.
 - Replace minimap pixel tiles with smoothed parchment map plus ring ornament in `Hud._Draw()`.

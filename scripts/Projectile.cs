@@ -107,8 +107,9 @@ public partial class Projectile : Node3D
     static StandardMaterial3D[] BoltMats(Color c)
     {
         if (_boltMats.TryGetValue(c, out var m)) return m;
+        // the streaks use the tapered comet tail (Vfx.Comet): the round soft dot stretched 4:1 behind the orb read as a flying bottle
         StandardMaterial3D Add(Color col, bool bill) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            BillboardMode = bill ? BaseMaterial3D.BillboardModeEnum.Enabled : BaseMaterial3D.BillboardModeEnum.Disabled, CullMode = BaseMaterial3D.CullModeEnum.Disabled, AlbedoTexture = Vfx.Soft, AlbedoColor = col };
+            BillboardMode = bill ? BaseMaterial3D.BillboardModeEnum.Enabled : BaseMaterial3D.BillboardModeEnum.Disabled, CullMode = BaseMaterial3D.CullModeEnum.Disabled, AlbedoTexture = bill ? Vfx.Soft : Vfx.Comet, AlbedoColor = col };
         m = new[]
         {
             new StandardMaterial3D { AlbedoColor = c.Lerp(Colors.White, .55f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
@@ -147,7 +148,7 @@ public partial class Projectile : Node3D
             foreach (var ch in GetChildren()) if (ch is MeshInstance3D or CpuParticles3D) ch.QueueFree();
             _boltTrail = null;
             SpellStyles.Projectile(this, Calc.Type, SpellStyles.PowerOf(Calc) * (Big ? 1.3f : 1f), Kind == "fire" ? 1.25f : 1f);
-            Effekseer.Skill(Calc.Def.Id, "projectile", GlobalPosition, Big ? 1.3f : 1f, Life + .5f, this);   // Effekseer bolt on top, where data/effekseer.json has one for the element
+            if (SpellFx.UseEffekseer) Effekseer.Skill(Calc.Def.Id, "projectile", GlobalPosition, Big ? 1.3f : 1f, Life + .5f, this);   // Effekseer bolt on top, where data/effekseer.json has one for the element (off in the toy look)
             return;
         }
         if (_boltTrail == null) return;

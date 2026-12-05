@@ -10,9 +10,12 @@ namespace TwinRealms;
 public class CropSave { public int X, Y, Z; public string K = "", World = ""; public float T, P; public bool W; }
 public class ForgeSave { public string In = "", Fuel = "", Out = ""; public int InN, FuelN, OutN; public float T, Prog, Burn, Xp; }
 public class AnimalSave { public string Id = "", Kind = "", World = ""; public float X, Y, Z, Hx, Hy, Hz; public bool Baby; public float Born, ProdT, BreedT, LoveT; }
+public class SoilSave { public int X, Y, Z; public string World = ""; public float T; }   // tilled farmland; T = when it was last wet or held a crop
 public class SteadSave
 {
     public Dictionary<string, CropSave> Crops = new();
+    public Dictionary<string, SoilSave> Soil = new();
+    public float Hunger = -1;   // PlayerHunger.cs: the hunger meter; -1 = full (a new hero or an older save)
     public Dictionary<string, ForgeSave> Forges = new();
     public List<AnimalSave> Animals = new();
     public int AnimalSeq;
@@ -73,7 +76,7 @@ public static class Farm
     public sealed class Crop { public string Key = "", Produce = ""; public byte Id; public float Grow = 480; public int Y0 = 1, Y1 = 2, S0 = 1, S1 = 1, RegrowStage = 1; public bool Regrow; }
     static readonly Dictionary<byte, Crop> _crops = new(); static readonly HashSet<byte> _till = new();
     static JsonDocument? _doc; static JsonElement _root; static float _t;
-    public static byte Farmland, Wet;
+    public static byte Farmland, Wet; static byte _spr;
     public const string Skill = "farming";
 
     public static void Load()
@@ -98,6 +101,8 @@ public static class Farm
         foreach (var part in path.Split('.')) { if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(part, out var n)) return d; e = n; }
         return e.ValueKind == JsonValueKind.Number ? e.GetSingle() : e.ValueKind == JsonValueKind.True ? 1 : e.ValueKind == JsonValueKind.False ? 0 : d;
     }
+    /// <summary>A string from data/farm.json by path ("soil.revertTo").</summary>
+    public static string NS(string path, string d) => Node(path) is { ValueKind: JsonValueKind.String } e ? e.GetString() ?? d : d;
     public static JsonElement? Node(string path)
     {
         Load(); var e = _root;
@@ -117,6 +122,8 @@ public static class Farm
         if (TownZones.Deny(b.X, b.Z) is { } town) { TownZones.Notify(town); return; }
         if (a.Gen.Protected(b.X, b.Y, b.Z)) return;
         w.Change(b.X, b.Y, b.Z, Farmland); BlockFx.PlacePuff(b.X, b.Y + 1, b.Z, Farmland);
+        string tag = Stead.WorldTag; var soil = Stead.S.Soil;
+        if (tag != "guest" && soil.Count < (int)N("soil.max", 600)) soil[Stead.CellKey(b.X, b.Y, b.Z)] = new SoilSave { X = b.X, Y = b.Y, Z = b.Z, World = tag, T = Game.D.Played };
         LifeSkills.Award(Skill, N("xp.till", 1));
     }
     public static string? PlaceRule(string key, int x, int y, int z)
@@ -166,24 +173,44 @@ public static class Farm
     }
 
     // ---------------------------------------------------------------- growth
+    /// <summary>Water (a water block, flowing or not) or a sprinkler within r blocks sideways, at the soil's level or one above.</summary>
     static bool WaterNear(BlockArea a, int x, int y, int z, int r)
     {
+        if (_spr == 0) { _spr = Blocks.Id(NS("sprinkler.block", "sprinkler")); if (_spr == 0) _spr = 255; } byte spr = _spr;   // 255 = none found (never matches: unloaded cells are skipped)
         for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) for (int dy = 0; dy <= 1; dy++)
         {
             byte b = a.Get(x + dx, y + dy, z + dz); if (b == 0 || b == 255) continue;
-            if (Blocks.Def(b).Fluid == "water") return true;
+            if (b == spr || Blocks.Def(b).Fluid == "water") return true;
         }
         return false;
     }
-    /// <summary>Every few seconds: each of the hero's crops gains growth for the time passed; the loaded ones show their stage and wet soil.</summary>
+    /// <summary>Scarecrows set down nearby (data/placeables.json "scarecrow"; farm.json scarecrow): where they stand, read once per tick.</summary>
+    static List<Vector3> Scarecrows()
+    {
+        var l = new List<Vector3>(); string pl = NS("scarecrow.placeable", "scarecrow");
+        foreach (var r in PlacedItems.Here()) if (r.Kind == "pl" && r.Pl == pl) l.Add(new Vector3(r.X, r.Y, r.Z));
+        return l;
+    }
+    static float ScareMul(List<Vector3> sc, int x, int y, int z)
+    {
+        if (sc.Count == 0) return 1f; float rr = N("scarecrow.range", 9f); var p = Blocks.Centre(x, y, z);
+        foreach (var s in sc) if (s.DistanceTo(p) <= rr) return N("scarecrow.mul", 1.2f);
+        return 1f;
+    }
+    /// <summary>
+    /// Every few seconds: each of the hero's crops gains growth for the time passed (wet soil water.mul, dry soil water.dryMul, a scarecrow
+    /// nearby scarecrow.mul); the loaded ones show their stage and wet soil. Bare tilled soil turns wet or dry too and goes back to dirt
+    /// after soil.dryRevert seconds dry without a crop.
+    /// </summary>
     public static void Tick(float dt)
     {
         _t -= dt; if (_t > 0) return; Load(); _t = Mathf.Max(.5f, N("tick", 2f));
         string tag = Stead.WorldTag; if (tag == "guest") return;
-        var crops = Stead.S.Crops; if (crops.Count == 0) return;
+        var crops = Stead.S.Crops; var soil = Stead.S.Soil; if (crops.Count == 0 && soil.Count == 0) return;
         var w = BlockWorld.I; var a = w?.Area; bool over = w != null && a != null && a.Key == "overworld" && BlockWorld.Enabled;
-        float now = Game.D.Played, mul = N("water.mul", 1.6f), skill = 1 + StatPipeline.Key("farmGrowP") / 100f; int range = (int)N("water.range", 4) * Blocks.Per;   // water.range in metres (1 m blocks), the scan in blocks
-        bool rain = Weather.Rain > N("water.rainAt", .25f); List<string>? gone = null;
+        float now = Game.D.Played, mul = N("water.mul", 1.6f), dryMul = Mathf.Max(0f, N("water.dryMul", .45f)), skill = 1 + StatPipeline.Key("farmGrowP") / 100f;
+        int range = (int)Mathf.Max(N("water.range", 4), N("sprinkler.range", 4)) * Blocks.Per;   // ranges in metres (1 m blocks), the scan in blocks
+        bool rain = Weather.Rain > N("water.rainAt", .25f); List<string>? gone = null; var sc = Scarecrows();
         foreach (var (k, c) in crops)
         {
             if (c.World != tag) continue;
@@ -199,8 +226,9 @@ public static class Farm
                 }
                 bool wet = rain || WaterNear(a, c.X, c.Y - 1, c.Z, range); c.W = wet;
                 if ((below == Wet) != wet && Wet != 0) w!.Change(c.X, c.Y - 1, c.Z, wet ? Wet : Farmland);
+                if (soil.TryGetValue(Stead.CellKey(c.X, c.Y - 1, c.Z), out var sl)) sl.T = now;   // soil with a crop on it never goes back to dirt
             }
-            float d = Mathf.Clamp(now - c.T, 0f, 86400f); c.T = now; c.P += d * (c.W ? mul : 1f) * skill;
+            float d = Mathf.Clamp(now - c.T, 0f, 86400f); c.T = now; c.P += d * (c.W ? mul : dryMul) * skill * (cur != 255 ? ScareMul(sc, c.X, c.Y, c.Z) : 1f);
             if (cur != 255)
             {
                 int stage = Math.Min(3, (int)(c.P / def.Grow * 3f));
@@ -208,13 +236,61 @@ public static class Farm
             }
         }
         if (gone != null) foreach (var k in gone) crops.Remove(k);
+        // bare tilled soil: wet or dry, and back to dirt when it stays dry too long
+        if (!over || soil.Count == 0) return;
+        float revert = N("soil.dryRevert", 600f); byte dirt = Blocks.Id(NS("soil.revertTo", "dirt")); gone = null;
+        foreach (var (k, s) in soil)
+        {
+            if (s.World != tag) continue;
+            byte cur = a!.Get(s.X, s.Y, s.Z); if (cur == 255) continue;
+            if (cur != Farmland && cur != Wet) { (gone ??= new()).Add(k); continue; }
+            byte up = a.Get(s.X, s.Y + 1, s.Z); if (up != 0 && up != 255 && Of(up) != null) continue;   // a crop: the crop loop keeps it
+            bool wet = rain || WaterNear(a, s.X, s.Y, s.Z, range);
+            if (wet) { s.T = now; if (cur != Wet && Wet != 0) w!.Change(s.X, s.Y, s.Z, Wet); continue; }
+            if (cur == Wet) w!.Change(s.X, s.Y, s.Z, Farmland);
+            if (revert > 0 && dirt != 0 && now - s.T > revert) { w!.Change(s.X, s.Y, s.Z, dirt); (gone ??= new()).Add(k); }
+        }
+        if (gone != null) foreach (var k in gone) soil.Remove(k);
     }
     public static string Describe(BlockArea a, Vector3I b)
     {
         var c = Of(a.Get(b.X, b.Y, b.Z)); if (c == null) return "";
         string name = GatherDb.Mat(c.Produce).Name; int st = Stage(a, b);
         bool wet = Stead.S.Crops.TryGetValue(Stead.CellKey(b.X, b.Y, b.Z), out var s) && s.W;
-        return st >= 3 ? name + ": ripe" : $"{name}: growing ({st + 1}/4){(wet ? ", watered" : ", dry soil")}";
+        return st >= 3 ? name + ": ripe" : $"{name}: growing ({st + 1}/4){(wet ? ", watered" : N("water.dryMul", .45f) <= 0 ? ", dry soil: it needs water" : ", dry soil (slow)")}";
+    }
+
+    // ---------------------------------------------------------------- fertilizer and trampling
+    /// <summary>The first fertilizer material the pack holds (data/farm.json "fertilizers"), or "".</summary>
+    public static string FertilizerHeld()
+    {
+        if (Node("fertilizers") is not { ValueKind: JsonValueKind.Object } f) return "";
+        foreach (var p in f.EnumerateObject()) if (Game.D.Mats.GetValueOrDefault(p.Name) > 0) return p.Name;
+        return "";
+    }
+    /// <summary>Uses one fertilizer on a growing crop: it gains that share of its whole growth time at once.</summary>
+    public static void Fertilize(BlockArea a, Vector3I b, string mat)
+    {
+        byte id = a.Get(b.X, b.Y, b.Z); var c = Of(id); var w = BlockWorld.I; var m = Game.D.Mats;
+        if (c == null || w == null || Stage(a, b) >= 3 || m.GetValueOrDefault(mat) <= 0) return;
+        if (!Stead.S.Crops.TryGetValue(Stead.CellKey(b.X, b.Y, b.Z), out var st)) return;
+        m[mat]--; if (m[mat] <= 0) m.Remove(mat);
+        st.P = Mathf.Min(c.Grow, st.P + c.Grow * N("fertilizers." + mat, .35f));
+        int stage = Math.Min(3, (int)(st.P / c.Grow * 3f)); if (stage != Stage(a, b)) w.Change(b.X, b.Y, b.Z, id, (byte)stage);
+        LifeSkills.Award(Skill, N("xp.fertilize", 1)); Sfx.Play("heal", .5f, 1.4f);
+        var g = new Gradient(); g.SetColor(0, new Color(.5f, 1f, .4f)); g.SetColor(1, new Color(.5f, 1f, .4f, 0));
+        Vfx.Sparks(Mid(b.X, b.Y, b.Z), g, 10, 1.6f, .6f, .3f, -2f, false, 180f, null, .1f, "dirt"); Game.Notify();
+    }
+    /// <summary>The hero landed hard (fall speed in m/s) standing on cell (x, y, z): bare farmland may be trampled back to dirt.</summary>
+    public static void Landed(BlockArea a, int x, int y, int z, float speed)
+    {
+        Load(); if (speed < N("trample.speed", 7.5f) || GD.Randf() >= N("trample.chance", .5f)) return;
+        byte cur = a.Get(x, y, z); if (cur != Farmland && cur != Wet) return;
+        byte up = a.Get(x, y + 1, z); if (up != 0 && up != 255 && Of(up) != null) return;   // crops protect their soil
+        if (TownZones.Deny(x, z) != null || BlockFx.NoEdit() != null || BlockWorld.I is not { } w) return;
+        byte dirt = Blocks.Id(NS("soil.revertTo", "dirt")); if (dirt == 0) return;
+        w.Change(x, y, z, dirt); Stead.S.Soil.Remove(Stead.CellKey(x, y, z)); BlockFx.PlacePuff(x, y + 1, z, dirt);
+        Ui.Note("You trampled the farmland", Ui.Dim);
     }
 
     // ---------------------------------------------------------------- where seeds come from
@@ -261,7 +337,27 @@ public partial class Player
     {
         if (_nsT > 0 && (_nsT -= dt) <= 0 && _nsLight != null && IsInstanceValid(_nsLight)) _nsLight.Visible = false;
         Farm.Tick(dt); Ranch.Tick(this, dt);
+        HungerTick(dt);   // PlayerHunger.cs
+        TrampleTick(); BucketFillInput(captured);
         DesignTick(dt, captured);
+    }
+    float _fallVy; bool _wasFloorT;
+    /// <summary>Landing hard on bare farmland may trample it (Farm.Landed; data/farm.json trample).</summary>
+    void TrampleTick()
+    {
+        bool floor = IsOnFloor();
+        if (!floor) _fallVy = Mathf.Min(_fallVy, Velocity.Y);
+        else if (!_wasFloorT && _fallVy < 0 && BlockWorld.Enabled && BlockWorld.I?.Area is { } a && a.Key == "overworld" && !Dead)
+        { var f = GlobalPosition + Vector3.Down * .1f; Farm.Landed(a, Blocks.Cell(f.X), Blocks.Cell(f.Y), Blocks.Cell(f.Z), -_fallVy); }
+        if (floor) _fallVy = 0; _wasFloorT = floor;
+    }
+    /// <summary>An empty bucket and a water or lava source under the reticle: Interact fills it (Buckets in BlockUse.cs).</summary>
+    void BucketFillInput(bool captured)
+    {
+        if (!captured || Dead || Prompt != "" || !Buckets.HasEmpty || !BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return;
+        if (Buckets.SourceAim(this) is not { } c || Buckets.FillPrompt(a, c) is not { } p) return;
+        bool can = p.StartsWith("Fill"); Prompt = can ? "[" + Inputs.KeyOf(Inputs.Use) + "] " + p : p;
+        if (can && Input.IsActionJustPressed(Inputs.Use)) Buckets.Fill(a, c);
     }
 
     /// <summary>
@@ -275,6 +371,7 @@ public partial class Player
         if (def.Shape == "crop")
         {
             if (Farm.Stage(a, b) >= 3) { p = key + "Harvest " + GatherDb.Mat(Farm.Of(id)?.Produce ?? "").Name; act = () => Farm.Harvest(a, b); }
+            else if (Farm.FertilizerHeld() is { Length: > 0 } fz) { p = Farm.Describe(a, b) + "   " + key + "Use " + GatherDb.Mat(fz).Name; act = () => Farm.Fertilize(a, b, fz); }
             else p = Farm.Describe(a, b);
         }
         else if (def.Shape == "gate") { p = key + (BlockUse.IsOpen(id) ? "Close gate" : "Open gate"); act = () => Gates.Toggle(a, b); }
@@ -287,6 +384,7 @@ public partial class Player
             else act = () => Ui.I?.OpenStation(st);
         }
         else if (BuildMode && Farm.CanTill(a, b)) { p = key + "Till the soil"; act = () => Farm.Till(a, b); }
+        else if (BuildMode && !BlockUse.IsDoor(id) && !BlockUse.IsChest(id) && Buckets.PourPrompt(a, b, n) is { } pour) { p = key + pour; act = () => Buckets.Pour(a, b, n); }   // a full bucket (BlockUse.cs Buckets)
         else return null;
         bool mine = Prompt == ""; if (mine) Prompt = p;
         if (mine && act != null && Input.IsActionJustPressed(Inputs.Use)) act();

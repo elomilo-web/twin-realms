@@ -104,7 +104,7 @@ public partial class BlockWorld
     void FlushNet(BlockArea a)
     {
         if (!Net.Active) { _out.Clear(); _wantFire.Clear(); return; }
-        if (_out.Count > 0) { Net.I!.BlockEdits(a.Key, BlockArea.Pack(_out)); _out.Clear(); }
+        if (_out.Count > 0) { for (int i = 0; i < _out.Count; i += 4000) Net.I!.BlockEdits(a.Key, BlockArea.Pack(_out.GetRange(i, Math.Min(4000, _out.Count - i)))); _out.Clear(); }   // big batches (a blueprint, a build platform) go in parts of 4000 cells
         if (_wantFire.Count > 0) { var l = new List<(int, int, int, byte, byte)>(); foreach (var (x, y, z) in _wantFire) l.Add((x, y, z, 0, 0)); Net.I!.BlockFire(a.Key, BlockArea.Pack(l)); _wantFire.Clear(); }
     }
     /// <summary>Changes from another machine: applied if we are in that area, otherwise kept for the overworld.</summary>

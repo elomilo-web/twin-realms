@@ -77,7 +77,7 @@ public partial class Ui
         var search = new LineEdit { Text = _skillSearch, PlaceholderText = "Search skills...", CustomMinimumSize = new Vector2(150, UiTheme.CtlH) }; top.AddChild(search);
         top.AddChild(Btn($"Macros ({Inputs.KeyOf(Inputs.Macro1)} / {Inputs.KeyOf(Inputs.Macro2)})", OpenMacros, true));
         top.AddChild(Btn($"Modifier tree ({Inputs.KeyOf(Inputs.ModsUi)})", OpenMods, true));
-        top.AddChild(Btn($"Spellcraft ({Inputs.KeyOf(Inputs.SpellcraftUi)})", () => OpenSpellcraft(Spellcraft.IsCrafted(_selSkill) ? _selSkill : null), true));
+        { var sh = Lbl("Spellcraft: at a Skill Crafting Table", UiTheme.Tiny, Dim, top); sh.VerticalAlignment = VerticalAlignment.Center; sh.CustomMinimumSize = new Vector2(0, UiTheme.CtlH); sh.MouseFilter = Control.MouseFilterEnum.Stop; sh.TooltipText = "Spells and skills of your own are crafted only at a Skill Crafting Table: one stands at Dorrin's forge in Oakhaven, or craft one at a crafting table and place it in build mode."; }
         top.AddChild(Btn($"Basic attacks ({Inputs.KeyOf(Inputs.AttacksUi)})", () => OpenAttacks(null), true));
 
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 16); v.AddChild(cols);

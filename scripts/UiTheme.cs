@@ -33,7 +33,28 @@ public static class UiTheme
         Accent = C("accent", Accent); AccentSoft = C("accentSoft", AccentSoft); Glow = C("glow", Glow); Title = C("title", Title); Text = C("text", Text); Dim = C("dim", Dim);
         Highlight = C("highlight", Highlight); Backdrop = C("backdrop", Backdrop); Grid = C("grid", Grid);
         Corner = (int)JsonUtil.F(r, "corner", Corner); GlowSize = (int)JsonUtil.F(r, "glowSize", GlowSize); OpenTime = JsonUtil.F(r, "openTime", OpenTime);
+        if (r.TryGetProperty("nav", out var nv) && nv.ValueKind == System.Text.Json.JsonValueKind.Object)
+        {
+            NavUniform = !nv.TryGetProperty("uniform", out var un) || un.ValueKind != System.Text.Json.JsonValueKind.False;
+            if (nv.TryGetProperty("size", out var sz) && sz.ValueKind == System.Text.Json.JsonValueKind.Array && sz.GetArrayLength() >= 2) NavSize = new Vector2(sz[0].GetSingle(), sz[1].GetSingle());
+            NavTabSize = (int)JsonUtil.F(nv, "fontSize", NavTabSize);
+            if (nv.TryGetProperty("tabs", out var tb) && tb.ValueKind == System.Text.Json.JsonValueKind.Array)
+                foreach (var t in tb.EnumerateArray())
+                {
+                    var n = new NavTab { Id = JsonUtil.S(t, "id"), Name = JsonUtil.S(t, "n"), Key = JsonUtil.S(t, "key") };
+                    if (t.TryGetProperty("panels", out var ps) && ps.ValueKind == System.Text.Json.JsonValueKind.Array) foreach (var p in ps.EnumerateArray()) n.Panels.Add(p.GetString() ?? "");
+                    if (n.Panels.Count == 0) n.Panels.Add(n.Id);
+                    if (n.Id != "") Nav.Add(n);
+                }
+        }
     }
+
+    // ---- the shared menu bar (data/ui_theme.json "nav"): one tab per main menu, shown at the top of each of them
+    public sealed class NavTab { public string Id = "", Name = "", Key = ""; public readonly System.Collections.Generic.List<string> Panels = new(); }
+    public static readonly System.Collections.Generic.List<NavTab> Nav = new();
+    public static bool NavUniform = true; public static Vector2 NavSize = new(1120, 640); public static int NavTabSize = 14;
+    /// <summary>The menu-bar tab a window belongs to (by its panel name), or null when it is not a main menu.</summary>
+    public static NavTab? NavOf(string panel) { foreach (var t in Nav) if (t.Panels.Contains(panel)) return t; return null; }
 
     public static StyleBoxFlat Box(Color bg, Color border, int borderW = 1, int padX = 14, int padY = 6, int glow = 0)
     {

@@ -26,6 +26,9 @@ public static class GemDb
     static float[] _tierW = { 62, 26, 9, 2.5f, .5f, 0 }; static float _tierPerDepth = .06f;
     static float _chance = .03f, _dunChance = .07f, _perDepth = .004f, _bossChance = .6f;
     public static int MaxRankBonus = 3, CutDust = 10;
+    /// <summary>A chosen gem kind crafted at the Jeweler's Table (data/gems.json "jeweler").</summary>
+    public sealed class JewelRecipe { public string Id = "", Gem = ""; public int Tier; public readonly Dictionary<string, int> Cost = new(); }
+    public static readonly List<JewelRecipe> Jeweler = new();
     public static readonly List<string> Schools = new(), LifeSkills = new();
     public static int MaxTier => TierNames.Length - 1;
     /// <summary>Bumped on every socket change: Item.Gems caches its stat tables against it.</summary>
@@ -54,6 +57,14 @@ public static class GemDb
             _bossChance = JsonUtil.F(dr, "bossChance", _bossChance); _tierPerDepth = JsonUtil.F(dr, "tierPerDepth", _tierPerDepth);
             if (dr.TryGetProperty("tierWeights", out var tw)) _tierW = Fa(tw);
         }
+        if (r.TryGetProperty("jeweler", out var jw) && jw.ValueKind == System.Text.Json.JsonValueKind.Object)
+            foreach (var p in jw.EnumerateObject())
+            {
+                if (p.Value.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                var jr = new JewelRecipe { Id = p.Name, Gem = JsonUtil.S(p.Value, "gem", p.Name), Tier = (int)JsonUtil.F(p.Value, "tier") };
+                if (p.Value.TryGetProperty("cost", out var jc)) foreach (var k in jc.EnumerateObject()) jr.Cost[k.Name] = k.Value.GetInt32();
+                Jeweler.Add(jr);
+            }
         foreach (var p in r.GetProperty("types").EnumerateObject())
         {
             var g = new GemType { Id = p.Name, Name = JsonUtil.S(p.Value, "n", p.Name), Stat = JsonUtil.S(p.Value, "stat"), Arg = JsonUtil.S(p.Value, "arg"), Col = Color.FromHtml(JsonUtil.S(p.Value, "color", "#ffffff")), Weight = JsonUtil.F(p.Value, "weight", 1) };
@@ -185,13 +196,19 @@ public static class GemDb
     {
         Load(); var all = Types.Values.ToList(); float tot = all.Sum(g => g.Weight), x = GD.Randf() * tot; var pick = all[^1];
         foreach (var g in all) { x -= g.Weight; if (x <= 0) { pick = g; break; } }
+        return RollOf(pick, tier) ?? Roll(tier);
+    }
+    /// <summary>A gem of one chosen kind (the Jeweler's Table): its arg picked like a drop's (skill gems prefer the hero's own skills); null if it has no possible arg.</summary>
+    public static string? RollType(string type, int tier) { Load(); return Types.TryGetValue(type, out var g) ? RollOf(g, tier) : null; }
+    static string? RollOf(GemType pick, int tier)
+    {
         string arg = "";
         if (pick.Arg != "")
         {
             var opts = pick.Arg == "skill" ? Game.D.Skills.Keys.Where(k => Skills.Get(k) is { Crafted: false }).ToList() : new List<string>();
             if (opts.Count == 0) opts = Args(pick).ToList();
             arg = opts.Count > 0 ? opts[(int)(GD.Randf() * opts.Count) % opts.Count] : "";
-            if (arg == "") return Roll(tier);
+            if (arg == "") return null;
         }
         return Key(pick.Id, arg, tier);
     }
