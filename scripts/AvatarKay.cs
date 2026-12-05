@@ -123,11 +123,11 @@ public partial class Avatar
     /// <summary>The chibi proportions and the drawn height of a KayKit body (BuildKay, and again live from the World Lab: KayReshape).</summary>
     void KayShape(Appearance ap)
     {
-        var (cH, cT, cL) = KayChibi(); var (cA, cHa, cF) = ChibiLimbs();
+        var (cH, cT, cL) = KayChibi(); var (cA, cHa, cF) = ChibiLimbs(); float cS = ChibiShoulders();
         _kkScale = KF("height", 1.7f) / ChibiTop(_sk, KayTop(KayModel, Body), cH, cT, cL);
         Body.Scale = new Vector3(ap.Bulk, ap.Height, ap.Bulk) * _kkScale;   // race height and the creator's height / build sliders still apply
-        if (_sk.FindBone("Head") >= 0 && (Mathf.Abs(cH - 1f) > .005f || Mathf.Abs(cL - 1f) > .005f))
-            _sk.AddChild(new BodyShape { Name = "BodyShape", Head = cH, Legs = cL });   // bright chibi toy look: bigger head, shorter legs (after the animation)
+        if (_sk.FindBone("Head") >= 0 && (Mathf.Abs(cH - 1f) > .005f || Mathf.Abs(cL - 1f) > .005f || Mathf.Abs(cS - 1f) > .005f))
+            _sk.AddChild(new BodyShape { Name = "BodyShape", Head = cH, Legs = cL, Shoulders = cS });   // chibi proportions: head, legs, shoulder width (after the animation)
         if (Mathf.Abs(cT - 1f) > .005f) _sk.AddChild(new KayTorso { Name = "KayTorso", Torso = cT });
         if (Mathf.Abs(cA - 1f) > .005f || Mathf.Abs(cHa - 1f) > .005f || Mathf.Abs(cF - 1f) > .005f) _sk.AddChild(new KayLimbs { Name = "KayLimbs", Arms = cA, Hands = cHa, Feet = cF });
     }
@@ -151,6 +151,15 @@ public partial class Avatar
         if (KayCfg is not { } c || !c.TryGetProperty("chibi", out var ch) || ch.ValueKind != JsonValueKind.Object) return (1f, 1f, 1f);
         if (ch.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False) return (1f, 1f, 1f);
         return (Mathf.Clamp(JsonUtil.F(ch, "arms", 1f), .4f, 2f), Mathf.Clamp(JsonUtil.F(ch, "hands", 1f), .4f, 2.5f), Mathf.Clamp(JsonUtil.F(ch, "feet", 1f), .4f, 2.5f));
+    }
+
+    /// <summary>kaykit.chibi shoulders: how far out from the neck the arms hang (the clavicle-to-shoulder joint is stretched by it). The
+    /// clips are made for a slim human, so on the wide KayKit torso the hanging arms sink into the chest unless the shoulders widen; 1 = as made.</summary>
+    static float ChibiShoulders()
+    {
+        if (KayCfg is not { } c || !c.TryGetProperty("chibi", out var ch) || ch.ValueKind != JsonValueKind.Object) return 1f;
+        if (ch.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False) return 1f;
+        return Mathf.Clamp(JsonUtil.F(ch, "shoulders", 1f), .5f, 4f);
     }
 
     /// <summary>

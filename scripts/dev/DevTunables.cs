@@ -389,7 +389,7 @@ public static class DevTunables
         ("blocks.json:world.size", "Block Size (m)"), ("blocks.json:world.radius", "Block World Reach (chunks)"),
         ("env.json:trees.oakShare", "Leafy Trees vs Pines"), ("env.json:trees.variety.giantShare", "Share of Giant Trees"), ("env.json:trees.visEnd", "Tree Draw Distance (m)"),
         ("env.json:bushes.count", "Number of Bushes"), ("flora.json:grass.per", "Grass Density"), ("flora.json:grass.range", "Grass Draw Distance (m)"), ("flora.json:grass.sway", "Grass Sway in the Wind"),
-        ("avatar.json:kaykit.chibi.head", "Chibi Head Size"), ("avatar.json:kaykit.chibi.torso", "Chibi Torso Length"), ("avatar.json:kaykit.chibi.legs", "Chibi Leg Length"), ("avatar.json:kaykit.height", "Body Height (m)"),
+        ("avatar.json:kaykit.chibi.head", "Chibi Head Size"), ("avatar.json:kaykit.chibi.torso", "Chibi Torso Length"), ("avatar.json:kaykit.chibi.legs", "Chibi Leg Length"), ("avatar.json:kaykit.chibi.shoulders", "Chibi Shoulder Width"), ("avatar.json:kaykit.chibi.arms", "Chibi Arm Size"), ("avatar.json:kaykit.height", "Body Height (m)"),
         ("feel.json:move.run", "Run Speed"), ("feel.json:move.sprint", "Sprint Speed"), ("game:move.accel", "Acceleration"), ("game:roll.dist", "Roll Distance"),
         ("feel.json:camera.shoulder", "Camera Shoulder Offset"), ("feel.json:camera.shoulderUp", "Camera Height Offset"),
         ("enemies.json:enemies.slime.h", "Slime Size (m)"), ("enemies.json:enemies.wolf.h", "Wolf Size (m)"), ("enemies.json:enemies.bear.h", "Bear Size (m)"), ("enemies.json:enemies.fox.h", "Fox Size (m)"),

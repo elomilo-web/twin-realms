@@ -152,11 +152,11 @@ public partial class LabInspector : PanelContainer
     {
         if (t.Av == null || !t.Av.IsKay) { if (t.Av != null) Section("Body: not a KayKit body (no chibi proportions)"); return; }
         Section("Body proportions (every KayKit body: hero, villagers, foes)" + (t.BodyPart != "" ? "  clicked: " + t.BodyPart : ""));
-        var parts = new[] { "head", "torso", "arms", "hands", "legs", "feet" };
+        var parts = new[] { "head", "torso", "shoulders", "arms", "hands", "legs", "feet" };
         var order = t.BodyPart != "" ? parts.OrderBy(p => p == t.BodyPart ? 0 : 1).ToArray() : parts;
         foreach (var p in order)
         {
-            double lo = p is "torso" or "legs" ? .5 : .4, hi = p is "hands" or "feet" ? 2.5 : p is "torso" or "legs" ? 1.5 : 2;
+            double lo = p is "torso" or "legs" or "shoulders" ? .5 : .4, hi = p is "hands" or "feet" ? 2.5 : p is "torso" or "legs" ? 1.5 : p == "shoulders" ? 4 : 2;
             Add(new LabKnob { Label = p + (p == t.BodyPart ? "  *" : ""), File = "avatar.json", Path = "kaykit.chibi." + p, Base = BaseNum("avatar.json", "kaykit.chibi." + p, 1), Lo = lo, Hi = hi, Wheel = p == t.BodyPart || (t.BodyPart == "" && p == "head"), Live = (_, _) => LabLive.Reshape() });
         }
         Add(new LabKnob { Label = "height (m)", File = "avatar.json", Path = "kaykit.height", Base = BaseNum("avatar.json", "kaykit.height", 1.7), Lo = 1, Hi = 2.6, Live = (_, _) => LabLive.Reshape() });

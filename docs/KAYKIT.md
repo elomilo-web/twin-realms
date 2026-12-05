@@ -18,7 +18,7 @@ value is kept under a `_dark` key (or `_darkDefault` / `_darkPacks` / `DARK`) ne
 | Tilt-shift blur | look.json `env` dof* (WorldEnv.cs UpdateDof, CameraAttributesPractical on the WorldEnvironment): focus on the hero, far blur from `dofFarStart` m behind, slight near blur, `dofAmount` 0.05; off in first person and on Low quality; `dof: 0` = off |
 | Toy shading | look.json `toon` now enabled: very soft wrap shading (bandSoftness 0.85), faint rim, thin soft warm-brown outline (alpha 0.4); `enabled: false` = old plain lighting |
 | Monster colours | look.json `kaykitMonsters` (friendly saturated fur/scales/cloth, satin roughness 0.62, `metalRoughness`) |
-| Chibi heroes / NPCs / humanoid foes | data/avatar.json `kaykit.chibi` { head 1.28, torso 0.9, legs 0.86 } (AvatarKay.cs: BodyShape on the Head bone and legs, KayTorso on the spine) and `kaykit.height` 1.66 (head top after the chibi changes, so camera and name plates stay put) |
+| Chibi heroes / NPCs / humanoid foes | data/avatar.json `kaykit.chibi` { head 0.85, torso 1.05, legs 1.15, shoulders 1.9, arms 1.1 } (AvatarKay.cs: BodyShape on the Head bone, legs and shoulder joints, KayTorso on the spine, KayLimbs on arms / hands / feet), `kaykit.height` 1.8 (head top = the 1.8 m capsule; fits a 2-block door) and `weaponScale` 0.85 (x arms = drawn size). Sizes pass 2026-12-04, was head 1.28 / torso 0.9 / legs 0.86 / height 1.66 / weaponScale 1 |
 | Menus | data/ui_theme.json: honey-wood panels, cream text, gold accents, corner 8, soft shadow, full-colour icons |
 
 Not changed (other owners): block colours come from the regraded block_bits atlas only (Blocks.cs / BlockMesher untouched), creature

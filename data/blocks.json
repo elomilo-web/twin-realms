@@ -1,28 +1,28 @@
 {
  "_help": "Block world (scripts/Block*.cs, docs/DESIGN.md 'Block world'). Every block type is listed under 'blocks'; adding one needs no code. Fields: n name; solid (false = walk through); fluid ('water' or 'lava'); see (see-through: faces behind it are drawn); hardness (seconds to break by hand, -1 = unbreakable); tool (pickaxe, shovel, axe or '' = any); drops (a block id, a material id from data/gather.json, or '' for nothing) and dropChance; burn (seconds it burns, 0 = not flammable) and burnsTo; meltsTo (fire, holy); freezesTo (frost); rotsTo (poison); withersTo (shadow); blessTo (holy); packsTo (earth skills); shatter (lightning breaks it at once); slippery; light (glow 0..1); mat = how it looks: {gothic: a material in assets/materials/gothic, tex: a texture folder/name in assets/textures, gfx: a generated texture kind, color tint, tile metres, alpha, glow}, or top/side/bottom for different faces.",
  "world": {
-  "_help": "size = metres per block edge (0.5 since 2026-12-04: half-size blocks next to the 1.7 m KayKit heroes; was 1). Changing it needs a restart; saves made on another size drop their placed blocks (BlockWorld.CheckGrid). Everything else here counts BLOCKS, not metres: chunk = blocks per chunk side; radius = chunks loaded around the player in each direction (the rest of the world stays the smooth far terrain); minY/maxY = bedrock floor and build ceiling in block rows (-48..320 = -24..160 m); dirtDepth = blocks of subsoil under the top block; bedrock = layers of bedrock at the bottom; meshPerFrame = finished chunk meshes put in the scene per frame; tick = seconds between water/fire updates, maxFluid/maxFire = cells updated per tick at most, maxBurning = blocks on fire at once. reach is metres. Chunk 32 x radius 5 keeps the old 16 m chunks and the 80 m block view radius in metres (radius 10 of 16-block chunks would be the same area but 4x the chunk nodes, bodies and draw calls); a chunk holds 8x the blocks it did (368 rows x 32 x 32, about 0.75 MB of ids + meta; ~225 loaded = ~170 MB), so watch memory and meshing time; maxFluid / maxFire / maxBurning were raised for the 8x finer grid.",
-  "size": 0.5,
-  "chunk": 32, "radius": 5, "minY": -48, "maxY": 320, "dirtDepth": 6, "bedrock": 2, "meshPerFrame": 2,
-  "tick": 0.25, "maxFluid": 1500, "maxFire": 240, "maxBurning": 440, "maxStatusFx": 160,
+  "_help": "size = metres per block edge (1 m: back from 0.5 on 2026-12-04 after the owner found 0.5 m too fine; buildings are laid from 1 m blueprint cells, so only 1 / whole numbers keep them in place: 1, 0.5, 0.333). Changing it needs a restart; saves made on another size drop their placed blocks (BlockWorld.CheckGrid). Everything else here counts BLOCKS, not metres: chunk = blocks per chunk side; radius = chunks loaded around the player in each direction (the rest of the world stays the smooth far terrain); minY/maxY = bedrock floor and build ceiling in block rows (-48..320 = -24..160 m); dirtDepth = blocks of subsoil under the top block; bedrock = layers of bedrock at the bottom; meshPerFrame = finished chunk meshes put in the scene per frame; tick = seconds between water/fire updates, maxFluid/maxFire = cells updated per tick at most, maxBurning = blocks on fire at once. reach is metres. Chunk 32 x radius 5 keeps the old 16 m chunks and the 80 m block view radius in metres (radius 10 of 16-block chunks would be the same area but 4x the chunk nodes, bodies and draw calls); a chunk holds 8x the blocks it did (368 rows x 32 x 32, about 0.75 MB of ids + meta; ~225 loaded = ~170 MB), so watch memory and meshing time; maxFluid / maxFire / maxBurning were raised for the 8x finer grid.",
+  "size": 1.0,
+  "chunk": 16, "radius": 5, "minY": -24, "maxY": 160, "dirtDepth": 3, "bedrock": 1, "meshPerFrame": 2,
+  "tick": 0.25, "maxFluid": 500, "maxFire": 120, "maxBurning": 220, "maxStatusFx": 120,
   "reach": 6.0, "placeCooldown": 0.18
  },
  "surface": {
   "_help": "what the top block is for each ground type the game already knows (World.SurfaceAt / Lands.StepSurface), what lies under it, and the beds under water",
   "top": { "grass": "grass", "leaves": "forest_floor", "dirt": "path", "sand": "sand", "snow": "snow", "stone": "stone", "plaza": "cobblestone" },
   "under": { "grass": "dirt", "forest_floor": "dirt", "path": "dirt", "sand": "sand", "snow": "dirt", "stone": "stone", "cobblestone": "dirt" },
-  "underwater": "sand", "deepWater": "gravel", "deepAt": 8
+  "underwater": "sand", "deepWater": "gravel", "deepAt": 4
  },
  "ores": {
   "_help": "ores in the stone: chance per stone block deeper than 'below' blocks under the surface (blocks: doubled for 0.5 m blocks so the depth in metres stays). The chance is per block and was left as it was: at 0.5 m there are 8 times as many blocks per cubic metre, so 8 times as many ore blocks (each one pack item) per cubic metre of stone; divide the chances by up to 8 to keep ore as rare per metre dug as before)",
-  "coal_ore": { "below": 10, "chance": 0.012 },
-  "iron_ore": { "below": 18, "chance": 0.008 },
-  "gold_ore": { "below": 36, "chance": 0.003 },
-  "crystal_ore": { "below": 48, "chance": 0.0015 }
+  "coal_ore": { "below": 5, "chance": 0.012 },
+  "iron_ore": { "below": 9, "chance": 0.008 },
+  "gold_ore": { "below": 18, "chance": 0.003 },
+  "crystal_ore": { "below": 24, "chance": 0.0015 }
  },
  "dig": {
   "_help": "digging by hand: hold attack in build mode. time = hardness / speed * sizeTimeMul; speed 1 by hand, 'toolSpeed' with the right tool. Weapons count as tools: 'tools' maps a tool to weapon types. sizeTimeMul = one multiplier for every block's dig time (0.5: half-size blocks dig in about half the time; hardness and the pickaxes' maxHardness are unchanged). A dug block still drops one item (one half-size block = one pack item, as a 1 m block was).",
-  "toolSpeed": 4.0, "wrongToolSpeed": 1.0, "sizeTimeMul": 0.5,
+  "toolSpeed": 4.0, "wrongToolSpeed": 1.0, "sizeTimeMul": 1.0,
   "tools": { "pickaxe": ["mace", "greatsword"], "axe": ["axe"], "shovel": ["spear"] },
   "pickaxes": {
    "_help": "the hero's pickaxe (Game.D.Pick = tier 1..4, held in build mode): speed = dig speed on pickaxe blocks (shovel blocks get half the bonus over 1), maxHardness = the hardest block it can break (bedrock never). costs = alternative recipes (crafting > Blocks) that need the tier before; price = what Dorrin the smith asks.",
