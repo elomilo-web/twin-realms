@@ -1,0 +1,638 @@
+{
+ "_help": "Equippable chibi gear (tools/kaykit/kc_gear.py, AvatarKay.DressKayGear). Per slot, the first rule (in order) with a word in the item name ('' = anything) gives the variants; the item shows one picked by its name. Each variant is a .glb of one mesh skinned to the hero skeleton. hideHair = the hair is hidden while worn. prefixTint multiplies a piece by an item-name word.",
+ "folder": "res://assets/models/char/gear/",
+ "prefixTint": {
+  "Rusty": "c8a088",
+  "Mythic": "fff0c8",
+  "Runed": "d8e8ff",
+  "Shadow": "a898c0",
+  "Umbral": "a898c0",
+  "Ember": "ffd0b8",
+  "Frost": "d8f0ff"
+ },
+ "slots": {
+  "armor": [
+   {
+    "id": "monk",
+    "match": [
+     "Monk's Robe"
+    ],
+    "variants": [
+     "armor/armor_monk_00.glb",
+     "armor/armor_monk_01.glb",
+     "armor/armor_monk_02.glb",
+     "armor/armor_monk_03.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "lamellar",
+    "match": [
+     "Lamellar"
+    ],
+    "variants": [
+     "armor/armor_lamellar_00.glb",
+     "armor/armor_lamellar_01.glb",
+     "armor/armor_lamellar_02.glb",
+     "armor/armor_lamellar_03.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "chrono",
+    "match": [
+     "Chrono"
+    ],
+    "variants": [
+     "armor/armor_chrono_00.glb",
+     "armor/armor_chrono_01.glb",
+     "armor/armor_chrono_02.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "hide",
+    "match": [
+     "Hide"
+    ],
+    "variants": [
+     "armor/armor_hide_00.glb",
+     "armor/armor_hide_01.glb",
+     "armor/armor_hide_02.glb",
+     "armor/armor_hide_03.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "minstrel",
+    "match": [
+     "Minstrel",
+     "Doublet"
+    ],
+    "variants": [
+     "armor/armor_minstrel_00.glb",
+     "armor/armor_minstrel_01.glb",
+     "armor/armor_minstrel_02.glb",
+     "armor/armor_minstrel_03.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "plate",
+    "match": [
+     "Plate"
+    ],
+    "variants": [
+     "armor/armor_plate_00.glb",
+     "armor/armor_plate_01.glb",
+     "armor/armor_plate_02.glb",
+     "armor/armor_plate_03.glb",
+     "armor/armor_plate_04.glb",
+     "armor/armor_plate_05.glb",
+     "armor/armor_plate_06.glb",
+     "armor/armor_plate_07.glb",
+     "armor/armor_plate_08.glb",
+     "armor/armor_plate_09.glb",
+     "armor/armor_plate_10.glb",
+     "armor/armor_plate_11.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "brigandine",
+    "match": [
+     "Brigandine"
+    ],
+    "variants": [
+     "armor/armor_brigandine_00.glb",
+     "armor/armor_brigandine_01.glb",
+     "armor/armor_brigandine_02.glb",
+     "armor/armor_brigandine_03.glb",
+     "armor/armor_brigandine_04.glb",
+     "armor/armor_brigandine_05.glb",
+     "armor/armor_brigandine_06.glb",
+     "armor/armor_brigandine_07.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "cuirass",
+    "match": [
+     "Cuirass"
+    ],
+    "variants": [
+     "armor/armor_cuirass_00.glb",
+     "armor/armor_cuirass_01.glb",
+     "armor/armor_cuirass_02.glb",
+     "armor/armor_cuirass_03.glb",
+     "armor/armor_cuirass_04.glb",
+     "armor/armor_cuirass_05.glb",
+     "armor/armor_cuirass_06.glb",
+     "armor/armor_cuirass_07.glb",
+     "armor/armor_cuirass_08.glb",
+     "armor/armor_cuirass_09.glb",
+     "armor/armor_cuirass_10.glb",
+     "armor/armor_cuirass_11.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "chain",
+    "match": [
+     "Chainmail",
+     "Hauberk",
+     "Mail"
+    ],
+    "variants": [
+     "armor/armor_chain_00.glb",
+     "armor/armor_chain_01.glb",
+     "armor/armor_chain_02.glb",
+     "armor/armor_chain_03.glb",
+     "armor/armor_chain_04.glb",
+     "armor/armor_chain_05.glb",
+     "armor/armor_chain_06.glb",
+     "armor/armor_chain_07.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "surcoat",
+    "match": [
+     "Surcoat",
+     "Tabard"
+    ],
+    "variants": [
+     "armor/armor_surcoat_00.glb",
+     "armor/armor_surcoat_01.glb",
+     "armor/armor_surcoat_02.glb",
+     "armor/armor_surcoat_03.glb",
+     "armor/armor_surcoat_04.glb",
+     "armor/armor_surcoat_05.glb",
+     "armor/armor_surcoat_06.glb",
+     "armor/armor_surcoat_07.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "coat",
+    "match": [
+     "Longcoat",
+     "Coat"
+    ],
+    "variants": [
+     "armor/armor_coat_00.glb",
+     "armor/armor_coat_01.glb",
+     "armor/armor_coat_02.glb",
+     "armor/armor_coat_03.glb",
+     "armor/armor_coat_04.glb",
+     "armor/armor_coat_05.glb",
+     "armor/armor_coat_06.glb",
+     "armor/armor_coat_07.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "robe",
+    "match": [
+     "Vestments",
+     "Robe"
+    ],
+    "variants": [
+     "armor/armor_robe_00.glb",
+     "armor/armor_robe_01.glb",
+     "armor/armor_robe_02.glb",
+     "armor/armor_robe_03.glb",
+     "armor/armor_robe_04.glb",
+     "armor/armor_robe_05.glb",
+     "armor/armor_robe_06.glb",
+     "armor/armor_robe_07.glb",
+     "armor/armor_robe_08.glb",
+     "armor/armor_robe_09.glb",
+     "armor/armor_robe_10.glb",
+     "armor/armor_robe_11.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "jerkin",
+    "match": [
+     "Jerkin",
+     "Leather"
+    ],
+    "variants": [
+     "armor/armor_jerkin_00.glb",
+     "armor/armor_jerkin_01.glb",
+     "armor/armor_jerkin_02.glb",
+     "armor/armor_jerkin_03.glb",
+     "armor/armor_jerkin_04.glb",
+     "armor/armor_jerkin_05.glb",
+     "armor/armor_jerkin_06.glb",
+     "armor/armor_jerkin_07.glb",
+     "armor/armor_jerkin_08.glb",
+     "armor/armor_jerkin_09.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "tunic",
+    "match": [
+     ""
+    ],
+    "variants": [
+     "armor/armor_tunic_00.glb",
+     "armor/armor_tunic_01.glb",
+     "armor/armor_tunic_02.glb",
+     "armor/armor_tunic_03.glb"
+    ],
+    "hideHair": false
+   }
+  ],
+  "head": [
+   {
+    "id": "kabuto",
+    "match": [
+     "Kabuto"
+    ],
+    "variants": [
+     "head/head_kabuto_00.glb",
+     "head/head_kabuto_01.glb",
+     "head/head_kabuto_02.glb"
+    ],
+    "hideHair": true
+   },
+   {
+    "id": "hood",
+    "match": [
+     "Hood",
+     "Cowl"
+    ],
+    "variants": [
+     "head/head_hood_00.glb",
+     "head/head_hood_01.glb",
+     "head/head_hood_02.glb",
+     "head/head_hood_03.glb",
+     "head/head_hood_04.glb",
+     "head/head_hood_05.glb",
+     "head/head_hood_06.glb",
+     "head/head_hood_07.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "greathelm",
+    "match": [
+     "Greathelm"
+    ],
+    "variants": [
+     "head/head_greathelm_00.glb",
+     "head/head_greathelm_01.glb",
+     "head/head_greathelm_02.glb",
+     "head/head_greathelm_03.glb",
+     "head/head_greathelm_04.glb",
+     "head/head_greathelm_05.glb",
+     "head/head_greathelm_06.glb",
+     "head/head_greathelm_07.glb"
+    ],
+    "hideHair": true
+   },
+   {
+    "id": "helm",
+    "match": [
+     "Helm",
+     "Bascinet",
+     "Sallet",
+     "Armet"
+    ],
+    "variants": [
+     "head/head_helm_00.glb",
+     "head/head_helm_01.glb",
+     "head/head_helm_02.glb",
+     "head/head_helm_03.glb",
+     "head/head_helm_04.glb",
+     "head/head_helm_05.glb",
+     "head/head_helm_06.glb",
+     "head/head_helm_07.glb",
+     "head/head_helm_08.glb",
+     "head/head_helm_09.glb",
+     "head/head_helm_10.glb",
+     "head/head_helm_11.glb",
+     "head/head_helm_12.glb",
+     "head/head_helm_13.glb"
+    ],
+    "hideHair": true
+   },
+   {
+    "id": "crown",
+    "match": [
+     "Crown"
+    ],
+    "variants": [
+     "head/head_crown_00.glb",
+     "head/head_crown_01.glb",
+     "head/head_crown_02.glb",
+     "head/head_crown_03.glb",
+     "head/head_crown_04.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "circlet",
+    "match": [
+     "Circlet",
+     "Diadem"
+    ],
+    "variants": [
+     "head/head_circlet_00.glb",
+     "head/head_circlet_01.glb",
+     "head/head_circlet_02.glb",
+     "head/head_circlet_03.glb",
+     "head/head_circlet_04.glb",
+     "head/head_circlet_05.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "magehat",
+    "match": [
+     "Mage Hat",
+     "Hat"
+    ],
+    "variants": [
+     "head/head_magehat_00.glb",
+     "head/head_magehat_01.glb",
+     "head/head_magehat_02.glb",
+     "head/head_magehat_03.glb",
+     "head/head_magehat_04.glb",
+     "head/head_magehat_05.glb",
+     "head/head_magehat_06.glb",
+     "head/head_magehat_07.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "cap",
+    "match": [
+     "Cap",
+     "Coif",
+     "Skullcap",
+     "Bandana"
+    ],
+    "variants": [
+     "head/head_cap_00.glb",
+     "head/head_cap_01.glb",
+     "head/head_cap_02.glb",
+     "head/head_cap_03.glb",
+     "head/head_cap_04.glb",
+     "head/head_cap_05.glb",
+     "head/head_cap_06.glb",
+     "head/head_cap_07.glb",
+     "head/head_cap_08.glb",
+     "head/head_cap_09.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "headband",
+    "match": [
+     ""
+    ],
+    "variants": [
+     "head/head_headband_00.glb",
+     "head/head_headband_01.glb"
+    ],
+    "hideHair": false
+   }
+  ],
+  "hands": [
+   {
+    "id": "wraps",
+    "match": [
+     "Wraps"
+    ],
+    "variants": [
+     "hands/hands_wraps_00.glb",
+     "hands/hands_wraps_01.glb",
+     "hands/hands_wraps_02.glb",
+     "hands/hands_wraps_03.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "gauntlets",
+    "match": [
+     "Gauntlets"
+    ],
+    "variants": [
+     "hands/hands_gauntlets_00.glb",
+     "hands/hands_gauntlets_01.glb",
+     "hands/hands_gauntlets_02.glb",
+     "hands/hands_gauntlets_03.glb",
+     "hands/hands_gauntlets_04.glb",
+     "hands/hands_gauntlets_05.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "vambraces",
+    "match": [
+     "Vambraces"
+    ],
+    "variants": [
+     "hands/hands_vambraces_00.glb",
+     "hands/hands_vambraces_01.glb",
+     "hands/hands_vambraces_02.glb",
+     "hands/hands_vambraces_03.glb",
+     "hands/hands_vambraces_04.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "bracers",
+    "match": [
+     "Bracers"
+    ],
+    "variants": [
+     "hands/hands_bracers_00.glb",
+     "hands/hands_bracers_01.glb",
+     "hands/hands_bracers_02.glb",
+     "hands/hands_bracers_03.glb",
+     "hands/hands_bracers_04.glb",
+     "hands/hands_bracers_05.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "gloves",
+    "match": [
+     "Gloves",
+     ""
+    ],
+    "variants": [
+     "hands/hands_gloves_00.glb",
+     "hands/hands_gloves_01.glb",
+     "hands/hands_gloves_02.glb",
+     "hands/hands_gloves_03.glb",
+     "hands/hands_gloves_04.glb",
+     "hands/hands_gloves_05.glb"
+    ],
+    "hideHair": false
+   }
+  ],
+  "feet": [
+   {
+    "id": "sandals",
+    "match": [
+     "Sandals"
+    ],
+    "variants": [
+     "feet/feet_sandals_00.glb",
+     "feet/feet_sandals_01.glb",
+     "feet/feet_sandals_02.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "sabatons",
+    "match": [
+     "Sabatons"
+    ],
+    "variants": [
+     "feet/feet_sabatons_00.glb",
+     "feet/feet_sabatons_01.glb",
+     "feet/feet_sabatons_02.glb",
+     "feet/feet_sabatons_03.glb",
+     "feet/feet_sabatons_04.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "greaves",
+    "match": [
+     "Greaves"
+    ],
+    "variants": [
+     "feet/feet_greaves_00.glb",
+     "feet/feet_greaves_01.glb",
+     "feet/feet_greaves_02.glb",
+     "feet/feet_greaves_03.glb",
+     "feet/feet_greaves_04.glb",
+     "feet/feet_greaves_05.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "treads",
+    "match": [
+     "Treads",
+     "Shoes",
+     "Slippers"
+    ],
+    "variants": [
+     "feet/feet_treads_00.glb",
+     "feet/feet_treads_01.glb",
+     "feet/feet_treads_02.glb",
+     "feet/feet_treads_03.glb",
+     "feet/feet_treads_04.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "boots",
+    "match": [
+     "Boots",
+     ""
+    ],
+    "variants": [
+     "feet/feet_boots_00.glb",
+     "feet/feet_boots_01.glb",
+     "feet/feet_boots_02.glb",
+     "feet/feet_boots_03.glb",
+     "feet/feet_boots_04.glb",
+     "feet/feet_boots_05.glb",
+     "feet/feet_boots_06.glb",
+     "feet/feet_boots_07.glb",
+     "feet/feet_boots_08.glb",
+     "feet/feet_boots_09.glb"
+    ],
+    "hideHair": false
+   }
+  ],
+  "cape": [
+   {
+    "id": "shroud",
+    "match": [
+     "Shroud"
+    ],
+    "variants": [
+     "cape/cape_shroud_00.glb",
+     "cape/cape_shroud_01.glb",
+     "cape/cape_shroud_02.glb",
+     "cape/cape_shroud_03.glb",
+     "cape/cape_shroud_04.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "mantle",
+    "match": [
+     "Mantle"
+    ],
+    "variants": [
+     "cape/cape_mantle_00.glb",
+     "cape/cape_mantle_01.glb",
+     "cape/cape_mantle_02.glb",
+     "cape/cape_mantle_03.glb",
+     "cape/cape_mantle_04.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "drape",
+    "match": [
+     "Drape",
+     "Sash"
+    ],
+    "variants": [
+     "cape/cape_drape_00.glb",
+     "cape/cape_drape_01.glb",
+     "cape/cape_drape_02.glb",
+     "cape/cape_drape_03.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "cloak",
+    "match": [
+     "Cloak"
+    ],
+    "variants": [
+     "cape/cape_cloak_00.glb",
+     "cape/cape_cloak_01.glb",
+     "cape/cape_cloak_02.glb",
+     "cape/cape_cloak_03.glb",
+     "cape/cape_cloak_04.glb",
+     "cape/cape_cloak_05.glb"
+    ],
+    "hideHair": false
+   },
+   {
+    "id": "cape",
+    "match": [
+     "Cape",
+     ""
+    ],
+    "variants": [
+     "cape/cape_cape_00.glb",
+     "cape/cape_cape_01.glb",
+     "cape/cape_cape_02.glb",
+     "cape/cape_cape_03.glb",
+     "cape/cape_cape_04.glb",
+     "cape/cape_cape_05.glb",
+     "cape/cape_cape_06.glb",
+     "cape/cape_cape_07.glb"
+    ],
+    "hideHair": false
+   }
+  ]
+ }
+}

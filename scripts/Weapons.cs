@@ -181,6 +181,38 @@ public static class Weapons
     }
     static string KitPath(string name) => $"res://assets/models/kit/weapons/{name}.glb";
 
+    /// <summary>
+    /// The chibi weapons (data/kc_weapons.json, tools/kaykit/kc_weapons.py): each joins every base-name pool of its type, at that
+    /// pool's first scale ("Hatchet" stays smaller than "Axe"); a type with no pools gets one that any name matches. Their KayKit
+    /// mapping (kk_made/&lt;name&gt;, scale 1) is added by KayKitWeapons.
+    /// </summary>
+    static void MergeChibiWeapons()
+    {
+        if (!FileAccess.FileExists("res://data/kc_weapons.json")) return;
+        using var doc = JsonUtil.Load("res://data/kc_weapons.json");
+        var r = doc.RootElement;
+        if (r.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False) return;
+        if (!r.TryGetProperty("weapons", out var ws) || ws.ValueKind != JsonValueKind.Array) return;
+        var byType = new Dictionary<string, List<string>>();
+        foreach (var w in ws.EnumerateArray())
+        {
+            string n = JsonUtil.S(w, "name"), t = JsonUtil.S(w, "type");
+            if (n == "" || t == "") continue;
+            if (!byType.TryGetValue(t, out var l)) byType[t] = l = new();
+            l.Add(n);
+        }
+        foreach (var (t, names) in byType)
+        {
+            if (!_kitByName.TryGetValue(t, out var pools)) _kitByName[t] = pools = new();
+            if (pools.Count == 0) { pools.Add(("", names.Select(n => new KitPick(n, 1f)).ToList())); continue; }
+            foreach (var (_, picks) in pools)
+            {
+                float s = picks.Count > 0 ? picks[0].Scale : 1f;
+                picks.AddRange(names.Select(n => new KitPick(n, s)));
+            }
+        }
+    }
+
     public static void Load()
     {
         if (_d.Count > 0) return;
@@ -203,6 +235,7 @@ public static class Weapons
                     l.Sort((a, b) => b.Item1.Length.CompareTo(a.Item1.Length));   // longest name first: "Bearded Axe" before "Axe"
                     _kitByName[t.Name] = l;
                 }
+            MergeChibiWeapons();
             if (km.TryGetProperty("elementModels", out var em))
                 foreach (var e in em.EnumerateObject()) _hint[e.Name] = e.Value.EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
         }

@@ -16,6 +16,7 @@
 	  "ranger": "res://assets/models/char/KK_Ranger.glb",
 	  "rogue": "res://assets/models/char/KK_Rogue.glb",
 	  "rogueHooded": "res://assets/models/char/KK_Rogue_Hooded.glb",
+	  "kc_base": "res://assets/models/char/KC_Base.glb",
 	  "kc_warrior": "res://assets/models/char/KC_Warrior.glb",
 	  "kc_rogue": "res://assets/models/char/KC_Rogue.glb",
 	  "kc_mage": "res://assets/models/char/KC_Mage.glb",
@@ -51,7 +52,9 @@
 	"capeParts": ["Cape"],
 	"cape": "always",
 	"wings": { "pos": [0.1, 0.15, -0.42], "span": 1.3 },
-	"byClass": {
+	"_gearHelp": "2026-12-05: every hero is the plain chibi body kc_base (KC_Base.glb: linen shirt, shorts, face, male / female hair; race parts from raceParts) and wears its items as chibi gear pieces from data/kc_gear.json (tools/kaykit/kc_gear.py, AvatarKay.DressKayGear). _kcByClass = the per-class outfitted models from before (KC_<Class>.glb, still built by kk_heroes.py build_all).",
+	"byClass": { "default": "kc_base" },
+	"_kcByClass": {
 	  "warrior": "kc_warrior",
 	  "rogue": "kc_rogue",
 	  "mage": "kc_mage",

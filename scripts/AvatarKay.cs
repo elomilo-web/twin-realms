@@ -106,7 +106,7 @@ public partial class Avatar
         if (_sk.FindBone("Head") >= 0) _sk.AddChild(new HeadLook { Name = "HeadLook", Av = this });
         KayShape(ap);
         Color? mul = tint; if (KayTint is { } kt) mul = (mul ?? Colors.White) * kt;
-        bool kc = KayRaceKit(ap);   // the chibi class heroes (KC_*.glb): race parts, race colours, male / female hair
+        bool kc = _kc = KayRaceKit(ap);   // the chibi class heroes (KC_*.glb): race parts, race colours, male / female hair
         foreach (var c in _sk.GetChildren())
         {
             if (c is not MeshInstance3D mi) continue;
@@ -246,18 +246,99 @@ public partial class Avatar
         return Mathf.Max(t, top * .3f);
     }
 
-    /// <summary>Dress for a KayKit body: the model's own helmet / hat shows with a head item, its cape per kaykit.cape; no worn garments.</summary>
+    /// <summary>Dress for a KayKit body: the model's own helmet / hat shows with a head item, its cape per kaykit.cape; on the plain
+    /// chibi hero (KC_Base) every worn item shows its own chibi gear piece (data/kc_gear.json).</summary>
     void DressKay(Func<string, Item?> eq)
     {
         bool helm = eq("head") != null;
+        bool hideHair = _kc && DressKayGear(eq);
         foreach (var mi in _kkHelm) if (IsInstanceValid(mi)) mi.Visible = helm;
         // chibi class heroes: a full helmet hides the hair (hats and hoods sit on it); the female hair part shows for female bodies
         foreach (var mi in _kkHair)
-            if (IsInstanceValid(mi)) mi.Visible = !(helm && _kkFullHelm) && mi.Name.ToString().EndsWith("_HairF") == Look.Female;
+            if (IsInstanceValid(mi)) mi.Visible = !(helm && _kkFullHelm) && !hideHair && mi.Name.ToString().EndsWith("_HairF") == Look.Female;
         var cp = eq("cape"); string mode = KayCfg is { } c ? S(c, "cape", "always") : "always";
         bool wings = cp != null && (cp.Wings || Rule("cape", cp.Name) is { } cr && S(cr, "proc") == "wings");
         foreach (var mi in _kkCape) if (IsInstanceValid(mi)) mi.Visible = !wings && (mode == "always" || cp != null);
         if (wings) { AddWings(new Color(1f, .8f, .32f), new Color(1f, .93f, .6f)); foreach (var n in SlotNodes("cape")) if (n is Node3D n3) GearFx.Apply(n3, cp!, false); RestoreFeathers(); }
+    }
+
+    // ---------------------------------------------------------------- chibi gear (tools/kaykit/kc_gear.py, data/kc_gear.json)
+    static JsonDocument? _gearDoc;
+    static JsonElement? GearCfg
+    {
+        get
+        {
+            if (_gearDoc == null && FileAccess.FileExists("res://data/kc_gear.json")) _gearDoc = JsonUtil.Load("res://data/kc_gear.json");
+            return _gearDoc?.RootElement;
+        }
+    }
+    /// <summary>World Lab / dev: read data/kc_gear.json again.</summary>
+    public static void ResetGearCfg() { _gearDoc = null; }
+
+    readonly Dictionary<string, (string path, List<MeshInstance3D> meshes)> _kcGear = new();
+    bool _kc;   // a chibi hero (has the female hair part): takes race parts and chibi gear
+
+    /// <summary>A stable hash of a name (string.GetHashCode differs per run).</summary>
+    static uint NameHash(string s) { uint h = 2166136261; foreach (char c in s) { h ^= c; h *= 16777619; } return h; }
+
+    /// <summary>The gear piece (.glb path) and hideHair for an item in a slot: the first rule (in file order: class sets, then specific
+    /// words, then '' = anything) with a word found in the item name gives the variants, one picked by the item name. Null = no piece.</summary>
+    static (string path, bool hideHair)? GearPiece(string slot, Item it)
+    {
+        if (GearCfg is not { } g || !g.TryGetProperty("slots", out var sl) || !sl.TryGetProperty(slot, out var rules)) return null;
+        string name = it.Name; JsonElement? best = null;
+        foreach (var r in rules.EnumerateArray())
+        {
+            foreach (var w in L(r, "match"))
+                if (w == "" || name.Contains(w, StringComparison.OrdinalIgnoreCase)) { best = r; break; }
+            if (best != null) break;
+        }
+        if (best is not { } b || !b.TryGetProperty("variants", out var vs) || vs.GetArrayLength() == 0) return null;
+        string v = vs[(int)(NameHash(name) % (uint)vs.GetArrayLength())].GetString() ?? "";
+        bool hide = b.TryGetProperty("hideHair", out var hh) && hh.ValueKind == JsonValueKind.True;
+        return (S(g, "folder", "res://assets/models/char/gear/") + v, hide);
+    }
+
+    /// <summary>Puts the worn items' chibi gear pieces on this skeleton (their meshes are skinned to the same bones), removing the
+    /// pieces of slots that changed. A prefix word in the item name (kc_gear.json prefixTint) tints the piece. True = hide the hair.</summary>
+    bool DressKayGear(Func<string, Item?> eq)
+    {
+        bool hideHair = false;
+        foreach (var slot in new[] { "armor", "head", "hands", "feet", "cape" })
+        {
+            var it = eq(slot);
+            if (slot == "cape" && it != null && it.Wings) it = null;   // Golden Wings: the wings are drawn instead
+            var piece = it != null ? GearPiece(slot, it) : null;
+            string path = piece?.path ?? "";
+            if (piece is { hideHair: true }) hideHair = true;
+            string key = path + "|" + (it?.Name ?? "");
+            if (_kcGear.TryGetValue(slot, out var cur))
+            {
+                if (cur.path == key && cur.meshes.TrueForAll(m => IsInstanceValid(m) && m.GetParent() == _sk)) continue;
+                foreach (var mi in cur.meshes) if (IsInstanceValid(mi)) { _kkHead.Remove(mi); mi.QueueFree(); }
+                _kcGear.Remove(slot);
+            }
+            if (path == "" || !ResourceLoader.Exists(path)) continue;
+            Color? tint = null;
+            if (GearCfg is { } g && g.TryGetProperty("prefixTint", out var pt) && pt.ValueKind == JsonValueKind.Object)
+                foreach (var p in pt.EnumerateObject())
+                    if (it!.Name.Contains(p.Name, StringComparison.OrdinalIgnoreCase)) { try { tint = Color.FromHtml(p.Value.GetString() ?? ""); } catch { } break; }
+            var list = new List<MeshInstance3D>();
+            var src = GD.Load<PackedScene>(path).Instantiate<Node3D>();
+            if (src.FindChild("Skeleton3D", true, false) is Skeleton3D gsk)
+                foreach (var c in gsk.GetChildren())
+                    if (c is MeshInstance3D mi)
+                    {
+                        gsk.RemoveChild(mi); _sk.AddChild(mi); mi.Skeleton = mi.GetPathTo(_sk); list.Add(mi);
+                        if (slot == "head") _kkHead.Add(mi);
+                        if (tint is { } t)
+                            for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
+                                if (mi.GetActiveMaterial(s) is BaseMaterial3D bm) { var d = (BaseMaterial3D)bm.Duplicate(); d.AlbedoColor *= t; mi.SetSurfaceOverrideMaterial(s, d); }
+                    }
+            src.Free();
+            _kcGear[slot] = (key, list);
+        }
+        return hideHair;
     }
 }
 

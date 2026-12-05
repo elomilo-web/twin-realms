@@ -994,3 +994,32 @@ def solo(classes, female=False, hats=True, spacing=1.7):
         helm = hats and bpy.data.objects.get(f"{ch}_Helmet") is not None
         if h: h.hide_set(female or helm)
         if hf: hf.hide_set((not female) or helm)
+
+
+# ---------------------------------------------------------------- the plain base hero (2026-12-05: gear is equipped, see kc_gear.py)
+def base_parts(c):
+    """Plain body under the gear: linen shirt with short sleeves, shorts, bare lower legs and feet. Gear pieces sit just outside it."""
+    linen = mat("Linen", "eadfc6", .85); shorts = mat("Shorts", "8a6a4e", .85)
+    B = []
+    for s in (1, -1):
+        sd = "l" if s > 0 else "r"
+        B.append(tag(tube("thigh", V(s * .165, 0, .52), V(s * .168, 0, .36), .125, .118, shorts), f"thigh_{sd}"))
+        B.append(tag(tube("knee", V(s * .168, 0, .38), V(s * .168, 0, .29), .112, .108, c["skin"]), f"thigh_{sd}", f"calf_{sd}"))
+        B.append(tag(tube("calf", V(s * .168, 0, .30), V(s * .17, 0, .1), .108, .09, c["skin"]), f"calf_{sd}"))
+        B.append(tag(box("foot", V(s * .17, -.045, .06), (.19, .29, .12), c["skin"], bevel=.05, seg=3), f"foot_{sd}", f"ball_{sd}"))
+    B += [tag(box("hips", V(0, .01, .54), (.58, .43, .24), shorts, bevel=.1, seg=3), "pelvis", "thigh_l", "thigh_r")]
+    B += torso({"tunic": linen}, cloth="tunic", top=1.2, bot=.5)
+    B += arms({**c, "tunic": linen}, sleeve="tunic", hand="skin", fore="skin")
+    return B
+
+
+def build_base(offset=None, arm_name="KC_Rig_base", name="Hero"):
+    """The plain hero (KC_Base.glb): body, head, male / female hair; race parts and gear come from their own files."""
+    arm = skeleton(arm_name); joints(arm)
+    c = base_mats()
+    join(f"{name}_Body", base_parts(c), arm)
+    join(f"{name}_Head", head(c), arm)
+    join(f"{name}_Hair", hair_short(c, "tuft"), arm)
+    hf = join(f"{name}_HairF", hair_long(c), arm); hf.hide_set(True)
+    if offset is not None: arm.location = Vector(offset)
+    return arm

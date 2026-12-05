@@ -43,6 +43,14 @@ public static class KayKitWeapons
                 if (w.Value.ValueKind == JsonValueKind.Array && w.Value.GetArrayLength() > 0)
                     _weapons[w.Name] = (w.Value[0].GetString() ?? "", w.Value.GetArrayLength() > 1 ? w.Value[1].GetSingle() : 1f);
                 else if (w.Value.ValueKind == JsonValueKind.String) _weapons[w.Name] = (w.Value.GetString() ?? "", 1f);
+        // the chibi weapons (data/kc_weapons.json): grip at the origin, blade up, real size (tools/kaykit/kc_weapons.py)
+        if (FileAccess.FileExists("res://data/kc_weapons.json"))
+        {
+            using var kc = JsonUtil.Load("res://data/kc_weapons.json");
+            if (kc.RootElement.TryGetProperty("weapons", out var kw) && kw.ValueKind == JsonValueKind.Array)
+                foreach (var w in kw.EnumerateArray())
+                    if (JsonUtil.S(w, "name") is { Length: > 0 } n && !_weapons.ContainsKey(n)) _weapons[n] = ("kk_made/" + n, 1f);
+        }
         if (k.TryGetProperty("shields", out var ss) && ss.ValueKind == JsonValueKind.Object)
             foreach (var s in ss.EnumerateObject()) if (s.Value.ValueKind == JsonValueKind.String) _shields[s.Name] = s.Value.GetString() ?? "";
         if (k.TryGetProperty("shieldWords", out var sw) && sw.ValueKind == JsonValueKind.Object)
