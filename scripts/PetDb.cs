@@ -208,9 +208,24 @@ public static class PetDb
 
     // ------------------------------------------------------------------ riding (A-19): one set of numbers for the horse and for pets
     static List<string>? _mountIds;
-    /// <summary>A species as a small number for the pose packet (the same on every machine: enemy types sorted by name); -1 unknown.</summary>
-    public static int MountIndex(string species) { _mountIds ??= EnemyDb.Types.OrderBy(t => t, StringComparer.Ordinal).ToList(); return _mountIds.IndexOf(species); }
-    public static string MountSpeciesAt(int i) { _mountIds ??= EnemyDb.Types.OrderBy(t => t, StringComparer.Ordinal).ToList(); return i >= 0 && i < _mountIds.Count ? _mountIds[i] : ""; }
+    /// <summary>A species as a small number for the pose packet; -1 unknown. Stable across game versions: the fixed list of
+    /// data/mount_index.json "order" (new types are only ever added at its end), then any type it misses, sorted by name.</summary>
+    public static int MountIndex(string species) => MountIds().IndexOf(species);
+    public static string MountSpeciesAt(int i) { var l = MountIds(); return i >= 0 && i < l.Count ? l[i] : ""; }
+    static List<string> MountIds()
+    {
+        if (_mountIds != null) return _mountIds;
+        var l = new List<string>();
+        try
+        {
+            using var doc = JsonUtil.Load("res://data/mount_index.json");
+            if (doc.RootElement.TryGetProperty("order", out var o) && o.ValueKind == JsonValueKind.Array)
+                foreach (var x in o.EnumerateArray()) if (x.GetString() is { Length: > 0 } s && !l.Contains(s)) l.Add(s);
+        }
+        catch (Exception e) { GD.PushWarning("[PETS] mount_index.json: " + e.Message); }
+        l.AddRange(EnemyDb.Types.Where(t => !l.Contains(t)).OrderBy(t => t, StringComparer.Ordinal));
+        return _mountIds = l;
+    }
     /// <summary>
     /// What this mount gives its rider (pets.json rules mount*): speed from its spd stat, gallop = speed x mountGallopMul, jump and
     /// stamina grow with its level; the species' "mount" multipliers and the pet's skill tree (mountSpdP, mountStP) on top.

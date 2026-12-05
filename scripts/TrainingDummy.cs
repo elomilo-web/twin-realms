@@ -258,6 +258,7 @@ public partial class Enemy
                 if (Meter.Summary != "") sb.Append('\n').Append(Meter.Summary);
                 _dLabel.Modulate = new Color(.85f, .82f, .75f, .85f);
             }
+            sb.Append("\n(your damage only)");   // the meter is local: in multiplayer each player sees only their own hits on it
             string txt = sb.ToString(); lines = txt.Split('\n').Length;
             if (_dLabel.Text != txt) _dLabel.Text = txt;
         }
@@ -279,5 +280,5 @@ public partial class Enemy
     }
 
     /// <summary>The target bar's line for a dummy (Hud).</summary>
-    public string DummyHudLine => Meter.Live ? $"DPS {Meter.Dps(_dNow):N0}   total {Meter.Total:N0}   biggest {Meter.Biggest:N0}   {_dNow - Meter.Start:0.0} s" : Meter.Summary != "" ? Meter.Summary : "Training dummy: strike it to measure your damage";
+    public string DummyHudLine => Meter.Live ? $"DPS {Meter.Dps(_dNow):N0}   total {Meter.Total:N0}   biggest {Meter.Biggest:N0}   {_dNow - Meter.Start:0.0} s   (your damage only)" : Meter.Summary != "" ? Meter.Summary + "   (your damage only)" : "Training dummy: strike it to measure your damage (your damage only)";
 }

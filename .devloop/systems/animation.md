@@ -24,3 +24,4 @@ data/avatar.json, data/races.json, data/env.json.
 - Add look-at head IK toward target/lock-on.
 - Remove HeroRig fallback once Avatar covers all races.
 - Weapon hold offsets tuned per clip with data in avatar.json read by `HoldXf()` L179.
+- 2026-12-05: the older body's cape (Avatar.Cape, AvatarCape.cs PoseOldCape, called from Player): swing limited to data/avatar.json capeOld minDeg..maxDeg, pushed out behind pelvis / thighs / knees / shins / feet, kept above the floor, snaps out and settles back. capeOld.use false = old free swing. RemoteHero still uses its old rig cape only.

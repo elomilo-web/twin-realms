@@ -45,6 +45,8 @@
   "venom":   { "out": 2, "cost": { "venomcore": 1, "redcap": 1 },                                 "buff": { "res_poison": 30 },            "dur": 300, "xp": 8 },
   "shade":   { "out": 2, "cost": { "shadowcore": 1, "silverore": 1 },                             "buff": { "res_shadow": 30 },           "dur": 300, "xp": 8 },
   "dawn":    { "out": 2, "cost": { "holycore": 1, "sunleaf": 1 },                                 "buff": { "res_holy": 30 },             "dur": 300, "xp": 8 },
-  "hawk":    { "out": 1, "cost": { "antler": 1, "crystal": 1, "scalehide": 1 },                   "buff": { "crit": 6, "rangedP": 10 },   "dur": 240, "xp": 12 }
+  "hawk":    { "out": 1, "cost": { "antler": 1, "crystal": 1, "scalehide": 1 },                   "buff": { "crit": 6, "rangedP": 10 },   "dur": 240, "xp": 12 },
+  "mithril": { "out": 1, "cost": { "mithrilore": 1, "frostmint": 1, "crystal": 1 },                "buff": { "def": 18, "res_frost": 20, "res_lightning": 20 }, "dur": 300, "xp": 16 },
+  "adamant": { "out": 1, "cost": { "adamantore": 1, "bloodroot": 1, "embercore": 1 },              "buff": { "def": 30, "hp": 60 },        "dur": 300, "xp": 22 }
  }
 }

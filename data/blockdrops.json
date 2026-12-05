@@ -1,6 +1,6 @@
 {
   "_help": "F-44: building blocks dropped by monsters on the ONLINE server, where nobody can mine. active: 'online' (online server and its players' dungeons only), 'always' or 'off'. A kill drops blocks with 'chance' (bosses always) and then makes 'rolls' picks (+ 'bossRolls' for a boss, + a mob entry's own 'rolls'). Each pick takes one entry by weight 'w' from: the biome's list where the monster stood ('default' if the biome has none) + the list of its realm + the lists of its type and of its kind ('kind:quad'); it gives n[0]..n[1] of that block (keys of data/blocks.json). They go into the pack as block items (blk_<key>) through the normal kill rewards.",
-  "active": "online",
+  "active": "off",
   "chance": 0.7,
   "rolls": 2,
   "bossRolls": 10,

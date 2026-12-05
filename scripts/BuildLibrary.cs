@@ -25,6 +25,8 @@ public static class BuildLibrary
 {
     public static Vector3I? A, B; public static Design? Placing; public static int Rot;
     public static Vector3I Max = new(24, 24, 24); public static int MaxBlocks = 4000;
+    /// <summary>The most small ghost cubes a placing preview draws (bigger designs: the outer cells, then the top of each column, then a sample; plus an outline box).</summary>
+    public static int GhostMax = 1500;
     public static Key KeyA = Key.Bracketleft, KeyB = Key.Bracketright, KeyLib = Key.Backslash;
     static bool _loaded; static readonly JsonSerializerOptions Opt = new() { IncludeFields = true };
 
@@ -36,6 +38,7 @@ public static class BuildLibrary
             using var doc = JsonUtil.Load("res://data/buildlib.json"); var r = doc.RootElement;
             if (r.TryGetProperty("max", out var m) && m.GetArrayLength() >= 3) Max = new Vector3I(Math.Max(1, m[0].GetInt32()), Math.Max(1, m[1].GetInt32()), Math.Max(1, m[2].GetInt32()));
             MaxBlocks = Math.Max(1, (int)JsonUtil.F(r, "maxBlocks", 4000));
+            GhostMax = Math.Clamp((int)JsonUtil.F(r, "ghostMax", 1500), 50, 20000);
             if (r.TryGetProperty("keys", out var k))
             {
                 if (Enum.TryParse<Key>(JsonUtil.S(k, "corner1"), true, out var a)) KeyA = a;
@@ -186,13 +189,79 @@ public static class BuildLibrary
     public static void Delete(string file) { try { File.Delete(file); } catch { } }
     public static void Rename(string file, Design d, string name)
     {
-        string old = d.Name; d.Name = name; if (Save(d) != null) Delete(file); else d.Name = old;
+        string old = d.Name; d.Name = name; string? nf = Save(d);
+        if (nf == null) { d.Name = old; return; }
+        Delete(file);
+        // a blueprint on the build hotbar follows its new file name
+        var bar = Game.D.BuildBar; string ok = BarKey(file), nk = BarKey(nf);
+        if (bar != null) for (int i = 0; i < bar.Count; i++) if (bar[i] == ok) bar[i] = nk;
+    }
+
+    // ---------------------------------------------------------------- blueprints on the build-mode hotbar (Game.D.BuildBar entries "bp:<file name>")
+    public const string BarPrefix = "bp:";
+    public static bool IsBarKey(string? k) => k != null && k.StartsWith(BarPrefix, StringComparison.Ordinal);
+    /// <summary>The hotbar entry for a design file.</summary>
+    public static string BarKey(string file) => BarPrefix + Path.GetFileNameWithoutExtension(file);
+    static string BarFile(string key) => Path.Combine(Dir, key[BarPrefix.Length..] + ".json");
+    public static bool BarExists(string key) { try { return IsBarKey(key) && File.Exists(BarFile(key)); } catch { return false; } }
+    static readonly Dictionary<string, (DateTime at, Design d)> _barCache = new();
+    /// <summary>The design a hotbar entry names (read from its file, cached until the file changes); null when the file is gone.</summary>
+    public static Design? FromBar(string key)
+    {
+        if (!IsBarKey(key)) return null;
+        try
+        {
+            string f = BarFile(key); if (!File.Exists(f)) return null; var at = File.GetLastWriteTimeUtc(f);
+            if (_barCache.TryGetValue(key, out var c) && c.at == at) return c.d;
+            var d = JsonSerializer.Deserialize<Design>(File.ReadAllText(f), Opt); if (d == null || d.Cells == null || d.Pal == null) return null;
+            if (d.Name == "") d.Name = Path.GetFileNameWithoutExtension(f);
+            _barCache[key] = (at, d); _barIcons.Remove(key); return d;
+        }
+        catch (Exception e) { GD.PushWarning("[DESIGNS] hotbar " + key + ": " + e.Message); return null; }
+    }
+    static readonly Dictionary<string, ImageTexture> _barIcons = new();
+    /// <summary>The top-down picture for a hotbar slot (cached per entry).</summary>
+    public static ImageTexture? BarIcon(string key)
+    {
+        if (_barIcons.TryGetValue(key, out var t)) return t;
+        if (FromBar(key) is not { } d) return null;
+        return _barIcons[key] = Preview(d);
+    }
+
+    /// <summary>
+    /// The ghost cells to draw for a design turned rot (relative to its origin): every cell when there are at most GhostMax, else only the
+    /// outer ones (a neighbour is empty), else the top cell of each column, else an even sample of those. Also the box the design fills.
+    /// </summary>
+    public static (List<(Vector3I p, byte id)> show, Vector3I lo, Vector3I hi) GhostCells(Design d, int rot)
+    {
+        var all = WorldCells(d, Vector3I.Zero, rot).Select(c => (c.p, c.id)).ToList();
+        var lo = new Vector3I(int.MaxValue, int.MaxValue, int.MaxValue); var hi = new Vector3I(int.MinValue, int.MinValue, int.MinValue);
+        foreach (var (p, _) in all) { lo = new Vector3I(Math.Min(lo.X, p.X), Math.Min(lo.Y, p.Y), Math.Min(lo.Z, p.Z)); hi = new Vector3I(Math.Max(hi.X, p.X), Math.Max(hi.Y, p.Y), Math.Max(hi.Z, p.Z)); }
+        if (all.Count == 0) return (all, Vector3I.Zero, Vector3I.Zero);
+        int max = GhostMax; if (all.Count <= max) return (all, lo, hi);
+        var set = new HashSet<Vector3I>(all.Select(c => c.p));
+        var dirs = new[] { Vector3I.Up, Vector3I.Down, Vector3I.Left, Vector3I.Right, Vector3I.Forward, Vector3I.Back };
+        var outer = all.Where(c => dirs.Any(dv => !set.Contains(c.p + dv))).ToList();
+        if (outer.Count <= max) return (outer, lo, hi);
+        var top = new Dictionary<Vector2I, (Vector3I p, byte id)>();
+        foreach (var c in outer) { var k = new Vector2I(c.p.X, c.p.Z); if (!top.TryGetValue(k, out var t) || t.p.Y < c.p.Y) top[k] = c; }
+        var tops = top.Values.ToList();
+        if (tops.Count <= max) return (tops, lo, hi);
+        float step = tops.Count / (float)max; var pick = new List<(Vector3I, byte)>(max);
+        for (int i = 0; i < max; i++) pick.Add(tops[Math.Min(tops.Count - 1, (int)(i * step))]);
+        return (pick, lo, hi);
     }
 }
 
 public partial class Player
 {
     MeshInstance3D? _selBox; StandardMaterial3D? _selMat; MultiMeshInstance3D? _dGhost; string _dKey = ""; float _dT;
+    MultiMesh? _dMM; BlockFrame? _dBox; Design? _dFor; int _dRotFor = -1, _dCountFor; List<(Vector3I p, byte id)>? _dShow; Vector3I _dLo, _dHi;
+    void DesignGhostHide()
+    {
+        if (_dGhost != null && IsInstanceValid(_dGhost)) _dGhost.Visible = false;
+        if (_dBox != null && IsInstanceValid(_dBox)) _dBox.Visible = false;
+    }
     static readonly Dictionary<Key, bool> _keyWas = new();
     static bool KeyHit(Key k) { bool down = Input.IsPhysicalKeyPressed(k), was = _keyWas.GetValueOrDefault(k); _keyWas[k] = down; return down && !was; }
 
@@ -203,9 +272,9 @@ public partial class Player
         if (!on)
         {
             if (_selBox != null && IsInstanceValid(_selBox)) _selBox.Visible = false;
-            if (_dGhost != null && IsInstanceValid(_dGhost)) _dGhost.Visible = false;
+            DesignGhostHide();
             PlatformGhostHide();   // BuildPlatform.cs
-            BuildLibrary.Placing = null; return;
+            BuildLibrary.Placing = null; _barRaw = null; return;   // (back in build mode, a blueprint slot that is chosen takes the ghost again: PlayerBlocks.BarInput)
         }
         if (BuildLibrary.Box is not { } b) { if (_selBox != null && IsInstanceValid(_selBox)) _selBox.Visible = false; return; }
         if (_selBox == null || !IsInstanceValid(_selBox))
@@ -230,33 +299,46 @@ public partial class Player
         }
         if (PlatformInput(dt, captured)) return true;   // the Build Platform kit on the hotbar (BuildPlatform.cs)
         var d = BuildLibrary.Placing;
-        if (d == null) { if (_dGhost != null && IsInstanceValid(_dGhost)) _dGhost.Visible = false; return false; }
+        if (d == null) { DesignGhostHide(); return false; }
         HideBlockFx();
         if (BlockWorld.I?.Area is not { } a) return true;
         if (captured && Input.IsActionJustPressed(Inputs.Attack)) { BuildLibrary.Placing = null; Ui.Note("Design put away", Ui.Dim); return true; }
         if (captured && Input.IsActionJustPressed(Inputs.BlockRotate)) { BuildLibrary.Rot = (BuildLibrary.Rot + 1) & 3; _dKey = ""; }
-        if (AimNow() is not { } aim) { if (_dGhost != null && IsInstanceValid(_dGhost)) _dGhost.Visible = false; return true; }
+        if (AimNow() is not { } aim) { DesignGhostHide(); return true; }
         var origin = aim.b + aim.n;
-        // the ghost: one small cube per cell, pale where the cell is free, red where something is in the way (made again when it moves, and twice a second)
-        _dT -= dt; string key = $"{d.Name}|{d.Cells.Count}|{origin}|{BuildLibrary.Rot}";
+        // the ghost: one MultiMesh of small cubes, pale where the cell is free, red where something is in the way, and an outline box round
+        // the whole design. Big designs show only their outer cells (then column tops), at most BuildLibrary.GhostMax (GhostCells, worked
+        // out once per design and turn); the cubes are refilled when the ghost moves and twice a second. Placing still checks every cell.
+        if (!ReferenceEquals(d, _dFor) || BuildLibrary.Rot != _dRotFor || d.Cells.Count != _dCountFor)
+        {
+            _dFor = d; _dRotFor = BuildLibrary.Rot; _dCountFor = d.Cells.Count; _dKey = "";
+            var g = BuildLibrary.GhostCells(d, BuildLibrary.Rot); _dShow = g.show; _dLo = g.lo; _dHi = g.hi;
+        }
+        _dT -= dt; string key = $"{origin}";
         if (key != _dKey || _dT <= 0)
         {
-            _dKey = key; _dT = .5f; var cells = BuildLibrary.WorldCells(d, origin, BuildLibrary.Rot).ToList();
+            _dKey = key; _dT = .5f; var show = _dShow ?? new();
             if (_dGhost == null || !IsInstanceValid(_dGhost))
             {
                 var gm = new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true };
                 _dGhost = new MultiMeshInstance3D { MaterialOverride = gm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true, Name = "DesignGhost" }; AddChild(_dGhost);
+                _dMM = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new BoxMesh { Size = Vector3.One * .96f * Blocks.Size } };
+                _dGhost.Multimesh = _dMM;
+                _dBox = new BlockFrame(.02f) { Name = "DesignGhostBox", TopLevel = true }; AddChild(_dBox);
             }
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new BoxMesh { Size = Vector3.One * .96f * Blocks.Size }, InstanceCount = cells.Count };
-            for (int i = 0; i < cells.Count; i++)
+            var mm = _dMM!; mm.InstanceCount = show.Count; int bad = 0;
+            for (int i = 0; i < show.Count; i++)
             {
-                var c = cells[i]; bool free = BuildLibrary.CellFree(a, c.p); var col = Blocks.Tint(Blocks.Def(c.id)).Lerp(Colors.White, .35f);
-                mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, Blocks.Centre(c.p)));
+                var c = show[i]; var p = origin + c.p; bool free = BuildLibrary.CellFree(a, p); if (!free) bad++;
+                var col = Blocks.Tint(Blocks.Def(c.id)).Lerp(Colors.White, .35f);
+                mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, Blocks.Centre(p)));
                 mm.SetInstanceColor(i, free ? new Color(col, .42f) : new Color(1f, .22f, .18f, .5f));
             }
-            _dGhost.Multimesh = mm; _dGhost.GlobalTransform = Transform3D.Identity;
+            _dGhost.GlobalTransform = Transform3D.Identity;
+            Vector3 blo = new(origin.X + _dLo.X, origin.Y + _dLo.Y, origin.Z + _dLo.Z), bhi = new Vector3(origin.X + _dHi.X, origin.Y + _dHi.Y, origin.Z + _dHi.Z) + Vector3.One;
+            _dBox!.Set(Blocks.W((blo + bhi) / 2f), (bhi - blo) * Blocks.Size, bad == 0 ? new Color(.55f, .9f, 1f) : new Color(1f, .35f, .25f));
         }
-        _dGhost!.Visible = true;
+        _dGhost!.Visible = true; if (_dBox != null && IsInstanceValid(_dBox)) _dBox.Visible = true;
         if (captured && Input.IsActionJustPressed(Inputs.Heavy))
         {
             string? why = PlaceDesign(a, d, origin, BuildLibrary.Rot); _dKey = "";
@@ -296,7 +378,7 @@ public partial class Ui
     public void OpenDesigns()
     {
         BuildLibrary.Load(); var d = Game.D; var v = Frame("designs", "Build Library", new Vector2(980, 600), OpenDesigns);
-        Row(v, $"In build mode: {BuildLibrary.KeyA} and {BuildLibrary.KeyB} mark the two corners of a box on the aimed block, {BuildLibrary.KeyLib} opens this window. Placing: {Inputs.KeyOf(Inputs.Heavy)} sets the design, {Inputs.KeyOf(Inputs.BlockRotate)} turns it, {Inputs.KeyOf(Inputs.Attack)} puts it away.", Dim, 13);
+        Row(v, $"In build mode: {BuildLibrary.KeyA} and {BuildLibrary.KeyB} mark the two corners of a box on the aimed block, {BuildLibrary.KeyLib} opens this window. Placing: {Inputs.KeyOf(Inputs.Heavy)} sets the design, {Inputs.KeyOf(Inputs.BlockRotate)} turns it, {Inputs.KeyOf(Inputs.Attack)} puts it away. To hotbar puts a blueprint on the build hotbar (an empty slot, else the chosen one): its key takes it out at once.", Dim, 13);
         var nameRow = new HBoxContainer(); nameRow.AddThemeConstantOverride("separation", 8); v.AddChild(nameRow);
         Lbl("Name", 14, Parch, nameRow);
         var name = new LineEdit { Text = _designName, PlaceholderText = "name of the design", MaxLength = 40, CustomMinimumSize = new Vector2(260, 0) }; name.TextChanged += t => _designName = t; nameRow.AddChild(name);
@@ -345,7 +427,16 @@ public partial class Ui
                 BuildLibrary.Placing = des; BuildLibrary.Rot = 0; Player.BuildMode = true; Close();
                 Note($"{des.Name}: aim at a block, {Inputs.KeyOf(Inputs.Heavy)} places it, {Inputs.KeyOf(Inputs.BlockRotate)} turns it, {Inputs.KeyOf(Inputs.Attack)} puts it away", UiTheme.Highlight);
             }, true));
-            bv.AddChild(Btn("Rename", () => { if (_designName.Trim() == "") { Note("Type the new name in the Name box first", Dim); return; } BuildLibrary.Rename(fl, des, _designName.Trim()); OpenDesigns(); }, true));
+            // the build hotbar: choosing the slot in build mode takes the blueprint out at once (PlayerBlocks.BarBlueprint)
+            string bk = BuildLibrary.BarKey(fl); bool onBar = d.BuildBar?.Contains(bk) == true;
+            bv.AddChild(Btn(onBar ? "Off the hotbar" : "To hotbar", () =>
+            {
+                if (Player.Instance is not { } pl) return;
+                int slot = pl.BarSetBlueprint(bk, !onBar);
+                Note(onBar ? $"{des.Name} is off the build hotbar" : $"{des.Name} is on build hotbar key {slot}: press {slot} in build mode to place it", onBar ? Dim : UiTheme.Highlight);
+                OpenDesigns();
+            }, true));
+            bv.AddChild(Btn("Rename",() => { if (_designName.Trim() == "") { Note("Type the new name in the Name box first", Dim); return; } BuildLibrary.Rename(fl, des, _designName.Trim()); OpenDesigns(); }, true));
             bv.AddChild(Btn("Delete", () => { BuildLibrary.Delete(fl); OpenDesigns(); }, true));
         }
         var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 8); v.AddChild(foot);

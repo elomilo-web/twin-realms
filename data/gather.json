@@ -96,6 +96,8 @@
   "pot_shade":    { "n": "Shade Ward Potion",     "value": 30, "color": "#8a5ad8" },
   "pot_dawn":     { "n": "Dawn Ward Potion",      "value": 30, "color": "#ffe27a" },
   "pot_hawk":     { "n": "Hawkeye Draught",       "value": 40, "color": "#e0b050" },
+  "pot_mithril":  { "n": "Mithril Draught",       "value": 70, "color": "#7ae0ec", "_src": "alchemy: 1 mithril ore (data/stations.json potions.mithril)" },
+  "pot_adamant":  { "n": "Adamant Tonic",         "value": 110, "color": "#a060e0", "_src": "alchemy: 1 adamant ore (data/stations.json potions.adamant)" },
   "growth_tonic": { "n": "Growth Tonic",          "value": 18, "color": "#7ad040" }
  },
  "dropModels": { "blk_log": "kk_resource/Wood_Log_A", "blk_planks": "kk_resource/Wood_Plank_B", "blk_dark_planks": "kk_resource/Wood_Plank_C", "blk_cobblestone": "kk_resource/Stone_Chunks_Small", "blk_stone": "kk_resource/Stone_Chunks_Small", "blk_dark_stone": "kk_resource/Stone_Chunks_Small", "blk_brick": "kk_resource/Stone_Brick", "blk_stone_bricks": "kk_resource/Stone_Brick", "blk_iron_ore": "kk_resource/Iron_Nugget_Medium", "blk_gold_ore": "kk_resource/Gold_Nugget_Medium", "blk_coal_ore": "kk_resource/Stone_Chunks_Small", "blk_crystal_ore": "kk_made/crystal_violet" },

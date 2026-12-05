@@ -58,7 +58,9 @@
                { "above": -45, "types": ["skeleton", "revenant", "myconid", "hobgoblin", "giantSpider"] },
                { "above": -999, "types": ["skeleton", "revenant", "goleling", "earthGolem", "flameSkull", "lesserDemon"] }
               ],
-              "loot": { "gold": [25, 70], "itemChance": 1.0, "bonus": 0.4, "potChance": 0.6 } },
+              "loot": { "gold": [25, 70], "itemChance": 1.0, "bonus": 0.4, "potChance": 0.6 },
+              "_netHelp": "multiplayer (scripts/NetSpawners.cs): each player's game asks the host / online server for its spawners' waves, and that side checks: the hero must be within range + slack metres of the spawner (by the position it knows), the cell no higher than maxY blocks, at most one wave per spawner every interval[0] x gap seconds, at most peerMax spawner monsters alive per player, asks at most one per peerEvery seconds (bursts of peerBurst). Where the host or server has no blocks, monsters stand on an invisible ledge ledge metres square at the spawner's floor; in multiplayer they melt away when no hero is within despawn metres or they fall off it. A spawner quiet for forget seconds is forgotten.",
+              "net": { "slack": 8, "gap": 0.8, "peerMax": 12, "peerEvery": 1.5, "peerBurst": 6, "maxY": -8, "despawn": 60, "ledge": 30, "forget": 60 } },
  "_chestsHelp": "loot chests of generated places (boats, mineshafts, spawner rooms): filled for each hero the first time its chunk is shown to them; items = rolled items (count between the two) at the hero's level + tier, rarity bonus tier x rarityPerTier",
  "chests": { "items": [1, 3], "rarityPerTier": 0.25 }
 }

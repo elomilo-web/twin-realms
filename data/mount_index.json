@@ -1,0 +1,10 @@
+{
+ "_help": "2026-12-05: the fixed numbers of species in the multiplayer pose packet (PetDb.MountIndex: a friend riding a pet mount, pose slot 30 = 10 + number; Soul Merge forms = 1000 + number). A species' number is its place in this list, so it never changes between game versions. The first 74 are the old order (every enemy type of data/enemies.json sorted by name, as before); the raid bosses, the training dummy and the rot seedling came after. ADD NEW TYPES AT THE END ONLY, never sort, remove or reorder: a type missing from the list still gets a number after the list (sorted by name), but that number moves when the list grows.",
+ "order": [
+  "archer", "bandit", "barrowKing", "bat", "bear", "boar", "brute", "cactusFiend", "camel", "chicken", "cow", "crocodile", "crow", "darkMage", "deer", "doe", "dragon", "duck", "earthGolem", "elk",
+  "fawn", "flameSkull", "fox", "frog", "ghost", "giantCrab", "giantRat", "giantSpider", "giantWasp", "goat", "goblin", "goleling", "golem", "hare", "hawk", "hobgoblin", "horse", "hound", "kitsune", "lesserDemon",
+  "lizard", "mimic", "moose", "mushroomKing", "myconid", "ninja", "oni", "orcWarrior", "owl", "penguin", "pig", "rabbit", "raptor", "revenant", "scarletta", "shade", "shadeArcher", "shadeCaster", "shadeStag", "sheep",
+  "skeleton", "slime", "snowHare", "snowLeopard", "spikeSlime", "townGuard", "toxicBlob", "turtle", "viper", "warchief", "wolf", "wraith", "wyvern", "yeti",
+  "morwen", "sethara", "pyrrhax", "hrimvald", "ylva", "trainingDummy", "rotSeedling"
+ ]
+}

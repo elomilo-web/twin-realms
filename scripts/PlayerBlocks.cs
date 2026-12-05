@@ -374,10 +374,53 @@ public partial class Player
     void RefreshBar()
     {
         var b = Bar;
-        for (int i = 0; i < 9; i++) if (b[i] != "" && (!Blocks.Exists(b[i]) || Game.D.Mats.GetValueOrDefault(Blocks.Item(b[i])) <= 0)) b[i] = "";
+        for (int i = 0; i < 9; i++)
+        {
+            if (b[i] == "") continue;
+            if (BuildLibrary.IsBarKey(b[i])) { if (!BuildLibrary.BarExists(b[i])) b[i] = ""; continue; }   // a blueprint stays until its file is gone
+            if (!Blocks.Exists(b[i]) || Game.D.Mats.GetValueOrDefault(Blocks.Item(b[i])) <= 0) b[i] = "";
+        }
         foreach (var k in Owned()) { if (b.Contains(k)) continue; int e = b.IndexOf(""); if (e < 0) break; b[e] = k; }
     }
-    void SelectSlot(int i) { _barSel = Math.Clamp(i, 0, 8); _sel = Bar[_barSel]; }
+    /// <summary>The block a hotbar entry places ("" for an empty slot or a blueprint: a blueprint is placed through BuildLibrary.Placing).</summary>
+    static string SelOf(string k) => BuildLibrary.IsBarKey(k) ? "" : k;
+    void SelectSlot(int i) { _barRepick = _barSel == Math.Clamp(i, 0, 8); _barSel = Math.Clamp(i, 0, 8); _sel = SelOf(Bar[_barSel]); }
+    // the hotbar entry chosen last frame (null = none yet / build mode left), the design a blueprint slot took out, a re-press of the same slot
+    string? _barRaw; Design? _barDesign; bool _barRepick;
+    /// <summary>
+    /// A blueprint on the hotbar (Game.D.BuildBar entry "bp:<file>", set from the Build Library): choosing its slot takes the design out at
+    /// once (ghost, quarter turns with the rotate key, Heavy sets it: DesignInput); choosing a block slot puts it away again. Attack puts it
+    /// away too; pressing the slot's key again takes it out again.
+    /// </summary>
+    void BarBlueprint(string raw)
+    {
+        bool changed = raw != _barRaw, repick = _barRepick; _barRaw = raw; _barRepick = false;
+        if (BuildLibrary.IsBarKey(raw))
+        {
+            if (!changed && !(repick && BuildLibrary.Placing == null)) return;
+            if (BuildLibrary.FromBar(raw) is { } d)
+            {
+                if (!ReferenceEquals(BuildLibrary.Placing, d)) BuildLibrary.Rot = 0;
+                BuildLibrary.Placing = d; _barDesign = d;
+                Ui.Note($"{d.Name}: aim at a block, {Inputs.KeyOf(Inputs.Heavy)} places it, {Inputs.KeyOf(Inputs.BlockRotate)} turns it, {Inputs.KeyOf(Inputs.Attack)} puts it away", UiTheme.Highlight);
+            }
+            else Ui.Note("That blueprint file is gone", new Color(1, .6f, .5f));
+        }
+        else if (changed && _barDesign != null)
+        {
+            if (ReferenceEquals(BuildLibrary.Placing, _barDesign)) BuildLibrary.Placing = null;
+            _barDesign = null;
+        }
+    }
+    /// <summary>Build Library: puts a blueprint on the build hotbar (an empty slot, else the chosen one) or takes it off. Returns the slot (1-9) or 0.</summary>
+    public int BarSetBlueprint(string key, bool on)
+    {
+        var b = Bar;
+        if (!on) { for (int i = 0; i < 9; i++) if (b[i] == key) b[i] = ""; RefreshBar(); return 0; }
+        int at = b.IndexOf(key); if (at >= 0) return at + 1;
+        at = b.IndexOf(""); if (at < 0) at = Math.Clamp(_barSel, 0, 8);
+        b[at] = key; _barRaw = null; return at + 1;
+    }
     void BarInput(bool captured, float dt)
     {
         _barRefresh -= dt; if (_barRefresh <= 0) { _barRefresh = .25f; RefreshBar(); }
@@ -393,8 +436,9 @@ public partial class Player
             if (InputMap.HasAction("ui_left") && Input.IsActionJustPressed("ui_left")) CycleBlock(-1);   // D-pad
             if (InputMap.HasAction("ui_right") && Input.IsActionJustPressed("ui_right")) CycleBlock(1);
         }
-        _sel = Bar[Math.Clamp(_barSel, 0, 8)];
-        if (_sel != _barShown) { _barShown = _sel; _nameT = 2.5f; }
+        string raw = Bar[Math.Clamp(_barSel, 0, 8)]; _sel = SelOf(raw);
+        BarBlueprint(raw);
+        if (raw != _barShown) { _barShown = raw; _nameT = 2.5f; }
         _nameT = Mathf.Max(0, _nameT - dt);
     }
     /// <summary>Mouse wheel / D-pad in build mode: the next hotbar slot that holds a block (Ui and CameraRig forward wheel events here).</summary>
@@ -404,9 +448,9 @@ public partial class Player
         RefreshBar(); var b = Bar;
         if (!b.Any(k => k != "")) { _barSel = ((_barSel + dir) % 9 + 9) % 9; _sel = ""; return; }
         int i = _barSel;
-        if (dir == 0) { if (b[i] == "") dir = 1; else { _sel = b[i]; return; } }
+        if (dir == 0) { if (b[i] == "") dir = 1; else { _sel = SelOf(b[i]); return; } }
         for (int n = 0; n < 9; n++) { i = ((i + dir) % 9 + 9) % 9; if (b[i] != "") break; }
-        _barSel = i; _sel = b[i];
+        _barSel = i; _sel = SelOf(b[i]);
     }
     static IEnumerable<string> Owned()
     {
@@ -546,6 +590,11 @@ public partial class BuildHotbar : Control
                 int n = Game.D.Mats.GetValueOrDefault(Blocks.Item(k));
                 Txt(font, new Vector2(r.Position.X, r.End.Y - 4), n.ToString(), fs, Colors.White, HorizontalAlignment.Right, r.Size.X - 5);
             }
+            else if (BuildLibrary.IsBarKey(k))
+            {   // a blueprint: its top-down picture and "BP"
+                if (BuildLibrary.BarIcon(k) is { } tex) DrawTextureRect(tex, r.Grow(-r.Size.X * .16f), false);
+                Txt(font, new Vector2(r.Position.X, r.End.Y - 4), "BP", Mathf.Max(10, fs - 1), Gold, HorizontalAlignment.Right, r.Size.X - 5);
+            }
             Txt(font, r.Position + new Vector2(5, fs + 2), (i + 1).ToString(), Mathf.Max(10, fs - 2), on ? Gold : UiTheme.Dim, HorizontalAlignment.Left, -1);
         }
         // the chosen block's name, fading out; the keys and the pickaxe above
@@ -553,6 +602,8 @@ public partial class BuildHotbar : Control
         float nameY = y0 - s * .32f;
         if (p.HotbarNameT > 0 && sk != "" && Blocks.Exists(sk))
             Txt(font, new Vector2(0, nameY), Blocks.Def(Blocks.Id(sk)).Name, fs + 4, Gold with { A = Mathf.Clamp(p.HotbarNameT, 0, 1) }, HorizontalAlignment.Center, sz.X);
+        else if (p.HotbarNameT > 0 && BuildLibrary.IsBarKey(sk) && BuildLibrary.FromBar(sk) is { } bd)
+            Txt(font, new Vector2(0, nameY), "Blueprint: " + bd.Name, fs + 4, Gold with { A = Mathf.Clamp(p.HotbarNameT, 0, 1) }, HorizontalAlignment.Center, sz.X);
         string hint = $"hold {Inputs.KeyOf(Inputs.Attack)} dig / chop   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   1-9 / wheel block   ·   {Inputs.KeyOf(Inputs.Unlock)} / Alt+wheel tool   ·   {Inputs.KeyOf(Inputs.BlockRotate)} rotate   ·   {Inputs.KeyOf(Inputs.View)} first / third person   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave";
         if (keys.All(x => x == "")) hint = "No blocks in your pack: dig some   ·   " + hint;
         Txt(font, new Vector2(0, nameY - fs * 1.9f), hint, fs, UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, sz.X);

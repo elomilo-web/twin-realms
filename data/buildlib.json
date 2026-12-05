@@ -3,6 +3,8 @@
  "_help_size": "2026-12-04: blocks are 0.5 m (data/blocks.json world.size): max and maxBlocks were doubled / x4 so a design keeps its old size in metres (24 m, 1 m blocks -> 48 half blocks). Designs saved before then are in 1 m blocks and place at half size.",
  "_help_platform": "2026-12-05: build platforms (scripts/BuildPlatform.cs, data/blocks_build.json) save what stands on them as designs here too (bigger: up to the platform's size x its height, platform.maxBlocks blocks). Placing a design checks every cell in one pass (BuildLibrary.CanPlaceAll) and sends the blocks to the host in batches.",
  "max": [48, 48, 48],
+ "_help_ghost": "2026-12-05: ghostMax = the most small cubes the placing ghost draws (one MultiMesh). A bigger design shows only its outer cells, then the top cell of each column, then an even sample, inside an outline box of the whole design (red when a shown cell is blocked). Placing still checks every cell. Blueprints can sit on the build hotbar ('To hotbar' in the library; the slot's key takes the design out at once).",
  "maxBlocks": 16000,
+ "ghostMax": 1500,
  "keys": { "corner1": "BracketLeft", "corner2": "BracketRight", "library": "Backslash" }
 }

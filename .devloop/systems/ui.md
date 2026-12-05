@@ -40,3 +40,8 @@ data/ui_theme.json (panel, line, text colours, sizes); data/settings via UiSyste
 - Split Ui.cs by window (pack, character, dialogue, shop) into partials like UiSkills.
 - Redraw `Icons.Draw()` L30 weapons/spells with engraved metal shading and darker palette instead of bright glyphs.
 - Damage-direction and low-HP blood vignette in Hud.
+
+## 2026-12-05 gaps
+- Tavern menu (Tavern.cs OpenTavernMenu) has the shared "Only craftable" switch (UiCraft.CraftableBar, UiPrefs): counts and hides dishes you cannot pay for.
+- MatUses also lists merchant goods that are materials: farm.json shop seeds (Farming), lockpicks (Lockpicking), tavern menu dishes (Eating).
+- Training dummy panel and target-bar line say "(your damage only)": the meter is local per machine (no networking).

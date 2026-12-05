@@ -10,15 +10,18 @@ namespace TwinRealms;
 
 /// <summary>
 /// Online server rules for the block world (focus F-44), as seen by a player's own game: on the online server nobody but an admin
-/// mines the overworld (monsters drop building blocks instead, BlockDrops.cs); placing is allowed outside town zones; a block a
+/// mines the overworld unless game.online.mining is on (the default since 2026-12-05; bedrock never); placing is allowed outside town zones; a block a
 /// player placed can be taken out again by that player. The game refuses at once for feel; the server refuses for truth (BlockAudit.Judge).
 /// </summary>
 public static class OnlineRules
 {
-    public const string NoMiningMsg = "Mining is off on the online server: monsters drop building blocks. You can still remove blocks you placed.";
+    public const string NoMiningMsg = "Mining is off on the online server. You can still remove blocks you placed.";
+    public const string BedrockMsg = "Bedrock cannot be broken.";
+    /// <summary>Mining on the online server (data/tuning.json game.online.mining, default on): anyone digs the generated world; blocks another player placed stay theirs.</summary>
+    public static bool MiningOn => Tune.F("online.mining", 1f) > .5f;
     public const string NotYoursMsg = "Another player placed that block: only they (or an admin) can remove it.";
     /// <summary>This machine plays on the online server without admin rights: no digging, no block-breaking spells.</summary>
-    public static bool NoMining => Game.Online && Net.IsClient && !Admin.IsAdmin;
+    public static bool NoMining => !MiningOn && Game.Online && Net.IsClient && !Admin.IsAdmin;
     /// <summary>Why this block may not be dug here (null = go ahead; for a placed block the server has the last word).</summary>
     public static string? DenyDig(BlockArea a, int x, int y, int z)
     {
@@ -99,7 +102,8 @@ public static class BlockAudit
         if (admin) return null;
         var cur = BlockWorld.ServerCell(Area, x, y, z); bool placed = cur is { } c && c.id != 0;
         string owner = _owner.GetValueOrDefault(BlockArea.BKey(x, y, z), "");
-        if (id == 0) return !placed ? OnlineRules.NoMiningMsg : owner != acct || acct == "" ? OnlineRules.NotYoursMsg : null;
+        if (y < Blocks.MinY + Math.Max(1, (int)Blocks.F("world.bedrock", 2))) return OnlineRules.BedrockMsg;   // the bottom rows never change, whatever a game sends
+        if (id == 0) return !placed ? (OnlineRules.MiningOn ? null : OnlineRules.NoMiningMsg) : owner != acct || acct == "" ? OnlineRules.NotYoursMsg : null;
         if (placed && (owner != acct || acct == "")) return BlockUse.IsDoor(cur!.Value.id) && BlockUse.IsDoor(id) ? null : OnlineRules.NotYoursMsg;
         return null;
     }

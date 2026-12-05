@@ -11,7 +11,8 @@ namespace TwinRealms;
 /// shaped recipe "key" in data/*.json names materials, and the file (and the part of it) says what kind of use it is: Cooking
 /// (cooking.json), Alchemy (stations.json potions), Crafting (blocks*.json), Furniture (placeables.json), Smithing (loot.json crafting,
 /// durability.json), Jewelcraft (gems.json), Farming (farm.json, fertilizers), plus Smelting and Fuel (the forge), Eating (raw foods in
-/// hunger.json) and Ranching (livestock food). ItemSlot shows it as "Used in: ..." under a material's tooltip.
+/// hunger.json) and Ranching (livestock food), and the merchants' goods that are materials (seeds: Farming, lockpicks: Lockpicking,
+/// the tavern's dishes: Eating). ItemSlot shows it as "Used in: ..." under a material's tooltip.
 /// </summary>
 public static class MatUses
 {
@@ -111,6 +112,17 @@ public static class MatUses
             foreach (var pl in GatherDb.Mats.Keys.Where(k => k.StartsWith("pl_"))) Add(pl, "Decorating");
         }
         catch (Exception e) { GD.PushWarning("[MATUSES] extras: " + e.Message); }
+        // goods the merchants sell that are pack materials (their price lists are not "cost" objects): what each is for
+        try
+        {
+            if (Farm.Node("shop") is { ValueKind: JsonValueKind.Object } seeds) foreach (var p in seeds.EnumerateObject()) if (Blocks.Exists(p.Name)) Add(p.Name, "Farming");   // seeds (UiStations.FarmShopRows)
+            Add(Lockpick.Item, "Lockpicking");   // UiLife.LifeShopRows
+            Tavern.Load(); Cooking.Load();       // the tavern's menu (Tavern.cs OpenTavernMenu): dishes eaten from the pack
+            if (Tavern.Cfg.TryGetProperty("menu", out var menu) && menu.ValueKind == JsonValueKind.Array)
+                foreach (var e in menu.EnumerateArray()) if (Cooking.All.TryGetValue(JsonUtil.S(e, "food"), out var r)) Add(r.Food, "Eating");
+            // furniture (ItemPlace.PlaceShopRows) is "pl_" = Decorating above; tools, instruments, cubes and gear are not materials
+        }
+        catch (Exception e) { GD.PushWarning("[MATUSES] shop goods: " + e.Message); }
     }
     /// <summary>Dev: every material id with no use at all (the audit of "a purpose for every material").</summary>
     public static List<string> Unused() { Build(); return GatherDb.Mats.Keys.Where(k => Of(k).Count == 0).OrderBy(k => k, StringComparer.Ordinal).ToList(); }

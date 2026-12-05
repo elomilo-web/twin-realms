@@ -37,6 +37,70 @@ public partial class Avatar
 
     /// <summary>Keeps the cape modifier last on the skeleton (KayReshape re-adds the proportion modifiers after it).</summary>
     void CapeLast() { if (_capeSwing != null && IsInstanceValid(_capeSwing) && _capeSwing.GetParent() == _sk) _sk.MoveChild(_capeSwing, -1); }
+
+    // ---------------------------------------------------------------- the older (non-chibi) body's cape: one stiff piece, Cape, turned about its top
+    float _oldPhi; ulong _oldCapeId; float _oldCapeLen = .95f;
+    static readonly string[] OldCapeLegs = { "thigh_", "calf_", "foot_" };
+    /// <summary>
+    /// The same idea as CapeSwing for the older body's cape (2026-12-05): want = how far back the hero's motion streams it (Player, radians).
+    /// The swing is limited (minDeg..maxDeg), it never comes forward of the back, and it is pushed out behind the pelvis, thighs, knees,
+    /// shins and feet (a circle round each point, like CapeSwing) and kept above the floor when sitting. It snaps out at once and settles
+    /// back softly. Tunables: data/avatar.json "capeOld".
+    /// </summary>
+    public void PoseOldCape(float want, float dt)
+    {
+        var cape = Cape; if (cape == null || !IsInstanceValid(cape)) return;
+        if (IsKay || _sk == null || !IsInstanceValid(_sk) || cape.GetParent() is not Node3D par) { cape.Rotation = new Vector3(want, 0, 0); return; }
+        JsonElement cfg = Cfg.TryGetProperty("capeOld", out var co) && co.ValueKind == JsonValueKind.Object ? co : default;
+        float F(string k, float d) => cfg.ValueKind == JsonValueKind.Object ? JsonUtil.F(cfg, k, d) : d;
+        if (cfg.ValueKind == JsonValueKind.Object && cfg.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False) { cape.Rotation = new Vector3(want, 0, 0); return; }
+        float minA = Mathf.DegToRad(F("minDeg", 3f)), maxA = Mathf.DegToRad(F("maxDeg", 68f)), hipR = F("hipR", .1f), legR = F("legR", .09f), footR = F("footR", .08f);
+        if (cape.GetInstanceId() != _oldCapeId)
+        {   // the cape's length below its top (the kit piece or the plain cloth), measured once per piece
+            _oldCapeId = cape.GetInstanceId(); float lo = 0; bool any = false; var inv = cape.GlobalTransform.AffineInverse();
+            foreach (var n in cape.FindChildren("*", "MeshInstance3D", true, false)) if (n is MeshInstance3D mi && mi.Mesh != null) { var bb = (inv * mi.GlobalTransform) * mi.GetAabb(); lo = Mathf.Min(lo, bb.Position.Y); any = true; }
+            if (cape is MeshInstance3D self && self.Mesh != null) { lo = Mathf.Min(lo, self.GetAabb().Position.Y); any = true; }
+            _oldCapeLen = any && lo < -.1f ? -lo * cape.GlobalTransform.Basis.Scale.Y : .95f;
+        }
+        float len = _oldCapeLen;
+        var pb = par.GlobalTransform.Basis.Orthonormalized(); var h = cape.GlobalPosition; var skG = _sk.GlobalTransform;
+        Vector3 down = (pb * Vector3.Down).Normalized(), z = (pb * Vector3.Back).Normalized();
+        // which way is the back: the top of the cape sits behind the chest bone
+        float side = -1f; int sp = _sk.FindBone("spine_03");
+        if (sp >= 0) { float s = (h - skG * _sk.GetBoneGlobalPose(sp).Origin).Dot(z); if (Mathf.Abs(s) > .01f) side = Mathf.Sign(s); }
+        var back = z * side;
+        float need = minA;
+        void Push(Vector3 p, float r)
+        {
+            var w = p - h; float d = w.Dot(down), bb = w.Dot(back), dist = Mathf.Sqrt(d * d + bb * bb);
+            if (dist < .02f || dist > len + r || d <= -r) return;
+            need = Mathf.Max(need, Mathf.Atan2(bb, d) + Mathf.Asin(Mathf.Min(1f, r / dist)));
+        }
+        Vector3? P(string bone) { int i = _sk.FindBone(bone); return i < 0 ? null : skG * _sk.GetBoneGlobalPose(i).Origin; }
+        if (P("pelvis") is { } pel) Push(pel, hipR);
+        foreach (var s in new[] { "l", "r" })
+        {
+            Vector3? prev = null;
+            foreach (var b in OldCapeLegs)
+            {
+                if (P(b + s) is not { } q) continue;
+                float r = b == "foot_" ? footR : legR; Push(q, r);
+                if (prev is { } pv) Push(pv.Lerp(q, .5f), legR);   // the middle of the thigh and of the shin
+                prev = q;
+            }
+        }
+        // sitting / crouching: the cape's foot stays above the floor under the hero (the avatar's own origin)
+        float hUp = h.Y - GlobalPosition.Y;
+        if (hUp > len * .2f)
+            for (float th = Mathf.Max(need, minA); ; th += .05f)
+            {
+                if (th >= maxA) { need = maxA; break; }
+                if (hUp + len * (down * Mathf.Cos(th) + back * Mathf.Sin(th)).Y >= .03f) { need = Mathf.Max(need, th); break; }
+            }
+        float phi = Mathf.Clamp(Mathf.Max(want, need), minA, maxA);
+        _oldPhi = phi >= _oldPhi ? phi : Mathf.Lerp(_oldPhi, phi, 1f - Mathf.Exp(-F("settle", 7f) * Mathf.Max(0f, dt)));
+        cape.Rotation = new Vector3(-side * _oldPhi, 0, 0);   // about the holder's X: + swings the foot to -Z
+    }
 }
 
 /// <summary>The swinging cape bone of one skeleton (see Avatar.CapeRig).</summary>

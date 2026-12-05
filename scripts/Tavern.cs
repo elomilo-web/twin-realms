@@ -281,16 +281,23 @@ public partial class Ui
         Cooking.Load(); var d = Game.D; var v = Frame("tavern", Tavern.Name, new Vector2(700, 480), () => OpenTavernMenu(n));
         var top = new HBoxContainer(); v.AddChild(top); var hl = Lbl($"{n.NpcName} brings the menu. Food goes into your pack (Materials): click it there to eat.", 13, Dim, top); hl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; hl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         Lbl($"{d.Gold} gold", 18, Gold, top);
+        // the menu's dishes with their price; "Only craftable" (UiCraft.cs CraftableBar, shared switch) hides the ones you cannot pay for now
+        var dishes = new List<(Cooking.Recipe r, int price)>();
         if (Tavern.Cfg.TryGetProperty("menu", out var menu) && menu.ValueKind == System.Text.Json.JsonValueKind.Array)
             foreach (var e in menu.EnumerateArray())
+                if (Cooking.All.TryGetValue(JsonUtil.S(e, "food"), out var r0)) dishes.Add((r0, Cost((int)JsonUtil.F(e, "price", 20))));
+        int canBuy = dishes.Count(x => d.Gold >= x.price); bool only = UiPrefs.CraftableOnly;
+        CraftableBar(v, canBuy, dishes.Count, () => OpenTavernMenu(n));
+        if (only && canBuy == 0 && dishes.Count > 0) CraftHint(v, "Nothing on the menu you can pay for right now. Untick Only craftable to see every dish.", 13);
+        foreach (var (r, price) in dishes)
+        {
+            if (only && d.Gold < price) continue; var rr = r;
+            AddRow(v, $"{r.Name}  (have {d.Mats.GetValueOrDefault(r.Food)})\n{Cooking.BuffText(r)}", r.Col.Lightened(.35f), $"Buy {price}g", () =>
             {
-                if (!Cooking.All.TryGetValue(JsonUtil.S(e, "food"), out var r)) continue; int price = Cost((int)JsonUtil.F(e, "price", 20)); var rr = r;
-                AddRow(v, $"{r.Name}  (have {d.Mats.GetValueOrDefault(r.Food)})\n{Cooking.BuffText(r)}", r.Col.Lightened(.35f), $"Buy {price}g", () =>
-                {
-                    if (d.Gold < price) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; }
-                    d.Gold -= price; d.Mats[rr.Food] = d.Mats.GetValueOrDefault(rr.Food) + 1; Traded(); Sfx.Play("coin"); Game.Notify(); OpenTavernMenu(n);
-                }, d.Gold >= price);
-            }
+                if (d.Gold < price) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; }
+                d.Gold -= price; d.Mats[rr.Food] = d.Mats.GetValueOrDefault(rr.Food) + 1; Traded(); Sfx.Play("coin"); Game.Notify(); OpenTavernMenu(n);
+            }, d.Gold >= price);
+        }
         v.AddChild(Btn("Back", () => Talk(n)));
     }
 }

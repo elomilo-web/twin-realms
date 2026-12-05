@@ -987,7 +987,7 @@ public partial class Player : CharacterBody3D, IDamageable
         // cape streams back with speed and flutters
         _capeX = Mathf.Lerp(_capeX, -(.05f + amt * .75f + Mathf.Sin(_idleT * 7f) * .05f * amt + (_rollT > 0 ? .4f : 0) + (!floor ? .5f : 0)), 1f - Mathf.Exp(-6f * dt));
         _rig.Cape.Rotation = new Vector3(_capeX + spineLean, 0, 0);
-        if (_av?.Cape != null) _av.Cape.Rotation = new Vector3(-_capeX * .8f, 0, 0);   // the model's back is +Z of the old rig's
+        if (_av?.Cape != null) _av.PoseOldCape(-_capeX * .8f, dt);   // the model's back is +Z of the old rig's; limited and pushed out behind the legs (AvatarCape.cs)
         // swing trail during the cutting part of a melee attack: weapon colour, gold for power attacks, hot orange for finishers
         if (atk && !w.Ranged && w.Id != "unarmed")   // fists leave no swing trail
         {

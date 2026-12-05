@@ -12,7 +12,8 @@ namespace TwinRealms;
 /// a ghost shows a size x size slab in front of the hero, flush with the aimed ground (red cubes = cells it cannot take), and Heavy attack
 /// sets it: "platform" blocks with a "platform_console" at the low (min x, min z) corner, through BlockWorld.Change (so in multiplayer the
 /// edits go to the host in one batch, and the host refuses town zones). The ground it replaced is remembered (user://platforms.json) and put
-/// back when the platform is picked up. Interact on any platform block opens its menu (Ui.OpenPlatform): save what stands on it, up to
+/// back when the platform is picked up; a player without that record (a friend's platform, a lost file) gets the generated ground back
+/// instead (Generated: the chunk made again from the world generator). Interact on any platform block opens its menu (Ui.OpenPlatform): save what stands on it, up to
 /// "height" blocks, as a Build Library design (BuildLibrary.cs: the blueprints are placed from there, ghost, quarter turns, paid from the
 /// pack), clear it, or pick it up when empty.
 /// </summary>
@@ -184,7 +185,7 @@ public static class BuildPlatform
         return n;
     }
 
-    /// <summary>Picks up an empty platform: the ground under it back as it was (or air), the kit back to the pack. Null = done.</summary>
+    /// <summary>Picks up an empty platform: the ground under it back as it was (the record, else the generated ground), the kit back to the pack. Null = done.</summary>
     public static string? PickUp(BlockArea a, Vector3I c)
     {
         var w = BlockWorld.I; if (w == null) return "No block world here";
@@ -194,11 +195,16 @@ public static class BuildPlatform
         var (sx, sz) = Extent(a, c); string key = RecKey(a, c);
         Records().TryGetValue(key, out var rec);
         byte[]? under = null; try { if (rec != null && rec.S >= sx && rec.S >= sz) under = Convert.FromBase64String(rec.Under); } catch { under = null; }
+        var made = new Dictionary<long, BlockChunk>();
         for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++)
         {
             int px = c.X + x, pz = c.Z + z; if (!IsPlatform(a.Get(px, c.Y, pz))) continue;
-            byte id = 0, meta = 0;
-            if (under != null && rec != null) { int i = (z * rec.S + x) * 2; if (i + 1 < under.Length && under[i] < rec.Pal.Count) { id = Blocks.Id(rec.Pal[under[i]]); meta = under[i + 1]; } }
+            byte id = 0, meta = 0; bool known = false;
+            // the placer's own record first (it also keeps blocks a player had set there); else the ground the world generator makes
+            // there (a friend's platform, or a record that was lost), so picking it up never leaves a hole of air
+            if (under != null && rec != null) { int i = (z * rec.S + x) * 2; if (i + 1 < under.Length && under[i] < rec.Pal.Count) { id = rec.Pal[under[i]] == "" ? (byte)0 : Blocks.Id(rec.Pal[under[i]]); meta = under[i + 1]; known = true; } }
+            if (!known) (id, meta) = Generated(a, px, c.Y, pz, made);
+            if (IsPlatform(id)) { id = 0; meta = 0; }
             w.Change(px, c.Y, pz, id, meta);
         }
         if (rec != null) { Records().Remove(key); SaveRecords(); }
@@ -207,7 +213,22 @@ public static class BuildPlatform
         return null;
     }
 
-    // ---------------------------------------------------------------- the ground under each platform (user://platforms.json)
+    /// <summary>The block the world generator puts at a cell (before any player edit): its chunk made again from the area's generator
+    /// (deterministic: same seed and structures on every machine), cached in made for the rest of the call.</summary>
+    public static (byte id, byte meta) Generated(BlockArea a, int x, int y, int z, Dictionary<long, BlockChunk> made)
+    {
+        int cx = a.CFloor(x), cz = a.CFloor(z); long ck = BlockArea.CKey(cx, cz);
+        if (!made.TryGetValue(ck, out var ch))
+        {
+            ch = new BlockChunk(cx, cz, a.S, a.Gen.MinY, a.Gen.MaxY);
+            try { a.Gen.Fill(ch); } catch (Exception e) { GD.PushWarning("[PLATFORM] could not regenerate the ground: " + e.Message); }
+            made[ck] = ch;
+        }
+        if (!ch.Has(y)) return (0, 0);
+        int i = ch.Index(x - cx * a.S, y, z - cz * a.S); return (ch.Id[i], ch.Meta[i]);
+    }
+
+    // ---------------------------------------------------------------- the ground under each platform (user://platforms.json; without it the generated ground, Generated)
     public sealed class PlatRec { public int S; public List<string> Pal = new(); public string Under = ""; }
     static Dictionary<string, PlatRec>? _recs;
     static readonly JsonSerializerOptions Opt = new() { IncludeFields = true };

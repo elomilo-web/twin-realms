@@ -272,6 +272,10 @@
 	"shield": { "pos": [0.13, 0.07, 0.0], "rot": [-90, 0, 0] },
 	"cape": { "pos": [0.0, 0.12, -0.14], "rot": [0, 0, 0] }
   },
+  "capeOld": {
+	"_help": "2026-12-05: the older (non-chibi) body's cape (Avatar.PoseOldCape in scripts/AvatarCape.cs): its swing back is limited to minDeg..maxDeg, it is pushed out behind the pelvis (hipR), thighs, knees, shins (legR) and feet (footR, metres) and kept above the floor; settle = how fast it falls back after a push. use false = the old free swing.",
+	"use": true, "minDeg": 3, "maxDeg": 68, "hipR": 0.1, "legR": 0.09, "footR": 0.08, "settle": 7
+  },
   "clips": {
 	"_help": "Animation clip names (from the two Universal Animation Libraries) used for each action. A list = combo steps in order.",
 	"_stances": "2026-11-29: idle / idleArmed / idleShield are the game's own clips from TR_TwoHand.glb (tools/blender_anim/twohand.py): the library's Idle is an A-pose with the arms held away from the body, its Sword_Idle a deep wide squat with the head down. The old ones: Idle, Sword_Idle, Idle_Shield.",

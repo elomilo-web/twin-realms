@@ -112,3 +112,4 @@ Links: [[enemies]] [[combat]] [[arena]] [[ui]] [[loot]] [[player]]
 - Numbers: pets.json rules merge* ("_merge" explains). Tree key mergeDurP on the third-branch capstones.
 - HUD: FormBar shows "SOUL MERGE" with time and pool bars; the pet frame shows pool, time and recharge.
 - MP: pose packet slot 39 = 1000 + PetDb.MountIndex(species); RemoteHeroForm draws the pet body, hides the friend's companion, strikes on swing serial.
+- 2026-12-05: PetDb.MountIndex is now stable across versions: data/mount_index.json "order" (the old alphabetical list of 74 types, then the raid bosses, trainingDummy, rotSeedling). Add new types at the end only; types missing from it get numbers after the list, sorted by name.
