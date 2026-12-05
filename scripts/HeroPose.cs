@@ -18,7 +18,7 @@ public partial class HeroPose : SkeletonModifier3D
     /// <summary>Set by Player each physics frame: forward acceleration (m/s2, + speeding up), ground speed, the share the body outruns the clip
     /// (Avatar.OverSpeed), the torso's counter-twist toward a locked foe (radians) and the bend toward a low melee target (radians, up +).</summary>
     public float Accel, Speed, Over, TorsoYaw, MeleePitch;
-    float _acc, _ty, _mp; int _ua1 = -1, _ua2 = -1; Quaternion _m1 = Quaternion.Identity, _m2 = Quaternion.Identity; bool _mInit;
+    float _acc, _ty, _mp, _up; int _ua1 = -1, _ua2 = -1; Quaternion _m1 = Quaternion.Identity, _m2 = Quaternion.Identity; bool _mInit;
     public float Drop = .26f, Lean = .3f;
     float _c, _p; bool _init;
     int _pel = -1, _sp1 = -1, _sp2 = -1, _head = -1, _tl = -1, _cl = -1, _fl = -1, _tr = -1, _cr = -1, _fr = -1;
@@ -62,6 +62,7 @@ public partial class HeroPose : SkeletonModifier3D
             Turn(sk, _sp1, q); Turn(sk, _sp2, q);
         }
         Life(sk, dt);
+        TwistDampen(sk, dt);
         AirArms(sk, dt);
         TwoHands(sk, dt);
         TuckRoll(sk);
@@ -279,6 +280,15 @@ public partial class HeroPose : SkeletonModifier3D
             Turn(sk, _sp1, new Quaternion(Vector3.Right, _acc * .6f)); Turn(sk, _sp2, new Quaternion(Vector3.Right, _acc * .4f));
             Turn(sk, _head, new Quaternion(Vector3.Right, -_acc * Tune.F("life.headStab", .75f)));
         }
+        // 2026-12-05: the run / sprint clips lean the trunk well forward; with the chibi's big head that read as running hunched, face to
+        // the ground. The back comes up with speed (life.runUpright radians at life.runUprightAt m/s), the head a little more.
+        float up = Tune.F("life.runUpright", .22f) * Mathf.Clamp(Speed / Mathf.Max(.5f, Tune.F("life.runUprightAt", 7f)), 0, 1);
+        _up = Mathf.Lerp(_up, Roll < 0 && Hop < 0 && Air < .5f ? up : 0f, 1f - Mathf.Exp(-8f * dt));
+        if (_up > .002f)
+        {
+            Turn(sk, _sp1, new Quaternion(Vector3.Right, -_up * .5f)); Turn(sk, _sp2, new Quaternion(Vector3.Right, -_up * .5f));
+            Turn(sk, _head, new Quaternion(Vector3.Right, -_up * Tune.F("life.runHeadUp", .6f)));
+        }
         _ty = Mathf.Lerp(_ty, TorsoYaw, 1f - Mathf.Exp(-10f * dt));
         if (Mathf.Abs(_ty) > .003f)
         {   // the hips follow the legs, the chest turns back toward the foe (spread over the spine), the head finishes the turn
@@ -299,6 +309,30 @@ public partial class HeroPose : SkeletonModifier3D
             sk.SetBonePoseRotation(b, (mean * new Quaternion(dev.GetAxis().Normalized(), ang * k)).Normalized());
         }
         _mInit = true;
+    }
+
+    /// <summary>Set by Player: 1 while an authored attack clip (atk_*) plays on the ground.</summary>
+    public float Twist; float _tw; public float TwistNow;
+    /// <summary>
+    /// 2026-12-05: the authored swings (tools/blender_anim/attacks.py) coil the chest up to ~60 deg on top of ~30 deg of hips. On the
+    /// chibi body (one block of a torso, the big head turning with it) that read as the hero spinning round to show the back on every
+    /// cut. Past anim.twistFree degrees (the guard's own turn stays as it is) the body is turned back by anim.twistDamp of the excess
+    /// about the hips, and both legs are bent back so the feet stay where the clip planted them.
+    /// </summary>
+    void TwistDampen(Skeleton3D sk, float dt)
+    {
+        _tw = Mathf.MoveToward(_tw, Mathf.Clamp(Twist, 0, 1), dt * 6f); TwistNow = 0;
+        float k = Tune.F("anim.twistDamp", .5f) * _tw;
+        if (k < .005f || _pel < 0 || _ua1 < 0 || _ua2 < 0 || _tl < 0 || _tr < 0 || _fl < 0 || _fr < 0) return;
+        Vector3 Flat(Vector3 v) => new(v.X, 0, v.Z);
+        var now = Flat(G(sk, _ua2) - G(sk, _ua1)); var rest = Flat(sk.GetBoneGlobalRest(_ua2).Origin - sk.GetBoneGlobalRest(_ua1).Origin);
+        if (now.LengthSquared() < 1e-6f || rest.LengthSquared() < 1e-6f) return;
+        float a = rest.SignedAngleTo(now, Vector3.Up), free = Mathf.DegToRad(Tune.F("anim.twistFree", 40f));
+        float over = Mathf.Sign(a) * Mathf.Max(0, Mathf.Abs(a) - free); if (Mathf.Abs(over) < .002f) return;
+        TwistNow = Mathf.RadToDeg(a);
+        var footL = sk.GetBoneGlobalPose(_fl); var footR = sk.GetBoneGlobalPose(_fr);
+        Turn(sk, _pel, new Quaternion(Vector3.Up, -over * k));
+        Leg(sk, _tl, _cl, _fl, footL); Leg(sk, _tr, _cr, _fr, footR);
     }
 
     /// <summary>Pre-multiplies a skeleton-space rotation onto a bone's current global pose (its children follow).</summary>

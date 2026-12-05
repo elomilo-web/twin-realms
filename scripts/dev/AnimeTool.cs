@@ -241,7 +241,7 @@ void fragment(){
             float edge = new Vector2(fp.X - P.GlobalPosition.X, fp.Z - P.GlobalPosition.Z).Length() - R;
             tgt = $"  foeEdge {edge:0.00} near u {bu:0.00} gap {best:0.00} fist {new Vector2(hp.X - fp.X, hp.Z - fp.Z).Length() - R:0.00} len {hp.DistanceTo(tp):0.00}";
         }
-        if (sk.GetNodeOrNull<HeroPose>("HeroPose") is { } hpz) tgt += "  two[" + hpz.TwoDebug + "]";
+        if (sk.GetNodeOrNull<HeroPose>("HeroPose") is { } hpz) tgt += "  two[" + hpz.TwoDebug + "] twist " + hpz.TwistNow.ToString("0");
         string s = $"clip {av.Cur,-22} bladeStep {_maxStep,5:0.0}  blade {blade}  pelvis {pel:0.00} head {head:0.00}  armUp R {ArmUp("r"),3:0} L {ArmUp("l"),3:0}  cape {cape}  floor {P.IsOnFloor()} at {P.GlobalPosition - S:0.00} v {P.Velocity.Length():0.0}" + tgt;
         _maxStep = 0; return s;
     }

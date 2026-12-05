@@ -360,6 +360,7 @@ public partial class Player
         // the side step and the back hop, built over the same crouch (HeroPose.HopPose)
         pl.Hop = _bsT > 0 && _av.HasClip("rollBase") ? Mathf.Clamp(_bsEl / Mathf.Max(.05f, _bsDur), 0, 1) : -1f; pl.HopSide = _bsSide;
         pl.Armed = Game.D.Weapon != null && !W.Ranged && W.Id != "unarmed";
+        pl.Twist = _atkT > 0 && !Ranged && IsOnFloor() && _av.Cur.StartsWith("atk_") ? 1f : 0f;   // the authored swings' coil, toned down (HeroPose.TwistDampen)
         // both hands on the weapon: only while one of the authored two-handed clips plays (TH_*, tools/blender_anim/twohand.py). Those
         // already hold the handle with both hands; HeroPose.TwoHands only settles the left hand onto this weapon's own handle. It used to
         // run over the one-handed library clips for every free off hand and dragged the sword through the body (2026-11-27).
