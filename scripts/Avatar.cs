@@ -660,7 +660,7 @@ public partial class Avatar : Node3D
         {
             var kit = KitPieces(cr, "cape");
             if (kit.Count > 0 && kit[0] is Node3D ch && ch.GetChildCount() > 0) Cape = ch.GetChild<Node3D>(0);   // the piece itself swings about its top (Player)
-            else if (S(cr, "proc") == "wings" || cp.Wings) AddWings(new Color(1f, .8f, .32f), new Color(1f, .93f, .6f));   // Golden Wings
+            else if (S(cr, "proc") == "wings" || cp.Wings) { var (wf, we) = TwinRealms.Wings.Colors(cp); AddWings(wf, we); }   // Golden Wings, or a raid boss's wings in their colours
             else if (S(cr, "proc") == "cape") AddCape(GearFx.ColorOf(cp));
             foreach (var n in SlotNodes("cape")) if (n is Node3D n3) GearFx.Apply(n3, cp, false);
             RestoreFeathers();

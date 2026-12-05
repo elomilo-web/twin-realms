@@ -170,6 +170,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (Proxy) { }   // a duel stand-in has no body of its own: the remote hero is drawn instead
         else if (Duelist && Avatar.Available) BuildDuelist();   // the Shadow Duel boss wears the hero (EnemyDuelist.cs)
         else if (Scarletta && Avatar.Available) BuildScarletta();   // the raid boss of the Rotting Hollow (EnemyScarletta.cs)
+        else if (IsRaid && Avatar.Available) BuildRaid();             // the raid bosses of data/raids.json (EnemyRaid.cs)
         else if (IsShade && Avatar.Available) BuildShade();          // a black mirror of a party member (EnemyShade.cs)
         else if (Def.Proc != "" && BuildCreature()) { }     // a procedural animal body (data/creatures.json, EnemyCreature.cs)
         else if (Def.Model != "" && BuildModel(col)) { }   // an animated monster model (data/enemies.json "model")
@@ -202,7 +203,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// </summary>
     public bool RemakeBody()
     {
-        if (Proxy || Duelist || Scarletta || IsShade || PetBody || !IsInsideTree() || _body == null || !IsInstanceValid(_body)) return false;
+        if (Proxy || Duelist || Scarletta || IsRaid || IsShade || PetBody || !IsInsideTree() || _body == null || !IsInstanceValid(_body)) return false;
         if (DefOverride == null && (Mods == null || Mods.Count == 0))
         {
             var fresh = EnemyDb.Get(Type); float reach = Def.Reach;
@@ -641,6 +642,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     {
         if (Dead) return;
         if (h.IsPlayer && !h.Remote) Targeting.NoteHostile(this);   // auto target "monsters you hit"
+        if (h.IsPlayer && !h.Remote && h.Attacker is not Pet) Titles.OnHeroHit(this, h);   // raid title passives: Noonfire, Rime Touch (Titles.cs)
         if (Puppet) { PuppetHit(h); return; }
         // leashed and running home: evades every blow for a moment (MMO style), so it cannot be kited and farmed from its camp
         if (_evadeT > 0 && _state == State.Return) { if (!h.NoText) FloatText.Spawn(this, GlobalPosition + new Vector3(0, HeightM() + 0.3f, 0), "Evade", new Color(.75f, .75f, .8f), .8f); return; }
@@ -648,11 +650,12 @@ public partial class Enemy : CharacterBody3D, IDamageable
         float dealt = Incoming(h); int dmg = Mathf.Max(1, Mathf.RoundToInt(dealt));
         if (Duelist && !DuelHit(h, ref dmg)) return;   // dodged, immune, or soaked by the Eclipse barrier
         if (Scarletta) ScarHitTaken(ref dmg);          // the Bloom counts it; broken, she takes more
+        if (IsRaid) RaidHitTaken(ref dmg);             // exposed raid bosses take more (EnemyRaid.cs)
         Hp -= dmg; _flash = 0.12f; NoteDamage(h, dmg);
         if (h.Attacker is Pet byPet && AggroHero == null && GD.Randf() < PetDb.R("aggroSwitchChance", .45f)) { PetFoe = byPet; _petAggroT = PetDb.R("aggroSwitchTime", 6f); _heroT = 0; }
         // stagger (decided here, on the host/owner): a big hit or crit cancels the wind-up; bosses only every Nth qualifying hit
         // poise (decided here, on the host/owner; EnemyStrike.cs): blows wear it down, a broken poise staggers it and cancels its swing
-        if (h.IsPlayer && Hp > 0 && !Duelist && !Scarletta && _state != State.Sleep) PoiseHit(h);
+        if (h.IsPlayer && Hp > 0 && !Duelist && !Scarletta && !IsRaid && _state != State.Sleep) PoiseHit(h);
         if (h.IsPlayer && !h.Remote) Flag.Event($"hit {Def.N} Lv{Level} for {dmg}{(h.Crit ? " crit" : "")} {h.Type}, its hp {Mathf.Max(0, Hp):0}/{MaxHp:0}");
         if (h.IsPlayer && h.Attacker is not Pet) { var D = Game.D; var p = Player.Instance; if (p != null) { p.Hp = Mathf.Min(D.MaxHp(), p.Hp + dmg * (Game.TS["leech"] + h.Leech) / 100f * Player.HealIn); p.Mp = Mathf.Min(D.MaxMp(), p.Mp + dmg * Game.TS["mleech"] / 100f); } }
         ApplyStatuses(h, dealt);
@@ -696,7 +699,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _body.Quaternion = new Quaternion(_flAxis, _flAmt * e) * new Quaternion(Vector3.Up, _flTwist * e);
     }
     /// <summary>Brief white-gold body flash (crit hits); restores the rim overlay when it ends.</summary>
-    public void Flash(float t) { if (_state == State.Dead || Duelist || Scarletta) return; _killT = t; KillFlash(true); }
+    public void Flash(float t) { if (_state == State.Dead || Duelist || Scarletta || IsRaid) return; _killT = t; KillFlash(true); }
     void KillFlash(bool on)
     {
         _killMat ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, .97f, .85f, .85f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
@@ -707,7 +710,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     void Die(HitInfo? h)
     {
         _fallAxis = Vector3.Up.Cross(_recoilDir); _fallAxis = _fallAxis.LengthSquared() < .0001f ? Vector3.Right : _fallAxis.Normalized(); _dustDone = false; _flT = 0;
-        if (h != null && !Duelist && !Scarletta) { _killT = .08f; KillFlash(true); }
+        if (h != null && !Duelist && !Scarletta && !IsRaid) { _killT = .08f; KillFlash(true); }
         ClearTele(); _state = State.Dead; _deadT = 0; CollisionLayer = 0; CollisionMask = 1; _label.Visible = false; if (_aura != null) _aura.Visible = false;
         if (CurrentBoss == this) CurrentBoss = null;
         var D = Game.D; var p = Player.Instance;
@@ -757,6 +760,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         }
         _lastPeer = -1;
         PetWorld.OnKill(this, xp);   // the companion nearby learns from the fight
+        if (h != null && h.IsPlayer && !h.Remote && h.Attacker is not Pet) Titles.OnKill(this);   // Cinderheart: our kill bursts into flame (Titles.cs)
         if (IsShade) ShadeDrops();   // our own drops (friends roll theirs when their copy falls)
         if (Arena) Arenas.OnEnemyDown(this);
         else if (!netKill) Quests.OnKill(Type, Def.Realm, Def.Boss);
@@ -785,11 +789,12 @@ public partial class Enemy : CharacterBody3D, IDamageable
         // who to chase: our own hero, or in a hosted world the nearest living hero out in the overworld
         _heroT -= dt; if (_heroT <= 0 || _hero == null || !IsInstanceValid(_hero)) { _heroT = .3f; _hero = PickHero(); }
         var pl = _hero;
+        if (pl is Player { Veiled: true } && !Def.Boss) pl = null;   // Mireveil Wings: in flight our hero is hidden from ordinary monsters (PlayerRaidPerks.cs)
         float distP = pl == null ? 999f : (pl.GlobalPosition - GlobalPosition).Length();
         // far monsters are not drawn or run (small wildlife even sooner); Scarletta's chamber is a kilometre wide, so she never sleeps for distance
         // active cap (zones.json rules.maxActive): beyond the nearest N idle overworld monsters the rest sleep too; fighting ones always run
         bool capped = Overworld && !Def.Boss && !Ambusher && !Dead && Zones.Culled(distP) && (_state is State.Idle or State.Sleep);
-        if ((capped || distP > (Def.Look != "" ? 100f : 150f)) && !Arena && !Dead && !Scarletta) { Visible = false; if (_mdlAp != null) _mdlAp.Active = false; return; }
+        if ((capped || distP > (Def.Look != "" ? 100f : 150f)) && !Arena && !Dead && !Scarletta && !IsRaid) { Visible = false; if (_mdlAp != null) _mdlAp.Active = false; return; }
         if (!Visible && Active) { Visible = true; if (_mdlAp != null) _mdlAp.Active = true; }
         PlateTick(dt, distP);
 
@@ -847,7 +852,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             Velocity = new Vector3(0, v.Y, 0); MoveAndSlide();
             return;
         }
-        if (Puppet) { PuppetMove(dt); if (Scarletta) ScarPuppetTick(dt); _netAge += dt; if (StalePuppet) { Visible = false; CollisionLayer = 0; } else if (!Dead) CollisionLayer = 2; return; }
+        if (Puppet) { PuppetMove(dt); if (Scarletta) ScarPuppetTick(dt); if (IsRaid && !Dead) RaidPuppetTick(dt); _netAge += dt; if (StalePuppet) { Visible = false; CollisionLayer = 0; } else if (!Dead) CollisionLayer = 2; return; }
         AggroTick(dt);   // damage and taunt locks (EnemyAggro.cs)
         PoiseTick(dt); if (_ripT > 0) _ripT -= dt;   // poise refills after a pause; the riposte opening closes (EnemyStrike.cs)
         if (_evadeT > 0) _evadeT -= dt;
@@ -867,6 +872,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (died) return;
         if (Duelist) { DuelTick(dt, pl, v); return; }   // the Shadow Duel boss has its own brain (EnemyDuelist.cs)
         if (Scarletta) { ScarTick(dt, v); return; }    // so does Scarletta (EnemyScarletta.cs)
+        if (IsRaid) { RaidTick(dt, v); return; }       // and the raid bosses of data/raids.json (EnemyRaid.cs)
         if (Def.Fly && _cm != null) { FlyTick(dt); return; }   // birds and bats circle, flee and swoop (EnemyCreature.cs)
         if (Status.Stunned && !Def.Boss && _state != State.Sleep) { _stun = Mathf.Max(_stun, .1f); _state = State.Stagger; }
         float spdMul = Def.Boss ? Mathf.Max(.6f, Status.SpeedMul) : Status.SpeedMul;
@@ -1154,7 +1160,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// <summary>Host: this enemy's state for a snapshot.</summary>
     public void NetWrite(List<float> b)
     {
-        if (Scarletta && !Dead) { ScarWrite(b); return; }   // her move, health bars and the Bloom ride in the state slots
+        if (Scarletta && !Dead) { ScarWrite(b); return; }
+        if (IsRaid && !Dead) { RaidWrite(b); return; }   // the raid boss's move, bars and move serial (EnemyRaid.cs)   // her move, health bars and the Bloom ride in the state slots
         var p = GlobalPosition; b.Add(p.X); b.Add(p.Y); b.Add(p.Z); b.Add(_yaw); b.Add(Hp); b.Add((float)_state);
         b.Add(_state == State.Wind ? Mathf.Clamp(_timer / Mathf.Max(.01f, WindTotal), 0, 1) : 1f);
         b.Add(MaxHp); b.Add(Level);   // scaling depends on the host's hero and the lobby, so friends take the host's numbers
@@ -1165,6 +1172,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     {
         _netAge = 0;   // the host still knows it: draw it
         if (Scarletta) { ScarRead(f, k); return; }
+        if (IsRaid) { RaidRead(f, k); return; }
         _netPos = new Vector3(f[k], f[k + 1], f[k + 2]); _netYaw = f[k + 3]; Hp = f[k + 4]; var st = (State)(int)f[k + 5];
         MaxHp = Mathf.Max(1, f[k + 7]); int lv = (int)f[k + 8];
         if (lv != Level && lv > 0) { Level = lv; if (!Summoned && DefOverride == null && _label != null) _label.Text = UpgradeLine() + Def.N + $"  Lv{Level}"; }

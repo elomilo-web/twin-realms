@@ -319,6 +319,8 @@ public static class Lands
             Terrain(L, lroot); Water(L, lroot); Vegetation(L, lroot);
             foreach (var p in L.Places) BuildPlace(L, p, lroot);
             RiverBridges(L, lroot);
+            // the raid shrines of this land (data/raids.json, Raids.cs): beside a place, on its driest, flattest side
+            foreach (var rd in Raids.All) if (rd.Land == L.Id && L.Places.Find(q => q.Id == rd.Near) is { } np) Raids.BuildGate(rd, Raids.Spot(rd, np.X, np.Z), lroot);
         }
         foreach (var b in Bridges) { _rg = World.Rng((uint)(b.A.X * 31 + b.B.Y * 7 + 5)); SeaBridge(b, root); }
         foreach (var s in Sky) { _rg = World.Rng((uint)(s.Seed * 4099 + 3)); SkyIsland(s, root); }
@@ -1076,6 +1078,7 @@ public static class Lands
             foreach (var m in L.Mts) if (m.Name != "") World.Pois.Add(new Poi { Id = L.Id + "_mt_" + m.Name.GetHashCode(), Name = m.Name, Icon = "peak", X = m.X, Z = m.Z, R = m.R * .35f, Lvl = Game.LevelAt(m.X, m.Z, 0) });
             foreach (var lk in L.Lakes) if (lk.Name != "") World.Pois.Add(new Poi { Id = L.Id + "_lake_" + lk.Name.GetHashCode(), Name = lk.Name, Icon = "lake", X = lk.X, Z = lk.Z, R = lk.R + 12, Lvl = 1 });
         }
+        foreach (var rd in Raids.All) if (Raids.GateAt(rd.Id) is { } gp) World.Pois.Add(new Poi { Id = "raid_" + rd.Id, Name = rd.Lair, Icon = "cave", X = gp.X, Z = gp.Z, R = 16, Lvl = rd.Level });
         foreach (var s in Sky)
         {
             float y = SkyTop(s, s.X, s.Z); if (float.IsNaN(y)) y = s.Y;

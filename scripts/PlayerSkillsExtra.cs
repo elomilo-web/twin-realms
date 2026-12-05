@@ -32,7 +32,8 @@ public partial class Player
     float _featherT;
     void ExtraTick(float dt)
     {
-        if (Titles.Get(Game.D.Title)?.Feathers == true && !Dead) FeatherTrail.Tick(ref _featherT, GlobalPosition, new Vector2(Velocity.X, Velocity.Z).Length(), dt);   // Felled Angel: a trail of fading feathers
+        if (Titles.Get(Game.D.Title) is { HasTrail: true } ttl && !Dead) FeatherTrail.Tick(ref _featherT, GlobalPosition, new Vector2(Velocity.X, Velocity.Z).Length(), dt, ttl);
+        RaidPerksTick(dt);   // the raid titles' passives and the raid wings' abilities (PlayerRaidPerks.cs)   // Felled Angel: a trail of fading feathers
         if (WardT > 0) { WardT -= dt; if (WardT <= 0) Ward = 0; }
         if (_wardFx != null) { _wardFx.Visible = Ward > 0; if (Ward > 0) _wardFx.Scale = Vector3.One * (1 + Mathf.Sin(Game.PlayTime * 4f) * .03f); }
         for (int i = _hots.Count - 1; i >= 0; i--)

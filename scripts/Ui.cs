@@ -655,9 +655,10 @@ public partial class Ui : CanvasLayer
         {
             // earned titles: wear one (it shows by your name and gives its bonus)
             var tb = new OptionButton { TooltipText = "Your title shows beside your name and gives its bonus" }; tb.AddItem("No title"); int sel = 0, idx = 1;
-            foreach (var t in Titles.All) if (d.Titles.Contains(t.Id)) { tb.AddItem(t.Name + (t.Mods.Count > 0 ? "  (" + string.Join(", ", System.Linq.Enumerable.Select(t.Mods, kv => TreeDb.StatText(kv.Key, kv.Value))) + (t.Feathers ? ", feather trail" : "") + ")" : "")); tb.SetItemMetadata(idx, t.Id); if (d.Title == t.Id) sel = idx; idx++; }
+            foreach (var t in Titles.All) if (d.Titles.Contains(t.Id)) { tb.AddItem(t.Name + Titles.Summary(t)); tb.SetItemMetadata(idx, t.Id); if (d.Title == t.Id) sel = idx; idx++; }
             tb.Select(sel); tb.ItemSelected += i => { Titles.Wear(i == 0 ? "" : tb.GetItemMetadata((int)i).AsString()); Sfx.Play("click"); };
             left.AddChild(tb);
+            if (Titles.Get(d.Title) is { PassiveText: not "" } wt) { var pl = new Label { Text = wt.PassiveName + ": " + wt.PassiveText, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(200, 0) }; pl.AddThemeFontSizeOverride("font_size", 12); pl.AddThemeColorOverride("font_color", new Color(1f, .9f, .6f)); left.AddChild(pl); }   // the worn title's passive, in words
         }
         Lbl($"Level {d.Level}", 24, gold, left);
         var xpBar = new ProgressBar { MinValue = 0, MaxValue = Math.Max(1, d.XpNeed()), Value = Math.Min(d.Xp, d.XpNeed()), ShowPercentage = false, CustomMinimumSize = new Vector2(0, 5), MouseFilter = Control.MouseFilterEnum.Ignore };

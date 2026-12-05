@@ -271,6 +271,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (TS.Has("manaShield") && Mp > 0) { float m = Mathf.Min(Mp, dmg * 0.35f); Mp -= m; dmg -= m; }
         if (TS["thorns"] > 0 && h.Attacker is Enemy te && !h.IsProjectile && te.GlobalPosition.DistanceTo(GlobalPosition) < 6f)
             te.TakeHit(new HitInfo { Damage = h.Damage * TS["thorns"] / 100f, From = GlobalPosition, IsPlayer = true, Attacker = this });
+        UndertowCheck(dmg);   // Tidebreaker: a shield of water before a blow drops us low (PlayerRaidPerks.cs)
         if (Ward > 0 && dmg > 0)
         {
             // a shield (Stoneskin, Aegis Chorus) soaks the blow first
@@ -609,13 +610,13 @@ public partial class Player : CharacterBody3D, IDamageable
     void FlyMove(Vector3 dir, float moveMul, bool captured, float dt, ref Vector3 v)
     {
         if (Mounted) { MountFly(dir, moveMul, captured, dt, ref v); return; }   // a flying mount: its own speed and stamina (PlayerMount.cs)
-        float speed = RunSpeed * Tune.F("wings.speedMul", 3f) * moveMul * Statuses.SpeedMul;
+        float speed = RunSpeed * Tune.F("wings.speedMul", 3f) * Wings.SpeedMul * moveMul * Statuses.SpeedMul;   // Wings.SpeedMul: a raid boss's wings (Sunscale: faster)
         var target = dir * speed; float a = Accel * 1.4f * dt;
         v.X = Mathf.MoveToward(v.X, target.X, a); v.Z = Mathf.MoveToward(v.Z, target.Z, a);
         v.Y += _gravity * dt;   // the wings hold us up: undo this frame's gravity
         float vy = captured && Input.IsActionPressed(Inputs.Jump) ? Tune.F("wings.climb", 9f) : captured && Input.IsActionPressed(Inputs.Roll) ? -Tune.F("wings.dive", 14f) : 0f;
         v.Y = Mathf.MoveToward(v.Y, vy, 30f * dt);
-        St = Mathf.Max(0, St - Feel.SprintDrain * Tune.F("wings.drainMul", 1f) * dt); _stLockT = Mathf.Max(_stLockT, Feel.SprintRegenDelay);
+        St = Mathf.Max(0, St - Feel.SprintDrain * Tune.F("wings.drainMul", 1f) * Wings.DrainMul * dt); _stLockT = Mathf.Max(_stLockT, Feel.SprintRegenDelay);
         if (dir.LengthSquared() > .01f) _modelYaw = Mathf.LerpAngle(_modelYaw, Util.YawTo(dir.X, dir.Z), 1f - Mathf.Exp(-8f * dt));
         if (St <= 0) { Flying = false; Ui.Note("Too tired to keep flying", new Color(1f, .7f, .5f)); }
     }

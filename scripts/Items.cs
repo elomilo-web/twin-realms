@@ -26,6 +26,7 @@ public class Item
     public string? Set { get; set; }                 // set id (data/loot.json "sets"): pieces worn together give set bonuses
     public bool Unique { get; set; }                 // a named dungeon unique (data/loot.json dungeons.<key>.uniques)
     public bool Wings { get; set; }                  // Golden Wings (cape slot): the hero can fly (Wings.cs)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? WingKind { get; set; }   // a raid boss's wings (data/raids.json wings.kind): colours and an ability; null = Golden Wings
     public Dictionary<string, float>? Mods { get; set; }   // bonus stats in tree stat keys (TreeDb.Known), added to the stat table while worn (Affixes.cs)
     public string? Glow { get; set; }                // the smith's glow colour (hex); null = the element's or rarity's own
     // Gem sockets (focus F-10, Gems.cs): 1-4 rolled when the item drops or is crafted (0 on items from older saves).

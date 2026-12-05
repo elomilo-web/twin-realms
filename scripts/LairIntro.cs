@@ -28,8 +28,9 @@ public partial class LairIntro : CanvasLayer
         foreach (var r in new[] { _top, _bot, _fade }) { r.MouseFilter = Control.MouseFilterEnum.Ignore; AddChild(r); }
         _fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         Label L(int size, Color c) { var l = new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0) }; l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", c); l.AddThemeColorOverride("font_outline_color", Colors.Black); l.AddThemeConstantOverride("outline_size", 10); AddChild(l); return l; }
-        _name = L(64, new Color(1f, .82f, .45f)); _name.Text = "SCARLETTA";
-        _sub = L(28, new Color(.75f, 1f, .6f)); _sub.Text = "The Rotting Blade";
+        var rd = Raids.Get(Dungeon.Key);   // a raid boss of data/raids.json, or Scarletta
+        _name = L(64, rd?.Glow ?? new Color(1f, .82f, .45f)); _name.Text = rd?.Short ?? "SCARLETTA";
+        _sub = L(28, rd?.Color ?? new Color(.75f, 1f, .6f)); _sub.Text = rd?.Epithet ?? "The Rotting Blade";
         _prev = GetViewport().GetCamera3D();
         _cam = new Camera3D { Fov = 55f, Far = 4000f }; Game.Root!.AddChild(_cam);
         _cam.Current = true;
@@ -45,7 +46,7 @@ public partial class LairIntro : CanvasLayer
         float ta = Mathf.Clamp((_t - 3.4f) / .8f, 0, 1) * Mathf.Clamp((Len - .6f - _t) / .8f, 0, 1); _name.Modulate = new Color(1, 1, 1, ta); _sub.Modulate = new Color(1, 1, 1, Mathf.Clamp(ta * 1.2f - .2f, 0, 1));
 
         var boss = Dungeon.Boss; var focus = (boss?.GlobalPosition ?? Dungeon.BossRoomCentre) + Vector3.Up * 6f;
-        if (!_posed && _t > 3.1f) { _posed = true; boss?.ScarIntroPose(); }
+        if (!_posed && _t > 3.1f) { _posed = true; boss?.ScarIntroPose(); boss?.RaidIntroPose(); }
         Vector3 pos;
         if (_t < 3f)
         {
@@ -75,6 +76,6 @@ public partial class LairIntro : CanvasLayer
     {
         if (_prev != null && IsInstanceValid(_prev)) _prev.Current = true;
         _cam.QueueFree(); _i = null; QueueFree();
-        Ui.Banner("Scarletta, The Rotting Blade", "she has judged you");
+        if (Raids.Get(Dungeon.Key) is { } rd) Ui.Banner(rd.Name, rd.Quote); else Ui.Banner("Scarletta, The Rotting Blade", "she has judged you");
     }
 }

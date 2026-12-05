@@ -265,7 +265,7 @@ public partial class Avatar
         var cp = eq("cape"); string mode = KayCfg is { } c ? S(c, "cape", "always") : "always";
         bool wings = cp != null && (cp.Wings || Rule("cape", cp.Name) is { } cr && S(cr, "proc") == "wings");
         foreach (var mi in _kkCape) if (IsInstanceValid(mi)) mi.Visible = !wings && (mode == "always" || cp != null);
-        if (wings) { AddWings(new Color(1f, .8f, .32f), new Color(1f, .93f, .6f)); foreach (var n in SlotNodes("cape")) if (n is Node3D n3) GearFx.Apply(n3, cp!, false); RestoreFeathers(); }
+        if (wings) { var (wf, we) = TwinRealms.Wings.Colors(cp); AddWings(wf, we); foreach (var n in SlotNodes("cape")) if (n is Node3D n3) GearFx.Apply(n3, cp!, false); RestoreFeathers(); }
     }
 
     // ---------------------------------------------------------------- chibi wings (Golden Wings, Scarletta's wing)

@@ -132,7 +132,7 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
         PetFollow(dt);
         var p = _p; float k = 1f - Mathf.Exp(-14f * dt);
         var before = GlobalPosition; GlobalPosition = GlobalPosition.Lerp(_to, k);
-        if (Titles.Get(_title)?.Feathers == true && !Dead) FeatherTrail.Tick(ref _featherT, GlobalPosition, new Vector2(GlobalPosition.X - before.X, GlobalPosition.Z - before.Z).Length() / Mathf.Max(dt, .001f), dt);   // Felled Angel
+        if (Titles.Get(_title) is { HasTrail: true } ttl && !Dead) FeatherTrail.Tick(ref _featherT, GlobalPosition, new Vector2(GlobalPosition.X - before.X, GlobalPosition.Z - before.Z).Length() / Mathf.Max(dt, .001f), dt, ttl);   // Felled Angel
         _yaw = Mathf.LerpAngle(_yaw, p[4], k);
         _rig.Rotation = new Vector3(Mathf.Lerp(_rig.Rotation.X, p[3], k), _yaw, 0);
         _rig.Position = new Vector3(0, p[5], 0);

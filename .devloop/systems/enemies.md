@@ -1,4 +1,4 @@
-﻿# Enemies
+# Enemies
 Purpose: Data-driven enemies (melee, ranged, summoner, dragon, wildlife), bespoke bosses, aggro/taunt, lock-on targeting and overworld threat ambushes.
 ## Files
 - `scripts/Enemy.cs` (920 lines): core enemy FSM, stats from enemies.json, hit/status handling, net sync. Key: `Rescale()` L29, `_Ready()` L94, `ModelPose()` L310, `Stun()` L430, `Wake()` L433, `Incoming()` L442, `TakeHit()` L502, `_PhysicsProcess()` L599, `NetWrite()` L865
@@ -7,6 +7,8 @@ Purpose: Data-driven enemies (melee, ranged, summoner, dragon, wildlife), bespok
 - `scripts/EnemyAggro.cs` (80 lines): who a monster/boss fights (hero or remote peer), taunt. Key: `HeroOf()` L27, `PeerOf()` L33, `Taunt()` L49
 - `scripts/EnemyDuelist.cs` (453 lines): Crimson Arena Shadow Duel boss, round scaling. Key: `DuelStats()` L45, `DuelDef()` L58, `ClampArena()` L440
 - `scripts/EnemyScarletta.cs` (673 lines): Rotting Hollow raid boss. Key: `RotMotes()` L85, `ScarIntroPose()` L644
+- `scripts/EnemyRaid.cs` (partial Enemy + `RaidFx`): the five raid bosses of `data/raids.json` (Morwen, Sethara, Pyrrhax, Hrimvald, Ylva). Shared moves (Cleave, Slam, Charge, Lines, Circles, Mark, Summon), a signature Special and an arena Phase at 70/40/15%. Owner runs `RaidTick`; friends mirror via `RaidRead`/`RaidPuppetTick` (move serial in the snapshot, telegraphs drawn locally). Key: `RaidAssess()` (zone-level scaling), `RaidFrame()`, `SpecialFrame()`, `PhaseFrame()`
+- `scripts/Raids.cs`: raids.json loader, raid shrines in the far lands (`BuildGate`, placed by `Lands.Build`), `RaidLoreStone`. Lairs: `scripts/DungeonRaid.cs` (themed chamber, land monsters). Rewards: titles with passives (`Titles.cs`) and wings with abilities (`Wings.cs`, `PlayerRaidPerks.cs`)
 - `scripts/EnemyShade.cs` (77 lines): black mirror-image shades of party members. Key: `ShadeModels()` L19
 - `scripts/Targeting.cs` (109 lines): Tab/middle-mouse lock-on, ring marker, auto-target. Key: `Toggle()` L23, `Set()` L31, `Pick()` L50, `PickAuto()` L69, `Tick()` L90
 - `scripts/Threat.cs` (95 lines): playtime-driven ambush escalation. Key: `Level` L22, `SpawnFor()` L45, `Tick()` L47, `Ambush()` L74

@@ -203,6 +203,7 @@ public partial class ItemTip : PanelContainer
         if (it.Mods != null || it.Wings || it.Unique || LootTables.SetOf(it.Set) != null) Rule();
         if (it.Mods != null) foreach (var kv in it.Mods) L(TreeDb.StatText(kv.Key, kv.Value), 13, new Color(.75f, .92f, 1f));
         if (it.Wings) L($"Flight: press {Inputs.KeyOf(Inputs.Jump)} in the air to fly. Hold it to climb, {Inputs.KeyOf(Inputs.Roll)} to dive. Drains stamina; 3x running speed.", 12, new Color("ffd27a"));
+        if (it.Wings && Wings.Ability(it) is { Length: > 0 } wab) L(wab, 12, new Color("9fe8ff"));   // a raid boss's wings: their ability
         if (it.Unique) L("Unique", 13, new Color("ffd27a"));
         if (Uniques.Tip(it) is { flavour: not "" } ut) { L("\"" + ut.flavour + "\"", 12, new Color("c9bfa6")); if (ut.from != "") L("Quest reward: " + ut.from, 11, UiTheme.Dim); }   // A-18: a quest unique's flavour text
         else if (WeaponFinds.Tip(it) is { Length: > 0 } wf) L("\"" + wf + "\"", 12, new Color("c9bfa6"));   // A-35: a named or odd weapon's flavour

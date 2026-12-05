@@ -70,11 +70,11 @@ public partial class Enemy
         if (_aggroT > 0 && HeroOf(_aggroPeer) == null) _aggroT = 0;   // the hero died or left: back to the closest
         if (_dmgWin.Count > 0) { float k = Mathf.Exp(-dt / AT("damageWindow", 6f)); foreach (var key in new List<long>(_dmgWin.Keys)) { _dmgWin[key] *= k; if (_dmgWin[key] < 1) _dmgWin.Remove(key); } }
         // raid lair bosses: now and then she turns on someone else, and taunts do nothing for a while
-        if (!Def.Boss || !FromDungeon || !Dungeon.IsLair(Dungeon.Key) || (Scarletta && _sm == SM.Sleep)) return;
+        if (!Def.Boss || !FromDungeon || !Dungeon.IsLair(Dungeon.Key) || (Scarletta && _sm == SM.Sleep) || (IsRaid && _rm == RM.Sleep)) return;
         _lairRollT -= dt; if (_lairRollT > 0) return;
         _lairRollT = (float)GD.RandRange(AT("lairRollMin", 7f), AT("lairRollMax", 12f));
         if (GD.Randf() > AT("lairSwitchChance", .3f)) return;
-        var cur = AggroHero ?? (Scarletta ? _smTgt : _hero); var pick = new List<Node3D>();
+        var cur = AggroHero ?? (Scarletta || IsRaid ? _smTgt : _hero); var pick = new List<Node3D>();
         foreach (var h in Net.DungeonHeroes()) if (h != cur) pick.Add(h);
         if (pick.Count == 0) return;
         var to = pick[GD.RandRange(0, pick.Count - 1)]; float t = AT("lairImmune", 10f);

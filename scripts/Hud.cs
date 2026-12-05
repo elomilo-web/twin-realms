@@ -244,6 +244,14 @@ public partial class HudCanvas : Control
                     Txt(new Vector2(sz.X / 2 - tw / 2, by + bh + fs(1f)), $"THE BLOOM: break it in {Mathf.CeilToInt(tgt.BloomLeft)} s or the rot spreads!", fs(1f), new Color("b8ff8a"), HorizontalAlignment.Center, tw);
                     extra += bh + fs(1.2f) + 8;
                 }
+                if (tgt.RaidMechFrac >= 0)
+                {
+                    float by = br.End.Y + 6, bh = Mathf.Max(6, u * .6f); var rgc = tgt.Raid?.Glow ?? new Color("8fe04f");
+                    SlantBar(new Rect2(sz.X / 2 - tw / 2, by, tw, bh), tgt.RaidMechFrac, rgc, 4, 6);
+                    Txt(new Vector2(sz.X / 2 - tw / 2, by + bh + fs(1f)), tgt.RaidMechText, fs(1f), rgc.Lightened(.3f), HorizontalAlignment.Center, tw);
+                    extra += bh + fs(1.2f) + 8;
+                }
+                if (tgt.RaidExposed) Txt(new Vector2(sz.X / 2 + tw / 2 - 120, ty), "EXPOSED", fs(1f), UiTheme.Highlight, HorizontalAlignment.Right, 120);
                 if (tgt.ScarBroken) Txt(new Vector2(sz.X / 2 + tw / 2 - 120, ty), "FALTERING", fs(1f), UiTheme.Highlight, HorizontalAlignment.Right, 120);
             }
             else SlantBar(new Rect2(sz.X / 2 - tw / 2, ty + 6, tw, Mathf.Max(7, u * .75f)), tgt.Hp / tgt.MaxHp, tgt.Def.Flee ? new Color("9ad06a") : new Color("ff5a4f"), 6, 10);

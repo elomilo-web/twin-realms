@@ -14,10 +14,11 @@ namespace TwinRealms;
 public static partial class Dungeon
 {
     public const string ScarlettaLair = "scarletta";
-    public static bool IsLair(string key) => key == ScarlettaLair;
+    public static bool IsLair(string key) => key == ScarlettaLair || Raids.Has(key);   // Scarletta, and the raid bosses of data/raids.json (DungeonRaid.cs)
     /// <summary>Where you come out: in front of the shrine you entered by.</summary>
     static Vector3 LairReturn(string key)
     {
+        if (Raids.GateAt(key) is { } g) return World.OnGround(g.X, g.Z + 13f, .6f);   // in front of the raid shrine's steps
         var s = Lands.SkyGet("lumen"); if (s == null) return new Vector3(0, 3, 9);
         float y = Lands.SkyTop(s, s.X, s.Z + 7); if (float.IsNaN(y)) y = s.Y;
         return new Vector3(s.X, y + 1f, s.Z + 7);
@@ -66,6 +67,7 @@ public static partial class Dungeon
 
     static void LairBuild(JsonElement th, int bossRoom)
     {
+        if (Raids.Get(Key) is { } rd) { RaidLairBuild(th, bossRoom, rd); return; }   // the raid bosses of data/raids.json (DungeonRaid.cs)
         var r = _rooms[bossRoom]; float cx = (r.Cx + .5f) * Tile, cz = (r.Cz + .5f) * Tile;
         LairDecor(r, th);
         // the halls before her: overgrown, and haunted by black shades of the party (EnemyShade.cs)
@@ -256,16 +258,19 @@ void fragment() {
         {
             float a = Mathf.Pi * (.15f + .7f * (names.Count == 1 ? .5f : i / (float)(names.Count - 1)));
             var at = c + new Vector3(Mathf.Cos(a) * 6f, 0, Mathf.Sin(a) * 6f);
-            Root!.AddChild(new RaidChest { Mine = names[i].mine, OwnerName = names[i].name, Level = e.Level, Position = at, Rotation = new Vector3(0, -a + Mathf.Pi / 2, 0) });
+            Root!.AddChild(new RaidChest { Mine = names[i].mine, OwnerName = names[i].name, Level = e.Level, Wing = e.Raid?.WingKind ?? "", Position = at, Rotation = new Vector3(0, -a + Mathf.Pi / 2, 0) });
         }
-        Ui.Banner("Scarletta has fallen", names.Count > 1 ? "a chest for every challenger" : "her hoard is yours"); Sfx.Play("level");
+        var rd = e.Raid; string fallen = rd != null ? rd.Name.Split(',')[0] : "Scarletta";
+        e.RaidFallen();
+        Ui.Banner(fallen + " has fallen", names.Count > 1 ? "a chest for every challenger" : "the hoard is yours"); Sfx.Play("level");
         // every challenger (each on their own game): a great deal of experience, and the title Felled Angel
         var p = Player.Instance;
         if (p != null)
         {
             int xp = Mathf.RoundToInt(Game.D.XpNeed() * Tune.F("raid.bossXpLevels", 3f));   // about three levels' worth at your level
             p.AddXp(xp, p.GlobalPosition);
-            if (Titles.Grant(Titles.FelledAngel)) Ui.Note($"Title earned: {Titles.Get(Titles.FelledAngel)!.Name}. Wear it from the Character menu.", new Color(1f, .95f, .75f));
+            string tid = rd != null ? rd.TitleId : Titles.FelledAngel;
+            if (Titles.Grant(tid) && Titles.Get(tid) is { } td) Ui.Note($"Title earned: {td.Name}{(td.PassiveName != "" ? " (" + td.PassiveName + ")" : "")}. Wear it from the Character menu.", new Color(1f, .95f, .75f));
         }
         Game.Save();
     }
@@ -275,7 +280,7 @@ void fragment() {
 public partial class LairGate : Node3D, IInteractable
 {
     public string Key = Dungeon.ScarlettaLair;
-    public string Prompt => "Challenge Scarletta, The Rotting Blade" + (Net.Active && Net.I!.MyParty is { Members.Count: >= 2 } ? " (with your party)" : " (solo)");
+    public string Prompt => (Raids.Get(Key) is { } rd ? $"Challenge {rd.Name} (raid, level {rd.Level})" : "Challenge Scarletta, The Rotting Blade") + (Net.Active && Net.I!.MyParty is { Members.Count: >= 2 } ? " (with your party)" : " (solo)");
     public bool CanInteract => !Dungeon.Active && !Arenas.Active && World.Realm == 0 && Player.Instance is { Dead: false };
     public override void _Ready() { AddToGroup("interact"); }
     public void Interact() => Dungeon.Enter(Key, 1);
@@ -284,7 +289,7 @@ public partial class LairGate : Node3D, IInteractable
 /// <summary>A raid reward chest. Mine = this hero's (opens once: rare loot and a pair of Golden Wings); otherwise it only shows whose it is.</summary>
 public partial class RaidChest : Node3D, IInteractable
 {
-    public bool Mine; public string OwnerName = ""; public int Level = 1; bool _open; Node3D _lid = null!;
+    public bool Mine; public string OwnerName = ""; public int Level = 1; public string Wing = ""; bool _open; Node3D _lid = null!;   // Wing = the kind of wings inside ("" = Golden Wings)
     public string Prompt => Mine ? "Open your chest" : $"{OwnerName}'s chest (only they can open it)";
     public bool CanInteract => Mine && !_open;
     public override void _Ready()
@@ -310,8 +315,8 @@ public partial class RaidChest : Node3D, IInteractable
         int n = Tune.I("raid.chestItems", 5);
         for (int i = 0; i < n; i++) Loot.Drop(at, item: Items.Roll(Level, 4f, null, GD.Randf() < .25f ? 4 : GD.Randf() < .55f ? 3 : 2));
         Loot.Drop(at, gold: GD.RandRange(300, 500) + Level * 40);
-        Loot.Drop(at, item: Wings.Make(Level));
-        Fx.Burst(at + Vector3.Up * .4f, new Color(1f, .85f, .3f), 40, 6f, .9f, .12f); Ui.Note("The chest holds a pair of Golden Wings!", new Color(1f, .85f, .4f));
+        var w = Wings.Make(Level, Wing); Loot.Drop(at, item: w);
+        Fx.Burst(at + Vector3.Up * .4f, new Color(1f, .85f, .3f), 40, 6f, .9f, .12f); Ui.Note($"The chest holds a pair of {w.Name}!", new Color(1f, .85f, .4f));
         Game.Save();
     }
 }

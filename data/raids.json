@@ -1,0 +1,80 @@
+{
+ "_help": "Raid bosses beyond Scarletta (scripts/Raids.cs, scripts/EnemyRaid.cs, scripts/DungeonRaid.cs). One per far land. Each raid lair reuses the raid lair layout (DungeonLair.cs: an entry hall, a haunted hall and a kilometre-wide great chamber). land / near / dist = the shrine stands dist metres from that place of data/lands.json (the driest, flattest side). zone = the zones.json zone whose maxLvl sets the raid's level (+ levelAdd); challengers below it make the boss hit harder (gapDmg per level of gap). power multiplies the boss's health and blows (later raids are stronger). color / glow / dark = the boss and lair palette. status = what every blow leaves on the hero; circleStatus = what the boss's ground circles leave. special = the boss's repeatable signature move; phase = the arena mechanic at 70%, 40% and 15% health. adds = what the boss calls in a fight (none = \"\"). hall = monster types in the halls before the chamber (hallCount per hall, passage = per group, chamber = round the chamber's rim). title = the title the boss drops (mods in tree stat keys + a passive, scripts/Titles.cs). wings = the wings in the raid chest (cape slot, flight + an ability, scripts/Wings.cs). decor = the chamber style (water, sand, fire, ice, wood).",
+ "raids": {
+  "morwen": {
+   "name": "Morwen, the Drowned Bride", "short": "MORWEN", "epithet": "The Drowned Bride",
+   "lair": "The Sunken Chapel", "land": "mire", "near": "drowned", "dist": 70, "zone": "drowned", "levelAdd": 2, "power": 1.0, "gapDmg": 0.03, "bars": 0,
+   "story": "On the night of her wedding the lord of the Bastion flooded the chapel rather than lose her to the man she truly loved. Morwen drowned at the altar in her veil, and the marsh has wept with her ever since. Now the tide answers her grief, and it is rising.",
+   "quote": "Stay with me. The water is so cold alone.",
+   "color": "4fd0c0", "glow": "9ff6ff", "dark": "143438",
+   "dmgType": "frost", "status": "chill", "circleStatus": "root",
+   "lines": "Drowning Surge", "circles": "Grasping Drowned", "mark": "Veil of Tears", "special": "tears", "specialName": "Weeping Tide", "phase": "tide", "phaseName": "Rising Tide",
+   "adds": "ghost", "hall": ["ghost", "giantCrab", "toxicBlob", "wraith"], "hallCount": 30, "passage": 4, "chamber": 30,
+   "bossWings": false, "decor": "water",
+   "title": { "id": "tidebreaker", "name": "Tidebreaker", "mods": { "hpP": 8, "regenHp": 3, "res_frost": 15 }, "passive": "undertow", "passiveName": "Undertow",
+              "passiveText": "Once every 45 s, a blow that would drop you below 30% health raises a shield of water worth 25% of your health." },
+   "wings": { "kind": "mireveil", "name": "Mireveil Wings", "feather": "6fd6c8", "edge": "d8fff8", "speedMul": 1.0, "drainMul": 0.8,
+              "ability": "Veilflight: while you fly, monsters lose sight of you." }
+  },
+  "sethara": {
+   "name": "Queen Sethara, the Sand-Eternal", "short": "SETHARA", "epithet": "The Sand-Eternal",
+   "lair": "The Sunken Throne", "land": "sun", "near": "atheru", "dist": 75, "zone": "atheru", "levelAdd": 2, "power": 1.1, "gapDmg": 0.035, "bars": 0,
+   "story": "Sethara traded the souls of her people to the sun for a reign without end. The sun kept its word: she cannot die, she can only dry. Beneath the Tombs of Atheru she waits on a throne of sand for new hearts to fill her empty kingdom.",
+   "quote": "Kneel. Every kingdom needs subjects, even one made of dust.",
+   "color": "f0c060", "glow": "fff0a0", "dark": "4a3418",
+   "dmgType": "fire", "status": "weaken", "circleStatus": "burn",
+   "lines": "Sun Lance", "circles": "Solar Flare", "mark": "Eclipse Curse", "special": "lances", "specialName": "Judgement of the Sun", "phase": "storm", "phaseName": "Sandstorm",
+   "adds": "skeleton", "hall": ["skeleton", "revenant", "viper", "giantSpider"], "hallCount": 32, "passage": 4, "chamber": 32,
+   "bossWings": false, "decor": "sand",
+   "title": { "id": "sunblessed", "name": "Sunblessed", "mods": { "move": 6, "aspd": 6, "critD": 10 }, "passive": "noonfire", "passiveName": "Noonfire",
+              "passiveText": "Your critical hits set the enemy burning." },
+   "wings": { "kind": "sunscale", "name": "Sunscale Wings", "feather": "ffb040", "edge": "fff2b0", "speedMul": 1.34, "drainMul": 0.5,
+              "ability": "Solar Glide: you fly a third faster, and flight tires you half as much." }
+  },
+  "pyrrhax": {
+   "name": "Pyrrhax, the Cinder King", "short": "PYRRHAX", "epithet": "The Cinder King",
+   "lair": "The Molten Crown", "land": "ember", "near": "magma", "dist": 70, "zone": "magma", "levelAdd": 2, "power": 1.2, "gapDmg": 0.04, "bars": 1,
+   "story": "Once the forge-king of Cinderhold, Pyrrhax hammered a crown from the mountain's burning heart and set it on his own brow. It never cooled. Now he is more flame than man, and every year the Magma Throat yawns a little wider.",
+   "quote": "Burn bright, little sparks. I shall add you to my crown.",
+   "color": "ff6a30", "glow": "ffc070", "dark": "3a120a",
+   "dmgType": "fire", "status": "burn", "circleStatus": "burn",
+   "lines": "Magma Rift", "circles": "Meteor Fall", "mark": "Brand of Cinders", "special": "wheel", "specialName": "Flame Wheel", "phase": "eruption", "phaseName": "Eruption",
+   "adds": "flameSkull", "hall": ["flameSkull", "lesserDemon", "oni", "goleling"], "hallCount": 34, "passage": 5, "chamber": 34,
+   "bossWings": false, "decor": "fire",
+   "title": { "id": "ashenConqueror", "name": "Ashen Conqueror", "mods": { "allP": 8, "critD": 12 }, "passive": "cinderheart", "passiveName": "Cinderheart",
+              "passiveText": "Monsters you slay burst into flame, burning everything within 6 m." },
+   "wings": { "kind": "cinderwing", "name": "Cinderwings", "feather": "3a2420", "edge": "ff7a30", "speedMul": 1.1, "drainMul": 1.0,
+              "ability": "Ember Trail: while you fly, falling embers set the monsters beneath you on fire." }
+  },
+  "hrimvald": {
+   "name": "Hrimvald, the Frozen King", "short": "HRIMVALD", "epithet": "The Frozen King",
+   "lair": "The Hall of Endless Winter", "land": "frost", "near": "glacier_maw", "dist": 70, "zone": "frostfang", "levelAdd": 2, "power": 1.3, "gapDmg": 0.045, "bars": 1,
+   "story": "Hrimvald swore to hold Wintermere until the last fire in the world went out. He kept his oath too well: he froze his hall, his court and his own heart, and he sits there still beneath the Glacier Maw, waiting for a winter that will never end.",
+   "quote": "Your fire is an insult to my oath. Let me put it out.",
+   "color": "9fd8ff", "glow": "e8f8ff", "dark": "1a2a40",
+   "dmgType": "frost", "status": "chill", "circleStatus": "chill",
+   "lines": "Glacial Spikes", "circles": "Hailfall", "mark": "Frostbite", "special": "avalanche", "specialName": "Avalanche", "phase": "zero", "phaseName": "Absolute Zero",
+   "adds": "wolf", "hall": ["yeti", "revenant", "wolf", "wraith"], "hallCount": 34, "passage": 5, "chamber": 34,
+   "bossWings": false, "decor": "ice",
+   "title": { "id": "winterborn", "name": "Winterborn", "mods": { "hpP": 10, "tenacity": 15, "res_frost": 20 }, "passive": "rime", "passiveName": "Rime Touch",
+              "passiveText": "Your blows have a 15% chance to chill the enemy." },
+   "wings": { "kind": "rimefeather", "name": "Rimefeather Wings", "feather": "d8f0ff", "edge": "7ac8ff", "speedMul": 1.0, "drainMul": 0.9,
+              "ability": "Glacial Dive: dive (hold Roll) into the ground to burst into a frost nova that hurts and chills monsters within 7 m." }
+  },
+  "ylva": {
+   "name": "Ylva, the Thornmother", "short": "YLVA", "epithet": "The Thornmother",
+   "lair": "The Rotten Heartwood", "land": "elder", "near": "hollowroot", "dist": 70, "zone": "elderheart", "levelAdd": 3, "power": 1.45, "gapDmg": 0.05, "bars": 2,
+   "story": "Ylva was the Elderwood's oldest guardian, a druid who grew into the great tree itself. When the heartwood began to rot she would not let it die, and so the rot became her. Every root in the vale now answers a mother who cannot let go.",
+   "quote": "Hush, children. Sleep in the roots with me.",
+   "color": "8ad060", "glow": "d8ff90", "dark": "1e3014",
+   "dmgType": "poison", "status": "poison", "circleStatus": "root",
+   "lines": "Thorn Lash", "circles": "Strangling Roots", "mark": "Spore Bloom", "special": "seeds", "specialName": "Seeds of Rot", "phase": "overgrowth", "phaseName": "Overgrowth",
+   "adds": "myconid", "hall": ["myconid", "giantSpider", "giantWasp", "bear"], "hallCount": 36, "passage": 5, "chamber": 36,
+   "bossWings": false, "decor": "wood",
+   "title": { "id": "wildheart", "name": "Wildheart", "mods": { "healP": 12, "regenHp": 4, "hpP": 6 }, "passive": "evergreen", "passiveName": "Evergreen",
+              "passiveText": "Every 8 s, when you are hurt, the green mends 4% of your health." },
+   "wings": { "kind": "bloomwing", "name": "Bloomwings", "feather": "7ac850", "edge": "f0a0d0", "speedMul": 1.0, "drainMul": 0.75,
+              "ability": "Verdant Flight: while you fly you heal 1.5% of your health every second." }
+  }
+ }
+}

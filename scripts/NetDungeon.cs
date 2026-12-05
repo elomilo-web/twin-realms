@@ -39,8 +39,8 @@ public partial class Net
         foreach (var m in follow) SendGo(m, p.DunKey, p.DunDepth, p.DunSeed, p.DunLvl, p.DunOwner, p.Id);
         if (!descend)
         {
-            bool lair = Dungeon.IsLair(p.DunKey); string place = lair ? "Scarletta's Rotting Hollow" : World.GetPoi(p.DunKey)?.Name ?? "a dungeon";
-            foreach (var m in p.Members) if (m != who) Tell(m, $"{NameOf(who)} entered {place}. " + (lair ? "Use the shrine on Lumen Aerie to join the raid." : "Use any dungeon door to join them."));
+            bool lair = Dungeon.IsLair(p.DunKey); var rdl = Raids.Get(p.DunKey); string place = lair ? (rdl?.Lair ?? "Scarletta's Rotting Hollow") : World.GetPoi(p.DunKey)?.Name ?? "a dungeon";
+            foreach (var m in p.Members) if (m != who) Tell(m, $"{NameOf(who)} entered {place}. " + (lair ? (rdl != null ? $"Use the raid shrine of {rdl.Lair} to join the raid." : "Use the shrine on Lumen Aerie to join the raid.") : "Use any dungeon door to join them."));
         }
         Count("dunOpened"); SendRoster();
     }

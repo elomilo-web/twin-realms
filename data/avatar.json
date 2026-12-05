@@ -114,6 +114,8 @@
 	  "brute": { "model": "barbarian", "tint": "b8c4a0" },
 	  "warchief": { "model": "barbarian", "tint": "c89488" },
 	  "scarletta": { "model": "knight", "tint": "f0d8a8" },
+	  "morwen": { "model": "kc_necromancer", "tint": "a8e8e0" }, "sethara": { "model": "kc_cleric", "tint": "ffe0a0" }, "pyrrhax": { "model": "kc_berserker", "tint": "ff9a70" },
+	  "hrimvald": { "model": "kc_warden", "tint": "d0ecff" }, "ylva": { "model": "kc_druid", "tint": "b0e090" },
 	  "default": "rogueHooded"
 	}
   },
@@ -375,6 +377,12 @@
 	"bandit": { "body": "male", "armor": "Leather", "head": "Hood", "hands": "Gloves", "feet": "Boots", "weapon": "sword", "tint": "6b5a4a" },
 	"archer": { "body": "female", "armor": "Leather", "head": "Hood", "feet": "Boots", "weapon": "bow", "tint": "4f6b45" },
 	"brute": { "body": "male", "armor": "Robe", "hands": "Wraps", "weapon": "mace", "skin": "8fa36a", "tint": "5b4636" },
-	"warchief": { "body": "male", "armor": "Plate", "head": "Greathelm", "hands": "Gauntlets", "feet": "Greaves", "weapon": "greatsword", "tint": "7a3a32" }
+	"warchief": { "body": "male", "armor": "Plate", "head": "Greathelm", "hands": "Gauntlets", "feet": "Greaves", "weapon": "greatsword", "tint": "7a3a32" },
+	"_raidHelp": "The raid bosses of data/raids.json (EnemyRaid.cs): drawn giant (enemies.json scale) on the KayKit chibi bodies above (kaykit.enemies), tinted in their colours.",
+	"morwen": { "body": "female", "armor": "Robe", "head": "Hood", "weapon": "staff", "skin": "a8c8c4", "tint": "2a5a58" },
+	"sethara": { "body": "female", "armor": "Robe", "hands": "Wraps", "weapon": "sword", "skin": "c8a070", "tint": "8a6a28" },
+	"pyrrhax": { "body": "male", "armor": "Plate", "head": "Greathelm", "hands": "Gauntlets", "feet": "Greaves", "weapon": "mace", "skin": "6a2a1a", "tint": "3a1810" },
+	"hrimvald": { "body": "male", "armor": "Plate", "head": "Greathelm", "hands": "Gauntlets", "feet": "Greaves", "weapon": "axe", "skin": "a8b8c8", "tint": "6a88a8" },
+	"ylva": { "body": "female", "armor": "Robe", "head": "Hood", "weapon": "staff", "skin": "8a9a6a", "tint": "2a4a22" }
   }
 }
