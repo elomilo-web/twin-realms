@@ -5,7 +5,7 @@
   "use": true,
   "chibi": true,
   "chibiSkip": [],
-  "_chibiHelp": "chibi: the chibi toy remakes (tools/kaykit/kk_creatures.py, assets/models/creatures_kk): clip-animated monsters use creatures_kk/<model>.glb (same bones and clips) instead of assets/models/monsters; chibiSkip lists models that keep the old mesh. The procedural animals switch with data/creatures.json kaykit.use. false = the old meshes.",
+  "_chibiHelp": "chibi: the blocky Minecraft-like toy remakes (since 2026-12-05: box parts, square eyes, pixel atlas kc_mob_pixels.png; tools/kaykit/kk_creatures.py, assets/models/creatures_kk): clip-animated monsters use creatures_kk/<model>.glb (same bones and clips) instead of assets/models/monsters; chibiSkip lists models that keep the old mesh. The procedural animals switch with data/creatures.json kaykit.use. false = the old meshes.",
   "flatSurfaces": true,
   "_flatHelp": "flatSurfaces: procedural buildings, walls and plazas (Gfx.cs) use the generated painted-looking patterns instead of the scanned photo sets.",
   "roughness": 0.62,

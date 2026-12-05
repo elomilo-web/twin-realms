@@ -247,6 +247,7 @@ public partial class CreatureModel : Node3D
                     {
                         toy = src is StandardMaterial3D sm ? (StandardMaterial3D)sm.Duplicate() : new StandardMaterial3D();
                         toy.AlbedoColor = tint; toy.Roughness = .7f; toy.CullMode = BaseMaterial3D.CullModeEnum.Disabled; Mats.Add(toy);
+                        toy.TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps;   // the blocky pixel atlas stays crisp
                     }
                     mt = toy;
                 }

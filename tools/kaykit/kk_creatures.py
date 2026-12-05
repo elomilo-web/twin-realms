@@ -1,58 +1,95 @@
-"""Chibi toy versions of the game's monsters and animals in KayKit style (Twin Realms, 2026-12-04).
+"""Blocky toy versions of the game's monsters and animals (Twin Realms; chibi 2026-12-04, blocky Minecraft-like 2026-12-05).
 
 Run headless (never the interactive Blender the owner may be using):
     "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" -b --factory-startup -P tools/kaykit/kk_creatures.py -- <what> [names...] [--png]
   what = rigged  : the clip-animated monsters (assets/models/monsters/<name>.glb) remade -> assets/models/creatures_kk/<name>.glb
          animals : the procedural animals (data/creatures.json ids) as pivot-part models -> assets/models/creatures_kk/a_<id>.glb
          props   : kk_made-style pieces (door shield, toy arrow) -> assets/models/env/kk_made/<name>.gltf
+         atlas   : only rewrite the pixel atlas
          all     : everything
   names = only these (default: every one in the tables below). --png also renders a check picture of each to
-  tools/kaykit/creature_renders/ (Workbench, no window; .gdignore keeps Godot out).
+  tools/kaykit/creature_renders/ (Workbench, no window; .gdignore keeps Godot out). --pose also renders <name>_pose.png
+  (rigged: the middle of the move clip) to see the parts follow their bones.
 
-Style: bright chibi toy figurines. Every face is UV'd onto one cell of the ORIGINAL bright KayKit dungeon palette atlas
-(kk_bright_palette.png, 8 x 4 gradient cells) with a soft top-light / bottom-dark band, flat shaded, low poly.
+Style: blocky Minecraft-like toys. Every part is a crisp box (no bevel); box heads with a box snout, flat square eyes (a black
+square with a white glint pixel), box ears, box legs. Every face is UV'd onto a tile of the pixel atlas kc_mob_pixels.png
+(written by this script: 8 x 8 "pixels" of one colour with a little brightness noise per colour key, nearest filtered), with
+about the same pixel size over the whole model.
 
 rigged: the old model is imported with its armature and clips (Idle, Run, Attack, HitReact, Death ... the names Enemy.BuildModel
-picks), so every clip still plays: its skinned mesh is smoothed, the head bones' part is blown up around the neck joint (big chibi
-head), limbs are made chunkier around their bones, the result is decimated to a low-poly toy and recoloured from the palette by the
-old material of each face (table RIGGED). Skin weights survive, the bones and clips are exported unchanged.
+picks). Armatures with a scale / rotation (the Quaternius wolf, deer and dragon are scaled 100) are first applied to identity
+(bone location keys scaled to match) - without that Godot measures the skinned mesh 100x too big and Enemy.BuildModel shrinks
+the model to nothing (the "invisible wolves" of 2026-12-05). Then the organic skin becomes one box per bone (rigidly bound to
+it; heads, jaws and cfg worldBox bones axis-aligned, the face bone split into cranium + snout with the square eyes), and every
+other island (teeth, claws, horns, caps, eyes, glows) becomes one box on its main bone; thin sheets (wings, membranes) and
+cfg keep / keepObj materials keep their own (decimated) shape. Same bones, same clips.
 
-animals: each species is built from chunky primitives on empties named after CreatureModel's pivots (root, body, hipFL/kneeFL ...,
+animals: each species is built from boxes on empties named after CreatureModel's pivots (root, body, hipFL/kneeFL ...,
 neck, head, jaw, earL/R, tail0.., wingL/wingOutL ..., plus marker empties bite and saddle), so CreatureModel's procedural
 animation moves the parts exactly as before (CreatureModel.cs, creatures.json "kaykit").
-Facing: Blender +Y = the game's forward (-Z), feet on z = 0.
+Facing: animals Blender +Y = the game's forward (-Z); rigged models Blender -Y; feet on z = 0.
 """
-import bpy, bmesh, math, os, sys, json
-from mathutils import Vector, Matrix, Euler
+import bpy, bmesh, math, os, sys, json, struct, zlib, random
+from mathutils import Vector, Matrix
 
 REPO = r"C:\Users\traec\Documents\GitHub\twin-realms"
 SRC = os.path.join(REPO, "assets", "models", "monsters")
 OUT = os.path.join(REPO, "assets", "models", "creatures_kk")
-ATLAS = os.path.join(OUT, "kk_bright_palette.png")
+ATLAS = os.path.join(OUT, "kc_mob_pixels.png")
 
-# ------------------------------------------------------------------ palette: name -> (column, row, v top, v bottom) inside a cell
-P = dict(
-    stone=(0, 0, .15, .6), steel=(1, 0, .1, .5), clay=(2, 0, .1, .55), black=(3, 0, .2, .5), wood=(4, 0, .1, .55), grey=(5, 0, .1, .5),
-    fire=(6, 0, .05, .45), umber=(7, 0, .1, .55),
-    white=(0, 1, .0, .35), tan=(1, 1, .05, .5), slate=(2, 1, .05, .5), purple=(3, 1, .05, .5), magenta=(4, 1, .05, .45), teal=(5, 1, .05, .5),
-    lime=(6, 1, .0, .35), coral=(7, 1, .2, .6),
-    sea=(0, 2, .05, .5), green=(1, 2, .05, .45), pink=(2, 2, .05, .45), red=(3, 2, .2, .55), orange=(4, 2, .1, .6), yellow=(5, 2, .02, .35),
-    sky=(6, 2, .05, .5), sunset=(7, 2, .3, .7),
-    cream=(0, 3, .0, .4), gold=(1, 3, .05, .5), blue=(2, 3, .05, .45), jade=(3, 3, .05, .5), emerald=(4, 3, .05, .5),
-    snow=(5, 3, .0, .12), silver=(5, 3, .15, .3), ash=(5, 3, .35, .5), charcoal=(5, 3, .62, .78), ink=(5, 3, .85, .95),
-    brown=(1, 3, .55, .9), choc=(4, 0, .55, .95), peach=(7, 1, .0, .2), fawn=(1, 1, .3, .75), olive=(1, 2, .35, .75), moss=(6, 1, .3, .6),
-    rose=(2, 2, .0, .2), mint=(0, 2, .0, .25), lilac=(3, 1, .0, .2), plum=(3, 1, .5, .9), navy=(2, 3, .6, .95), sun=(5, 2, .0, .15),
-    rust=(6, 0, .5, .85), honey=(5, 2, .4, .7), ice=(6, 2, .0, .2), denim=(6, 2, .5, .9),
+# ------------------------------------------------------------------ pixel atlas: key -> (hex, brightness noise)
+COL = dict(
+    stone=("8a8f99", .08), steel=("9aa8bc", .07), clay=("c4744a", .08), black=("26232c", .02), wood=("a06a3a", .09), grey=("8e8e98", .07),
+    fire=("f6722a", .08), umber=("6e4c32", .08),
+    white=("eeeae2", .05), tan=("dcb47e", .08), slate=("727c94", .08), purple=("8c5cc4", .08), magenta=("d24aa4", .08), teal=("3aaaa2", .08),
+    lime=("8cd84a", .08), coral=("f2826e", .07),
+    sea=("3a9ada", .07), green=("4caa4a", .09), pink=("f28ab2", .07), red=("da3c3c", .08), orange=("f28c2a", .08), yellow=("f8d43c", .07),
+    sky=("7ccaf2", .06), sunset=("f2a262", .07),
+    cream=("f4e8c6", .05), gold=("eab232", .08), blue=("3c6cda", .07), jade=("3aba8a", .07), emerald=("2a9c5c", .08),
+    snow=("fbfbfb", .03), silver=("c6cad2", .06), ash=("9c9ea8", .07), charcoal=("4c4e58", .08), ink=("1e1e26", .03),
+    brown=("7c5232", .09), choc=("5c3c26", .09), peach=("f8caa2", .05), fawn=("c4925c", .08), olive=("8c9c3c", .08), moss=("6a9c3a", .09),
+    rose=("f8bccb", .05), mint=("aaeacc", .05), lilac=("cab2f2", .06), plum=("5c3c7c", .08), navy=("2c3c6c", .07), sun=("fff29c", .04),
+    rust=("b25a2a", .09), honey=("e2a242", .07), ice=("d2f2ff", .04), denim=("4c6caa", .07),
 )
+KEYS = list(COL)
+GRID, CELL, PIX, SC, PAD = 8, 32, 16, 1, 8         # 8 tiles a row, 32 texel cells, 16 x 16 pixels of 1 texel, 8 texel padding
+AW = GRID * CELL; AH = GRID * CELL
+PS = [0.05]                                         # the model's pixel size (metres a pixel), set per model
+RNG = random.Random(1)
+
+
+def _png(path, w, h, rows):
+    raw = b"".join(b"\x00" + bytes(r) for r in rows)
+    def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def make_atlas():
+    assert len(KEYS) <= GRID * GRID
+    rng = random.Random(42)
+    rows = [[0] * (AW * 4) for _ in range(AH)]
+    for i, k in enumerate(KEYS):
+        hx, amp = COL[k]; base = [int(hx[j:j + 2], 16) for j in (0, 2, 4)]
+        fac = [[1 + rng.uniform(-amp, amp) - (amp * 1.2 if rng.random() < .12 else 0) for _ in range(PIX)] for _ in range(PIX)]
+        ox, oy = (i % GRID) * CELL, (i // GRID) * CELL
+        for y in range(CELL):
+            py = min(PIX - 1, max(0, (y - PAD) // SC))
+            for x in range(CELL):
+                px = min(PIX - 1, max(0, (x - PAD) // SC)); f = fac[py][px]
+                o = (ox + x) * 4; r = rows[oy + y]
+                r[o:o + 4] = [max(0, min(255, int(c * f))) for c in base] + [255]
+    os.makedirs(OUT, exist_ok=True); _png(ATLAS, AW, AH, rows)
 
 
 def atlas_mat():
     m = bpy.data.materials.get("KK_Creature")
     if m: return m
+    if not os.path.exists(ATLAS): make_atlas()
     m = bpy.data.materials.new("KK_Creature"); m.use_nodes = True
     nt = m.node_tree; b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(ATLAS, check_existing=True); t.interpolation = "Closest"
-    nt.links.new(t.outputs[0], b.inputs["Base Color"]); b.inputs["Roughness"].default_value = 0.8
+    nt.links.new(t.outputs[0], b.inputs["Base Color"]); b.inputs["Roughness"].default_value = 0.85
     return m
 
 
@@ -77,15 +114,15 @@ def eye_mat():
     return m
 
 
-def uv_cell(uv, li, key, t):
-    """loop li -> palette cell key at height fraction t (1 = top)."""
-    c, r, v0, v1 = P[key]
-    v = v0 + (v1 - v0) * (1 - max(0.0, min(1.0, t)))
-    uv[li].uv = ((c + 0.33) / 8, 1 - (r + 0.04 + 0.92 * v) / 4)
+def mat_for(m):
+    if m == "eye": return eye_mat()
+    if m.startswith("glow:"): return glow_mat(m[5:])
+    return atlas_mat()
 
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    RNG.seed(1)
 
 
 def select_only(objs, active=None):
@@ -96,60 +133,87 @@ def select_only(objs, active=None):
     bpy.context.view_layer.objects.active = active or objs[0]
 
 
-# ================================================================== rigged monsters (clip animated)
-# per model: head = bones blown up (chibi head) and the factor; thick = limb fattening; mats = old material -> palette key
-# (G_Glow_* keep their glow; "eye" = glossy black); faces = target face count; smooth = smoothing passes before decimating.
-EYE = "black"
-RIGGED = {
-    "slime":       dict(head=[], mats={"TR_Slime": "pink", "TR_SlimeCore": "rose"}, mode="deform", faces=500, smooth=2, eyes=("root", .45, .14, -.40, .085)),
-    "toxicBlob":   dict(head=[], mats={"TR_Slime": "lime", "TR_SlimeCore": "yellow"}, mode="deform", faces=500, smooth=2, eyes=("root", .5, .15, -.44, .095)),
-    "spikeSlime":  dict(head=[], mats={"TR_Slime": "sea", "TR_SlimeCore": "mint", "TR_Claw": "cream"}, mode="deform", faces=600, smooth=1, eyes=("root", .6, .18, -.52, .11)),
-    "giantRat":    dict(head=["head", "neck"], hs=1.55, thick=1.25, mats={"G_Fur": "slate", "G_Leather": "rose", "TR_Bone": "cream", "TR_Claw": "cream", "TR_EyeDark": EYE}, bones={"tail": "rose"}, ears=("round", 1.0, "rose")),
-    "giantSpider": dict(head=["head"], hs=1.5, autoEyes=False, thick=1.35, mats={"G_Leather": "purple", "TR_Claw": "lilac", "TR_EyeDark": "red"}),
-    "viper":       dict(head=["head"], hs=2.4, round=.6, thick=1.3, mats={"G_Scales": "lime", "TR_Bone": "cream", "TR_EyeDark": EYE}),
-    "giantWasp":   dict(head=["head"], hs=1.5, thick=1.3, mats={"G_Leather": "yellow", "TR_Claw": "black", "TR_EyeDark": EYE, "TR_Wing": "ice"}),
-    "giantCrab":   dict(head=[], thick=1.2, mats={"G_Leather": "red", "TR_Claw": "coral", "TR_EyeDark": EYE}),
-    "flameSkull":  dict(head=[], mats={"TR_Bone": "cream"}, mode="deform", faces=0, smooth=0),
-    "ghost":       dict(head=["head"], hs=1.35, mats={"TR_Ghost": "ice", "TR_Bone": "white", "TR_EyeDark": "navy"}, mode="deform", faces=900, smooth=0, eyes=("head", 1.15, .11, -.27, .07)),
-    "myconid":     dict(head=["head", "cap"], hs=1.3, faceBone="chest", eyeUp=.1, thick=1.2, mats={"G_Leather": "cream", "TR_Cap": "red", "TR_Gills": "peach"}),
-    "mushroomKing": dict(head=["head", "cap"], hs=1.25, faceBone="chest", eyeUp=.1, thick=1.2, mats={"G_Leather": "cream", "TR_Cap": "purple", "TR_Gills": "lilac"}),
-    "goleling":    dict(head=["head"], hs=1.35, thick=1.15, mats={"G_Rock": "tan", "G_Moss": "green"}, faces=900, smooth=3),
-    "earthGolem":  dict(head=["head"], hs=1.3, thick=1.15, mats={"G_Rock": "steel", "G_Moss": "lime"}, faces=1100, smooth=3),
-    "cactusFiend": dict(head=["head"], hs=1.35, thick=1.2, mats={"G_Bark": "green", "TR_Claw": "cream"}),
-    "wyvern":      dict(head=["head", "jaw"], hs=1.6, thick=1.25, mats={"G_Scales": "teal", "TR_Bone": "cream", "TR_Membrane": "sky"}, faces=1400),
-    "raptor":      dict(head=["head", "jaw"], hs=1.6, autoEyes=False, thick=1.25, mats={"G_Scales": "orange", "TR_Bone": "cream", "TR_Claw": "cream", "TR_EyeDark": EYE}),
-    "kitsune":     dict(head=["head"], hs=1.6, thick=1.25, mats={"G_Fur": "orange"}, ears=("point", 1.3, "orange"), bones={"tail": "cream"}, faces=1300),
-    "rabbit":      dict(head=["head"], hs=1.8, thick=.95, mats={"G_Fur": "cream", "TR_EyeDark": EYE}, hp=.5, ears=("long", 1.2, "cream")),
-    "boar":        dict(head=["head"], hs=1.9, thick=1.0, mats={"G_Fur": "clay", "TR_Bone": "cream", "TR_EyeDark": EYE}, ears=("point", .8, "wood")),
-    "hound":       dict(head=["head", "jaw"], hs=1.5, thick=1.25, mats={"G_Fur": "purple", "G_Leather": "purple", "TR_Bone": "cream"}, ears=("point", 1.0, "plum")),
-    "shadeStag":   dict(head=["head"], hs=1.45, thick=1.25, mats={"G_Fur": "purple", "G_Cloth_Black": "plum", "TR_Bone": "lilac", "TR_EyeDark": EYE}, faces=1500),
-    "skeleton":    dict(head=["head"], hs=1.6, thick=1.35, mats={"TR_Bone": "cream", "G_Metal_Rust": "rust"}, organic=("TR_Bone",), eyeR=.36),
-    # Quaternius rigs (already low-poly): bigger head, palette colours
-    "wolf":        dict(head=["Head", "Neck3"], hs=1.5, mode="deform", mats={"Main": "silver", "Main_Light": "snow", "Nose": "black", "Eyes_Black": EYE}, faces=0, smooth=0),
-    "deer":        dict(head=["Head"], hs=1.45, mode="deform", mats={"Material": "wood", "Material.001": "cream", "Material.003": "umber", "Material.010": "tan", "Material.011": "cream"}, faces=0, smooth=0),
-    "dragon":      dict(head=["Head"], hs=1.4, mode="deform", mats={"Main": "red", "Belly": "sun", "Claws": "cream", "Wings": "orange", "Eyes": EYE}, faces=0, smooth=0),
-}
+# ================================================================== box builder (shared)
+class BM:
+    """one bmesh with UVs, a deform layer and a material list ("atlas", "eye", "glow:<hex>")."""
+    def __init__(self):
+        self.bm = bmesh.new(); self.uvl = self.bm.loops.layers.uv.new("UVMap"); self.dl = self.bm.verts.layers.deform.verify()
+        self.mats = ["atlas"]; self.made = []
+
+    def mi(self, m):
+        if m not in self.mats: self.mats.append(m)
+        return self.mats.index(m)
 
 
-def _bone_frames(arm):
-    """bone name -> (head, tail) in armature space at rest."""
-    return {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in arm.data.bones}
+def _tile_uv(face, uvl, key, ab, w, h):
+    """face loops -> a sub-rect of the key's pixel tile: ab = (a, b) in 0..1 per loop (b = 1 at the top), w / h the face size."""
+    key = key if key in COL else "grey"
+    nw = max(1, min(PIX, int(round(w / PS[0])))); nh = max(1, min(PIX, int(round(h / PS[0]))))
+    i0 = RNG.randint(0, PIX - nw); j0 = RNG.randint(0, PIX - nh)
+    i = KEYS.index(key); tx = (i % GRID) * CELL + PAD; ty = (i // GRID) * CELL + PAD
+    for lo, (a, b) in zip(face.loops, ab):
+        px = tx + (i0 + a * nw) * SC; py = ty + (j0 + (1 - b) * nh) * SC
+        lo[uvl].uv = (px / AW, 1 - py / AH)
 
 
-def _closest_on_seg(p, a, b):
-    ab = b - a; L2 = ab.length_squared
-    if L2 < 1e-12: return a.copy()
-    t = max(0.0, min(1.0, (p - a).dot(ab) / L2)); return a + ab * t
+def _frame(origin, axis):
+    """a frame whose local y is axis and whose local x stays as close to the model's side (world X) as it can."""
+    y = Vector(axis).normalized(); X = Vector((1, 0, 0))
+    r = X if abs(y.dot(X)) < .85 else Vector((0, -1, 0))
+    x = (r - y * r.dot(y)).normalized(); z = x.cross(y)
+    M = Matrix((x, y, z)).transposed().to_4x4(); M.translation = Vector(origin); return M
 
 
-def _apply_mod(o, mod):
-    select_only([o])
-    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
-        bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
-        bpy.ops.object.modifier_apply(modifier=mod.name)
+def box(B, M, lo, hi, key, mat="atlas", taper=(1.0, 1.0), gi=None):
+    """a crisp box lo..hi in frame M (taper scales x / z at the +y end). Faces UV'd to the key's pixel tile."""
+    lo = Vector(lo); hi = Vector(hi)
+    for i in range(3):
+        if hi[i] - lo[i] < 1e-4: c = (hi[i] + lo[i]) / 2; lo[i] = c - 5e-5; hi[i] = c + 5e-5
+    cx, cz = (lo.x + hi.x) / 2, (lo.z + hi.z) / 2
+    V = {}; idx = {}
+    for i in (0, 1):
+        for j in (0, 1):
+            for k in (0, 1):
+                x = (lo.x, hi.x)[i]; y = (lo.y, hi.y)[j]; z = (lo.z, hi.z)[k]
+                if j == 1: x = cx + (x - cx) * taper[0]; z = cz + (z - cz) * taper[1]
+                v = B.bm.verts.new(M @ Vector((x, y, z))); V[i, j, k] = v; idx[v] = (i, j, k); B.made.append(v)
+                if gi is not None: v[B.dl][gi] = 1.0
+    ctr = M @ ((lo + hi) / 2); ext = hi - lo; m_i = B.mi(mat)
+    for n in range(3):
+        u, w_ = {0: (1, 2), 1: (0, 2), 2: (0, 1)}[n]
+        for s in (0, 1):
+            cs = []
+            for a, b in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                t = [0, 0, 0]; t[n] = s; t[u] = a; t[w_] = b; cs.append(V[tuple(t)])
+            try: f = B.bm.faces.new(cs)
+            except ValueError: continue
+            f.normal_update()
+            fc = sum((v.co for v in cs), Vector()) / 4
+            if f.normal.dot(fc - ctr) < 0: f.normal_flip()
+            f.material_index = m_i; f.smooth = False
+            _tile_uv(f, B.uvl, key, [(idx[l.vert][u], idx[l.vert][w_]) for l in f.loops], ext[u], ext[w_])
+    return list(V.values())
 
 
-ORGANIC = ("G_Fur", "G_Leather", "G_Scales", "G_Bark", "G_Rock", "G_Moss", "G_Cloth_Black")
+def slab(B, pts, th, key, mat="atlas", gi=None):
+    """a flat polygon prism (wings, fan tails): pts in order (z up), th half thickness."""
+    pts = [Vector(p) for p in pts]; m_i = B.mi(mat)
+    top = [B.bm.verts.new(p + Vector((0, 0, th))) for p in pts]; bot = [B.bm.verts.new(p - Vector((0, 0, th))) for p in pts]
+    for v in top + bot:
+        B.made.append(v)
+        if gi is not None: v[B.dl][gi] = 1.0
+    xs = [p.x for p in pts]; ys = [p.y for p in pts]; x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    W = max(x1 - x0, 1e-4); H = max(y1 - y0, 1e-4)
+    def ab(v): return ((v.co.x - x0) / W, (v.co.y - y0) / H)
+    for ring, up in ((top, True), (list(reversed(bot)), False)):
+        f = B.bm.faces.new(ring); f.normal_update()
+        if (f.normal.z > 0) != up: f.normal_flip()
+        f.material_index = m_i; _tile_uv(f, B.uvl, key, [ab(l.vert) for l in f.loops], W, H)
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n; f = B.bm.faces.new((top[i], bot[i], bot[j], top[j])); f.material_index = m_i
+        _tile_uv(f, B.uvl, key, [(0, 1), (0, 0), (1, 0), (1, 1)], (pts[j] - pts[i]).length, th * 2)
+    bmesh.ops.recalc_face_normals(B.bm, faces=[f for f in B.bm.faces if f.verts[0] in top or f.verts[0] in bot])
 
 
 def _pct(vals, f):
@@ -157,182 +221,406 @@ def _pct(vals, f):
     s = sorted(vals); return s[min(len(s) - 1, max(0, int(f * (len(s) - 1))))]
 
 
-def _lathe(bm, prof, Ml, seg, dl, gi, mi, phase=None):
-    """rings along the local y axis: prof = [(y, rx, rz)], a zero radius closes the end with a fan. Returns the new verts."""
-    ph = math.pi / seg if phase is None else phase
-    rings = []; made = []
-    for y, rx, rz in prof:
-        if rx < 1e-6:
-            r = [bm.verts.new(Ml @ Vector((0, y, 0)))]
-        else:
-            r = [bm.verts.new(Ml @ Vector((rx * math.cos(ph + a * math.tau / seg), y, rz * math.sin(ph + a * math.tau / seg)))) for a in range(seg)]
-        rings.append(r); made += r
-    for A_, B_ in zip(rings, rings[1:]):
-        if len(A_) == 1 and len(B_) == 1: continue
-        for i in range(seg):
-            j = (i + 1) % seg
-            if len(A_) == 1: f = (A_[0], B_[j], B_[i])
-            elif len(B_) == 1: f = (A_[i], A_[j], B_[0])
-            else: f = (A_[i], A_[j], B_[j], B_[i])
-            try: face = bm.faces.new(f); face.material_index = mi
-            except ValueError: pass
-    for v in made: v[dl][gi] = 1.0
-    return made
+# ================================================================== rigged monsters (clip animated)
+# per model: head = head bones (blown up by hs around the first one's joint; the first is the face bone unless faceBone);
+# thick = limb fattening; mats = old material -> colour key (G_Glow_* keep their glow); organic = materials whose faces become the
+# per-bone boxes (default ORGANIC); keep = materials whose islands keep their own shape (default SHEETS); keepObj = objects kept
+# whole; eyeKey = the square eyes' colour; autoEyes False = no drawn eyes (the model's own eye islands become boxes);
+# eyeMats = eye materials dropped when the face draws its own; ears = (kind, size, key); snout False = no cranium / snout split;
+# worldBox = more bones built axis-aligned; skip = bones without a box; bones = bone name prefix -> colour key.
+ORGANIC = ("G_Fur", "G_Leather", "G_Scales", "G_Bark", "G_Rock", "G_Moss", "G_Cloth_Black")
+SHEETS = ("TR_Membrane", "TR_Wing", "Wings")
+HS_K = 1.0   # how much of each model's chibi head scale the blocky look keeps
+# the quadruped rigs' shoulder / hip bones: their flank skin joins the body box
+QUAD_MERGE = {"fleg_l0": "chest", "fleg_r0": "chest", "bleg_l0": "hips", "bleg_r0": "hips",
+              "shoulder_l": "chest", "shoulder_r": "chest", "hip_l": "hips", "hip_r": "hips"}
+QT_MERGE = {"Back": "Torso", "Torso2": "Torso", "Torso3": "Torso", "FrontShoulder.L": "Torso", "FrontShoulder.R": "Torso",
+            "BackShoulder.L": "Torso", "BackShoulder.R": "Torso", "BackLeg.L": "Torso", "BackLeg.R": "Torso", "Neck1": "Torso"}
+RIGGED = {
+    "slime":       dict(head=[], organic=("TR_Slime",), faceBone="root", blob=("root", "top"), mats={"TR_Slime": "lime", "TR_SlimeCore": "green"}, worldBox=["root", "top"]),
+    "toxicBlob":   dict(head=[], organic=("TR_Slime",), faceBone="root", blob=("root", "top"), mats={"TR_Slime": "olive", "TR_SlimeCore": "yellow"}, worldBox=["root", "top"]),
+    "spikeSlime":  dict(head=[], organic=("TR_Slime",), faceBone="root", blob=("root", "top"), mats={"TR_Slime": "sea", "TR_SlimeCore": "mint", "TR_Claw": "cream"}, worldBox=["root", "top"]),
+    "giantRat":    dict(head=["head", "neck"], hs=1.45, thick=1.2, mats={"G_Fur": "slate", "G_Leather": "rose", "TR_Bone": "cream", "TR_Claw": "cream", "TR_EyeDark": "black"}, bones={"tail": "rose"}, ears=("round", 1.0, "rose"), nose="pink"),
+    "giantSpider": dict(head=["head"], hs=1.3, eyeKey="red", eyeSide=.4, thick=1.3, mats={"G_Leather": "charcoal", "TR_Claw": "ink", "TR_EyeDark": "red"}, snout=False),
+    "viper":       dict(head=["head"], hs=1.9, thick=1.3, mats={"G_Scales": "lime", "TR_Bone": "cream", "TR_EyeDark": "black"}, bones={"spine1": "green", "spine3": "green", "spine5": "green", "spine7": "green", "spine9": "green", "spine11": "green", "spine13": "green"}),
+    "giantWasp":   dict(head=["head"], hs=1.35, thick=1.3, mats={"G_Leather": "yellow", "TR_Claw": "ink", "TR_EyeDark": "black", "TR_Wing": "ice"}, bones={"abdomen": "yellow", "leg": "ink"}, snout=False),
+    "giantCrab":   dict(head=[], thick=.8, mats={"G_Leather": "red", "TR_Claw": "coral", "TR_EyeDark": "black"}, autoEyes=False),
+    "flameSkull":  dict(head=["skull"], hs=1.0, organic=("TR_Bone",), mats={"TR_Bone": "cream"}, eyeKey="fire", eyeMat="glow:ff9a3a", snout=False, flames="skull", dropMats=("G_Glow_ff9a3a",)),
+    "ghost":       dict(head=[], blob=("root", "head"), dropMats=("TR_EyeDark",), organic=("TR_Ghost",), mats={"TR_Ghost": "ice", "TR_Bone": "white", "TR_EyeDark": "navy"}, eyeKey="navy", snout=False),
+    "myconid":     dict(head=["head"], hs=1.2, eyeUp=.0, thick=1.2, mats={"G_Leather": "cream", "TR_Cap": "red", "TR_Gills": "peach"}, snout=False, lump=("TR_Cap", "TR_Gills")),
+    "mushroomKing": dict(head=["head"], hs=1.2, thick=1.2, mats={"G_Leather": "cream", "TR_Cap": "purple", "TR_Gills": "lilac"}, snout=False, lump=("TR_Cap", "TR_Gills")),
+    "goleling":    dict(head=["head"], hs=1.3, thick=1.1, mats={"G_Rock": "tan", "G_Moss": "green"}, snout=False, eyeKey="ink"),
+    "earthGolem":  dict(head=["head"], hs=1.25, thick=1.1, mats={"G_Rock": "stone", "G_Moss": "moss"}, snout=False, eyeKey="ink"),
+    "cactusFiend": dict(head=["head"], hs=1.3, thick=1.15, mats={"G_Bark": "green", "TR_Claw": "cream"}, snout=False),
+    "wyvern":      dict(head=["head", "jaw"], hs=1.9, thick=1.2, mats={"G_Scales": "teal", "TR_Bone": "cream", "TR_Membrane": "sky"}),
+    "raptor":      dict(head=["head", "jaw"], hs=1.45, thick=1.2, mats={"G_Scales": "orange", "TR_Bone": "cream", "TR_Claw": "cream", "TR_EyeDark": "black"}),
+    "kitsune":     dict(head=["head"], hs=1.5, thick=1.2, mats={"G_Fur": "orange"}, ears=("point", 1.2, "orange"), bones={"tail0_5": "cream", "tail1_5": "cream", "tail2_5": "cream"}, nose="ink"),
+    "rabbit":      dict(head=["head"], hs=1.55, thick=1.0, mats={"G_Fur": "cream", "TR_EyeDark": "black"}, ears=("long", 1.1, "cream"), snout=False, nose="pink"),
+    "boar":        dict(head=["head"], hs=1.6, thick=1.0, mats={"G_Fur": "clay", "TR_Bone": "cream", "TR_EyeDark": "black"}, ears=("point", .8, "wood"), nose="rose"),
+    "hound":       dict(head=["head", "jaw"], hs=1.4, thick=1.2, mats={"G_Fur": "purple", "G_Leather": "purple", "TR_Bone": "cream"}, ears=("point", 1.0, "plum"), nose="ink"),
+    "shadeStag":   dict(head=["head"], hs=1.35, thick=1.2, mats={"G_Fur": "purple", "G_Cloth_Black": "plum", "TR_Bone": "lilac", "TR_EyeDark": "black"}, dropMats=("TR_Bone",), antlers=(1.5, "lilac"), nose="ink"),
+    "skeleton":    dict(head=["head"], hs=1.35, thick=1.0, organic=("TR_Bone",), mats={"TR_Bone": "white", "G_Metal_Rust": "rust"}, snout=False, eyeKey="ink"),
+    # Quaternius rigs (armature scaled 100: applied to 1 first)
+    "wolf":        dict(head=["Head"], hs=1.3, thick=1.15, organic=("Main", "Main_Light"), merge=QT_MERGE, worldBox=["Torso"], eyeMats=("Eyes_Black",), mats={"Main": "silver", "Main_Light": "snow", "Nose": "ink", "Eyes_Black": "black"}, nose="ink", ears=("point", 1.4, "silver"), skip=["Ear4.L", "Ear4.R"]),
+    "deer":        dict(head=["Head"], hs=1.3, thick=1.15, organic=("Material", "Material.003", "Material.010", "Material.011"), dropObj=("Stag_Horns",), antlers=(1.6, "cream"), merge=QT_MERGE, worldBox=["Torso"], mats={"Material": "fawn", "Material.001": "cream", "Material.003": "choc", "Material.010": "tan", "Material.011": "cream"}, eyeMats=(), nose="ink"),
+    "dragon":      dict(head=["Head", "Face", "Nose"], hs=1.25, thick=1.1, organic=("Main", "Belly"), eyeMats=("Eyes",), mats={"Main": "red", "Belly": "sun", "Claws": "cream", "Wings": "orange", "Eyes": "black"}, faceBone="Face", plateBones=("Wing2", "Wing3", "Wing4"), worldBox=["Body", "Shoulder.L", "Shoulder.R"]),
+}
 
 
-def _axis_matrix(centre, axis):
-    y = Vector(axis).normalized(); x = Vector((0, 0, 1)).cross(y)
-    if x.length < 1e-4: x = Vector((1, 0, 0))
-    x.normalize(); z = x.cross(y)
-    M = Matrix((x, y, z)).transposed().to_4x4(); M.translation = centre; return M
-
-
-def _key(keys, k):
-    if k not in keys: keys.append(k)
-    return keys.index(k)
-
-
-def _face(bm, pts, cfg, dl, gi, keys, fwd=Vector((0, -1, 0))):
-    """chibi face on the head part: two big glossy eyes with a glint (cfg eyes: True / False) and ears (cfg ears = (kind, size, key)),
-    placed on the head's ellipsoid. pts = the head's skin points (armature space). fwd = the model's forward."""
-    made = []
-    xs = [p.x for p in pts]; ys = [p.y for p in pts]; zs = [p.z for p in pts]
-    C = Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2))
-    E = Vector((max(.005, (max(xs) - min(xs)) / 2), max(.005, (max(ys) - min(ys)) / 2), max(.005, (max(zs) - min(zs)) / 2)))
-    up = Vector((0, 0, 1)); side = fwd.cross(up).normalized()
-
-    def surf(d):
-        d = d.normalized(); t = 1 / math.sqrt((d.x / E.x) ** 2 + (d.y / E.y) ** 2 + (d.z / E.z) ** 2); return C + d * t
-    if cfg.get("autoEyes", True):
-        er = cfg.get("eyeR", .3) * min(E.x, E.z); ey = cfg.get("eyeUp", .3); es = cfg.get("eyeSide", .55)
-        for sx in (-1, 1):
-            d = fwd + side * sx * es + up * ey; p = surf(d) - d.normalized() * er * .25
-            M = _axis_matrix(p, d)
-            n = 4; prof = [(-er * .5 * math.cos(math.pi * i / n), er * .78 * math.sin(math.pi * i / n), er * 1.05 * math.sin(math.pi * i / n)) for i in range(n + 1)]
-            made += _lathe(bm, prof, M, 10, dl, gi, _key(keys, "black"))
-            g = p + d.normalized() * er * .45 + up * er * .42 + side * sx * er * .15
-            prof = [(-er * .14 * math.cos(math.pi * i / 3), er * .2 * math.sin(math.pi * i / 3), er * .2 * math.sin(math.pi * i / 3)) for i in range(4)]
-            made += _lathe(bm, prof, _axis_matrix(g, d), 6, dl, gi, _key(keys, "snow"))
-    if cfg.get("ears"):
-        kind, size, key = cfg["ears"]; s = size * max(E.x, E.z)
-        for sx in (-1, 1):
-            d = up + side * sx * .6 - fwd * .15; b = surf(d) - d.normalized() * s * .15
-            ax = (up * 1 + side * sx * (.35 if kind != "long" else .15) - fwd * (.1 if kind != "droop" else -.2))
-            if kind == "droop": ax = side * sx + up * -.6 - fwd * .2
-            if kind == "round": prof = [(0, s * .45, s * .16), (s * .45, s * .5, s * .18), (s * .8, s * .3, s * .12), (s * .9, 0, 0)]
-            elif kind == "long": prof = [(0, s * .22, s * .1), (s * .7, s * .3, s * .12), (s * 1.5, s * .2, s * .09), (s * 1.75, 0, 0)]
-            elif kind == "droop": prof = [(0, s * .2, s * .1), (s * .4, s * .38, s * .12), (s * .75, s * .3, s * .1), (s * .85, 0, 0)]
-            else: prof = [(0, s * .42, s * .2), (s * .45, s * .3, s * .14), (s * .9, s * .08, s * .05), (s * 1.0, 0, 0)]
-            made += _lathe(bm, prof, _axis_matrix(b, ax), 8, dl, gi, _key(keys, key))
-    return made
-
-
-def _parts_rebuild(meshes, arm, cfg):
-    """the organic skin (ORGANIC materials) becomes chunky toy parts, one per bone, bound rigidly to it; the rest (eyes, teeth, claws,
-    horns, caps, wings, glows) is kept, decimated and scaled with the head. Returns the new mesh objects."""
-    A = arm.matrix_world; Ai = A.inverted(); bones = arm.data.bones
-    organic = set(cfg.get("organic", ORGANIC)); heads = [h for h in cfg.get("head", []) if h in bones]; hs = cfg.get("hs", 1.0)
-    thick = cfg.get("thick", 1.2); pivot = bones[heads[0]].head_local.copy() if heads else None
-    per = {}; out = []
-    for o in meshes:
-        me = o.data; M = Ai @ o.matrix_world
-        gname = {g.index: g.name for g in o.vertex_groups}
-        olds = [s.material.name.split(".")[0] if s.material else "" for s in o.material_slots]
-        vorg = {}
-        for poly in me.polygons:
-            nm = olds[poly.material_index] if poly.material_index < len(olds) else ""
-            if nm in organic:
-                for vi in poly.vertices: vorg[vi] = nm
-        for vi, nm in vorg.items():
-            v = me.vertices[vi]; best, bw = None, 0.0
-            for g in v.groups:
-                n = gname.get(g.group, "")
-                if n in bones and g.weight > bw: best, bw = n, g.weight
-            if best: per.setdefault(best, []).append((M @ v.co, nm))
-        # the extras: everything not organic, kept as it was (weights and all)
-        ex = o.copy(); ex.data = me.copy(); bpy.context.scene.collection.objects.link(ex); ex.name = o.name + "_extras"
-        bm = bmesh.new(); bm.from_mesh(ex.data)
-        dead = set(organic) | ({"TR_EyeDark"} if cfg.get("autoEyes", True) and heads else set())
-        kill = [f for f in bm.faces if (olds[f.material_index] if f.material_index < len(olds) else "") in dead]
-        bmesh.ops.delete(bm, geom=kill, context="FACES")
-        loose = [v for v in bm.verts if not v.link_faces]; bmesh.ops.delete(bm, geom=loose, context="VERTS")
-        if os.environ.get("KK_DEBUG"): print("[kk dbg] extras", olds, len(kill), sorted({f.material_index for f in bm.faces}), len(bm.faces))
-        bm.to_mesh(ex.data); bm.free(); ex.data.update()
-        if len(ex.data.polygons) == 0:
-            bpy.data.objects.remove(ex, do_unlink=True)
-        else:
-            exg = {g.index: g.name for g in ex.vertex_groups}; Mx = Ai @ ex.matrix_world; Mxi = Mx.inverted()
-            eyes = {}
-            for poly in ex.data.polygons:
-                if olds[poly.material_index] in ("TR_EyeDark",):
-                    for vi in poly.vertices: eyes[vi] = True
-            # eyes a bit bigger (each eye about its own middle), then the head scale
-            ek = cfg.get("eyeK", 1.7)
-            if eyes and ek != 1:
-                for side in (-1, 1):
-                    vs = [ex.data.vertices[i] for i in eyes if (Mx @ ex.data.vertices[i].co).x * side >= 0]
-                    if not vs: continue
-                    c = sum(((Mx @ v.co) for v in vs), Vector()) / len(vs)
-                    for v in vs: v.co = Mxi @ (c + ((Mx @ v.co) - c) * ek)
-            if pivot is not None:
-                for v in ex.data.vertices:
-                    wh = sum(g.weight for g in v.groups if exg.get(g.group, "") in heads)
-                    if wh > 0: p = Mx @ v.co; v.co = Mxi @ (pivot + (p - pivot) * (1 + (hs - 1) * min(1.0, wh)))
-            if len(ex.data.polygons) > 600:
-                dm = ex.modifiers.new("kk_dec", "DECIMATE"); dm.ratio = max(.35, 600 / len(ex.data.polygons)); _apply_mod(ex, dm)
-            out.append(ex)
-        bpy.data.objects.remove(o, do_unlink=True)
-    # the toy parts
-    keys = []
-    me = bpy.data.meshes.new("parts"); po = bpy.data.objects.new("parts", me); bpy.context.scene.collection.objects.link(po)
-    po.matrix_world = A; po.parent = arm; po.matrix_parent_inverse = A.inverted()
-    bm = bmesh.new(); dl = bm.verts.layers.deform.verify()
-    seg = cfg.get("seg", 10); over = cfg.get("bones", {}); skip = set(cfg.get("skip", []))
-    for bn, pts in per.items():
-        if len(pts) < 6 or bn in skip: continue
-        B = bones[bn]; Ml = B.matrix_local; Mli = Ml.inverted()
-        loc = [Mli @ p for p, _ in pts]
-        cnt = {}
-        for _, nm in pts: cnt[nm] = cnt.get(nm, 0) + 1
-        key = next((k for pre, k in over.items() if bn.startswith(pre)), None) or cfg["mats"].get(max(cnt, key=cnt.get), "grey")
-        if key not in keys: keys.append(key)
-        mi = keys.index(key)
-        gi = po.vertex_groups.get(bn) or po.vertex_groups.new(name=bn); gi = gi.index
-        cx = _pct([q.x for q in loc], .5); cz = _pct([q.z for q in loc], .5)
-        hp = cfg.get("hp", .8) if bn in heads else .85
-        hx = max(.005, _pct([abs(q.x - cx) for q in loc], hp)); hz = max(.005, _pct([abs(q.z - cz) for q in loc], hp))
-        ys = [q.y for q in loc]; y0 = _pct(ys, .03); y1 = _pct(ys, .97); hm = (hx + hz) / 2
-        T = Ml @ Matrix.Translation((cx, 0, cz))
-        k = thick if bn not in heads else 1.0
-        if bn not in heads and (y1 - y0) > 1.8 * max(hx, hz):
-            third = (y1 - y0) / 3
-            r0 = max(.004, _pct([math.hypot(q.x - cx, q.z - cz) for q in loc if q.y < y0 + third], .8)) * k
-            r1 = max(.004, _pct([math.hypot(q.x - cx, q.z - cz) for q in loc if q.y > y1 - third], .8)) * k
-            ax, az = hx / hm, hz / hm
-            ya, yb = y0 + r0 / k, y1 - r1 / k
-            if yb < ya: ya = yb = (y0 + y1) / 2
-            prof = [(ya - r0, 0, 0), (ya - r0 * .72, r0 * .7 * ax, r0 * .7 * az), (ya, r0 * ax, r0 * az), (yb, r1 * ax, r1 * az),
-                    (yb + r1 * .72, r1 * .7 * ax, r1 * .7 * az), (yb + r1, 0, 0)]
-            vs = _lathe(bm, prof, T, seg, dl, gi, mi)
-        else:
-            cy = (y0 + y1) / 2; ry = max(.005, (y1 - y0) / 2) * (k * 1.25 if bn not in heads else 1.08)
-            if bn in heads: rd = cfg.get("round", .45); ry = ry * (1 - rd) + (hx + hz) / 2 * 1.05 * rd
-            n = 5; prof = [(cy - ry * math.cos(math.pi * i / n), hx * k * math.sin(math.pi * i / n) * 1.05, hz * k * math.sin(math.pi * i / n) * 1.05) for i in range(n + 1)]
-            vs = _lathe(bm, prof, T, max(seg, 10) if bn in heads else seg, dl, gi, mi)
-        if heads and bn == cfg.get("faceBone", heads[0]):
-            vs += _face(bm, [v.co.copy() for v in vs], cfg, dl, gi, keys)
-        if pivot is not None and bn in heads:
-            for v in vs: v.co = pivot + (v.co - pivot) * hs
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(me); bm.free()
-    for kk in keys:
-        m = bpy.data.materials.get("PK_" + kk) or bpy.data.materials.new("PK_" + kk); me.materials.append(m)
-    md = po.modifiers.new("Armature", "ARMATURE"); md.object = arm
-    out.append(po)
+def _fcurves(act):
+    out = []
+    for L in getattr(act, "layers", []) or []:
+        for st in L.strips:
+            for cb in getattr(st, "channelbags", []) or []: out += list(cb.fcurves)
+    if not out:
+        try: out = list(act.fcurves)
+        except AttributeError: pass
     return out
 
 
-def remake(name, png=False):
+def _normalize(arm, meshes):
+    """bone-parented meshes -> weighted to their bone; every mesh baked to world space; the armature applied to identity (its bone
+    location keys scaled by the armature scale), so the glb's skinned mesh and its node agree on the size."""
+    for o in meshes:
+        if o.parent_type == "BONE" and o.parent_bone:
+            bn = o.parent_bone; b = arm.data.bones[bn]   # its REST place (matrix_world follows the imported pose)
+            mw = arm.matrix_world @ b.matrix_local @ Matrix.Translation((0, b.length, 0)) @ o.matrix_parent_inverse @ o.matrix_basis
+            o.parent = None; o.matrix_world = mw
+            for g in list(o.vertex_groups): o.vertex_groups.remove(g)
+            vg = o.vertex_groups.new(name=bn); vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
+    for o in meshes:
+        mw = o.matrix_world.copy(); o.parent = None; o.data.transform(mw); o.matrix_world = Matrix.Identity(4)
+    M = arm.matrix_world.copy()
+    if all(abs(M[i][j] - (1 if i == j else 0)) < 1e-5 for i in range(4) for j in range(4)): return
+    s = M.to_scale()[0]
+    select_only([arm]); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if abs(s - 1) > 1e-4:
+        for act in bpy.data.actions:
+            for fc in _fcurves(act):
+                if fc.data_path.endswith(".location"):
+                    for kp in fc.keyframe_points:
+                        kp.co[1] *= s; kp.handle_left[1] *= s; kp.handle_right[1] *= s
+    print("[kk_creatures] armature applied, scale", round(s, 3))
+
+
+def _islands(faces):
+    left = set(faces); out = []
+    while left:
+        f0 = left.pop(); isl = [f0]; st = [f0]
+        while st:
+            f = st.pop()
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g in left: left.discard(g); isl.append(g); st.append(g)
+        out.append(isl)
+    return out
+
+
+def _pca_frame(P):
+    c = sum(P, Vector()) / len(P)
+    C = Matrix(((0, 0, 0), (0, 0, 0), (0, 0, 0)))
+    for p in P:
+        d = p - c
+        for i in range(3):
+            for j in range(3): C[i][j] += d[i] * d[j]
+    v = Vector((.31, .52, .79))
+    for _ in range(40):
+        v = C @ v
+        if v.length < 1e-12: return None, c
+        v.normalize()
+    return v, c
+
+
+def _head_box(B, pts, cfg, gi, key):
+    """the face bone: axis-aligned cranium (+ snout when long), square eyes, nose and ears. Model forward = -Y."""
+    ts = [-p.y for p in pts]; xs = [p.x for p in pts]; zs = [p.z for p in pts]
+    t0, t1 = _pct(ts, .02), _pct(ts, .98); z0, z1 = _pct(zs, .03), _pct(zs, .97); H = max(z1 - z0, 1e-3); L = max(t1 - t0, 1e-3)
+    cx = (_pct(xs, .03) + _pct(xs, .97)) / 2; hx = max(_pct([abs(x - cx) for x in xs], .92), H * .3)
+    I = Matrix.Identity(4)
+    if cfg.get("snout", True) and L > 1.3 * H:
+        tc = t0 + max(H * 1.0, L * .5)
+        cr = [p for p, t in zip(pts, ts) if t <= tc] or pts; sn = [p for p, t in zip(pts, ts) if t > tc] or pts
+        cz0, cz1 = _pct([p.z for p in cr], .03), _pct([p.z for p in cr], .97)
+        chx = max(_pct([abs(p.x - cx) for p in cr], .92), (cz1 - cz0) * .35)
+        box(B, I, (cx - chx, -tc, cz0), (cx + chx, -t0, cz1), key, gi=gi)
+        sz0, sz1 = _pct([p.z for p in sn], .06), _pct([p.z for p in sn], .94)
+        sz1 = min(sz1, cz0 + (cz1 - cz0) * .62); sz0 = min(sz0, sz1 - (cz1 - cz0) * .25)
+        shx = min(chx * .78, max(_pct([abs(p.x - cx) for p in sn], .9), chx * .4))
+        box(B, I, (cx - shx, -t1, sz0), (cx + shx, -tc + (tc - t0) * .15, sz1), cfg.get("snoutKey", key), gi=gi)
+        if cfg.get("nose"):
+            nh = (sz1 - sz0) * .32
+            box(B, I, (cx - shx * .42, -t1 - (sz1 - sz0) * .06, sz1 - nh), (cx + shx * .42, -t1 + (sz1 - sz0) * .2, sz1 + nh * .12), cfg["nose"], gi=gi)
+        fy = -tc; zlo = max(sz1, cz0 + (cz1 - cz0) * .3); zhi = cz1
+    else:
+        chx = hx; cz0, cz1 = z0, z1
+        box(B, I, (cx - chx, -t1, z0), (cx + chx, -t0, z1), key, gi=gi)
+        if cfg.get("nose"):
+            nh = H * .07
+            box(B, I, (cx - chx * .16, -t1 - H * .04, z0 + H * .42 - nh), (cx + chx * .16, -t1 + H * .05, z0 + H * .42 + nh), cfg["nose"], gi=gi)
+        fy = -t1; zlo = z0 + H * (.5 if cfg.get("nose") else .38); zhi = z1
+        tc = t1
+    if cfg.get("autoEyes", True):
+        es = min(chx * 2 * .22, (zhi - zlo) * .75, (cz1 - cz0) * .3) * cfg.get("eyeK", 1.0)
+        ez = (zlo + zhi) / 2 + (cz1 - cz0) * cfg.get("eyeUp", 0.0); ex = chx * cfg.get("eyeSide", .52); d = es * .14
+        ek = cfg.get("eyeKey", "black")
+        for sx in (-1, 1):
+            x = cx + sx * ex
+            box(B, I, (x - es / 2, fy - d, ez - es / 2), (x + es / 2, fy + d, ez + es / 2), ek, cfg.get("eyeMat", "atlas"), gi=gi)
+            g = es * .42
+            if ek not in ("snow", "white", "ice"):
+                gx = x + sx * (es / 2 - g / 2)
+                box(B, I, (gx - g / 2, fy - d * 1.6, ez + es / 2 - g), (gx + g / 2, fy + d, ez + es / 2), "snow", gi=gi)
+    if cfg.get("ears"):
+        kind, size, ekey = cfg["ears"]; s = size * max(chx, (cz1 - cz0) / 2) * .9
+        ty = -(t0 + (tc - t0) * .45)
+        for sx in (-1, 1):
+            bx = cx + sx * chx * .58; b = Vector((bx, ty, cz1 - s * .1))
+            if kind == "long":
+                box(B, _frame(b, (sx * .12, 0, 1)), (-s * .2, 0, -s * .09), (s * .2, s * 1.7, s * .09), ekey, taper=(.85, 1), gi=gi)
+                box(B, _frame(b + Vector((0, -s * .1, 0)), (sx * .12, 0, 1)), (-s * .1, s * .15, -s * .03), (s * .1, s * 1.5, s * .03), "pink", gi=gi)
+            elif kind == "round":
+                box(B, I, (bx - s * .32, ty - s * .1, cz1 - s * .1), (bx + s * .32, ty + s * .1, cz1 + s * .5), ekey, gi=gi)
+            elif kind == "droop":
+                box(B, _frame(b, (sx, 0, -.4)), (-s * .3, 0, -s * .08), (s * .3, s * .8, s * .08), ekey, gi=gi)
+            else:
+                box(B, _frame(b, (sx * .18, 0, 1)), (-s * .3, 0, -s * .12), (s * .3, s * .85, s * .12), ekey, taper=(.45, .8), gi=gi)
+    if cfg.get("antlers"):   # box antlers (forward = -Y)
+        sc_, akey = cfg["antlers"]; h = sc_ * (cz1 - cz0); w = h * .07
+        for sx in (-1, 1):
+            b0 = Vector((cx + sx * chx * .45, -(t0 + (tc - t0) * .55), cz1 - w))
+            t1 = b0 + Vector((sx * h * .3, h * .1, h * .55)); t2 = t1 + Vector((sx * h * .25, h * .15, h * .45))
+            bar(B, b0, t1, w, w, akey, gi); bar(B, t1, t2, w, w * .85, akey, gi)
+            bar(B, t1, t1 + Vector((0, -h * .25, h * .3)), w * .8, w * .7, akey, gi)
+            bar(B, t2, t2 + Vector((sx * h * .05, -h * .22, h * .25)), w * .75, w * .65, akey, gi)
+            bar(B, t2, t2 + Vector((sx * h * .25, h * .1, h * .2)), w * .7, w * .6, akey, gi)
+
+
+def bar(B, a, b, ra, rb, key, gi=None, rz=None, ov=.25, mat="atlas"):
+    """a square bar from a to b (half width ra at a, rb at b; rz = half depth at a, default ra)."""
+    a = Vector(a); b = Vector(b); d = b - a; L = d.length
+    if L < 1e-5: return
+    rz = rz or ra; M = _frame(a, d)
+    box(B, M, (-ra, -min(ra, rz) * ov, -rz), (ra, L + min(ra, rz) * ov, rz), key, mat, taper=(rb / ra, rb / ra), gi=gi)
+
+
+def _eig_frame(P):
+    """centre and a right-handed frame of P's principal axes (largest spread first)."""
+    import numpy as np
+    A = np.array([tuple(p) for p in P]); c = A.mean(0); w, V = np.linalg.eigh(np.cov((A - c).T) + np.eye(3) * 1e-12)
+    o = np.argsort(-w); x = Vector(V[:, o[0]]); y = Vector(V[:, o[1]]); z = x.cross(y)
+    M = Matrix((x, y, z)).transposed().to_4x4(); M.translation = Vector(c); return M
+
+
+def _plates(B, isl, key, mat, bones, gidx):
+    groups = {}
+    for v in isl["verts"]:
+        ws = {n: w for n, w in isl["w"][v].items() if n in bones}
+        if ws: groups.setdefault(max(ws, key=ws.get), []).append(isl["p"][v])
+    for bn, P in groups.items():
+        if len(P) < 3: continue
+        M = _eig_frame(P); Mi = M.inverted(); L = [Mi @ p for p in P]
+        lo = Vector([min(q[i] for q in L) for i in range(3)]); hi = Vector([max(q[i] for q in L) for i in range(3)])
+        t = PS[0] * .3; cz = (hi.z + lo.z) / 2; lo.z, hi.z = cz - t, cz + t
+        box(B, M, lo, hi, key, mat, gi=gidx(bn))
+
+
+def _voxel_island(B, isl, key, mat, bones, gidx, vk=1.0):
+    from mathutils.kdtree import KDTree
+    vs = isl["verts"]; idx = {v: i for i, v in enumerate(vs)}; P = [isl["p"][v] for v in vs]
+    me = bpy.data.meshes.new("vox_src"); me.from_pydata(P, [], [[idx[v] for v in fv] for fv in isl["faces"]]); me.update()
+    o = bpy.data.objects.new("vox_src", me); bpy.context.scene.collection.objects.link(o)
+    ext = max(max(p[i] for p in P) - min(p[i] for p in P) for i in range(3))
+    md = o.modifiers.new("vox", "REMESH"); md.mode = "BLOCKS"; md.scale = .9; md.use_remove_disconnected = False
+    md.octree_depth = max(2, min(8, int(round(math.log2(max(ext, 1e-4) / (PS[0] * 1.4 * vk) + 1e-9)))))
+    if hasattr(md, "use_smooth_shade"): md.use_smooth_shade = False
+    dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg); vm = ev.to_mesh()
+    kd = KDTree(len(P))
+    for i, p in enumerate(P): kd.insert(p, i)
+    kd.balance()
+    nv = []
+    for v in vm.vertices:
+        q = B.bm.verts.new(v.co.copy()); nv.append(q)
+        _, i, _ = kd.find(v.co)
+        for n, w in isl["w"][vs[i]].items():
+            if n in bones and w > 0: q[B.dl][gidx(n)] = w
+    m_i = B.mi(mat); s = PS[0] * 1.4 * vk
+    for poly in vm.polygons:
+        try: f = B.bm.faces.new([nv[i] for i in poly.vertices])
+        except ValueError: continue
+        f.material_index = m_i; f.smooth = False; f.normal_update()
+        n = f.normal; ax = [i for i in range(3) if i != max(range(3), key=lambda k: abs(n[k]))]
+        cs = [l.vert.co for l in f.loops]; lo = [min(c[a] for c in cs) for a in ax]; hi = [max(c[a] for c in cs) for a in ax]
+        _tile_uv(f, B.uvl, key, [((c[ax[0]] - lo[0]) / max(hi[0] - lo[0], 1e-6), (c[ax[1]] - lo[1]) / max(hi[1] - lo[1], 1e-6)) for c in cs], s, s)
+    ev.to_mesh_clear(); bpy.data.objects.remove(o, do_unlink=True); bpy.data.meshes.remove(me)
+
+
+def _blocky_rebuild(meshes, arm, cfg):
+    bones = arm.data.bones; Ai = arm.matrix_world.inverted()
+    organic = set(cfg.get("organic", ORGANIC)); keep = set(cfg.get("keep", ())) | set(SHEETS); keepObj = set(cfg.get("keepObj", ()))
+    heads = [h for h in cfg.get("head", []) if h in bones]; hs = 1 + (cfg.get("hs", 1.0) - 1) * HS_K
+    faceBone = cfg.get("faceBone", heads[0] if heads else None)
+    worldB = set(heads) | ({faceBone} if faceBone else set()) | set(cfg.get("worldBox", []))
+    pivot = bones[heads[0]].head_local.copy() if heads else None
+    eyeMats = set(cfg.get("eyeMats", ("TR_EyeDark",))) if cfg.get("autoEyes", True) and faceBone else set()
+    eyeMats |= set(cfg.get("dropMats", ())); dropObj = set(cfg.get("dropObj", ()))
+    thick = cfg.get("thick", 1.15); over = cfg.get("bones", {}); skip = set(cfg.get("skip", [])); merge = cfg.get("merge", QUAD_MERGE)
+    worldB |= {t for s, t in merge.items() if t in bones and s in bones}
+
+    def isorg(nm): return nm in organic or (nm.split(".")[0] in organic and nm not in cfg["mats"])
+
+    def keyof(nm):
+        if nm.startswith("G_Glow_"): return "fire"
+        return cfg["mats"].get(nm) or cfg["mats"].get(nm.split(".")[0]) or "grey"
+
+    def matof(nm): return "glow:" + nm[7:13] if nm.startswith("G_Glow_") else "atlas"
+
+    per = {}; isls = []; allz = []
+    for o in meshes:
+        me = o.data
+        if o.name.split(".")[0] in dropObj: continue
+        if len(me.polygons) > 4000:
+            dm = o.modifiers.new("kk_dec", "DECIMATE"); dm.ratio = 4000 / len(me.polygons)
+            select_only([o]); bpy.ops.object.modifier_apply(modifier=dm.name); me = o.data
+        M = Ai @ o.matrix_world
+        gname = {g.index: g.name for g in o.vertex_groups}
+        olds = [s.material.name if s.material else "" for s in o.material_slots]
+        whole = o.name.split(".")[0] in keepObj
+        bm = bmesh.new(); bm.from_mesh(me); dl = bm.verts.layers.deform.active
+        def fname(f): return olds[f.material_index] if f.material_index < len(olds) else ""
+        def wts(v): return {gname.get(g, ""): w for g, w in v[dl].items()} if dl else {}
+        def pos(v, ws):
+            p = M @ v.co
+            if pivot is not None:
+                wh = sum(w for n, w in ws.items() if n in heads)
+                if wh > 0: p = pivot + (p - pivot) * (1 + (hs - 1) * min(1.0, wh))
+            return p
+        orgv = {}
+        for f in bm.faces:
+            nm = fname(f)
+            if not whole and isorg(nm):
+                for v in f.verts: orgv[v] = nm
+        for v, nm in orgv.items():
+            ws = wts(v); best = max(((n, w) for n, w in ws.items() if n in bones), key=lambda t: t[1], default=(None, 0))[0]
+            if merge.get(best, "") in bones: best = merge[best]
+            allz.append((M @ v.co).z)
+            if best: per.setdefault(best, []).append((M @ v.co, nm))
+        exf = [f for f in bm.faces if whole or (not isorg(fname(f)) and fname(f) not in eyeMats)]
+        for isl in _islands(exf):
+            cnt = {}
+            for f in isl: cnt[fname(f)] = cnt.get(fname(f), 0) + f.calc_area() + 1e-9
+            nm = max(cnt, key=cnt.get)
+            vs = list({v for f in isl for v in f.verts}); vw = {v: wts(v) for v in vs}; vp = {v: pos(v, vw[v]) for v in vs}
+            allz += [(M @ v.co).z for v in vs]
+            isls.append(dict(nm=nm, verts=vs, w=vw, p=vp, faces=[[v for v in f.verts] for f in isl], keep=whole or nm in keep or nm.split(".")[0] in keep))
+        _BMS.append(bm)   # (the islands hold its verts: freed after the rebuild)
+    z0 = min(allz) if allz else 0; z1 = max(allz) if allz else 1
+    PS[0] = max(.004, (z1 - z0) * cfg.get("pix", 1.0) / 30)
+
+    B = BM(); me = bpy.data.meshes.new("parts"); po = bpy.data.objects.new("parts", me); bpy.context.scene.collection.objects.link(po)
+    po.matrix_world = arm.matrix_world; po.parent = arm; po.matrix_parent_inverse = arm.matrix_world.inverted()
+
+    def gidx(bn): return (po.vertex_groups.get(bn) or po.vertex_groups.new(name=bn)).index
+
+    for bn, pts in per.items():
+        if len(pts) < 6 or bn in skip or bn in cfg.get("blob", ()): continue
+        cnt = {}
+        for _, nm in pts: cnt[nm] = cnt.get(nm, 0) + 1
+        key = next((k for pre, k in over.items() if bn.startswith(pre)), None) or keyof(max(cnt, key=cnt.get))
+        gi = gidx(bn); B.made = []; P = [p for p, _ in pts]
+        if bn == faceBone:
+            _head_box(B, P, cfg, gi, key)
+        elif any(bn.startswith(pre) for pre in cfg.get("plateBones", ())):   # wing skin: a thin plate
+            M = _eig_frame(P); Mi = M.inverted(); L = [Mi @ p for p in P]
+            lo = Vector([_pct([q[i] for q in L], .02) for i in range(3)]); hi = Vector([_pct([q[i] for q in L], .98) for i in range(3)])
+            cz = (lo.z + hi.z) / 2; lo.z, hi.z = cz - PS[0] * .4, cz + PS[0] * .4
+            box(B, M, lo, hi, key, gi=gi)
+        elif bn in worldB:
+            lo = Vector([_pct([p[i] for p in P], .03) for i in range(3)]); hi = Vector([_pct([p[i] for p in P], .97) for i in range(3)])
+            if bn not in heads:   # bodies: fattened sideways and up (not along the body)
+                c = (lo + hi) / 2; k = Vector((thick, 1, thick)); lo = c + (lo - c) * k; hi = c + (hi - c) * k
+                lo = Vector((lo.x, lo.y, max(lo.z, c.z - (hi.z - c.z))))
+            box(B, Matrix.Identity(4), lo, hi, key, gi=gi)
+        else:
+            b = bones[bn]; Mf = _frame(b.head_local, b.tail_local - b.head_local); Mi = Mf.inverted(); loc = [Mi @ p for p in P]
+            ys = [q.y for q in loc]; y0, y1 = _pct(ys, .02), _pct(ys, .98)
+            cx = _pct([q.x for q in loc], .5); cz = _pct([q.z for q in loc], .5)
+            hx = max(.004, _pct([abs(q.x - cx) for q in loc], .88) * thick); hz = max(.004, _pct([abs(q.z - cz) for q in loc], .88) * thick)
+            ov = min(hx, hz) * .3
+            box(B, Mf, (cx - hx, y0 - ov, cz - hz), (cx + hx, y1 + ov, cz + hz), key, gi=gi)
+        if pivot is not None and bn in heads:
+            for v in B.made: v.co = pivot + (v.co - pivot) * hs
+    if cfg.get("blob"):   # one cube for the whole body (slimes): its bottom on the low bone, its top on the high one (squash and stretch)
+        lo_b, hi_b = cfg["blob"]; bp = [per.get(lo_b, []), per.get(hi_b, [])]; P = [p for pts in bp for p, _ in pts]
+        cnt = {}
+        for pts in bp:
+            for _, nm in pts: cnt[nm] = cnt.get(nm, 0) + 1
+        gl = gidx(lo_b); gh = gidx(hi_b); B.made = []
+        _head_box(B, P, cfg, gl, keyof(max(cnt, key=cnt.get)))
+        zs = [p.z for p in P]; zm = (_pct(zs, .03) + _pct(zs, .97)) / 2
+        for v in B.made:
+            if v.co.z > zm: v[B.dl].clear(); v[B.dl][gh] = 1.0
+    # lumps: every island of a cfg lump material on the same bone -> one box (mushroom caps, gills)
+    lump = set(cfg.get("lump", ())); lumps = {}
+    for isl in [i for i in isls if i["nm"] in lump]:
+        isls.remove(isl); tot = {}
+        for v in isl["verts"]:
+            for n, w in isl["w"][v].items():
+                if n in bones: tot[n] = tot.get(n, 0) + w
+        if tot: lumps.setdefault((isl["nm"], max(tot, key=tot.get)), []).extend(isl["p"].values())
+    for (nm, bn), P in lumps.items():
+        lo = Vector([_pct([p[i] for p in P], .01) for i in range(3)]); hi = Vector([_pct([p[i] for p in P], .99) for i in range(3)])
+        box(B, Matrix.Identity(4), lo, hi, keyof(nm), matof(nm), gi=gidx(bn))
+    if cfg.get("flames"):   # glowing fire cubes on the head (flame skull)
+        hb = cfg["flames"]; P = [p for p, _ in per.get(hb, [])]
+        if P:
+            lo = Vector([_pct([p[i] for p in P], .03) for i in range(3)]); hi = Vector([_pct([p[i] for p in P], .97) for i in range(3)]); s = (hi - lo)
+            for (fx, fy, fz, k) in ((0, .15, .0, .16), (-.28, .3, -.08, .12), (.28, .35, -.1, .12), (-.1, .55, -.15, .1), (.18, .7, -.25, .08), (0, .85, -.3, .06)):
+                c = Vector(((lo.x + hi.x) / 2 + fx * s.x, (lo.y + hi.y) / 2 + fy * s.y, hi.z + fz * s.z + s.x * k * .8))
+                h = Vector((s.x * k, s.x * k, s.x * k))
+                box(B, Matrix.Identity(4), c - h, c + h, "fire", "glow:" + cfg.get("flameHex", "ff9a3a"), gi=gidx(hb))
+    # the other islands
+    for isl in isls:
+        nm = isl["nm"]; key = keyof(nm); mat = matof(nm)
+        tot = {}
+        for v in isl["verts"]:
+            for n, w in isl["w"][v].items():
+                if n in bones: tot[n] = tot.get(n, 0) + w
+        if not tot: continue
+        dom = max(tot, key=tot.get)
+        if dom in skip: continue
+        if isl["keep"]:   # wings, membranes: one thin plate per bone (the faces split by their main bone), so a wing still folds
+            _plates(B, isl, key, mat, bones, gidx)
+            continue
+        P = list(isl["p"].values())
+        if len(P) < 3: continue
+        a, c = _pca_frame(P)
+        lo0 = Vector([min(p[i] for p in P) for i in range(3)]); hi0 = Vector([max(p[i] for p in P) for i in range(3)])
+        Mf = None
+        if a is not None:
+            Mf = _frame(c, a); Mi = Mf.inverted(); L = [Mi @ p for p in P]
+            lo = Vector([min(q[i] for q in L) for i in range(3)]); hi = Vector([max(q[i] for q in L) for i in range(3)]); e = sorted(hi - lo)
+            if e[2] < 1.7 * e[1]: Mf = None   # roundish (eyes, caps, lumps): keep it square to the model
+        if Mf is None:
+            Mf = Matrix.Identity(4); lo, hi = lo0, hi0
+            k = .9; cc = (lo + hi) / 2; lo = cc + (lo - cc) * k; hi = cc + (hi - cc) * k
+            box(B, Mf, lo, hi, key, mat, gi=gidx(dom))
+        else:
+            ln = hi.y - lo.y; taper = cfg.get("spikeTaper", .45) if nm in ("TR_Claw", "TR_Bone", "Claws", "TR_Horn") else 1.0
+            # a spike tapers toward the end farther from the bone's root
+            b = bones[dom]; root = b.head_local
+            if (Mf @ Vector((0, hi.y, 0)) - root).length < (Mf @ Vector((0, lo.y, 0)) - root).length:
+                Mf = Mf @ Matrix.Rotation(math.pi, 4, "Z"); lo, hi = Vector((-hi.x, -hi.y, lo.z)), Vector((-lo.x, -lo.y, hi.z))
+            box(B, Mf, lo, hi, key, mat, taper=(taper, taper), gi=gidx(dom))
+    B.bm.to_mesh(me); B.bm.free()
+    for m in B.mats: me.materials.append(mat_for(m))
+    md = po.modifiers.new("Armature", "ARMATURE"); md.object = arm
+    return po
+
+
+_BMS = []
+
+
+def remake(name, png=False, pose=False):
     cfg = RIGGED[name]
     reset()
     bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, name + ".glb"))
@@ -340,93 +628,25 @@ def remake(name, png=False):
     meshes = [o for o in bpy.data.objects if o.type == "MESH" and (o.parent == arm or any(m.type == "ARMATURE" for m in o.modifiers))]
     for o in list(bpy.data.objects):
         if o.type == "MESH" and o not in meshes: bpy.data.objects.remove(o, do_unlink=True)
-    bones = _bone_frames(arm); A = arm.matrix_world
-    heads = cfg.get("head", []); hs = cfg.get("hs", 1.0); thick = cfg.get("thick", 1.0)
-    # the joint the head grows from: the first head bone's head
-    pivot = bones[heads[0]][0] if heads and heads[0] in bones else None
-    zall = []
-    if cfg.get("mode", "parts") == "parts":
-        meshes = _parts_rebuild(meshes, arm, cfg); thick = 1.0; pivot = None; cfg = dict(cfg, smooth=0, faces=0)
-    for o in meshes:
-        me = o.data; M = A.inverted() @ o.matrix_world; Mi = M.inverted()
-        gname = {g.index: g.name for g in o.vertex_groups}
-        for v in me.vertices:
-            p = M @ v.co; wh = 0.0; best, bw = None, 0.0
-            for g in v.groups:
-                n = gname.get(g.group, "")
-                if n in heads: wh += g.weight
-                if g.weight > bw and n in bones: best, bw = n, g.weight
-            q = p
-            if thick != 1.0 and best and best not in heads:   # chunkier limbs / bodies: push out from the bone axis
-                a, b = bones[best]; c = _closest_on_seg(p, a, b); q = c + (p - c) * thick
-            if pivot is not None and wh > 0:                   # chibi head: blown up around the neck joint
-                k = 1 + (hs - 1) * min(1.0, wh); q = pivot + (q - pivot) * k
-            v.co = Mi @ q
-        me.update()
-        # smooth the gothic roughness away, then decimate to a low-poly toy
-        if cfg.get("smooth", 2) > 0:
-            sm = o.modifiers.new("kk_smooth", "SMOOTH"); sm.factor = 0.6; sm.iterations = 3 * cfg.get("smooth", 2); _apply_mod(o, sm)
-        tf = cfg.get("faces", 1000)
-        if tf and len(me.polygons) > tf * 1.2:
-            dm = o.modifiers.new("kk_dec", "DECIMATE"); dm.ratio = tf / len(me.polygons); _apply_mod(o, dm)
-        zall += [(o.matrix_world @ v.co).z for v in o.data.vertices]
-    z0, z1 = min(zall), max(zall); dz = max(z1 - z0, 1e-4)
-    for o in meshes:
-        me = o.data
-        if not me.uv_layers: me.uv_layers.new(name="UVMap")
-        for i in range(len(me.uv_layers) - 1, 0, -1): me.uv_layers.remove(me.uv_layers[i])
-        uv = me.uv_layers[0].data
-        olds = [s.material.name if s.material else "" for s in o.material_slots]
-        new = []; remap = {}
-        for i, nm in enumerate(olds):
-            base = nm.split(".")[0] if nm not in cfg["mats"] else nm
-            if base.startswith("G_Glow_"): mt = glow_mat(base[7:13])
-            else: mt = atlas_mat()
-            if mt not in new: new.append(mt)
-            remap[i] = new.index(mt)
-        for poly in me.polygons:
-            nm = olds[poly.material_index] if poly.material_index < len(olds) else ""
-            key = nm[3:] if nm.startswith("PK_") else cfg["mats"].get(nm) or cfg["mats"].get(nm.split(".")[0]) or "grey"
-            for li in poly.loop_indices:
-                z = (o.matrix_world @ me.vertices[me.loops[li].vertex_index].co).z
-                uv_cell(uv, li, key, (z - z0) / dz)
-            poly.use_smooth = o.name == "parts" or nm.startswith("PK_")
-        idx = [remap.get(p.material_index, 0) for p in me.polygons]
-        me.materials.clear()   # (this resets the face material indices)
-        for mt in new: me.materials.append(mt)
-        for p, i in zip(me.polygons, idx): p.material_index = i
-        if os.environ.get("KK_DEBUG"): print("[kk dbg]", o.name, olds, [m.name for m in new], sorted({p.material_index for p in me.polygons}))
-    if cfg.get("eyes"):
-        _blob_eyes(arm, meshes[0], cfg["eyes"], z0, dz)
+    _normalize(arm, meshes)
+    po = _blocky_rebuild(meshes, arm, cfg)
+    for b in _BMS: b.free()
+    _BMS.clear()
+    for o in meshes: bpy.data.objects.remove(o, do_unlink=True)
     os.makedirs(OUT, exist_ok=True)
-    keep = [o for o in bpy.data.objects if o.type == "MESH" and (o.parent == arm or any(m.type == "ARMATURE" for m in o.modifiers))]
-    for o in list(bpy.data.objects):   # the importer's bone-shape spheres must not be exported
-        if o.type == "MESH" and o not in keep: bpy.data.objects.remove(o, do_unlink=True)
-    select_only([arm] + keep, arm)
+    select_only([arm, po], arm)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", use_selection=True,
                               export_animations=True, export_animation_mode="ACTIONS", export_skins=True, export_yup=True)
     if png: render(name)
-
-
-def _blob_eyes(arm, body, eyes, z0, dz):
-    """two big cartoon eyes on a slime (bound to a bone): eyes = (bone, z, half spacing x, front y (negative: the old rigs face
-    Blender -Y), radius) in model units."""
-    bone, z, sep, fy, r = eyes
-    for sx in (-1, 1):
-        for part, rr, key in (("w", r, "snow"), ("p", r * .6, "black"), ("g", r * .2, "snow")):
-            off = {"w": (0, 0, 0), "p": (0, -r * .42, -r * .08), "g": (sx * r * .18 - r * .15, -r * .62, r * .25)}[part]
-            bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=rr)
-            bmesh.ops.scale(bm, vec=Vector((1, .55, 1)), verts=bm.verts)
-            bmesh.ops.translate(bm, vec=Vector((sx * sep + off[0], fy + off[1], z + off[2])), verts=bm.verts)
-            me = bpy.data.meshes.new("eye"); bm.to_mesh(me); bm.free()
-            o = bpy.data.objects.new("eye_" + part, me); bpy.context.scene.collection.objects.link(o)
-            me.uv_layers.new(name="UVMap"); uv = me.uv_layers[0].data
-            for poly in me.polygons:
-                poly.use_smooth = True
-                for li in poly.loop_indices: uv_cell(uv, li, key, .8)
-            me.materials.append(atlas_mat())
-            vg = o.vertex_groups.new(name=bone); vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
-            md = o.modifiers.new("Armature", "ARMATURE"); md.object = arm; o.parent = arm
+    if pose:
+        act = next((a for a in bpy.data.actions if a.name.split("|")[-1] in ("Run", "Gallop", "Fast_Flying", "Dragon_Flying")), None)
+        if act:
+            arm.animation_data_create(); arm.animation_data.action = act
+            try:
+                if act.slots: arm.animation_data.action_slot = act.slots[0]
+            except AttributeError: pass
+            f0, f1 = act.frame_range; bpy.context.scene.frame_set(int((f0 + f1) / 2))
+            render(name + "_pose")
 
 
 # ================================================================== check pictures
@@ -435,19 +655,21 @@ def render(name, objs=None):
     try: sc.render.engine = "BLENDER_WORKBENCH"
     except TypeError: pass
     sh = sc.display.shading; sh.light = "STUDIO"; sh.color_type = "TEXTURE"; sh.show_shadows = False
+    try: sh.show_object_outline = True
+    except AttributeError: pass
     sc.render.resolution_x = 480; sc.render.resolution_y = 400; sc.render.film_transparent = False
     sc.world = sc.world or bpy.data.worlds.new("w")
-    pts = []
+    dg = bpy.context.evaluated_depsgraph_get(); pts = []
     for o in bpy.data.objects:
         if o.type == "MESH" and o.visible_get():
-            pts += [o.matrix_world @ Vector(c) for c in o.bound_box]
+            ev = o.evaluated_get(dg); me = ev.to_mesh()
+            pts += [o.matrix_world @ v.co for v in me.vertices]; ev.to_mesh_clear()
     mn = Vector([min(p[i] for p in pts) for i in range(3)]); mx = Vector([max(p[i] for p in pts) for i in range(3)])
     c = (mn + mx) / 2; R = (mx - mn).length
     cam = bpy.data.objects.get("kk_cam")
     if not cam:
         cam = bpy.data.objects.new("kk_cam", bpy.data.cameras.new("kk_cam")); sc.collection.objects.link(cam)
     sc.camera = cam; cam.data.lens = 50
-    # a three-quarter view from the front (+Y for the animals, -Y for the rigged models: set by the caller through FRONT)
     d = Vector((0.75, FRONT[0] * 1.0, 0.55)).normalized()
     cam.location = c + d * R * 1.55
     cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
@@ -509,13 +731,14 @@ def build_prop(name, png):
 # ================================================================== main
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    png = "--png" in argv; argv = [a for a in argv if a != "--png"]
+    png = "--png" in argv; pose = "--pose" in argv; argv = [a for a in argv if a not in ("--png", "--pose")]
     what = argv[0] if argv else "all"; names = argv[1:]
+    if what in ("atlas", "rigged", "animals", "all"): make_atlas(); print("[kk_creatures] atlas", ATLAS)
     if what in ("rigged", "all"):
         FRONT[0] = -1.0
         for n in (names or list(RIGGED)):
             if n not in RIGGED: continue
-            try: remake(n, png); print("[kk_creatures] made", n)
+            try: remake(n, png, pose); print("[kk_creatures] made", n)
             except Exception as e:
                 import traceback; traceback.print_exc(); print("[kk_creatures] FAILED", n, e)
     if what in ("props", "all"):
@@ -535,33 +758,33 @@ def main():
 
 
 # ================================================================== procedural animals (CreatureModel pivots)
-# colours per species: main, belly, dark (lower legs, feet), accent (ears, horns, tail tip, mane), nose / beak; extra options:
-# spots = dark blobs on the body (cow, snow leopard), headKey (sheep, duck), wool (sheep).
+# colours per species: main, belly, dark (feet / hooves), accent (ears, horns, tail tip, mane), nose / beak; extra options:
+# spots = patches on the body (cow, snow leopard), headKey (sheep, duck), wool (sheep), muzzle = muzzle colour.
 ANIMALS = {
-    "wolf": dict(c=("silver", "snow", "charcoal", "ash", "black")),
-    "direwolf": dict(c=("purple", "lilac", "plum", "plum", "black")),
-    "fox": dict(c=("orange", "snow", "choc", "snow", "black")),
+    "wolf": dict(c=("silver", "snow", "charcoal", "ash", "ink")),
+    "direwolf": dict(c=("purple", "lilac", "plum", "plum", "ink")),
+    "fox": dict(c=("orange", "snow", "choc", "snow", "ink")),
     "snowleopard": dict(c=("snow", "white", "silver", "charcoal", "rose"), spots="charcoal"),
-    "bear": dict(c=("wood", "tan", "choc", "choc", "black")),
-    "deer": dict(c=("fawn", "cream", "choc", "cream", "black")),
-    "doe": dict(c=("fawn", "cream", "choc", "cream", "black")),
-    "fawn": dict(c=("tan", "cream", "fawn", "cream", "black"), spots="snow"),
-    "shadestag": dict(c=("purple", "lilac", "plum", "lilac", "black")),
-    "elk": dict(c=("wood", "tan", "choc", "cream", "black")),
-    "moose": dict(c=("choc", "wood", "umber", "tan", "black")),
+    "bear": dict(c=("wood", "tan", "choc", "choc", "ink"), muzzle="tan"),
+    "deer": dict(c=("fawn", "cream", "choc", "cream", "ink")),
+    "doe": dict(c=("fawn", "cream", "choc", "cream", "ink")),
+    "fawn": dict(c=("tan", "cream", "fawn", "cream", "ink"), spots="snow"),
+    "shadestag": dict(c=("purple", "lilac", "plum", "lilac", "ink")),
+    "elk": dict(c=("wood", "tan", "choc", "cream", "ink")),
+    "moose": dict(c=("choc", "wood", "umber", "tan", "ink")),
     "hare": dict(c=("tan", "cream", "fawn", "rose", "rose")),
     "snowhare": dict(c=("snow", "white", "silver", "rose", "rose")),
     "horse": dict(c=("wood", "tan", "choc", "choc", "umber")),
     "goat": dict(c=("white", "cream", "ash", "gold", "rose")),
-    "sheep": dict(c=("snow", "white", "charcoal", "charcoal", "charcoal"), headKey="charcoal", wool=True),
-    "cow": dict(c=("snow", "white", "charcoal", "cream", "rose"), spots="charcoal"),
-    "pig": dict(c=("rose", "peach", "pink", "pink", "pink")),
+    "sheep": dict(c=("snow", "white", "charcoal", "charcoal", "charcoal"), headKey="peach", wool=True, muzzle="peach"),
+    "cow": dict(c=("snow", "white", "charcoal", "cream", "rose"), spots="charcoal", headKey="snow", muzzle="rose"),
+    "pig": dict(c=("pink", "rose", "pink", "pink", "rose"), muzzle="rose"),
     "camel": dict(c=("gold", "cream", "brown", "brown", "umber")),
     "lizard": dict(c=("lime", "yellow", "green", "green", "green")),
     "crocodile": dict(c=("green", "yellow", "emerald", "emerald", "emerald")),
     "frog": dict(c=("lime", "yellow", "green", "green", "green")),
     "turtle": dict(c=("lime", "yellow", "green", "wood", "green")),
-    "chicken": dict(c=("snow", "white", "orange", "red", "yellow")),
+    "chicken": dict(c=("snow", "white", "orange", "red", "yellow"), wingTip="white"),
     "duck": dict(c=("silver", "white", "orange", "emerald", "yellow"), headKey="emerald"),
     "penguin": dict(c=("navy", "snow", "orange", "navy", "orange")),
     "crow": dict(c=("charcoal", "ash", "ink", "ink", "gold")),
@@ -594,67 +817,27 @@ def _param(cs, df, cid):
 
 
 class Kit:
-    """per-pivot bmeshes in model space (Blender: +Y forward, z up); faces keep a palette key, eyes a flag."""
+    """per-pivot box meshes in model space (Blender: +Y forward, z up)."""
     def __init__(self):
-        self.piv = {}; self.order = []; self.bm = {}; self.keys = []; self.marks = {}
+        self.piv = {}; self.order = []; self.bm = {}; self.marks = {}
 
     def pivot(self, name, parent, pos):
         self.piv[name] = (parent, Vector(pos)); self.order.append(name)
 
     def _b(self, piv):
-        if piv not in self.bm:
-            bm = bmesh.new(); bm.faces.layers.int.new("key"); bm.faces.layers.int.new("eye"); self.bm[piv] = bm
+        if piv not in self.bm: self.bm[piv] = BM()
         return self.bm[piv]
 
-    def _k(self, key):
-        if key not in self.keys: self.keys.append(key)
-        return self.keys.index(key)
+    def box(self, piv, c, half, key, axis=(0, 1, 0), mat="atlas", taper=(1, 1)):
+        """a box centred on c, half sizes (side, along axis, up)."""
+        h = Vector(half); M = _frame(Vector(c), Vector(axis))
+        box(self._b(piv), M, -h, h, key, mat, taper)
 
-    def lathe(self, piv, M, prof, key, seg=10, eye=False):
-        bm = self._b(piv); kl = bm.faces.layers.int["key"]; el = bm.faces.layers.int["eye"]
-        before = set(bm.faces)
-        ph = math.pi / seg; rings = []
-        for y, rx, rz in prof:
-            rings.append([bm.verts.new(M @ Vector((0, y, 0)))] if rx < 1e-6 else
-                         [bm.verts.new(M @ Vector((rx * math.cos(ph + a * math.tau / seg), y, rz * math.sin(ph + a * math.tau / seg)))) for a in range(seg)])
-        for A_, B_ in zip(rings, rings[1:]):
-            if len(A_) == 1 and len(B_) == 1: continue
-            for i in range(seg):
-                j = (i + 1) % seg
-                f = (A_[0], B_[j], B_[i]) if len(A_) == 1 else (A_[i], A_[j], B_[0]) if len(B_) == 1 else (A_[i], A_[j], B_[j], B_[i])
-                try: bm.faces.new(f)
-                except ValueError: pass
-        for f in set(bm.faces) - before: f[kl] = self._k(key); f[el] = 1 if eye else 0
-
-    def ball(self, piv, c, r, key, seg=12, rings=7, axis=(0, 1, 0), eye=False):
-        """ellipsoid: r = (side, along axis, up) radii."""
-        M = _axis_matrix(Vector(c), Vector(axis)) if Vector(axis).normalized() != Vector((0, 1, 0)) else Matrix.Translation(Vector(c))
-        prof = [(-r[1] * math.cos(math.pi * i / rings), r[0] * math.sin(math.pi * i / rings), r[2] * math.sin(math.pi * i / rings)) for i in range(rings + 1)]
-        self.lathe(piv, M, prof, key, seg, eye)
-
-    def limb(self, piv, a, b, ra, rb, key, seg=8):
-        a = Vector(a); b = Vector(b); d = b - a; L = d.length
-        if L < 1e-5: return
-        M = _axis_matrix(a, d)
-        prof = [(-ra * .9, 0, 0), (-ra * .55, ra * .83, ra * .83), (0, ra, ra), (L, rb, rb), (L + rb * .55, rb * .83, rb * .83), (L + rb * .9, 0, 0)]
-        self.lathe(piv, M, prof, key, seg)
-
-    def cone(self, piv, a, b, r, key, seg=7, r2=0.0):
-        a = Vector(a); b = Vector(b); d = b - a; L = d.length
-        if L < 1e-5: return
-        self.lathe(piv, _axis_matrix(a, d), [(0, 0, 0), (0, r, r), (L * .55, (r + r2) * .55 + r2 * .2, (r + r2) * .55 + r2 * .2), (L, r2, r2), (L, 0, 0)] if r2 > 0 else
-                   [(0, 0, 0), (0, r, r), (L * .5, r * .62, r * .62), (L, 0, 0)], key, seg)
+    def seg(self, piv, a, b, ra, rb, key, rz=None, ov=.25, mat="atlas"):
+        bar(self._b(piv), a, b, ra, rb, key, None, rz, ov, mat)
 
     def slab(self, piv, pts, th, key):
-        """a thick flat polygon (wings, fan tails): pts in order, extruded th up and down."""
-        bm = self._b(piv); kl = bm.faces.layers.int["key"]; el = bm.faces.layers.int["eye"]
-        before = set(bm.faces)
-        top = [bm.verts.new(Vector(p) + Vector((0, 0, th))) for p in pts]; bot = [bm.verts.new(Vector(p) - Vector((0, 0, th))) for p in pts]
-        bm.faces.new(top); bm.faces.new(list(reversed(bot)))
-        n = len(pts)
-        for i in range(n):
-            j = (i + 1) % n; bm.faces.new((top[i], bot[i], bot[j], top[j]))
-        for f in set(bm.faces) - before: f[kl] = self._k(key); f[el] = 0
+        slab(self._b(piv), pts, th, key)
 
 
 def build_animal(cid, png):
@@ -664,194 +847,201 @@ def build_animal(cid, png):
     D = math.radians
     L = g("len", .98); leg = g("leg", .5); ch = g("chest", [.15, .215]); ru = g("rump", ch); nl = g("legs", 4)
     sprawl = g("sprawl", 0) or 0; pitch = D(g("bodyPitch", 0) or 0); foot = g("foot", "paw")
-    # chibi proportions: short legs, round chubby body, a big head
     bird = nl == 2
-    legH = leg * (.62 if not sprawl else .9) * (.85 if bird else 1)
-    rx = max(ch[0], ru[0]) * 1.25; rz = max(ch[1], ru[1]) * 1.12; bl = L * .5 * (.78 if not sprawl else .9)
-    if bird: bl = max(bl, rz * 1.1)
-    if g("shell"): rz *= 1.1
-    bz = legH + rz * .8
+    legH = leg * (.6 if not sprawl else .85) * (.85 if bird else 1)
+    rx = max(ch[0], ru[0]) * 1.15; rz = max(ch[1], ru[1]) * 1.0; bl = L * .5 * (.82 if not sprawl else .9)
+    if bird: bl = max(bl, rz * 1.05)
+    if g("shell"): rz *= 1.05
+    bz = legH + rz * .9
+    hd = g("head", [.21, .088, .082]); sn = g("snout", [.17, .036, .034])
+    hr = max(hd[1], hd[2]) * 2.0; hr = max(hr, rz * (.72 if not sprawl else .62)); hr = min(hr, rz * (1.05 if not bird else 1.2))
+    PS[0] = hr * 2 / 8                                  # a head is 8 pixels across
     K.pivot("root", None, (0, 0, 0)); K.pivot("body", "root", (0, 0, bz))
     body_axis = Vector((0, math.cos(pitch), math.sin(pitch)))
-    K.ball("body", (0, 0, bz), (rx, bl, rz), main, 14, 8, axis=body_axis)
-    K.ball("body", (0, -bl * .05, bz - rz * .28), (rx * .82, bl * .8, rz * .72), belly, 12, 6, axis=body_axis)   # a pale belly
-    if cfg.get("wool"):
-        for i in range(9):
-            a = i / 9 * math.tau; K.ball("body", (math.cos(a) * rx * .78, math.sin(a) * bl * .72, bz + rz * .55), (rx * .42, rx * .42, rz * .38), main, 8, 5)
+    wool = cfg.get("wool")
+    K.box("body", (0, 0, bz), (rx * (1.18 if wool else 1), bl * (1.08 if wool else 1), rz * (1.15 if wool else 1)), main, axis=body_axis)
+    if belly != main and not wool:                       # a pale belly band, a hair proud of the body
+        K.box("body", (0, -bl * .02, bz - rz * .7), (rx * 1.012, bl * .84, rz * .32), belly, axis=body_axis)
     if cfg.get("spots"):
-        for (sx, sy, sz, s) in ((.75, .3, .45, .32), (-.7, -.35, .5, .38), (.2, -.6, .85, .3), (-.3, .45, .9, .26)):
-            K.ball("body", (sx * rx, sy * bl, bz + (sz - .5) * rz * 1.6), (rx * s, bl * s * .8, rz * s * .5), cfg["spots"], 8, 4,
-                   axis=(sx, 0, .4))
-    if g("hump", 0): K.ball("body", (0, -bl * .05, bz + rz * .85), (rx * .55, bl * .4, g("hump") * .9), main, 10, 5)
+        for (sx, sy, sz, s) in ((1, .3, .25, .34), (-1, -.35, .35, .4), (1, -.55, -.1, .26), (-1, .45, -.05, .24)):
+            K.box("body", (sx * rx * 1.006, sy * bl, bz + sz * rz), (rx * .012, bl * s * .7, rz * s * .9), cfg["spots"], axis=body_axis)
+        K.box("body", (rx * .2, -bl * .2, bz + rz * 1.006), (rx * .38, bl * .26, rz * .012), cfg["spots"], axis=body_axis)
+    if g("hump", 0): K.box("body", (0, -bl * .05, bz + rz + g("hump") * .45), (rx * .55, bl * .35, g("hump") * .5), main)
     if g("shell"):
-        K.ball("body", (0, 0, bz + rz * .15), (rx * 1.25, bl * 1.15, rz * 1.05), acc, 12, 6)
-        for (sx, sy) in ((0, 0), (.5, .4), (-.5, .4), (.5, -.4), (-.5, -.4)):
-            K.ball("body", (sx * rx * .9, sy * bl, bz + rz * 1.05 - abs(sx) * rz * .3), (rx * .3, bl * .3, rz * .12), "gold", 8, 3)
+        K.box("body", (0, 0, bz + rz * .25), (rx * 1.22, bl * 1.1, rz * .9), acc)
+        K.box("body", (0, 0, bz + rz * 1.2), (rx * .8, bl * .75, rz * .14), acc)
+        for (sx, sy) in ((0, 0), (.5, .45), (-.5, .45), (.5, -.45), (-.5, -.45)):
+            K.box("body", (sx * rx * .9, sy * bl, bz + rz * 1.36), (rx * .26, bl * .24, rz * .05), "gold")
     if g("spines", 0):
         for i in range(5):
-            y = bl * (.5 - i * .25); K.cone("body", (0, y, bz + rz * .9), (0, y - rz * .1, bz + rz * 1.35), rz * .16, acc, 6)
-    # legs (children of root, as CreatureModel builds them)
-    sideF = rx * .62; lr = max(g("legR", .05) * 1.9, legH * .2) * (.6 if bird else 1)
+            y = bl * (.6 - i * .3); K.box("body", (0, y, bz + rz * 1.1), (rz * .08, rz * .14, rz * .16), acc)
+    # legs (children of root, as CreatureModel builds them): straight square columns, a dark foot block
+    lr = max(g("legR", .05) * 1.8, legH * .15, rx * .24) * (.55 if bird else 1)
+    lr = min(lr, rx * .48)
     if nl >= 4 or sprawl:
-        legs = [("FL", -1, bl * .55), ("FR", 1, bl * .55), ("HL", -1, -bl * .55), ("HR", 1, -bl * .55)]
+        legs = [("FL", -1, bl - lr * 1.3), ("FR", 1, bl - lr * 1.3), ("HL", -1, -bl + lr * 1.3), ("HR", 1, -bl + lr * 1.3)]
     elif nl == 2:
         legs = [("HL", -1, -bl * (g("legZ", .12) - .1)), ("HR", 1, -bl * (g("legZ", .12) - .1))]
     else:
         legs = []
+    sideF = rx - lr * 1.02 if not bird else rx * .5
     for nm, sx, y in legs:
         if sprawl:
             hip = (sx * rx * .8, y, legH); K.pivot("hip" + nm, "root", hip)
-            kn = (sx * (rx * .8 + legH * 1.1), y, legH); K.pivot("knee" + nm, "hip" + nm, kn)
-            K.limb("hip" + nm, hip, kn, lr * .8, lr * .7, main)
-            K.limb("knee" + nm, kn, (kn[0], y, lr * .5), lr * .7, lr * .6, main)
-            K.ball("knee" + nm, (kn[0], y + lr * .4, lr * .35), (lr * .9, lr * 1.1, lr * .45), dark, 8, 4)
+            kn = (sx * (rx * .8 + legH * 1.0), y, legH); K.pivot("knee" + nm, "hip" + nm, kn)
+            K.seg("hip" + nm, hip, kn, lr * .8, lr * .8, main)
+            K.seg("knee" + nm, kn, (kn[0], y, lr * .5), lr * .75, lr * .75, main)
+            K.box("knee" + nm, (kn[0], y + lr * .3, lr * .25), (lr * .95, lr * 1.2, lr * .25), dark)
             continue
         hip = (sx * sideF, y, legH); K.pivot("hip" + nm, "root", hip)
         kz = legH * .5; kn = (sx * sideF, y, kz); K.pivot("knee" + nm, "hip" + nm, kn)
         if bird:
-            K.limb("hip" + nm, (hip[0], y, legH + rz * .2), kn, lr * .55, lr * .45, dark, 6)
-            K.limb("knee" + nm, kn, (kn[0], y, lr * .3), lr * .4, lr * .35, dark, 6)
-            for a in (-.5, 0, .5):
-                tip = (kn[0] + math.sin(a) * lr * 2.4, y + math.cos(a) * lr * 2.4, lr * .2)
-                K.limb("knee" + nm, (kn[0], y, lr * .25), tip, lr * .3, lr * .22, dark, 5)
+            K.seg("hip" + nm, (hip[0], y, legH + rz * .3), kn, lr * .5, lr * .5, dark)
+            K.seg("knee" + nm, kn, (kn[0], y, lr * .2), lr * .4, lr * .4, dark)
+            for a in (-.55, 0, .55):
+                K.box("knee" + nm, (kn[0] + math.sin(a) * lr * 1.2, y + math.cos(a) * lr * 1.2, lr * .15), (lr * .28, lr * 1.2, lr * .15), dark, axis=(math.sin(a), math.cos(a), 0))
             if foot == "web":
-                K.slab("knee" + nm, [(kn[0], y, lr * .2), (kn[0] - lr * 1.3, y + lr * 2.2, lr * .2), (kn[0] + lr * 1.3, y + lr * 2.2, lr * .2)], lr * .08, dark)
+                K.slab("knee" + nm, [(kn[0], y, lr * .12), (kn[0] - lr * 1.3, y + lr * 2.2, lr * .12), (kn[0] + lr * 1.3, y + lr * 2.2, lr * .12)], lr * .06, dark)
             continue
-        K.limb("hip" + nm, (hip[0], y, legH + rz * .25), kn, lr * 1.15, lr, main)
-        K.limb("knee" + nm, kn, (kn[0], y, lr * .55), lr, lr * .95, main if foot != "hoof" else main)
-        if foot == "hoof":
-            K.lathe("knee" + nm, Matrix.Translation(Vector((kn[0], y, 0))) @ Matrix.Rotation(-math.pi / 2, 4, "X"),
-                    [(0, 0, 0), (0, lr * 1.05, lr * 1.05), (lr * .9, lr * 1.0, lr * 1.0), (lr * .9, 0, 0)], dark, 8)
-        else:
-            K.ball("knee" + nm, (kn[0], y + lr * .35, lr * .45), (lr * 1.1, lr * 1.35, lr * .5), dark, 8, 4)
-            if foot == "claw":
-                for dx in (-.5, 0, .5): K.cone("knee" + nm, (kn[0] + dx * lr, y + lr * 1.4, lr * .3), (kn[0] + dx * lr * 1.2, y + lr * 2.0, lr * .1), lr * .2, "cream", 5)
+        K.seg("hip" + nm, (hip[0], y, legH + rz * .35), kn, lr, lr, main)
+        fh = lr * (.7 if foot == "hoof" else .55)
+        K.seg("knee" + nm, kn, (kn[0], y, fh), lr * .96, lr * .96, main, ov=.05)
+        K.box("knee" + nm, (kn[0], y + (lr * .12 if foot != "hoof" else 0), fh / 2), (lr * 1.02, lr * (1.12 if foot != "hoof" else 1.02), fh / 2), dark)
+        if foot == "claw":
+            for dx in (-.55, 0, .55): K.box("knee" + nm, (kn[0] + dx * lr, y + lr * 1.3, lr * .12), (lr * .14, lr * .22, lr * .12), "cream")
     # neck and head
-    neckAng = D(g("neckAng", 32)); hd = g("head", [.21, .088, .082]); sn = g("snout", [.17, .036, .034])
-    nlen = max(g("neckLen", .3) * .45, rz * .3)
-    front = Vector((0, bl * .78, bz + rz * .35))
+    neckAng = D(g("neckAng", 32)); nlen = max(g("neckLen", .3) * .45, rz * .3)
+    front = Vector((0, bl * .8, bz + rz * .3))
     if bird and pitch > D(40): front = Vector((0, bl * .2, bz + rz * .95))
     K.pivot("neck", "body", front)
     nd = Vector((0, math.cos(neckAng), math.sin(neckAng))); hp = front + nd * nlen
-    K.limb("neck", front - nd * rz * .2, hp, max(rz * .5, hd[1] * 1.4), max(rz * .42, hd[1] * 1.2), main, 10)
+    nw = max(rz * .5, hd[1] * 1.3)
+    K.seg("neck", front - nd * rz * .25, hp, min(nw, hr * .75), min(nw, hr * .7), main, ov=.1)
+    if g("mane", 0):
+        K.seg("neck", front + Vector((0, -rz * .3, rz * .55)), hp + Vector((0, -hr * .6, hr * .5)), nw * .3, nw * .3, acc, rz=nw * .45)
     K.pivot("head", "neck", hp)
-    hr = max(hd[1], hd[2]) * 2.3; hr = max(hr, rz * (.95 if not sprawl else .75)); hr = min(hr, rz * 1.5)
-    hl = hr * (1.0 + min(.25, hd[0] / max(hd[1], .01) * .05))
-    hc = hp + Vector((0, hr * .35, hr * .3))
+    hl = hr * (1.0 + min(.2, hd[0] / max(hd[1], .01) * .04))
+    hc = hp + Vector((0, hr * .3, hr * .3))
     headKey = cfg.get("headKey", main)
-    K.ball("head", hc, (hr, hl * .95, hr * .92), headKey, 14, 8)
+    K.box("head", hc, (hr, hl, hr * .9), headKey)
+    fy = hc.y + hl                                       # the face plane
     # muzzle / beak
     beak = g("snoutCol") is not None
-    sl = max(sn[0] * .8, hr * .25); sw = max(sn[1] * 2.0, hr * .32); sh = max(sn[2] * 2.0, hr * .26)
+    sl = max(sn[0] * .75, hr * .3); sw = min(max(sn[1] * 2.0, hr * .45), hr * .62); sh = min(max(sn[2] * 2.0, hr * .32), hr * .42)
+    mz = Vector((0, fy + sl / 2 - hr * .02, hc.z - hr * .9 + sh + hr * .06))
     if beak:
-        K.cone("head", hc + Vector((0, hl * .8, -hr * .1)), hc + Vector((0, hl * .8 + max(sl, hr * .45), -hr * .2)), hr * .26, nose, 7)
+        K.seg("head", Vector((0, fy - hr * .05, hc.z - hr * .25)), Vector((0, fy + max(sl, hr * .5), hc.z - hr * .32)), hr * .26, hr * .16, nose, rz=hr * .18)
+        mz = Vector((0, fy, hc.z - hr * .3))
     else:
-        mz = hc + Vector((0, hl * .78, -hr * .28)); sw = min(sw, hr * .55); sh = min(sh, hr * .45)
-        K.ball("head", mz + Vector((0, sl * .3, 0)), (sw, sl * .7 + hr * .18, sh), belly if cid not in ("pig",) else main, 10, 6)
-        K.ball("head", mz + Vector((0, sl * .3 + sl * .7 + hr * .14, sh * .45)), (sw * .42, hr * .08, sh * .32), nose, 8, 4)
+        K.box("head", mz, (sw, sl / 2, sh), cfg.get("muzzle", belly if cid not in ("pig",) else main))
+        K.box("head", (0, fy + sl - hr * .015, mz.z + sh * .45), (sw * .5, hr * .035, sh * .3), nose)
+        if cid in ("pig", "cow", "sheep", "bear", "horse", "camel", "goat", "moose"):
+            for sx in (-1, 1): K.box("head", (sx * sw * .45, fy + sl + hr * .01, mz.z + sh * .1), (sw * .14, hr * .02, sh * .16), "ink")
         if g("tusks", 0):
-            for sx in (-1, 1): K.cone("head", mz + Vector((sx * sw * .8, sl * .6, -sh * .3)), mz + Vector((sx * sw * 1.1, sl * .9, sh * 1.1)), sw * .2, "cream", 5)
-    K.marks["bite"] = ("head", hc + Vector((0, hl + sl * .8, -hr * .25)))
+            for sx in (-1, 1): K.box("head", (sx * sw * 1.05, fy + sl * .6, mz.z + sh * .7), (sw * .12, sw * .12, sh * .55), "cream")
+    K.marks["bite"] = ("head", Vector((0, fy + sl * .9, mz.z)))
     if g("jaw", True) and not beak:
-        K.pivot("jaw", "head", hc + Vector((0, hl * .35, -hr * .55)))
-        K.ball("jaw", hc + Vector((0, hl * .75, -hr * .62)), (sw * .85, sl * .55 + hr * .15, sh * .4), belly, 8, 4)
-    # eyes: big glossy (KK_Eye: CreatureModel colours them) with a white glint
-    er = hr * (.24 if cid not in ("owl",) else .32); eu = .18
+        K.pivot("jaw", "head", Vector((0, fy - hl * .5, mz.z - sh)))
+        K.box("jaw", (0, fy + sl * .45, mz.z - sh - sh * .22), (sw * .88, sl * .45, sh * .26), belly if cid not in ("pig",) else main)
+    # eyes: flat squares on the face (black = KK_Eye, CreatureModel colours it) with a white glint pixel
+    es = hr * (.3 if cid != "owl" else .42); ez = hc.z + hr * (.32 if not beak else .25); ex = hr * (.52 if cid != "owl" else .48)
+    d = hr * .03
     for sx in (-1, 1):
-        d = Vector((sx * .62, .78, eu)).normalized(); ep = hc + Vector((d.x * hr, d.y * hl * .95, d.z * hr * .92)) * .93
-        if cid == "owl": K.ball("head", ep - d * er * .1, (er * 1.35, er * .35, er * 1.35), "sun", 10, 4, axis=d)
-        K.ball("head", ep, (er * .8, er * .45, er), "black", 10, 5, axis=d, eye=True)
-        K.ball("head", ep + d * er * .38 + Vector((0, 0, er * .45)) + Vector((sx * er * .15, 0, 0)), (er * .22, er * .12, er * .22), "snow", 6, 3, axis=d)
+        x = sx * ex
+        if cid == "owl": K.box("head", (x, fy + d * .5, ez), (es * .78, d * .5, es * .78), "sun")
+        if cid in ("chicken", "duck", "crow", "hawk", "penguin", "hare", "snowhare", "fawn", "deer", "doe", "horse"):
+            # side eyes on the head's flanks (prey animals and birds), still square
+            K.box("head", (sx * (hr + d), hc.y + hl * .45, ez), (d, es / 2, es / 2), "black", mat="eye")
+            K.box("head", (sx * (hr + d * 2.2), hc.y + hl * .45 + es * .25, ez + es * .25), (d * .6, es * .2, es * .2), "snow")
+            continue
+        K.box("head", (x, fy + d, ez), (es / 2, d, es / 2), "black", mat="eye")
+        K.box("head", (x + sx * es * .27, fy + d * 2.2, ez + es * .27), (es * .2, d * .6, es * .2), "snow")
     if g("comb"):
-        for i in range(3): K.ball("head", hc + Vector((0, hl * (.35 - i * .3), hr * .95)), (hr * .14, hr * .2, hr * .26), "red", 8, 4)
-        K.ball("head", hc + Vector((0, hl * .85, -hr * .65)), (hr * .14, hr * .12, hr * .22), "red", 8, 4)
-    if g("beard"): K.cone("head", hc + Vector((0, hl * .7, -hr * .7)), hc + Vector((0, hl * .65, -hr * 1.3)), hr * .2, acc, 6)
-    if g("mane", 0):
-        for i in range(4):
-            t = i / 3; p = front.lerp(hp, t) + Vector((0, -rz * .25, rz * .45 + hr * .1))
-            K.ball("neck", p, (rz * .16, rz * .3, rz * .3), acc, 8, 4)
-        K.ball("head", hc + Vector((0, -hl * .1, hr * .9)), (hr * .22, hr * .35, hr * .25), acc, 8, 4)
+        for i in range(3): K.box("head", (0, hc.y + hl * (.45 - i * .35), hc.z + hr * .9 + hr * (.18 + .06 * (i == 1))), (hr * .12, hr * .16, hr * (.2 + .06 * (i == 1))), "red")
+        K.box("head", (0, fy + hr * .2, hc.z - hr * .75), (hr * .12, hr * .1, hr * .22), "red")
+    if g("beard"): K.box("head", (0, fy - hr * .05, hc.z - hr * 1.05), (hr * .2, hr * .12, hr * .3), acc)
+    if g("mane", 0): K.box("head", (0, hc.y - hl * .2, hc.z + hr * .95), (hr * .25, hl * .6, hr * .12), acc)
     # ears
-    ear = g("ear", "point"); es = max(g("earSize", .1) * 1.4, hr * .35) if ear != "long" else max(g("earSize", .1) * 1.1, hr * .9)
+    ear = g("ear", "point"); es_ = max(g("earSize", .1) * 1.3, hr * .4) if ear != "long" else max(g("earSize", .1) * 1.1, hr * .9)
     if ear not in ("", "none"):
         for sx, nm in ((-1, "earL"), (1, "earR")):
-            base = hc + Vector((sx * hr * .55, -hl * .1, hr * .72)); K.pivot(nm, "head", base)
-            if ear == "round": K.ball(nm, base + Vector((sx * es * .1, 0, es * .3)), (es * .5, es * .2, es * .45), acc, 10, 5)
+            base = Vector((sx * hr * .6, hc.y - hl * .2, hc.z + hr * .85)); K.pivot(nm, "head", base)
+            if ear == "round": K.box(nm, base + Vector((0, 0, es_ * .3)), (es_ * .42, es_ * .12, es_ * .38), acc)
             elif ear == "long":
-                K.ball(nm, base + Vector((sx * es * .08, -es * .05, es * .5)), (es * .22, es * .12, es * .55), main, 10, 5)
-                K.ball(nm, base + Vector((sx * es * .08, es * .03, es * .5)), (es * .13, es * .08, es * .42), acc, 8, 4)
-            elif ear == "droop": K.ball(nm, base + Vector((sx * es * .45, es * .1, -es * .05)), (es * .45, es * .3, es * .14), acc, 8, 4, axis=(sx, .2, -.6))
-            elif ear == "leaf": K.ball(nm, base + Vector((sx * es * .45, 0, es * .1)), (es * .5, es * .14, es * .25), main, 8, 4, axis=(sx, 0, .35))
+                K.seg(nm, base, base + Vector((sx * es_ * .12, -es_ * .05, es_ * 1.55)), es_ * .22, es_ * .2, main, rz=es_ * .09, ov=.1)
+                K.seg(nm, base + Vector((0, es_ * .1, es_ * .15)), base + Vector((sx * es_ * .11, es_ * .06, es_ * 1.4)), es_ * .12, es_ * .1, acc, rz=es_ * .03, ov=.05)
+            elif ear == "droop": K.seg(nm, base, base + Vector((sx * es_ * .55, 0, -es_ * .55)), es_ * .3, es_ * .28, acc, rz=es_ * .08)
+            elif ear == "leaf": K.seg(nm, base, base + Vector((sx * es_ * .9, 0, es_ * .3)), es_ * .25, es_ * .12, main, rz=es_ * .07)
             else:
-                K.cone(nm, base, base + Vector((sx * es * .3, -es * .05, es * .9)), es * .38, main, 7)
-                K.cone(nm, base + Vector((0, es * .1, es * .05)), base + Vector((sx * es * .25, es * .02, es * .7)), es * .22, acc, 6)
+                K.seg(nm, base, base + Vector((sx * es_ * .15, 0, es_ * .85)), es_ * .32, es_ * .14, main, rz=es_ * .1, ov=.1)
+                K.seg(nm, base + Vector((0, es_ * .11, es_ * .05)), base + Vector((sx * es_ * .12, es_ * .11, es_ * .62)), es_ * .18, es_ * .08, acc, rz=es_ * .02, ov=.05)
     # horns (left out of the height: mesh name ..._horn)
     horn = g("horn", "") or ""; hs = max(g("hornSize", .3) * .8, hr * .5)
     if horn:
         for sx in (-1, 1):
-            b0 = hc + Vector((sx * hr * .35, -hl * .05, hr * .8))
+            b0 = Vector((sx * hr * .4, hc.y - hl * .05, hc.z + hr * .85))
             if horn == "antler":
                 t1 = b0 + Vector((sx * hs * .3, -hs * .1, hs * .55)); t2 = t1 + Vector((sx * hs * .25, -hs * .15, hs * .45))
-                K.limb("head:horn", b0, t1, hs * .07, hs * .06, acc, 6); K.limb("head:horn", t1, t2, hs * .06, hs * .045, acc, 6)
-                K.limb("head:horn", t1, t1 + Vector((0, hs * .2, hs * .3)), hs * .05, hs * .04, acc, 6)
-                K.limb("head:horn", t2, t2 + Vector((sx * hs * .05, hs * .2, hs * .25)), hs * .045, hs * .035, acc, 6)
-                if g("tines", 3) > 3: K.limb("head:horn", t2, t2 + Vector((sx * hs * .25, -hs * .1, hs * .2)), hs * .04, hs * .03, acc, 6)
+                w = hs * .065
+                K.seg("head:horn", b0, t1, w, w, acc); K.seg("head:horn", t1, t2, w, w * .85, acc)
+                K.seg("head:horn", t1, t1 + Vector((0, hs * .22, hs * .3)), w * .8, w * .7, acc)
+                K.seg("head:horn", t2, t2 + Vector((sx * hs * .05, hs * .22, hs * .25)), w * .75, w * .65, acc)
+                if g("tines", 3) > 3: K.seg("head:horn", t2, t2 + Vector((sx * hs * .25, -hs * .1, hs * .2)), w * .7, w * .6, acc)
             elif horn == "palm":
-                K.limb("head:horn", b0, b0 + Vector((sx * hs * .3, 0, hs * .15)), hs * .08, hs * .07, acc, 6)
-                K.ball("head:horn", b0 + Vector((sx * hs * .6, -hs * .05, hs * .3)), (hs * .4, hs * .28, hs * .07), acc, 10, 4, axis=(0, 1, .2))
-            elif horn == "back": K.cone("head:horn", b0, b0 + Vector((sx * hs * .1, -hs * .6, hs * .6)), hs * .13, acc, 7)
+                K.seg("head:horn", b0, b0 + Vector((sx * hs * .3, 0, hs * .15)), hs * .08, hs * .08, acc)
+                K.box("head:horn", b0 + Vector((sx * hs * .62, -hs * .05, hs * .32)), (hs * .38, hs * .26, hs * .05), acc, axis=(0, 1, .2))
+            elif horn == "back": K.seg("head:horn", b0, b0 + Vector((sx * hs * .1, -hs * .6, hs * .6)), hs * .12, hs * .05, acc)
             elif horn == "curl":
                 for i in range(5):
-                    a = i / 4 * 4.2; K.ball("head:horn", b0 + Vector((sx * hs * (.15 + i * .05), -hs * .35 * math.sin(a), hs * .35 * (1 - math.cos(a)))), (hs * .14, hs * .14, hs * .14), acc, 8, 4)
-            elif horn == "bull": K.cone("head:horn", b0, b0 + Vector((sx * hs * .7, hs * .1, hs * .45)), hs * .14, acc, 7)
-            elif horn == "dragon": K.cone("head:horn", b0, b0 + Vector((sx * hs * .2, -hs * .8, hs * .55)), hs * .16, acc, 7)
+                    a = i / 4 * 4.2; K.box("head:horn", b0 + Vector((sx * hs * (.15 + i * .05), -hs * .35 * math.sin(a), hs * .35 * (1 - math.cos(a)))), (hs * .12, hs * .12, hs * .12), acc)
+            elif horn == "bull": K.seg("head:horn", b0, b0 + Vector((sx * hs * .7, hs * .1, hs * .45)), hs * .13, hs * .06, acc)
+            elif horn == "dragon": K.seg("head:horn", b0, b0 + Vector((sx * hs * .2, -hs * .8, hs * .55)), hs * .15, hs * .05, acc)
     # tail
-    tail = g("tail", "bushy"); tl = (g("tailLen", .52) or 0) * .7; tr = max(g("tailR", .055) * 1.6, rz * .12)
+    tail = g("tail", "bushy"); tl = (g("tailLen", .52) or 0) * .7; tr = max(g("tailR", .055) * 1.5, rz * .13)
     ta = D(g("tailAng", -38)); ns = max(1, min(3, int(g("tailSegs", 4))))
     if tl > 0.001:
-        tb = Vector((0, -bl * .9, bz + rz * .25)); td = Vector((0, -math.cos(ta), math.sin(ta)))
+        tb = Vector((0, -bl * .95, bz + rz * .4)); td = Vector((0, -math.cos(ta), math.sin(ta)))
         if tail == "fan":
             K.pivot("tail0", "body", tb); spread = D(g("tailSpread", 32))
             pts = [tb] + [tb + Vector((math.sin(a) * tl * 1.3, -math.cos(a) * tl * 1.3, math.sin(ta) * tl)) for a in (-spread, -spread / 2, 0, spread / 2, spread)]
-            K.slab("tail0", pts, tl * .06, acc if cid in ("chicken",) else main)
+            K.slab("tail0", pts, tl * .06, main)
         else:
             par = "body"; p = tb
             for i in range(ns):
                 nm = "tail%d" % i; K.pivot(nm, par, p); seg_l = tl / ns; q = p + td * seg_l
                 f0 = 1 - i / ns; f1 = 1 - (i + 1) / ns
-                if tail == "bushy": r0, r1 = tr * (1 + .6 * math.sin(math.pi * (i + .5) / ns)), tr * (1 + .5 * math.sin(math.pi * (i + 1) / ns))
-                elif tail == "tuft": r0, r1 = tr * .45, tr * .4
-                else: r0, r1 = tr * (.4 + .6 * f0), tr * (.35 + .6 * f1)
-                k = acc if (i == ns - 1 and tail in ("bushy",) and acc != main) else main
-                if tail == "bushy": K.ball(nm, (p + q) / 2, (r0, seg_l * .65, r0), k if i == ns - 1 else main, 10, 5, axis=td)
-                else: K.limb(nm, p, q, r0, r1, main, 8)
-                if i == ns - 1 and tail == "tuft": K.ball(nm, q, (tr * 1.1, tr * 1.3, tr * 1.1), acc, 8, 4)
-                if i == ns - 1 and g("tailSpade"): K.cone(nm, q, q + td * tr * 2, tr * 1.2, acc, 6)
+                if tail == "bushy": r0 = r1 = tr * (1.25 if i else 1.0)
+                elif tail == "tuft": r0, r1 = tr * .4, tr * .4
+                else: r0, r1 = tr * (.45 + .55 * f0), tr * (.4 + .55 * f1)
+                k = acc if (i == ns - 1 and tail == "bushy" and acc != main) else main
+                K.seg(nm, p, q, r0, r1, k, ov=.15)
+                if i == ns - 1 and tail == "tuft": K.box(nm, q, (tr, tr * 1.2, tr), acc, axis=td)
+                if i == ns - 1 and g("tailSpade"): K.seg(nm, q, q + td * tr * 2, tr * 1.1, tr * .2, acc, rz=tr * .3)
                 par = nm; p = q
     # wings: spread along +-X at rest (CreatureModel folds them)
     wing = g("wing", "") or ""; W = (g("wingSpan", 1) or 1) * .75; Cw = (g("wingChord", .35) or .35) * .9
     if wing:
         for sx, nm in ((-1, "L"), (1, "R")):
-            sh = Vector((sx * rx * .7, bl * .2, bz + rz * .55)); K.pivot("wing" + nm, "body", sh)
+            sh = Vector((sx * rx * .8, bl * .2, bz + rz * .6)); K.pivot("wing" + nm, "body", sh)
             E = sh + Vector((sx * W * .45, 0, 0)); K.pivot("wingOut" + nm, "wing" + nm, E)
             if wing == "bat":
-                K.limb("wing" + nm, sh, E, W * .04, W * .035, dark, 6)
+                K.seg("wing" + nm, sh, E, W * .035, W * .03, dark)
                 K.slab("wing" + nm, [sh, E, E + Vector((0, -W * .35, 0)), sh + Vector((0, -W * .3, 0))], W * .012, main)
                 tip = E + Vector((sx * W * .5, W * .05, 0))
-                K.limb("wingOut" + nm, E, tip, W * .035, W * .02, dark, 6)
+                K.seg("wingOut" + nm, E, tip, W * .03, W * .02, dark)
                 K.slab("wingOut" + nm, [E, tip, E + Vector((sx * W * .42, -W * .28, 0)), E + Vector((sx * W * .2, -W * .25, 0)), E + Vector((0, -W * .35, 0))], W * .012, main)
             else:
                 th = max(W * .03, Cw * .08)
-                K.slab("wing" + nm, [sh, E, E + Vector((0, -Cw, 0)), sh + Vector((0, -Cw * .9, 0))], th, main)
-                K.slab("wingOut" + nm, [E, E + Vector((sx * W * .45, -Cw * .2, 0)), E + Vector((sx * W * .3, -Cw * .9, 0)), E + Vector((0, -Cw, 0))], th * .8, acc)
-    K.marks["saddle"] = ("root", Vector((0, -L * (g("saddleZ", -.14) or 0) * .5, bz + rz * .95 + (g("saddleUp", 0) or 0))))
+                K.box("wing" + nm, sh + Vector((sx * W * .225, -Cw * .5, 0)), (W * .225, Cw * .5, th), main, axis=(0, 1, 0))
+                wt = cfg.get("wingTip", acc)
+                K.box("wingOut" + nm, E + Vector((sx * W * .2, -Cw * .45, 0)), (W * .2, Cw * .45, th * .8), wt)
+                K.box("wingOut" + nm, E + Vector((sx * W * .45, -Cw * .3, 0)), (W * .06, Cw * .3, th * .7), wt)
+    K.marks["saddle"] = ("root", Vector((0, -L * (g("saddleZ", -.14) or 0) * .5, bz + rz * (1.0 if not wool else 1.15) + (g("saddleUp", 0) or 0))))
     _emit_animal(K, cid, png)
 
 
 def _emit_animal(K, cid, png):
-    """empties for the pivots (unrotated), one mesh per pivot (parts on the pivot "head:horn" -> mesh head_horn under head), atlas UVs."""
-    at = atlas_mat(); ey = eye_mat()
-    allz = [v.co.z for bm in K.bm.values() for v in bm.verts]; z0, z1 = min(allz), max(allz); dz = max(z1 - z0, 1e-4)
+    """empties for the pivots (unrotated), one mesh per pivot (parts on the pivot "head:horn" -> mesh head_horn under head)."""
     emp = {}
     for nm in K.order:
         parent, pos = K.piv[nm]; e = bpy.data.objects.new(nm, None); bpy.context.scene.collection.objects.link(e)
@@ -861,19 +1051,12 @@ def _emit_animal(K, cid, png):
         emp[nm] = e
     for mk, (piv, pos) in K.marks.items():
         e = bpy.data.objects.new(mk, None); bpy.context.scene.collection.objects.link(e); e.parent = emp[piv]; e.location = Vector(pos) - K.piv[piv][1]
-    for key, bm in K.bm.items():
+    for key, B in K.bm.items():
         piv, _, tag = key.partition(":")
-        kl = bm.faces.layers.int["key"]; el = bm.faces.layers.int["eye"]; uvl = bm.loops.layers.uv.verify()
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        for f in bm.faces:
-            f.material_index = 1 if f[el] else 0; f.smooth = True
-            for lo in f.loops:
-                c, r, v0, v1 = P[K.keys[f[kl]]]; t = (lo.vert.co.z - z0) / dz; v = v0 + (v1 - v0) * (1 - t)
-                lo[uvl].uv = ((c + 0.33) / 8, 1 - (r + 0.04 + 0.92 * v) / 4)
         off = K.piv[piv][1]
-        for v in bm.verts: v.co -= off
-        me = bpy.data.meshes.new(piv + ("_" + tag if tag else "_m")); bm.to_mesh(me); bm.free()
-        me.materials.append(at); me.materials.append(ey)
+        for v in B.bm.verts: v.co -= off
+        me = bpy.data.meshes.new(piv + ("_" + tag if tag else "_m")); B.bm.to_mesh(me); B.bm.free()
+        for m in B.mats: me.materials.append(mat_for(m))
         o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); o.parent = emp[piv]
     os.makedirs(OUT, exist_ok=True)
     select_only(list(bpy.data.objects))
