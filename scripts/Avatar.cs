@@ -46,6 +46,10 @@ public partial class Avatar : Node3D
         int sh = 17; foreach (char ch in seed) sh = unchecked(sh * 31 + ch);   // string.GetHashCode is randomised per run in .NET: the style changed every launch
         if (BuildKay(ap, sh))
         {   // KayKit body (AvatarKay.cs): no realistic skin, eyes, hair, race pieces or creator proportions (they are fitted to the realistic body)
+            // the clips' tracks are "Armature/Skeleton3D:<bone>"; the chibi models' armature node is KC_Rig_<name>: without this rename
+            // no track resolves and the body stands frozen in its rest pose (arms straight out) whatever plays
+            if (_sk.GetParent() is Node arm && arm != Body && arm.GetParent() == Body && arm.Name != "Armature") arm.Name = "Armature";
+            if (Body.GetPathTo(_sk).ToString() != "Armature/Skeleton3D") GD.PrintErr("[AVATAR] skeleton at " + Body.GetPathTo(_sk) + ": the clips will not reach it");
             _ap = new AnimationPlayer { Name = "Anim" }; Body.AddChild(_ap); _ap.RootNode = new NodePath("..");
             _ap.AddAnimationLibrary("", Library(_libKey, _sk));
             HasModel = true; Play("idle"); CharRim.Apply(this); ApplyHeadLayer(); AddClock();

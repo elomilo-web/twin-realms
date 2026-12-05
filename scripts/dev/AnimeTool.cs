@@ -31,7 +31,7 @@ public partial class AnimeTool : Node
     /// never asks for focus; the owner can keep working while they run (tools: run them with an override.cfg that sets
     /// display/window/size/no_focus and an off-screen position, see docs in tools/blender_gothic). The filmed moves (--animetool-shots)
     /// still need the captured mouse: the game reads its keys only then.</summary>
-    public static bool Quiet => Wanted() && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look") || a.StartsWith("--animetool-clips=") || a.StartsWith("--animetool-grips") || a.StartsWith("--animetool-timing"));
+    public static bool Quiet => Wanted() && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look") || a.StartsWith("--animetool-clips=") || a.StartsWith("--animetool-grips") || a.StartsWith("--animetool-timing") || a.StartsWith("--animetool-shots"));
     /// <summary>--animetool-timing[=sword,dagger,...] [--animetool-mobs=orcWarrior,wolf,...]: a quiet filmed-free bot run (never captures the
     /// mouse: Player.BotKeys reads the actions pressed by code) that holds the attack key through a light chain and taps a heavy for each weapon
     /// class, then lets each monster attack the hero, and writes the real timings (game seconds at true speed) to bot_out/animetool/timing.txt:
@@ -45,7 +45,7 @@ public partial class AnimeTool : Node
     /// <summary>--animetool-grips[=class,class]: every kit model of each melee class held in the guard pose: a close-up of the hand and the whole weapon, bot_out/animetool/grip_&lt;class&gt;.png.</summary>
     static string? GripsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-grips"));
     static bool Batching => ShotsArg != null || ClipsArg != null || GripsArg != null || TimingArg != null || OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look"));
-    public static readonly string[] Actions = { "idle", "run", "sprint", "light5", "light5foe", "heavy", "heavyfoe", "roll", "rollmove", "jump", "jumpmove", "block", "parry", "blockhit", "hit", "hitheavy" };
+    public static readonly string[] Actions = { "idle", "run", "sprint", "light5", "light5foe", "heavy", "heavyfoe", "roll", "rollmove", "sidestep", "sidestepR", "backhop", "jump", "jumpmove", "aerial", "aerialfall", "block", "parry", "blockhit", "hit", "hitheavy", "shoot", "shoot3", "bowwalk" };
 
     /// <summary>Where the studio floats (above the village, well clear of any terrain).</summary>
     public static readonly Vector3 S = new(0, 640, 9);
@@ -275,7 +275,15 @@ void fragment(){
         "light5foe" => (3.6f, async () => { var f = Foe(true); f.GlobalPosition = P.GlobalPosition + new Vector3(0, .1f, -2.6f); await Secs(.3f); for (int i = 0; i < 5; i++) { await Tap(Inputs.Attack); await Secs(.5f); } }),
         "heavyfoe" => (2.4f, async () => { var f = Foe(true); f.GlobalPosition = P.GlobalPosition + new Vector3(0, .1f, -2.6f); await Secs(.3f); await Tap(Inputs.Heavy, .12f); }),
         "heavy" => (2.2f, async () => await Tap(Inputs.Heavy, .12f)),
-        "roll" => (1.3f, async () => await Tap(Inputs.Roll)),
+        "roll" => (1.3f, async () => { Input.ActionPress(Inputs.Forward); await Tap(Inputs.Roll); await Secs(.1f); Input.ActionRelease(Inputs.Forward); }),   // forward roll (no direction = the back hop now)
+        "sidestep" => (1.0f, async () => { Input.ActionPress(Inputs.Left); await Secs(.04f); await Tap(Inputs.Roll); await Secs(.1f); Input.ActionRelease(Inputs.Left); }),
+        "sidestepR" => (1.0f, async () => { Input.ActionPress(Inputs.Right); await Secs(.04f); await Tap(Inputs.Roll); await Secs(.1f); Input.ActionRelease(Inputs.Right); }),
+        "backhop" => (1.1f, async () => { Input.ActionPress(Inputs.Back); await Secs(.04f); await Tap(Inputs.Roll); await Secs(.1f); Input.ActionRelease(Inputs.Back); }),
+        "aerial" => (1.8f, async () => { await Tap(Inputs.Jump, .1f); await Secs(.3f); await Tap(Inputs.Attack); }),
+        "aerialfall" => (2.2f, async () => { P.Teleport(P.GlobalPosition + new Vector3(0, 3.5f, 0), 0f); await Secs(.25f); await Tap(Inputs.Attack); }),   // off a 3.5 m ledge: the landing shockwave
+        "shoot" => (2.0f, async () => await Tap(Inputs.Attack, .1f)),   // with --animetool-weapon=bow: draw, release, recover
+        "shoot3" => (3.6f, async () => { for (int i = 0; i < 3; i++) { await Tap(Inputs.Attack, .1f); await Secs(1.0f); } }),
+        "bowwalk" => (1.6f, async () => { Input.ActionPress(Inputs.Forward); await Secs(1.6f); Input.ActionRelease(Inputs.Forward); }),
         "rollmove" => (1.5f, async () => { Input.ActionPress(Inputs.Forward); await Secs(.35f); await Tap(Inputs.Roll); await Secs(1f); Input.ActionRelease(Inputs.Forward); }),
         "jump" => (1.4f, async () => await Tap(Inputs.Jump, .1f)),
         "jumpmove" => (1.6f, async () => { Input.ActionPress(Inputs.Forward); await Secs(.35f); await Tap(Inputs.Jump, .1f); await Secs(1.1f); Input.ActionRelease(Inputs.Forward); }),
@@ -301,7 +309,7 @@ void fragment(){
         DisplayServer.WindowSetSize(new Vector2I(1280, 720));
         _trace = OS.GetCmdlineUserArgs().Contains("--animetool-trace");
         var rep = new StringBuilder(); rep.AppendLine($"AnimeTool report {DateTime.Now:yyyy-MM-dd HH:mm}  (samples every {Every * 1000:0} ms of game time, filmed at {Slow}x)");
-        Input.MouseMode = Input.MouseModeEnum.Captured; _speed = Slow;
+        Player.BotKeys = true; Input.MouseMode = Input.MouseModeEnum.Visible; _speed = Slow;   // keys pressed by code: the mouse is never taken
         foreach (var id in ids)
             foreach (var view in new[] { "side", "front" })
             {
@@ -309,7 +317,7 @@ void fragment(){
                 catch (Exception e) { rep.AppendLine($"{id}/{view}: failed {e.Message}"); GD.PrintErr("[ANIMETOOL] " + e); }
                 System.IO.File.WriteAllText(dir + "report.txt", rep.ToString());
             }
-        _speed = 1; GD.Print("[ANIMETOOL] done: " + dir);
+        _speed = 1; Player.BotKeys = false; GD.Print("[ANIMETOOL] done: " + dir);
     }
     static float Every => Arg("--animetool-every=", .05f); static float Slow => Arg("--animetool-slow=", .2f);
     static float Arg(string k, float d) { var a = OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith(k)); return a != null && float.TryParse(a[k.Length..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d; }
