@@ -393,6 +393,9 @@ public partial class Player
     {
         _bsSide = side;
         _bsDur = HopF("time", .42f, .36f); _bsT = _bsDur; _bsEl = 0; _bsDir = dir; _bsDist = HopF("dist", 3.4f, 3.8f); _bsFace = face;
+        // holding back (or sideways) turns the walking body toward the camera for a moment before the dodge key: the hop faces the foe / view
+        // at once instead of spinning round during it (it read as a pirouette in the first tenth of a second)
+        if (Mathf.Abs(Mathf.AngleDifference(_modelYaw, face)) > Mathf.DegToRad(Tune.F("backstep.snapTurn", 70f))) _modelYaw = face;
         _rollCd = HopF("cooldown", .35f, .3f); _recT = 0; _recPending = 0; _rmPrev = 0;
         UseStamina(HopF("stamina", 11f, 11f) * RollCostMul);
         _rollPd = false; _rollFrom = GlobalPosition;   // (a perfect dodge rings where the hop began)
@@ -503,7 +506,13 @@ public partial class Player
     {
         float len = RollTime, dist = Tune.F("roll.dist", 4.6f), u = Mathf.Clamp(_rollEl / len, 0, 1);
         float f = u * (2 - u) * .35f + u * .65f;   // a little faster out of the crouch, then even
-        if (_av != null && _av.RootAt(Avatar.Clip("rollRM"), u, out float tr, out _)) f = tr;
+        if (_av != null && _av.HasClip("rollBase"))
+        {   // the tucked roll (HeroPose.TuckRoll): the ball travels while it turns, quick off the crouch and easing down as the turn ends
+            // (the dive clip's root curve went 13 m/s flat then stopped dead with the ball still turning)
+            float x = Mathf.Clamp(u / Mathf.Max(.2f, Tune.F("anim.rollTurnTo", .8f) + .1f), 0, 1);
+            f = .4f * x + .6f * x * (2 - x);
+        }
+        else if (_av != null && _av.RootAt(Avatar.Clip("rollRM"), u, out float tr, out _)) f = tr;
         float df = f - _rmPrev; _rmPrev = f; return Mathf.Max(0, df) * dist / Mathf.Max(dt, .001f);
     }
 }

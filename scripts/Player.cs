@@ -1008,7 +1008,8 @@ public partial class Player : CharacterBody3D, IDamageable
         if (Swimming && !rolling && !atk && _castT <= 0) { a.Play("idle", .25f); a.SwimPose(_swimPh, _swimTilt); return; }   // breaststroke / treading water (AvatarSwim.cs)
         if (_bsT > 0)
         {   // the side step / back hop: the crouch HeroPose.HopPose builds them on; without it the old hop-back clip (data/avatar.json attackAnims.backstep)
-            if (a.HasClip("rollBase")) a.Play("rollBase", Avatar.Blend("toRoll", .08f));
+            // over the idle, not the crouch: on the chibi body Crouch_Idle sinks the hips to half height, a squat rather than a step
+            if (a.HasClip("rollBase")) a.Play(Tune.F("anim.hopOverCrouch", 0) > .5f ? "rollBase" : "idle", Avatar.Blend("toRoll", .08f));
             else if (_bsSide == 0) a.Play(Avatar.AtkName("backstep"), Avatar.Blend("toRoll", .08f), _bsDur, _bsFresh);
             else a.Play("idle", Avatar.Blend("toRoll", .08f));
             _bsFresh = false; return;

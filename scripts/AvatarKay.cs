@@ -156,7 +156,7 @@ public partial class Avatar
             foreach (var c in ksk.GetChildren())
                 if (c is MeshInstance3D mi && want.Contains(mi.Name.ToString()))
                 {
-                    ksk.RemoveChild(mi); _sk.AddChild(mi); mi.Skeleton = mi.GetPathTo(_sk);
+                    ksk.RemoveChild(mi); mi.Owner = null; _sk.AddChild(mi); mi.Skeleton = mi.GetPathTo(_sk);
                 }
         src.Free();
         return true;
