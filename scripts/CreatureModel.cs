@@ -298,8 +298,26 @@ public partial class CreatureModel : Node3D
         if (bp.Body >= 0)
         {
             float bob = Mathf.Abs(Mathf.Sin(_ph)) * bp.Leg * .05f * _amt + Mathf.Sin(_t * 1.7f + _seed) * bp.Leg * .008f * (1 - _amt);
-            _n[bp.Body].Position = _restPos[bp.Body] + new Vector3(0, bob, 0);
-            _n[bp.Body].Rotation = _rest[bp.Body] + new Vector3(Mathf.Sin(_ph * 2) * .025f * _amt + (_air > 0 ? -.12f * _air : 0), 0, Mathf.Sin(_ph) * .03f * _amt);
+            // 2026-12-05 the attack reads with the whole body (only the neck moved): the wind-up sinks and draws back, nose up a little,
+            // then the trunk lunges forward and down with the bite; a blow taken jolts the body back and up for a quarter second
+            float u = Attack >= 0 ? Mathf.Clamp(Attack, 0, 1) : -1f;
+            float coil = u < 0 ? 0 : SmoothF(0f, .4f, u) * (1f - SmoothF(.4f, .55f, u));
+            float lunge = u < 0 ? 0 : Mathf.Sin(Mathf.Pi * Mathf.Clamp((u - .38f) / .62f, 0, 1));
+            _lunge = Mathf.Lerp(_lunge, lunge, 1f - Mathf.Exp(-22f * dt)); _coil = Mathf.Lerp(_coil, coil, 1f - Mathf.Exp(-16f * dt));
+            if (Flash && !_wasFlash) _flinch = 1f; _wasFlash = Flash; _flinch = Mathf.MoveToward(_flinch, 0, dt * 4f);
+            float fl = _flinch * _flinch;
+            float L = bp.Leg;
+            _n[bp.Body].Position = _restPos[bp.Body] + new Vector3(0, bob - _coil * L * .12f + _lunge * L * .03f + fl * L * .04f, _coil * L * .16f - _lunge * L * .3f + fl * L * .12f);
+            _n[bp.Body].Rotation = _rest[bp.Body] + new Vector3(Mathf.Sin(_ph * 2) * .025f * _amt + (_air > 0 ? -.12f * _air : 0) + _coil * .12f - _lunge * .16f + fl * .18f, 0,
+                Mathf.Sin(_ph) * .03f * _amt + fl * .08f * Mathf.Sin(_t * 40f));
+            // the legs gather under the coil and the hind ones drive the lunge
+            if (_coil > .01f || _lunge > .01f)
+                foreach (var l in bp.Legs)
+                {
+                    if (l.Knee < 0 || bp.Sprawl) continue;
+                    _n[l.Knee].Rotation += new Vector3(-_coil * (l.Hind ? .6f : .35f), 0, 0);
+                    _n[l.Hip].Rotation += new Vector3((l.Hind ? -1f : 1f) * _lunge * .35f, 0, 0);
+                }
         }
         // neck and head: grazing, the lunge of a bite, the reared neck of a breath
         float atk = Attack >= 0 ? Mathf.Sin(Mathf.Clamp(Attack, 0, 1) * Mathf.Pi) : 0;
@@ -347,6 +365,8 @@ public partial class CreatureModel : Node3D
             }
         }
     }
+    float _lunge, _coil, _flinch; bool _wasFlash;
+    static float SmoothF(float a, float b, float x) { float t = Mathf.Clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
     void Rot(int i, Vector3 to, float dt, float k) { _n[i].Rotation = _n[i].Rotation.Lerp(to, 1f - Mathf.Exp(-k * dt)); }
 
     // ------------------------------------------------------------------ mesh helpers

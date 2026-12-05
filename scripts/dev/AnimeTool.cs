@@ -31,7 +31,7 @@ public partial class AnimeTool : Node
     /// never asks for focus; the owner can keep working while they run (tools: run them with an override.cfg that sets
     /// display/window/size/no_focus and an off-screen position, see docs in tools/blender_gothic). The filmed moves (--animetool-shots)
     /// still need the captured mouse: the game reads its keys only then.</summary>
-    public static bool Quiet => Wanted() && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look") || a.StartsWith("--animetool-clips=") || a.StartsWith("--animetool-grips") || a.StartsWith("--animetool-timing") || a.StartsWith("--animetool-shots"));
+    public static bool Quiet => Wanted() && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look") || a.StartsWith("--animetool-clips=") || a.StartsWith("--animetool-grips") || a.StartsWith("--animetool-timing") || a.StartsWith("--animetool-shots") || a.StartsWith("--animetool-creatures="));
     /// <summary>--animetool-timing[=sword,dagger,...] [--animetool-mobs=orcWarrior,wolf,...]: a quiet filmed-free bot run (never captures the
     /// mouse: Player.BotKeys reads the actions pressed by code) that holds the attack key through a light chain and taps a heavy for each weapon
     /// class, then lets each monster attack the hero, and writes the real timings (game seconds at true speed) to bot_out/animetool/timing.txt:
@@ -44,7 +44,7 @@ public partial class AnimeTool : Node
     static string? ClipsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-clips="));
     /// <summary>--animetool-grips[=class,class]: every kit model of each melee class held in the guard pose: a close-up of the hand and the whole weapon, bot_out/animetool/grip_&lt;class&gt;.png.</summary>
     static string? GripsArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-grips"));
-    static bool Batching => ShotsArg != null || ClipsArg != null || GripsArg != null || TimingArg != null || OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look"));
+    static bool Batching => ShotsArg != null || CreaturesArg != null || ClipsArg != null || GripsArg != null || TimingArg != null || OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--animetool-look"));
     public static readonly string[] Actions = { "idle", "run", "sprint", "light5", "light5foe", "heavy", "heavyfoe", "roll", "rollmove", "sidestep", "sidestepR", "backhop", "jump", "jumpmove", "aerial", "aerialfall", "block", "parry", "blockhit", "hit", "hitheavy", "shoot", "shoot3", "bowwalk" };
 
     /// <summary>Where the studio floats (above the village, well clear of any terrain).</summary>
@@ -119,6 +119,7 @@ void fragment(){
         _cam.Current = true;
         if (LookArg is string la) { await LookSheets(la); GetTree().Quit(); return; }
         if (TimingArg is string tma) { try { await Timing(tma); } finally { Player.BotKeys = false; } GetTree().Quit(); return; }
+        if (CreaturesArg is string cra) { await CreatureSheets(cra.Split('=', 2)[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); GetTree().Quit(); return; }
         if (GripsArg is string ga) { await GripSheets(ga.Contains('=') ? ga.Split('=', 2)[1] : "all"); GetTree().Quit(); return; }
         if (ClipsArg is string ca) { await ClipSheets(ca.Split('=', 2)[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); GetTree().Quit(); return; }
         if (ShotsArg is string arg)
@@ -403,6 +404,45 @@ void fragment(){
             Sheet(tiles).SavePng(dir + $"clip_{c}.png"); GD.Print($"[ANIMETOOL] clip {c}: {av.ClipLength(c):0.00}s");
         }
         av.QueueFree(); P.Visible = true;
+    }
+
+    /// <summary>--animetool-creatures=wolf,bear,...: each procedural creature body (CreatureModel, data/creatures.json) side on and from
+    /// three-quarter front through standing, walking, running, a bite, a hit flinch and a jump (Airborne): 24 poses each,
+    /// bot_out/animetool/creature_&lt;id&gt;.png. Quiet (no input), the creature is driven by its inputs, not its AI.</summary>
+    static string? CreaturesArg => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--animetool-creatures="));
+    async Task CreatureSheets(string[] ids)
+    {
+        string dir = ProjectSettings.GlobalizePath("res://") + "bot_out/animetool/"; DirAccess.MakeDirRecursiveAbsolute(dir);
+        DisplayServer.WindowSetSize(new Vector2I(1280, 720)); _trace = false; P.Visible = false; _camLock = true;
+        foreach (var id in ids)
+        {
+            var cm = CreatureModel.Make(id); if (cm == null) { GD.Print($"[ANIMETOOL] no creature {id}"); continue; }
+            var holder = new Node3D { Position = S + new Vector3(0, 0, -3) }; GetParent().AddChild(holder); holder.AddChild(cm);
+            cm.SetProcess(false); await Frames(2);
+            float h = Mathf.Max(.4f, cm.Height); var tiles = new List<Image>();
+            // (label, seconds of steady state before the shot, speed, attack 0..1 or -1, airborne, flash)
+            var states = new List<(float speed, float atk, bool air, bool menace, bool flash)>();
+            for (int i = 0; i < 4; i++) states.Add((0, -1, false, false, false));
+            for (int i = 0; i < 4; i++) states.Add((h * 1.6f, -1, false, false, false));
+            for (int i = 0; i < 4; i++) states.Add((h * 5f, -1, false, false, false));
+            for (int i = 0; i < 6; i++) states.Add((0, i / 5f, false, true, false));
+            for (int i = 0; i < 4; i++) states.Add((0, -1, false, false, i == 0));
+            for (int i = 0; i < 6; i++) states.Add((0, -1, true, false, false));
+            for (int view = 0; view < 2; view++)
+                foreach (var (speed, atk, air, menace, flash) in states)
+                {
+                    cm.Speed = speed; cm.Attack = atk; cm.Airborne = air; cm.Menace = menace; cm.Flash = flash;
+                    for (int f = 0; f < 4; f++) cm.Tick(1 / 60f);   // the creature's own smoothing settles a little between shots
+                    await Frames(1);
+                    var at = holder.GlobalPosition + new Vector3(0, h * .55f, 0); float d = 1.6f + h * 2.4f;
+                    _cam.GlobalPosition = at + (view == 0 ? new Vector3(d, h * .1f, 0) : new Vector3(-d * .6f, h * .25f, -d * .8f)); _cam.LookAt(at, Vector3.Up);
+                    var img = await Grab(); var sz = img.GetSize(); int w = (int)(sz.Y * 1.1f), x = (sz.X - w) / 2;
+                    var r = img.GetRegion(new Rect2I(x, 0, w, sz.Y)); r.Convert(Image.Format.Rgb8); r.Resize(w * 2 / 5, sz.Y * 2 / 5, Image.Interpolation.Bilinear); tiles.Add(r);
+                }
+            Sheet(tiles).SavePng(dir + $"creature_{id}.png"); GD.Print($"[ANIMETOOL] creature {id}: height {h:0.00}");
+            holder.QueueFree(); await Frames(1);
+        }
+        P.Visible = true;
     }
 
     /// <summary>--animetool-look[=female]: the hero's body large and close, standing in the relaxed idle, the armed guard and the two-handed
