@@ -1,3 +1,14 @@
+# RESUME (updated 2026-12-05) - release v3.0 published
+
+## 2026-12-04/05 session (all pushed, released as v3.0; nothing play-tested by the owner yet)
+- Bright chibi toy look, then "richer colours" (look.json, grade.json; _pastel*/_dark* keys keep old values). docs/KAYKIT.md.
+- Blocks: tried 0.5 m, back to 1 m (buildings use 1 m blueprint cells: only 1, 0.5, 0.333 keep them in place). BlockBits atlas faces.
+- Chibi monsters/animals (creatures_kk), hero proportions (avatar.json kaykit.chibi head 0.85, shoulders 1.9, arms 1.1, height 1.8).
+- /dev menu + World Lab (World Lab.bat, --worldlab), /lab pick (F2), /lab gallery. docs/DEVMENU.md.
+- Faster combat (tuning.json game.attack/anim/feel, attacks.json recovery), faster movement, BlockStep stairs, quiet swing sounds.
+- Tools (Tools.cs, PlayerTools.cs, TreeChop.cs, kk_made/tool_*), placeables (ItemPlace.cs, PlacedItems.cs, data/placeables.json), bed sleep (Threat.Sleep).
+- UNFINISHED (agent stopped by the owner): mob navigation + mob hit reliability (scripts/EnemyNav.cs: NavSteer, NavGrazeSpot, StrikeLunge, ReachAssist; counters StrikesBegun/Hit/Dodged) is coded and builds but was never verified with the bot; first-person weapon hidden until a swing was NOT done.
+- Known: bow lies flat at idle; shield close in guard; tree chopping, placing, tools untested in play.
 # RESUME (updated 2026-11-27)
 
 ## AnimeTool + animation pass (2026-11-27, run in game through the tool)
