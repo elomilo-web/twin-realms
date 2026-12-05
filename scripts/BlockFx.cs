@@ -51,9 +51,9 @@ public static class BlockFx
         if (BlockUse.Protects(a, x, y, z) && !BlockUse.MayOpen(a, BlockUse.Anchor(a, x, y, z), BlockUse.Me, BlockUse.Admin)) return false;   // a locked door or chest: only its owner digs it out
         w.Change(x, y, z, 0);
         string item = Blocks.DropItem(def.Drops);
-        if (item != "" && GD.Randf() < def.DropChance) GatherDb.Give(item, 1, new Vector3(x + .5f, y + .5f, z + .5f));
+        if (item != "" && GD.Randf() < def.DropChance) GatherDb.Give(item, 1, Blocks.Centre(x, y, z));   // one item per block, whatever the block size
         var col = Blocks.Tint(def); var g = new Gradient(); g.SetColor(0, col); g.SetColor(1, new Color(col, 0));
-        var c = new Vector3(x + .5f, y + .5f, z + .5f);
+        var c = Blocks.Centre(x, y, z);
         Vfx.Sparks(c, g, 12, 3, .4f, .4f, -9f, false, 180f, null, .12f, "dirt");
         var pg = new Gradient(); pg.SetColor(0, new Color(col.Lerp(new Color(.5f, .48f, .45f), .4f), .7f)); pg.SetColor(1, new Color(col, 0));
         Vfx.Sparks(c, pg, 10, 1.4f, .5f, .5f, -1.5f, false, 180f, null, .3f, "dirt");   // quick soft puff
@@ -66,7 +66,7 @@ public static class BlockFx
         var a = BlockWorld.I?.Area; if (a == null) return;
         byte id = a.Get(x, y, z); if (id == 0 || id == 255) return;
         var col = Blocks.Tint(Blocks.Def(id)); var g = new Gradient(); g.SetColor(0, col); g.SetColor(1, new Color(col, 0));
-        Vfx.Sparks(at ?? new Vector3(x + .5f, y + .5f, z + .5f), g, 3, 2.2f, .35f, .35f, -10f, false, 180f, null, .07f, "dirt");
+        Vfx.Sparks(at ?? Blocks.Centre(x, y, z), g, 3, 2.2f, .35f, .35f, -10f, false, 180f, null, .07f, "dirt");
     }
     /// <summary>Why a block cannot go here (null = it can): a dungeon or arena, something solid in the way, a player or monster inside it, or a kept-clear path.</summary>
     public static string? CanPlace(int x, int y, int z)
@@ -77,7 +77,7 @@ public static class BlockFx
         if (TownZones.Deny(x, z) is { } town) return town;   // F-18 protected town zone
         if (cur != 0 && !Blocks.Def(cur).IsFluid) return "Something is there";
         if (a.Gen.KeepClear(x, y, z)) return "This way must stay clear";
-        var box = new Aabb(new Vector3(x, y, z), Vector3.One);
+        var box = new Aabb(Blocks.Min(x, y, z), Vector3.One * Blocks.Size);   // metres, like the bodies
         bool Inside(Node3D n, float r, float h) { var p = n.GlobalPosition; return box.Intersects(new Aabb(new Vector3(p.X - r, p.Y, p.Z - r), new Vector3(2 * r, h, 2 * r))); }
         if (Player.Instance is { } pl && Inside(pl, .35f, 1.8f)) return "You are standing there";
         foreach (var n in pl_Tree().GetNodesInGroup("enemies")) if (n is TwinRealms.Enemy e && !e.Dead && Inside(e, e.Def.R * e.ScaleF(), Mathf.Max(1f, e.HeightM()))) return "A monster is there";
@@ -95,7 +95,7 @@ public static class BlockFx
     public static void PlacePuff(int x, int y, int z, byte id)
     {
         var col = Blocks.Tint(Blocks.Def(id)).Lerp(new Color(.55f, .5f, .45f), .5f); var g = new Gradient(); g.SetColor(0, new Color(col, .55f)); g.SetColor(1, new Color(col, 0));
-        Vfx.Sparks(new Vector3(x + .5f, y + .08f, z + .5f), g, 8, 1.1f, .45f, .4f, -1f, false, 180f, null, .22f, "dirt");
+        Vfx.Sparks(Blocks.W(x + .5f, y + .08f, z + .5f), g, 8, 1.1f, .45f, .4f, -1f, false, 180f, null, .22f, "dirt");
         Sfx.Play("hit", .3f, .75f);
     }
 }

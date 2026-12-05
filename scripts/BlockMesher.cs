@@ -55,7 +55,7 @@ public static class BlockMesher
         return (new Vector3(x + .5f, y + .22f, z + .5f) + wall * .4f, new Basis(axis, .42f));   // the foot against the wall, the flame leaning out
     }
     /// <summary>Where a torch block's flame burns (the light and the flame particles sit here).</summary>
-    public static Vector3 TorchFlame(int x, int y, int z, byte meta) { var (f, b) = TorchPose(x, y, z, meta); return f + b * new Vector3(0, .66f, 0); }
+    public static Vector3 TorchFlame(int x, int y, int z, byte meta) { var (f, b) = TorchPose(x, y, z, meta); return (f + b * new Vector3(0, .66f, 0)) * Blocks.Size; }   // world metres (TorchPose is in block units)
 
     public static BlockMeshData Build(BlockArea a, BlockChunk c)
     {
@@ -145,7 +145,7 @@ public static class BlockMesher
                             // fence: a post with two rails to each neighbouring fence or solid block
                             // A-25: the collision is its own shape, 1.5 blocks high (post and a wall under each rail run), so neither the hero nor animals hop over it
                             Box(id, new Vector3(x + .375f, y, z + .375f), new Vector3(.25f, 1f, .25f), l0, false);
-                            Coll(new Vector3(x + .375f, y, z + .375f), new Vector3(.25f, 1.5f, .25f));
+                            Coll(new Vector3(x + .375f, y, z + .375f), new Vector3(.25f, 1.5f * Blocks.Inv, .25f));   // 1.5 m high to walkers at any block size
                             for (int f = 2; f < 6; f++)
                             {
                                 var n = Nrm[f]; byte nb = At(x + n.X, y, z + n.Z);
@@ -158,7 +158,7 @@ public static class BlockMesher
                                     Box(id, new Vector3(x, y, z) + mn, sz, l0 * .95f, false);
                                 }
                                 Vector3 cm = n.X > 0 ? new(.625f, 0, .44f) : n.X < 0 ? new(0, 0, .44f) : n.Z > 0 ? new(.44f, 0, .625f) : new(.44f, 0, 0);
-                                Coll(new Vector3(x, y, z) + cm, n.X != 0 ? new Vector3(.375f, 1.5f, .12f) : new Vector3(.12f, 1.5f, .375f));
+                                Coll(new Vector3(x, y, z) + cm, n.X != 0 ? new Vector3(.375f, 1.5f * Blocks.Inv, .12f) : new Vector3(.12f, 1.5f * Blocks.Inv, .375f));
                             }
                         }
                         continue;
@@ -174,7 +174,7 @@ public static class BlockMesher
                         {
                             foreach (float ry in new[] { .3f, .7f }) Box(id, go + GP(.14f, ry, .44f), GP(.72f, .12f, .12f), l0 * .95f, false);
                             Box(id, go + GP(.42f, .3f, .45f), GP(.16f, .52f, .1f), l0 * .9f, false);
-                            Coll(go + GP(0f, 0, .4f), GP(1f, 1.5f, .2f));
+                            Coll(go + GP(0f, 0, .4f), GP(1f, 1.5f * Blocks.Inv, .2f));
                         }
                         else
                         {
@@ -236,15 +236,18 @@ public static class BlockMesher
                             Part(0f, .12f, 0f, 1f, 0f, 1f, def.Solid);
                             int cd = meta & 3; bool hingeAt1 = def.Key.EndsWith("_open") ? cd is 0 or 2 : cd is 0 or 3;   // where DoorSwing's hinge is along the panel
                             float h0 = hingeAt1 ? .12f : .8f;   // the handle sits away from the hinge
-                            if ((meta & 4) == 0) { Part(.12f, .17f, h0, h0 + .08f, .9f, .98f, false); Part(-.05f, 0f, h0, h0 + .08f, .9f, .98f, false); }   // the handle, both faces, at hand height
-                            else { Part(-.005f, .125f, .1f, .9f, .1f, .16f, false); Part(-.005f, .125f, .1f, .9f, .84f, .9f, false); }   // two cross-boards on the upper half
+                            // the door's row: a door is 2 * Blocks.Per cells tall (2 m); the handle sits in row Per - 1 (about 1 m up), the cross-boards in the upper half
+                            int row = 0; while (row < 2 * Blocks.Per && (MetaAt(x, y - row, z) & 4) != 0 && At(x, y - row - 1, z) == id) row++;
+                            if (row == Blocks.Per - 1) { Part(.12f, .17f, h0, h0 + .08f, .9f, .98f, false); Part(-.05f, 0f, h0, h0 + .08f, .9f, .98f, false); }   // the handle, both faces, at hand height
+                            if (row >= Blocks.Per && row == Blocks.Per) Part(-.005f, .125f, .1f, .9f, .1f, .16f, false);
+                            if (row >= Blocks.Per && row == 2 * Blocks.Per - 1) Part(-.005f, .125f, .1f, .9f, .84f, .9f, false);   // two cross-boards on the upper half
                         }
                         continue;
                     }
                     var lip = Lip(id); var acc = Blocks.KkAccentOf(id); bool kkLip = acc.kind == 1;
-                    if (def.Tufts > 0f && At(x, y + 1, z) == 0)
+                    if (def.Tufts > 0f && At(x, y + 1, z) == 0 && r3 < Blocks.Size * Blocks.Size * 1.0001f)   // tufts are metre-sized clumps: about the same count per square metre at any block size
                     {
-                        var tc = lip ?? new Color(.5f, .8f, .35f); uint th = h;
+                        var tc = lip ?? (acc.kind == 3 ? acc.col : new Color(.5f, .8f, .35f)); uint th = h;   // KayKit tile look: kind 3 = tuft colour only
                         float Tf() { th = th * 1664525u + 1013904223u; return (th >> 8 & 0xffff) / 65535f; }
                         int cnt = Mathf.Max(1, Mathf.RoundToInt(def.Tufts * (1 + (int)(r1 * 1.99f))));   // GrassMesh is a multi-blade clump: 1-2 per block is plenty
                         for (int t = 0; t < cnt; t++)
@@ -340,6 +343,14 @@ public static class BlockMesher
                         }
                     }
                 }
+        // everything above is built in block units; the world is Blocks.Size metres per block
+        float bsz = Blocks.Size;
+        if (bsz != 1f)
+        {
+            foreach (var sf in d.Surfs.Values) for (int i = 0; i < sf.V.Count; i++) sf.V[i] *= bsz;
+            for (int i = 0; i < faces.Count; i++) faces[i] *= bsz;
+            for (int i = 0; i < d.Tufts.Count; i++) { var tt = d.Tufts[i]; d.Tufts[i] = new Transform3D(tt.Basis, tt.Origin * bsz); }   // tufts keep their size in metres
+        }
         d.Faces = faces.ToArray();
         return d;
 

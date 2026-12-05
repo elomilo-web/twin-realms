@@ -14,7 +14,7 @@ public partial class DevCapture
         Say($"[F18] zones: {string.Join(", ", TownZones.All.ConvertAll(t => $"{t.Name} r{t.R:0}"))}");
         Admin.IsAdmin = false;
         TryDigPlace("inside (player)", planks);
-        string? msg = TownZones.Deny(Mathf.FloorToInt(home.X), Mathf.FloorToInt(home.Z));
+        string? msg = TownZones.Deny(Blocks.Cell(home.X), Blocks.Cell(home.Z));
         Say($"[F18] message inside: '{msg}'");
         Admin.IsAdmin = true; TryDigPlace("inside (admin)", planks); Admin.IsAdmin = false;
         if (FindSpot(5) is { } sp)
@@ -33,7 +33,7 @@ public partial class DevCapture
     /// <summary>Digs the ground block three metres ahead east of the hero, then places a plank block on top and into the hole; logs each result.</summary>
     void TryDigPlace(string label, byte planks)
     {
-        var p = P.GlobalPosition; int bx = Mathf.FloorToInt(p.X) + 3, bz = Mathf.FloorToInt(p.Z), gy = Mathf.FloorToInt(p.Y + .05f) - 1;
+        var p = P.GlobalPosition; int bx = Blocks.Cell(p.X) + 3, bz = Blocks.Cell(p.Z), gy = Blocks.Cell(p.Y + .05f) - 1;
         var town = TownZones.AtBlock(bx, bz);
         byte orig = Ar.Get(bx, gy, bz), origMeta = Ar.GetMeta(bx, gy, bz);
         bool dug = BlockFx.Dig(bx, gy, bz);

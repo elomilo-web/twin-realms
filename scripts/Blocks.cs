@@ -27,8 +27,8 @@ public class BlockDef
 }
 
 /// <summary>
-/// The block types (data/blocks.json) and the numbers of the block world. Blocks are 1 m cubes on whole-metre coordinates:
-/// block (x, y, z) fills [x, x+1) x [y, y+1) x [z, z+1). Adding a block type needs only the data file.
+/// The block types (data/blocks.json) and the numbers of the block world. Blocks are cubes of <see cref="Size"/> metres (0.5 m) on a grid:
+/// block (x, y, z) fills [x, x+1) x [y, y+1) x [z, z+1) times Size. Use Cell / Min / Centre / M to convert between metres and blocks. Adding a block type needs only the data file.
 /// </summary>
 public static class Blocks
 {
@@ -39,6 +39,31 @@ public static class Blocks
     public static byte Water, Lava, Bedrock, Stone, Dirt, Ice, Obsidian;
     public static bool HasLights;
     public static int Chunk = 16, Radius = 5, MinY = -24, MaxY = 160;
+
+    // ---------------------------------------------------------------- the block grid in metres (data/blocks.json world.size; restart to change)
+    /// <summary>Metres per block edge (world.size, default 0.5). Block (x, y, z) fills [x, x+1) * Size on each axis.</summary>
+    public static float Size = .5f, Inv = 2f;
+    /// <summary>Blocks per metre, whole (2 at 0.5 m): a 1 m blueprint cell becomes Per x Per x Per blocks; depths given in old 1 m blocks scale by it.</summary>
+    public static int Per = 2;
+    /// <summary>The block index holding a world coordinate (metres).</summary>
+    public static int Cell(float m) => Mathf.FloorToInt(m * Inv);
+    /// <summary>The block holding a world point.</summary>
+    public static Vector3I Cell(Vector3 p) => new(Mathf.FloorToInt(p.X * Inv), Mathf.FloorToInt(p.Y * Inv), Mathf.FloorToInt(p.Z * Inv));
+    /// <summary>Block units (whole or fractional) to metres.</summary>
+    public static float M(float blocks) => blocks * Size;
+    /// <summary>A point in block units (e.g. x + .5f) to world metres.</summary>
+    public static Vector3 W(float x, float y, float z) => new(x * Size, y * Size, z * Size);
+    public static Vector3 W(Vector3 b) => b * Size;
+    /// <summary>World metres to block units (not floored).</summary>
+    public static Vector3 B(Vector3 p) => p * Inv;
+    /// <summary>World min corner of block (x, y, z).</summary>
+    public static Vector3 Min(int x, int y, int z) => new(x * Size, y * Size, z * Size);
+    public static Vector3 Min(Vector3I b) => Min(b.X, b.Y, b.Z);
+    /// <summary>World centre of block (x, y, z).</summary>
+    public static Vector3 Centre(int x, int y, int z) => new((x + .5f) * Size, (y + .5f) * Size, (z + .5f) * Size);
+    public static Vector3 Centre(Vector3I b) => Centre(b.X, b.Y, b.Z);
+    /// <summary>World centre of the top face of block (x, y, z) (where something standing on it has its feet).</summary>
+    public static Vector3 TopCentre(int x, int y, int z) => new((x + .5f) * Size, (y + 1) * Size, (z + .5f) * Size);
 
     public static void Load()
     {
@@ -73,6 +98,7 @@ public static class Blocks
         Water = Id("water"); Lava = Id("lava"); Bedrock = Id("bedrock"); Stone = Id("stone"); Dirt = Id("dirt"); Ice = Id("ice"); Obsidian = Id("obsidian");
         var w = _root.GetProperty("world");
         Chunk = (int)JsonUtil.F(w, "chunk", 16); Radius = (int)JsonUtil.F(w, "radius", 5); MinY = (int)JsonUtil.F(w, "minY", -24); MaxY = (int)JsonUtil.F(w, "maxY", 160);
+        Size = Mathf.Clamp(JsonUtil.F(w, "size", .5f), .125f, 1f); Inv = 1f / Size; Per = Math.Max(1, Mathf.RoundToInt(Inv));
         RegisterMaterials();
     }
     static bool B(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
@@ -122,6 +148,8 @@ public static class Blocks
     /// <summary>A block's main colour (icons, particles, the build-mode label).</summary>
     public static Color Tint(BlockDef d)
     {
+        // KayKit tile look: the side tile's average colour (once the tiles are read on the main thread)
+        if (_tileAvg.TryGetValue(d.Key, out var ta)) return ta;
         // KayKit look: the side face's material colour (only once the atlas is read on the main thread; before that the old colour)
         if (_atlas != null && d.Fluid != "water" && Material(d, Face.Side) is BaseMaterial3D km && _mats.ContainsKey("kk|" + d.Key + "|side")) return new Color(km.AlbedoColor, 1f);
         var m = d.Mat; if (m.ValueKind != JsonValueKind.Object) return d.Fluid == "water" ? new Color(.3f, .5f, .7f) : Colors.Gray;
@@ -144,7 +172,7 @@ public static class Blocks
             if (b.Tool == "pickaxe") { if (b.Hardness > JsonUtil.F(pt, "maxHardness", 2.5f)) return float.PositiveInfinity; speed = Mathf.Max(speed, JsonUtil.F(pt, "speed", 2f)); }
             else if (b.Tool is "shovel" or "") speed = Mathf.Max(speed, 1f + (JsonUtil.F(pt, "speed", 2f) - 1f) * .5f);
         }
-        return Mathf.Max(.05f, b.Hardness / speed);
+        return Mathf.Max(.05f, b.Hardness / speed * F("dig.sizeTimeMul", 1f));   // smaller blocks dig faster (half-size blocks: about half the time)
     }
 
     // ---------------------------------------------------------------- the pickaxe (data/blocks.json dig.pickaxes.tiers; Game.D.Pick = 1-based tier)
@@ -171,6 +199,7 @@ public static class Blocks
         var m = b.Mat; if (m.ValueKind != JsonValueKind.Object) return null;
         string fk = f == Face.Top ? "top" : f == Face.Bottom ? "bottom" : "side";
         if (m.TryGetProperty(fk, out var sub) || (f != Face.Side && m.TryGetProperty("side", out sub))) m = sub;
+        if (KkTileSpec(b) is { } ts && KkTile(b, ts, fk, m) is { } tm) return tm;   // KayKit tile look (kaykit.mode "atlas")
         if (KkSpec(b) is { } ks && KkMat(b, ks, fk, m, b.Id * 3 + (int)f) is { } km) return km;
         string key = m.GetRawText();
         if (_mats.TryGetValue(key, out var have)) return have;
@@ -205,20 +234,21 @@ public static class Blocks
         return s;
     }
     /// <summary>Whether this block is drawn in the KayKit look (the old "lip" colour in its mat is then ignored).</summary>
-    public static bool KkHas(BlockDef b) => KkSpec(b) != null;
+    public static bool KkHas(BlockDef b) => KkTileSpec(b) != null || KkSpec(b) != null;
     /// <summary>The material slot of a block's accent surface (lip band or ore flecks), after the three face slots of every block.</summary>
     public static int AccentSlot(byte id) => Defs.Count * 3 + id;
     /// <summary>Colour factor at the foot of a side face for this slot (white = no fade). Read by the mesher on worker threads.</summary>
     public static Color KkFoot(int slot) { var f = _foot; return f != null && slot >= 0 && slot < f.Length ? f[slot] : Colors.White; }
     /// <summary>"lip" or "fleck" when the block has a KayKit accent, else "".</summary>
-    static string KkAccent(BlockDef b) => KkSpec(b) is { } s ? s.TryGetProperty("lip", out _) ? "lip" : s.TryGetProperty("fleck", out _) ? "fleck" : "" : "";
+    static string KkAccent(BlockDef b) => KkTileSpec(b) != null ? "" : KkSpec(b) is { } s ? s.TryGetProperty("lip", out _) ? "lip" : s.TryGetProperty("fleck", out _) ? "fleck" : "" : "";
     static (byte kind, Color col)[]? _accent;
-    /// <summary>The block's KayKit accent for the mesher (worker threads): kind 0 none (or the old look), 1 lip band, 2 ore flecks; and its colour
+    /// <summary>The block's KayKit accent for the mesher (worker threads): kind 0 none (or the old look), 1 lip band, 2 ore flecks, 3 tufts colour only (tile look); and its colour
     /// (grass tufts take the lip colour). Filled by <see cref="AccentMaterial"/> when BlockWorld makes its materials.</summary>
     public static (byte kind, Color col) KkAccentOf(byte id) { var a = _accent; return a != null && id < a.Length ? a[id] : ((byte)0, Colors.White); }
     /// <summary>Material of the accent surface (null: none, or the old look). Main thread.</summary>
     public static Material? AccentMaterial(BlockDef b)
     {
+        if (KkTileSpec(b) is { } ts) { KkTuft(b, ts); return null; }   // tile look: no lip band, no flecks (the tiles have them); tufts get a matching green
         var a = KkAccent(b); if (a == "" || KkSpec(b) is not { } s) return null;
         var m = b.Mat; if (m.ValueKind == JsonValueKind.Object && m.TryGetProperty("side", out var sd)) m = sd;
         var mat = KkMat(b, s, a, m, AccentSlot(b.Id));
@@ -293,6 +323,102 @@ public static class Blocks
         World.Track(mat);
         _mats[key] = mat; return mat;
     }
+    // ---------------------------------------------------------------- KayKit tile look (blocks.json kaykit.mode "atlas"; "flat" = the flat-colour look above)
+    // Every face shows one tile of assets/textures/blocks_kaykit/atlas.png (made by tools/kaykit/block_atlas.py: the Block Bits blocks rendered
+    // face-on, plus faces painted in the same style for what the pack lacks; data/block_atlas.json = tile name -> cell). Each tile is cut out as its own
+    // small texture (no bleeding between tiles, mipmaps safe) and laid on the faces by world-space triplanar mapping at one tile per block
+    // (scale 1 / Size), so full blocks, slabs, stairs and fences all get whole tiles without mesh UVs. kaykit.tiles.<block> =
+    // { "top" / "side" / "bottom" / "all": tile name, "from": a pack block (its "<from>.<face>" tiles), "tint", "alpha", "glow", "tuft": tuft colour }.
+    static bool _tilesTried; static Image? _tileImg; static JsonElement _tileMap; static int _tileCell = 64;
+    static readonly Dictionary<string, ImageTexture?> _tileTex = new();
+    static readonly Dictionary<string, Color> _tileAvg = new();
+    static bool KkAtlasMode => _kk is { } k && JsonUtil.S(k, "mode", "flat") == "atlas";
+    /// <summary>The block's tile entry (kaykit.tiles.&lt;key&gt;) in the tile look, else null. Safe on worker threads (reads data only).</summary>
+    static JsonElement? KkTileSpec(BlockDef b)
+    {
+        KkInit(); if (!KkAtlasMode || (_tilesTried && _tileImg == null)) return null;   // tiles not readable: the flat look
+        if (_kk is not { } k || !k.TryGetProperty("tiles", out var tl) || tl.ValueKind != JsonValueKind.Object || !tl.TryGetProperty(b.Key, out var s) || s.ValueKind != JsonValueKind.Object) return null;
+        return s;
+    }
+    /// <summary>Reads the tile atlas and its map once (main thread).</summary>
+    static bool KkTilesLoad()
+    {
+        if (_tilesTried) return _tileImg != null;
+        _tilesTried = true;
+        if (_kk is not { } k) return false;
+        string p = JsonUtil.S(k, "tileAtlas", "res://assets/textures/blocks_kaykit/atlas.png"), mp = JsonUtil.S(k, "tileMap", "res://data/block_atlas.json");
+        Image? img = null;
+        if (ResourceLoader.Exists(p) && GD.Load<Texture2D>(p)?.GetImage() is Image li) img = li;
+        else if (FileAccess.FileExists(p)) img = Image.LoadFromFile(p);   // not imported yet (the editor imports it once opened): read the PNG itself
+        string txt = FileAccess.FileExists(mp) ? FileAccess.GetFileAsString(mp) : "";
+        if (img == null || img.IsEmpty() || txt == "") { GD.PushWarning("[BLOCKS] KayKit block tiles not readable: " + p + " / " + mp + " (flat look)"); return false; }
+        if (img.IsCompressed()) img.Decompress();
+        img.ClearMipmaps(); if (img.GetFormat() != Image.Format.Rgba8) img.Convert(Image.Format.Rgba8);
+        _tileMap = JsonDocument.Parse(txt).RootElement.Clone(); _tileCell = (int)JsonUtil.F(_tileMap, "cell", 64);
+        _tileImg = img; return true;
+    }
+    /// <summary>One tile as its own texture (cached; null if the atlas has no such tile).</summary>
+    static ImageTexture? KkTileTex(string name, out Color avg)
+    {
+        avg = Colors.White;
+        if (_tileTex.TryGetValue(name, out var have)) { if (have != null && _tileAvg.TryGetValue("|" + name, out var a0)) avg = a0; return have; }
+        ImageTexture? t = null;
+        if (_tileImg is { } img && _tileMap.TryGetProperty("tiles", out var tiles) && tiles.TryGetProperty(name, out var cr) && cr.ValueKind == JsonValueKind.Array && cr.GetArrayLength() >= 2)
+        {
+            int c = _tileCell; var reg = img.GetRegion(new Rect2I(cr[0].GetInt32() * c, cr[1].GetInt32() * c, c, c));
+            float r = 0, g = 0, bl = 0; int n = 0;
+            for (int y = 0; y < c; y += 4) for (int x = 0; x < c; x += 4) { var px = reg.GetPixel(x, y); r += px.R; g += px.G; bl += px.B; n++; }
+            avg = n > 0 ? new Color(r / n, g / n, bl / n) : Colors.White; _tileAvg["|" + name] = avg;
+            reg.GenerateMipmaps();
+            t = ImageTexture.CreateFromImage(reg);
+        }
+        else GD.PushWarning("[BLOCKS] no KayKit block tile '" + name + "' in the atlas");
+        _tileTex[name] = t; return t;
+    }
+    /// <summary>The tile name for one face: its own key, else "all", else "&lt;from&gt;.&lt;face&gt;", else the side's.</summary>
+    static string KkTileName(JsonElement s, string fk)
+    {
+        if (s.TryGetProperty(fk, out var v) && v.ValueKind == JsonValueKind.String) return v.GetString() ?? "";
+        if (s.TryGetProperty("all", out v) && v.ValueKind == JsonValueKind.String) return v.GetString() ?? "";
+        string from = JsonUtil.S(s, "from"); if (from != "") return from + "." + fk;
+        if (fk != "side" && s.TryGetProperty("side", out v) && v.ValueKind == JsonValueKind.String) return v.GetString() ?? "";
+        return "";
+    }
+    /// <summary>The tile material for one face ("top", "side", "bottom"); alpha, glow and rough come from the tile entry, else the old face's "mat".</summary>
+    static Material? KkTile(BlockDef b, JsonElement s, string fk, JsonElement old)
+    {
+        if (!KkTilesLoad() || _kk is not { } k) return null;
+        string key = "kt|" + b.Key + "|" + fk;
+        if (_mats.TryGetValue(key, out var have)) return have;
+        string name = KkTileName(s, fk); if (name == "" || KkTileTex(name, out var avg) is not { } tex) return null;
+        bool hasOld = old.ValueKind == JsonValueKind.Object;
+        float oldAlpha = hasOld ? JsonUtil.F(old, "alpha", 1f) : 1f;
+        float alpha = s.TryGetProperty("alpha", out var al) && al.ValueKind == JsonValueKind.Number ? al.GetSingle() : oldAlpha;
+        var tint = s.TryGetProperty("tint", out var ti) && ti.ValueKind == JsonValueKind.String ? Color.FromHtml(ti.GetString() ?? "#ffffff") : Colors.White;
+        float inv = 1f / Mathf.Max(.01f, Size);
+        var mat = new StandardMaterial3D
+        {
+            AlbedoTexture = tex, AlbedoColor = new Color(tint, alpha), VertexColorUseAsAlbedo = true,   // vertex colours = the mesher's face light and corner shade
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps,
+            Uv1Triplanar = true, Uv1WorldTriplanar = true, Uv1TriplanarSharpness = 40f, Uv1Scale = new Vector3(inv, inv, inv),
+            Roughness = JsonUtil.F(k, "rough", .85f),
+        };
+        if (hasOld && old.TryGetProperty("rough", out var ro) && ro.ValueKind == JsonValueKind.Number) mat.Roughness = ro.GetSingle();
+        if (alpha < .999f || oldAlpha < .999f) { mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha; mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }
+        float glow = s.TryGetProperty("glow", out var gl) && gl.ValueKind == JsonValueKind.Number ? gl.GetSingle() : (hasOld ? JsonUtil.F(old, "glow", 0f) : 0f) * JsonUtil.F(k, "glowMul", .5f);
+        if (glow > 0) { mat.EmissionEnabled = true; mat.EmissionTexture = tex; mat.Emission = tint; mat.EmissionEnergyMultiplier = glow; }   // the tile glows itself (bright parts most)
+        World.Track(mat);
+        if (fk == "side") _tileAvg[b.Key] = new Color(avg * tint, 1f);
+        _mats[key] = mat; return mat;
+    }
+    /// <summary>Tile look: the grass tufts' colour for the mesher (accent kind 3, no accent surface).</summary>
+    static void KkTuft(BlockDef b, JsonElement s)
+    {
+        if (b.Tufts <= 0 || !s.TryGetProperty("tuft", out var t) || t.ValueKind != JsonValueKind.String) return;
+        var arr = _accent ??= new (byte, Color)[Defs.Count];
+        arr[b.Id] = (3, Color.FromHtml(t.GetString() ?? "#40c060"));
+    }
+
     static StandardMaterial3D Build(JsonElement m)
     {
         StandardMaterial3D mat;

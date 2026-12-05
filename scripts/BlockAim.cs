@@ -42,6 +42,7 @@ public static class BlockAim
     public static (Vector3I b, Vector3I n, Vector3 hit)? Cast(Vector3 o, Vector3 dir, Vector3 eye, float reach)
     {
         var a = BlockWorld.I?.Area; if (a == null) return null;
+        o *= Blocks.Inv; eye *= Blocks.Inv; reach *= Blocks.Inv;   // the walk below is in block units (dir stays a unit vector); the hit goes back out in metres
         // the ray leaves the reach sphere around the eye at tMax (none: the reticle points away from everything within reach)
         var oe = eye - o; float b = oe.Dot(dir), disc = b * b - (oe.LengthSquared() - reach * reach);
         if (disc < 0) return null;
@@ -76,8 +77,8 @@ public static class BlockAim
                     if (th >= 0 && th <= tMax + .001f)
                     {
                         var hit = o + dir * th;
-                        if ((hit - eye).Dot(dir) >= -1f)   // not behind the hero (a wall at the camera's back)
-                            return (hit - eye).Length() <= reach + .01f ? (cell, hn, hit) : null;
+                        if ((hit - eye).Dot(dir) >= -Blocks.Inv)   // not more than a metre behind the hero (a wall at the camera's back)
+                            return (hit - eye).Length() <= reach + .01f ? (cell, hn, hit * Blocks.Size) : null;
                     }
                 }
             }

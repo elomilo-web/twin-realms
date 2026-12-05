@@ -1,0 +1,727 @@
+{
+ "_help": "made by tools/kaykit/block_atlas.py: tile name -> [column, row]; cell = px per tile",
+ "cell": 64,
+ "cols": 16,
+ "tiles": {
+  "bricks_A.top": [
+   0,
+   0
+  ],
+  "bricks_A.side": [
+   1,
+   0
+  ],
+  "bricks_A.bottom": [
+   2,
+   0
+  ],
+  "bricks_B.top": [
+   3,
+   0
+  ],
+  "bricks_B.side": [
+   4,
+   0
+  ],
+  "bricks_B.bottom": [
+   5,
+   0
+  ],
+  "colored_block_blue.top": [
+   6,
+   0
+  ],
+  "colored_block_blue.side": [
+   7,
+   0
+  ],
+  "colored_block_blue.bottom": [
+   8,
+   0
+  ],
+  "colored_block_green.top": [
+   9,
+   0
+  ],
+  "colored_block_green.side": [
+   10,
+   0
+  ],
+  "colored_block_green.bottom": [
+   11,
+   0
+  ],
+  "colored_block_red.top": [
+   12,
+   0
+  ],
+  "colored_block_red.side": [
+   13,
+   0
+  ],
+  "colored_block_red.bottom": [
+   14,
+   0
+  ],
+  "colored_block_yellow.top": [
+   15,
+   0
+  ],
+  "colored_block_yellow.side": [
+   0,
+   1
+  ],
+  "colored_block_yellow.bottom": [
+   1,
+   1
+  ],
+  "decorative_block_blue.top": [
+   2,
+   1
+  ],
+  "decorative_block_blue.side": [
+   3,
+   1
+  ],
+  "decorative_block_blue.bottom": [
+   4,
+   1
+  ],
+  "decorative_block_green.top": [
+   5,
+   1
+  ],
+  "decorative_block_green.side": [
+   6,
+   1
+  ],
+  "decorative_block_green.bottom": [
+   7,
+   1
+  ],
+  "decorative_block_red.top": [
+   8,
+   1
+  ],
+  "decorative_block_red.side": [
+   9,
+   1
+  ],
+  "decorative_block_red.bottom": [
+   10,
+   1
+  ],
+  "decorative_block_yellow.top": [
+   11,
+   1
+  ],
+  "decorative_block_yellow.side": [
+   12,
+   1
+  ],
+  "decorative_block_yellow.bottom": [
+   13,
+   1
+  ],
+  "dirt.top": [
+   14,
+   1
+  ],
+  "dirt.side": [
+   15,
+   1
+  ],
+  "dirt.bottom": [
+   0,
+   2
+  ],
+  "dirt_with_grass.top": [
+   1,
+   2
+  ],
+  "dirt_with_grass.side": [
+   2,
+   2
+  ],
+  "dirt_with_grass.bottom": [
+   3,
+   2
+  ],
+  "dirt_with_snow.top": [
+   4,
+   2
+  ],
+  "dirt_with_snow.side": [
+   5,
+   2
+  ],
+  "dirt_with_snow.bottom": [
+   6,
+   2
+  ],
+  "glass.top": [
+   7,
+   2
+  ],
+  "glass.side": [
+   8,
+   2
+  ],
+  "glass.bottom": [
+   9,
+   2
+  ],
+  "grass.top": [
+   10,
+   2
+  ],
+  "grass.side": [
+   11,
+   2
+  ],
+  "grass.bottom": [
+   12,
+   2
+  ],
+  "grass_with_snow.top": [
+   13,
+   2
+  ],
+  "grass_with_snow.side": [
+   14,
+   2
+  ],
+  "grass_with_snow.bottom": [
+   15,
+   2
+  ],
+  "gravel.top": [
+   0,
+   3
+  ],
+  "gravel.side": [
+   1,
+   3
+  ],
+  "gravel.bottom": [
+   2,
+   3
+  ],
+  "gravel_with_grass.top": [
+   3,
+   3
+  ],
+  "gravel_with_grass.side": [
+   4,
+   3
+  ],
+  "gravel_with_grass.bottom": [
+   5,
+   3
+  ],
+  "gravel_with_snow.top": [
+   6,
+   3
+  ],
+  "gravel_with_snow.side": [
+   7,
+   3
+  ],
+  "gravel_with_snow.bottom": [
+   8,
+   3
+  ],
+  "lava.top": [
+   9,
+   3
+  ],
+  "lava.side": [
+   10,
+   3
+  ],
+  "lava.bottom": [
+   11,
+   3
+  ],
+  "metal.top": [
+   12,
+   3
+  ],
+  "metal.side": [
+   13,
+   3
+  ],
+  "metal.bottom": [
+   14,
+   3
+  ],
+  "prototype.top": [
+   15,
+   3
+  ],
+  "prototype.side": [
+   0,
+   4
+  ],
+  "prototype.bottom": [
+   1,
+   4
+  ],
+  "sand_A.top": [
+   2,
+   4
+  ],
+  "sand_A.side": [
+   3,
+   4
+  ],
+  "sand_A.bottom": [
+   4,
+   4
+  ],
+  "sand_B.top": [
+   5,
+   4
+  ],
+  "sand_B.side": [
+   6,
+   4
+  ],
+  "sand_B.bottom": [
+   7,
+   4
+  ],
+  "sand_with_grass.top": [
+   8,
+   4
+  ],
+  "sand_with_grass.side": [
+   9,
+   4
+  ],
+  "sand_with_grass.bottom": [
+   10,
+   4
+  ],
+  "sand_with_snow.top": [
+   11,
+   4
+  ],
+  "sand_with_snow.side": [
+   12,
+   4
+  ],
+  "sand_with_snow.bottom": [
+   13,
+   4
+  ],
+  "snow.top": [
+   14,
+   4
+  ],
+  "snow.side": [
+   15,
+   4
+  ],
+  "snow.bottom": [
+   0,
+   5
+  ],
+  "stone.top": [
+   1,
+   5
+  ],
+  "stone.side": [
+   2,
+   5
+  ],
+  "stone.bottom": [
+   3,
+   5
+  ],
+  "stone_dark.top": [
+   4,
+   5
+  ],
+  "stone_dark.side": [
+   5,
+   5
+  ],
+  "stone_dark.bottom": [
+   6,
+   5
+  ],
+  "stone_with_copper.top": [
+   7,
+   5
+  ],
+  "stone_with_copper.side": [
+   8,
+   5
+  ],
+  "stone_with_copper.bottom": [
+   9,
+   5
+  ],
+  "stone_with_gold.top": [
+   10,
+   5
+  ],
+  "stone_with_gold.side": [
+   11,
+   5
+  ],
+  "stone_with_gold.bottom": [
+   12,
+   5
+  ],
+  "stone_with_silver.top": [
+   13,
+   5
+  ],
+  "stone_with_silver.side": [
+   14,
+   5
+  ],
+  "stone_with_silver.bottom": [
+   15,
+   5
+  ],
+  "striped_block_blue.top": [
+   0,
+   6
+  ],
+  "striped_block_blue.side": [
+   1,
+   6
+  ],
+  "striped_block_blue.bottom": [
+   2,
+   6
+  ],
+  "striped_block_green.top": [
+   3,
+   6
+  ],
+  "striped_block_green.side": [
+   4,
+   6
+  ],
+  "striped_block_green.bottom": [
+   5,
+   6
+  ],
+  "striped_block_red.top": [
+   6,
+   6
+  ],
+  "striped_block_red.side": [
+   7,
+   6
+  ],
+  "striped_block_red.bottom": [
+   8,
+   6
+  ],
+  "striped_block_yellow.top": [
+   9,
+   6
+  ],
+  "striped_block_yellow.side": [
+   10,
+   6
+  ],
+  "striped_block_yellow.bottom": [
+   11,
+   6
+  ],
+  "tree.top": [
+   12,
+   6
+  ],
+  "tree.side": [
+   13,
+   6
+  ],
+  "tree.bottom": [
+   14,
+   6
+  ],
+  "tree_with_snow.top": [
+   15,
+   6
+  ],
+  "tree_with_snow.side": [
+   0,
+   7
+  ],
+  "tree_with_snow.bottom": [
+   1,
+   7
+  ],
+  "water.top": [
+   2,
+   7
+  ],
+  "water.side": [
+   3,
+   7
+  ],
+  "water.bottom": [
+   4,
+   7
+  ],
+  "wood.top": [
+   5,
+   7
+  ],
+  "wood.side": [
+   6,
+   7
+  ],
+  "wood.bottom": [
+   7,
+   7
+  ],
+  "p.cobble": [
+   8,
+   7
+  ],
+  "p.planks": [
+   9,
+   7
+  ],
+  "p.planks_dark": [
+   10,
+   7
+  ],
+  "p.planks_party": [
+   11,
+   7
+  ],
+  "p.plaster": [
+   12,
+   7
+  ],
+  "p.roof": [
+   13,
+   7
+  ],
+  "p.slate": [
+   14,
+   7
+  ],
+  "p.thatch": [
+   15,
+   7
+  ],
+  "p.ice": [
+   0,
+   8
+  ],
+  "p.packed_ice": [
+   1,
+   8
+  ],
+  "p.obsidian": [
+   2,
+   8
+  ],
+  "p.farmland": [
+   3,
+   8
+  ],
+  "p.farmland_wet": [
+   4,
+   8
+  ],
+  "p.path": [
+   5,
+   8
+  ],
+  "p.path_rut": [
+   6,
+   8
+  ],
+  "p.forest_top": [
+   7,
+   8
+  ],
+  "p.leaf": [
+   8,
+   8
+  ],
+  "p.leaf_dark": [
+   9,
+   8
+  ],
+  "p.leaf_pale": [
+   10,
+   8
+  ],
+  "p.wheat": [
+   11,
+   8
+  ],
+  "p.carrot": [
+   12,
+   8
+  ],
+  "p.potato": [
+   13,
+   8
+  ],
+  "p.pumpkin": [
+   14,
+   8
+  ],
+  "p.berry": [
+   15,
+   8
+  ],
+  "p.flax": [
+   0,
+   9
+  ],
+  "p.sunleaf": [
+   1,
+   9
+  ],
+  "p.moonpetal": [
+   2,
+   9
+  ],
+  "p.flame": [
+   3,
+   9
+  ],
+  "p.embers": [
+   4,
+   9
+  ],
+  "p.stick": [
+   5,
+   9
+  ],
+  "p.door": [
+   6,
+   9
+  ],
+  "p.door_dark": [
+   7,
+   9
+  ],
+  "p.door_iron": [
+   8,
+   9
+  ],
+  "p.crafting_top": [
+   9,
+   9
+  ],
+  "p.alchemy_top": [
+   10,
+   9
+  ],
+  "p.grill": [
+   11,
+   9
+  ],
+  "p.coal_ore.top": [
+   12,
+   9
+  ],
+  "p.crystal_ore.top": [
+   13,
+   9
+  ],
+  "p.coal_ore.side": [
+   14,
+   9
+  ],
+  "p.crystal_ore.side": [
+   15,
+   9
+  ],
+  "p.coal_ore.bottom": [
+   0,
+   10
+  ],
+  "p.crystal_ore.bottom": [
+   1,
+   10
+  ],
+  "p.bedrock.top": [
+   2,
+   10
+  ],
+  "p.mossy_bricks.top": [
+   3,
+   10
+  ],
+  "p.cloth_tan.top": [
+   4,
+   10
+  ],
+  "p.awning_tan.top": [
+   5,
+   10
+  ],
+  "p.metal_gold.top": [
+   6,
+   10
+  ],
+  "p.bedrock.side": [
+   7,
+   10
+  ],
+  "p.mossy_bricks.side": [
+   8,
+   10
+  ],
+  "p.cloth_tan.side": [
+   9,
+   10
+  ],
+  "p.awning_tan.side": [
+   10,
+   10
+  ],
+  "p.metal_gold.side": [
+   11,
+   10
+  ],
+  "p.bedrock.bottom": [
+   12,
+   10
+  ],
+  "p.mossy_bricks.bottom": [
+   13,
+   10
+  ],
+  "p.cloth_tan.bottom": [
+   14,
+   10
+  ],
+  "p.awning_tan.bottom": [
+   15,
+   10
+  ],
+  "p.metal_gold.bottom": [
+   0,
+   11
+  ],
+  "p.forest.side": [
+   1,
+   11
+  ],
+  "p.rune.side": [
+   2,
+   11
+  ],
+  "p.forge.side": [
+   3,
+   11
+  ]
+ }
+}

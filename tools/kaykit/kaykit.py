@@ -1,10 +1,10 @@
-"""Brings the KayKit packs (CC0, Kay Lousberg) into Twin Realms with a dark grade.
+"""Brings the KayKit packs (CC0, Kay Lousberg) into Twin Realms with a colour grade (grade.json; bright chibi toy look since 2026-12-04).
 
     uv run --with pillow python tools/kaykit/kaykit.py          # copy models + regrade atlases
     uv run --with pillow python tools/kaykit/kaykit.py --grade  # only regrade the atlases (after editing grade.json)
 
 For each pack in grade.json: every glTF (+ .bin) under <pack>/Assets/gltf is copied to assets/models/env/<dst>/ (flat), and the pack's
-palette atlas PNG is written there darkened (desaturated, dimmer, tinted). Originals stay in the source folder; the graded copy is
+palette atlas PNG is written there graded (saturation, value, contrast, tint from grade.json). Originals stay in the source folder; the graded copy is
 the only one in the game. Kit.Get("kk_forest/Tree_1_A_Color1") loads one.
 Adventurers characters (Characters/gltf/*.glb + their atlases) go to assets/models/kaykit_char/ with the same grade.
 """
@@ -80,6 +80,11 @@ def main():
                 for f in an.glob("*.glb"): shutil.copy2(f, CHAR / f.name)
             for png in ch.glob("*.png"): grade(png, CHAR / png.name, p)
             print(f"  characters -> {CHAR.relative_to(ROOT)}")
+            # the re-bound heroes (assets/models/char/KK_*.glb, tools/kaykit/kk_chars.py) embed the atlas; Godot extracted it next to the
+            # glb as KK_<Name>_<atlas>.png and only rewrites that file when the glb's own image changes, so the regrade goes there too
+            kk = ROOT / "assets/models/char"
+            for png in ch.glob("*.png"):
+                for f in kk.glob("KK_*_" + png.name): shutil.copy2(CHAR / png.name, f); print("  ->", f.relative_to(ROOT))
 
 
 if __name__ == "__main__":

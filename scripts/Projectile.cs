@@ -43,7 +43,10 @@ public partial class Projectile : Node3D
         var mat = new StandardMaterial3D { AlbedoColor = c, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         if (Kind == "arrow")
         {
-            // shaft, steel head and fletching (forward is -Z after LookAt)
+            // shaft, steel head and fletching (forward is -Z after LookAt); the chibi toy arrow (kk_made/proj_arrow, tools/kaykit/kk_creatures.py) when look.json kaykitMonsters.chibi
+            if (KayKitLook.Chibi && Kit.Get("kk_made/proj_arrow") is { } toy)
+                AddChild(new MeshInstance3D { Mesh = toy.Mesh, Transform = toy.Xf, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            else {
             _shaftMesh ??= new CylinderMesh { TopRadius = .018f, BottomRadius = .018f, Height = .85f, RadialSegments = 5 };
             _headMesh ??= new CylinderMesh { TopRadius = 0, BottomRadius = .045f, Height = .14f, RadialSegments = 4 };
             _fletchMesh ??= new BoxMesh { Size = new Vector3(.005f, .07f, .16f) };
@@ -53,6 +56,7 @@ public partial class Projectile : Node3D
             AddChild(new MeshInstance3D { Mesh = _shaftMesh, MaterialOverride = _shaftMat, Rotation = new Vector3(Mathf.Pi / 2, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             AddChild(new MeshInstance3D { Mesh = _headMesh, MaterialOverride = _headMat, Position = new Vector3(0, 0, -.48f), Rotation = new Vector3(-Mathf.Pi / 2, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             foreach (float a in new[] { 0f, 2.1f, 4.2f }) AddChild(new MeshInstance3D { Mesh = _fletchMesh, MaterialOverride = _fletchMat, Position = new Vector3(0, 0, .36f), Rotation = new Vector3(0, 0, a), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            }
             // faint thin pale-grey motion trail that stays in the world
             _trail = new CpuParticles3D { Amount = 10, Lifetime = .22f, LocalCoords = false, Gravity = Vector3.Zero, InitialVelocityMax = 0, Mesh = new QuadMesh { Size = new Vector2(.05f, .05f), Material = Vfx.SpriteMat() }, Color = new Color(.78f, .78f, .8f, .22f), ScaleAmountCurve = null, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             AddChild(_trail);

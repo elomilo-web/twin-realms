@@ -174,7 +174,7 @@ public static class Wayside
         if (chest is { } c)
         {
             b.Set(c.x, c.y, c.z, I("chest"), 2); b.Set(c.x, c.y + 1, c.z, 0);   // faces the front; nothing on its lid
-            if (kc.ChestTier >= 0) { var w = s.Cell(c.x, c.y, c.z); s.ChestKey = $"{AreaKey}|{w.X},{w.Y},{w.Z}"; _loot[s.ChestKey] = kc.ChestTier; }
+            if (kc.ChestTier >= 0) { var w1 = s.Cell(c.x, c.y, c.z); var w = Structures.ChestCell(w1.X, w1.Y, w1.Z); s.ChestKey = $"{AreaKey}|{w.X},{w.Y},{w.Z}"; _loot[s.ChestKey] = kc.ChestTier; }
         }
         Structures.Place(b, s.Bx, s.By, s.Bz, s.Rot);
         // F-27: the inn's and the farm's house, so their people sleep indoors (house centre in the site frame, half depth)

@@ -181,7 +181,7 @@ public partial class BlockWorld
     {
         var (x, y, z) = BlockArea.Unkey(k);
         var g = new Gradient(); g.SetColor(0, new Color(1f, .75f, .3f, .9f)); g.AddPoint(.5f, new Color(1f, .35f, .08f, .7f)); g.SetColor(1, new Color(.3f, .1f, .05f, 0));
-        var p = new CpuParticles3D { Amount = 10, Lifetime = .6f, Position = new Vector3(x + .5f, y + .6f, z + .5f), EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(.45f, .45f, .45f),
+        var p = new CpuParticles3D { Amount = 10, Lifetime = .6f, Position = Blocks.W(x + .5f, y + .6f, z + .5f), EmissionShape = CpuParticles3D.EmissionShapeEnum.Box, EmissionBoxExtents = Vector3.One * .45f * Blocks.Size,
             Direction = Vector3.Up, Spread = 20, Gravity = new Vector3(0, 2.5f, 0), InitialVelocityMin = .3f, InitialVelocityMax = 1f, ColorRamp = g,
             Mesh = new QuadMesh { Size = new Vector2(.55f, .55f), Material = Vfx.SpriteMat(true, "fire") }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(p);
@@ -191,7 +191,7 @@ public partial class BlockWorld
     Node3D Frost(long k)
     {
         var (x, y, z) = BlockArea.Unkey(k);
-        var m = new MeshInstance3D { Mesh = _frostMesh, Position = new Vector3(x + .5f, y + .5f, z + .5f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var m = new MeshInstance3D { Mesh = _frostMesh, Position = Blocks.Centre(x, y, z), Scale = Vector3.One * Blocks.Size, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(m); return m;
     }
 }

@@ -69,9 +69,9 @@ public static class Stations
         Load(); if (station == "hand") return true;
         if (!All.TryGetValue(station, out var d) || Player.Instance is not { } pl || !BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
         byte want = Blocks.Id(d.Block); if (want == 0) return false;
-        var p = pl.GlobalPosition + Vector3.Up; int r = Mathf.CeilToInt(Range), px = Mathf.FloorToInt(p.X), py = Mathf.FloorToInt(p.Y), pz = Mathf.FloorToInt(p.Z);
-        for (int x = px - r; x <= px + r; x++) for (int y = py - 2; y <= py + 2; y++) for (int z = pz - r; z <= pz + r; z++)
-            if (a.Get(x, y, z) == want && new Vector3(x + .5f, y + .5f, z + .5f).DistanceTo(p) <= Range + .5f) return true;
+        var p = pl.GlobalPosition + Vector3.Up; int r = Mathf.CeilToInt(Range * Blocks.Inv), ry = 2 * Blocks.Per, px = Blocks.Cell(p.X), py = Blocks.Cell(p.Y), pz = Blocks.Cell(p.Z);   // Range in metres, the scan in blocks
+        for (int x = px - r; x <= px + r; x++) for (int y = py - ry; y <= py + ry; y++) for (int z = pz - r; z <= pz + r; z++)
+            if (a.Get(x, y, z) == want && Blocks.Centre(x, y, z).DistanceTo(p) <= Range + .5f) return true;
         return false;
     }
 

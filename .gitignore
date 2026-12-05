@@ -47,3 +47,7 @@ assets/models/anim/mixamo/
 # Blender work file for the two-handed clips (rebuilt by tools/blender_anim/twohand.py from the library glb)
 tools/blender_anim/*.blend
 tools/blender_anim/*.blend1
+exports/
+play_log.txt
+play_err.txt
+TwinRealms-v*.zip

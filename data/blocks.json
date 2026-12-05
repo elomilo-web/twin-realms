@@ -1,27 +1,28 @@
 {
  "_help": "Block world (scripts/Block*.cs, docs/DESIGN.md 'Block world'). Every block type is listed under 'blocks'; adding one needs no code. Fields: n name; solid (false = walk through); fluid ('water' or 'lava'); see (see-through: faces behind it are drawn); hardness (seconds to break by hand, -1 = unbreakable); tool (pickaxe, shovel, axe or '' = any); drops (a block id, a material id from data/gather.json, or '' for nothing) and dropChance; burn (seconds it burns, 0 = not flammable) and burnsTo; meltsTo (fire, holy); freezesTo (frost); rotsTo (poison); withersTo (shadow); blessTo (holy); packsTo (earth skills); shatter (lightning breaks it at once); slippery; light (glow 0..1); mat = how it looks: {gothic: a material in assets/materials/gothic, tex: a texture folder/name in assets/textures, gfx: a generated texture kind, color tint, tile metres, alpha, glow}, or top/side/bottom for different faces.",
  "world": {
-  "_help": "chunk = blocks per chunk side; radius = chunks loaded around the player in each direction (the rest of the world stays the smooth far terrain); minY/maxY = bedrock floor and build ceiling; dirtDepth = blocks of subsoil under the top block; bedrock = layers of bedrock at the bottom; meshPerFrame = finished chunk meshes put in the scene per frame; tick = seconds between water/fire updates, maxFluid/maxFire = cells updated per tick at most, maxBurning = blocks on fire at once.",
-  "chunk": 16, "radius": 5, "minY": -24, "maxY": 160, "dirtDepth": 3, "bedrock": 1, "meshPerFrame": 2,
-  "tick": 0.25, "maxFluid": 500, "maxFire": 120, "maxBurning": 220, "maxStatusFx": 120,
+  "_help": "size = metres per block edge (0.5 since 2026-12-04: half-size blocks next to the 1.7 m KayKit heroes; was 1). Changing it needs a restart; saves made on another size drop their placed blocks (BlockWorld.CheckGrid). Everything else here counts BLOCKS, not metres: chunk = blocks per chunk side; radius = chunks loaded around the player in each direction (the rest of the world stays the smooth far terrain); minY/maxY = bedrock floor and build ceiling in block rows (-48..320 = -24..160 m); dirtDepth = blocks of subsoil under the top block; bedrock = layers of bedrock at the bottom; meshPerFrame = finished chunk meshes put in the scene per frame; tick = seconds between water/fire updates, maxFluid/maxFire = cells updated per tick at most, maxBurning = blocks on fire at once. reach is metres. Chunk 32 x radius 5 keeps the old 16 m chunks and the 80 m block view radius in metres (radius 10 of 16-block chunks would be the same area but 4x the chunk nodes, bodies and draw calls); a chunk holds 8x the blocks it did (368 rows x 32 x 32, about 0.75 MB of ids + meta; ~225 loaded = ~170 MB), so watch memory and meshing time; maxFluid / maxFire / maxBurning were raised for the 8x finer grid.",
+  "size": 0.5,
+  "chunk": 32, "radius": 5, "minY": -48, "maxY": 320, "dirtDepth": 6, "bedrock": 2, "meshPerFrame": 2,
+  "tick": 0.25, "maxFluid": 1500, "maxFire": 240, "maxBurning": 440, "maxStatusFx": 160,
   "reach": 6.0, "placeCooldown": 0.18
  },
  "surface": {
   "_help": "what the top block is for each ground type the game already knows (World.SurfaceAt / Lands.StepSurface), what lies under it, and the beds under water",
   "top": { "grass": "grass", "leaves": "forest_floor", "dirt": "path", "sand": "sand", "snow": "snow", "stone": "stone", "plaza": "cobblestone" },
   "under": { "grass": "dirt", "forest_floor": "dirt", "path": "dirt", "sand": "sand", "snow": "dirt", "stone": "stone", "cobblestone": "dirt" },
-  "underwater": "sand", "deepWater": "gravel", "deepAt": 4
+  "underwater": "sand", "deepWater": "gravel", "deepAt": 8
  },
  "ores": {
-  "_help": "ores in the stone: chance per stone block deeper than 'below' blocks under the surface",
-  "coal_ore": { "below": 5, "chance": 0.012 },
-  "iron_ore": { "below": 9, "chance": 0.008 },
-  "gold_ore": { "below": 18, "chance": 0.003 },
-  "crystal_ore": { "below": 24, "chance": 0.0015 }
+  "_help": "ores in the stone: chance per stone block deeper than 'below' blocks under the surface (blocks: doubled for 0.5 m blocks so the depth in metres stays). The chance is per block and was left as it was: at 0.5 m there are 8 times as many blocks per cubic metre, so 8 times as many ore blocks (each one pack item) per cubic metre of stone; divide the chances by up to 8 to keep ore as rare per metre dug as before)",
+  "coal_ore": { "below": 10, "chance": 0.012 },
+  "iron_ore": { "below": 18, "chance": 0.008 },
+  "gold_ore": { "below": 36, "chance": 0.003 },
+  "crystal_ore": { "below": 48, "chance": 0.0015 }
  },
  "dig": {
-  "_help": "digging by hand: hold attack in build mode. time = hardness / speed; speed 1 by hand, 'toolSpeed' with the right tool. Weapons count as tools: 'tools' maps a tool to weapon types.",
-  "toolSpeed": 4.0, "wrongToolSpeed": 1.0,
+  "_help": "digging by hand: hold attack in build mode. time = hardness / speed * sizeTimeMul; speed 1 by hand, 'toolSpeed' with the right tool. Weapons count as tools: 'tools' maps a tool to weapon types. sizeTimeMul = one multiplier for every block's dig time (0.5: half-size blocks dig in about half the time; hardness and the pickaxes' maxHardness are unchanged). A dug block still drops one item (one half-size block = one pack item, as a 1 m block was).",
+  "toolSpeed": 4.0, "wrongToolSpeed": 1.0, "sizeTimeMul": 0.5,
   "tools": { "pickaxe": ["mace", "greatsword"], "axe": ["axe"], "shovel": ["spear"] },
   "pickaxes": {
    "_help": "the hero's pickaxe (Game.D.Pick = tier 1..4, held in build mode): speed = dig speed on pickaxe blocks (shovel blocks get half the bonus over 1), maxHardness = the hardest block it can break (bedrock never). costs = alternative recipes (crafting > Blocks) that need the tier before; price = what Dorrin the smith asks.",
@@ -56,7 +57,7 @@
   "spread": 0.18, "meltNear": true
  },
  "fluids": {
-  "_help": "flow: water spreads 'spread' blocks sideways from a source, falls without limit, and two sources side by side over solid ground make a new one (so holes by a lake fill back up). Lava spreads less and slower (every 'slow' ticks). Lava touching water: a lava source becomes obsidian, flowing lava becomes stone. swim: how the player moves in water; lavaDps = damage per second standing in lava.",
+  "_help": "flow (spread at most 7: the level is 3 bits of meta, so at 0.5 m blocks water spreads 3.5 m from a source): water spreads 'spread' blocks sideways from a source, falls without limit, and two sources side by side over solid ground make a new one (so holes by a lake fill back up). Lava spreads less and slower (every 'slow' ticks). Lava touching water: a lava source becomes obsidian, flowing lava becomes stone. swim: how the player moves in water; lavaDps = damage per second standing in lava.",
   "water": { "spread": 7, "slow": 1 },
   "lava": { "spread": 3, "slow": 4 },
   "lavaMeetsWater": { "source": "obsidian", "flow": "stone" },
@@ -128,7 +129,52 @@
  },
  "kaykit": {
   "_help": "KayKit look for the blocks (docs/KAYKIT.md; Blocks.cs KkMat): 'on': false brings back the old textured look (each block's 'mat'). Every face takes a flat colour from a region [u0, v0, u1, v1] of the darkened KayKit Block Bits palette atlas: the colour at v0 is the face colour, side faces fade to the colour at v1 at their foot. 'regions' = named regions: '<kayKitBlock>.<face>' were read from the kk_blocks glTFs' own UVs per face (dirt/sand/gravel sides widened a little so the fade shows); the rest are other cells of the same atlas. 'blocks' = per block type: 'from' a KayKit block (its .top/.side/.bottom regions), or 'all'/'top'/'side'/'bottom' given directly as a region name, an inline [u0, v0, u1, v1] or { 'r': region, 'tint': '#rrggbb' }; 'tint' multiplies every face; 'lip' = the cap band at the top of the side faces (grass, snow; tufts take its colour); 'fleck' = ore nuggets standing out of each open face. Alpha, glow and rough still come from 'mat'. A block not listed keeps its old look. bright = colour multiplier for all, rough = default roughness.",
-  "on": true, "atlas": "res://assets/models/env/kk_blocks/block_bits_texture.png", "bright": 1.0, "rough": 0.85,
+  "_help_tiles": "mode 'atlas' (Blocks.cs KkTile) = the textured KayKit look: every face shows a tile of tileAtlas (assets/textures/blocks_kaykit/atlas.png, made by tools/kaykit/block_atlas.py; tileMap = tile name -> cell). Tiles '<packBlock>.<top|side|bottom>' are the Block Bits blocks rendered face-on in their own bright colours; 'p.<name>' are faces painted in the same style for what the pack lacks. 'tiles' = per block type: 'from' (a pack block or a painted set, its '<from>.<face>' tiles), 'all'/'top'/'side'/'bottom' = a tile name, 'tint' #rrggbb, 'alpha' (see-through blocks; else mat alpha), 'glow' (else mat glow * glowMul: the tile itself glows), 'tuft' = grass tuft colour. A block not in 'tiles' uses the flat look below ('blocks'). mode 'flat' = the flat-colour look for every block; water always keeps its shader.",
+  "on": true, "mode": "atlas", "tileAtlas": "res://assets/textures/blocks_kaykit/atlas.png", "tileMap": "res://data/block_atlas.json", "glowMul": 0.5,
+  "tiles": {
+   "bedrock": { "from": "p.bedrock" }, "stone": { "from": "stone" }, "cobblestone": { "all": "p.cobble" }, "dark_stone": { "from": "stone_dark" },
+   "brick": { "from": "bricks_B" }, "dirt": { "from": "dirt" },
+   "grass": { "top": "grass.top", "side": "dirt_with_grass.side", "bottom": "dirt.bottom", "tuft": "#38c86a" },
+   "forest_floor": { "top": "p.forest_top", "side": "p.forest.side", "bottom": "dirt.bottom", "tuft": "#6cb03c" },
+   "path": { "top": "p.path", "side": "dirt.side", "bottom": "dirt.bottom" }, "path_rut": { "top": "p.path_rut", "side": "dirt.side", "bottom": "dirt.bottom" },
+   "sand": { "from": "sand_A" }, "sandstone": { "from": "sand_B" }, "sandstone_stairs": { "from": "sand_B" }, "sandstone_slab": { "from": "sand_B" },
+   "gravel": { "from": "gravel" }, "snow": { "from": "snow" },
+   "ice": { "all": "p.ice", "alpha": 1.0 }, "packed_ice": { "all": "p.packed_ice" }, "obsidian": { "all": "p.obsidian" },
+   "lava": { "from": "lava", "glow": 1.6 },
+   "log": { "from": "wood" }, "leaves": { "from": "tree" }, "glass": { "from": "glass", "alpha": 1.0 },
+   "planks": { "all": "p.planks" }, "planks_stairs": { "all": "p.planks" }, "planks_slab": { "all": "p.planks" }, "dark_planks": { "all": "p.planks_dark" },
+   "cobble_stairs": { "all": "p.cobble" }, "cobble_slab": { "all": "p.cobble" },
+   "torch": { "top": "p.flame", "side": "p.stick", "bottom": "p.stick" },
+   "fence": { "all": "p.planks" }, "gate": { "all": "p.planks" }, "gate_open": { "all": "p.planks" },
+   "fence_dark": { "all": "p.planks_dark" }, "gate_dark": { "all": "p.planks_dark" }, "gate_dark_open": { "all": "p.planks_dark" },
+   "fence_log": { "from": "wood" }, "gate_log": { "from": "wood" }, "gate_log_open": { "from": "wood" },
+   "coal_ore": { "from": "p.coal_ore" }, "iron_ore": { "from": "stone_with_copper" }, "gold_ore": { "from": "stone_with_gold" }, "crystal_ore": { "from": "p.crystal_ore" },
+   "ladder": { "all": "p.planks" },
+   "door": { "all": "p.door" }, "door_open": { "all": "p.door" }, "door_dark": { "all": "p.door_dark" }, "door_dark_open": { "all": "p.door_dark" },
+   "door_iron": { "all": "p.door_iron" }, "door_iron_open": { "all": "p.door_iron" },
+   "chest": { "top": "p.planks", "side": "p.planks", "bottom": "metal.side" }, "chest_small": { "top": "p.planks", "side": "p.planks", "bottom": "metal.side" },
+   "chest_large": { "top": "p.planks_dark", "side": "p.planks_dark", "bottom": "metal.side" },
+   "home_chest": { "top": "p.planks_dark", "side": "p.planks_dark", "bottom": "p.metal_gold.side" },
+   "party_chest": { "top": "p.planks_party", "side": "p.planks_party", "bottom": "p.metal_gold.side" },
+   "stone_bricks": { "from": "bricks_A" }, "brick_stairs": { "from": "bricks_A" }, "brick_slab": { "from": "bricks_A" }, "mossy_bricks": { "from": "p.mossy_bricks" },
+   "plaster": { "all": "p.plaster" },
+   "roof_tiles": { "all": "p.roof" }, "roof_stairs": { "all": "p.roof" }, "roof_slab": { "all": "p.roof" },
+   "slate": { "all": "p.slate" }, "slate_stairs": { "all": "p.slate" }, "slate_slab": { "all": "p.slate" },
+   "thatch": { "all": "p.thatch" }, "thatch_stairs": { "all": "p.thatch" },
+   "cloth_red": { "from": "colored_block_red" }, "cloth_tan": { "from": "p.cloth_tan" }, "cloth_blue": { "from": "colored_block_blue" },
+   "awning_red": { "from": "striped_block_red" }, "awning_tan": { "from": "p.awning_tan" }, "awning_blue": { "from": "striped_block_blue" },
+   "rune_stone": { "top": "stone_dark.top", "side": "p.rune.side", "bottom": "stone_dark.bottom" },
+   "campfire": { "top": "p.embers", "side": "wood.side", "bottom": "wood.bottom" },
+   "cooking_station": { "top": "p.grill", "side": "p.cobble", "bottom": "p.cobble" },
+   "farmland": { "top": "p.farmland", "side": "dirt.side", "bottom": "dirt.bottom" }, "farmland_wet": { "top": "p.farmland_wet", "side": "dirt.side", "bottom": "dirt.bottom" },
+   "crop_wheat": { "top": "p.wheat", "side": "p.leaf" }, "crop_carrot": { "top": "p.carrot", "side": "p.leaf" }, "crop_potato": { "top": "p.potato", "side": "p.leaf_dark" },
+   "crop_pumpkin": { "top": "p.pumpkin", "side": "p.leaf_dark" }, "crop_berry": { "top": "p.berry", "side": "p.leaf_dark" }, "crop_flax": { "top": "p.flax", "side": "p.leaf" },
+   "crop_sunleaf": { "top": "p.sunleaf", "side": "p.leaf" }, "crop_moonpetal": { "top": "p.moonpetal", "side": "p.leaf_pale" },
+   "crafting_table": { "top": "p.crafting_top", "side": "p.planks", "bottom": "p.planks_dark" },
+   "smithing_table": { "top": "metal.top", "side": "p.planks_dark", "bottom": "p.planks_dark" },
+   "forge": { "top": "stone_dark.top", "side": "p.forge.side", "bottom": "stone_dark.bottom" },
+   "alchemy_table": { "top": "p.alchemy_top", "side": "p.planks_dark", "bottom": "p.planks_dark" }
+  },
   "regions": {
    "stone.top": [0.27, 0.046, 0.355, 0.094], "stone.side": [0.27, 0.06, 0.355, 0.15], "stone.bottom": [0.27, 0.142, 0.355, 0.184],
    "stone_dark.top": [0.395, 0.027, 0.48, 0.186], "stone_dark.side": [0.395, 0.052, 0.48, 0.206], "stone_dark.bottom": [0.395, 0.129, 0.48, 0.22],
@@ -335,7 +381,7 @@
  },
  "_help_a24": "A-24..A-28 blocks (appended: ids of the blocks above never change). Farming (scripts/Farm.cs, data/farm.json): farmland / farmland_wet = tilled soil (build mode + Interact on dirt or grass); crop_* (shape crop, non-solid) = a planted crop, meta & 3 = growth stage 0..3 (3 = ripe); its pack item is the seed; cropH = height of the ripe plant, cropFruit = size of the ripe fruit (0 = ears on the stalks), mat side = leaf colour, top = ripe colour. Fences (shape fence, collision 1.5 high) and gates (shape gate: meta & 3 = the side it faces, X_open = its open twin). Stations (scripts/Stations.cs, data/stations.json): crafting_table, smithing_table, forge, alchemy_table. Chests: chest_small / chest / chest_large by capacity; home_chest opens the hero's home storage wherever it stands; party_chest opens the party's shared chest.",
  "structures": {
-  "_help": "F-19 block structures (scripts/Structures.cs): every town, castle, bridge, shrine, camp and dungeon mouth is a block blueprint stamped into the generated world (the same on every machine; player edits are kept on top). blockStructures false = the old mesh buildings. farRange = metres the merged far-view meshes of the structures are drawn to (beyond the block radius).",
+  "_help": "F-19 block structures (scripts/Structures.cs): every town, castle, bridge, shrine, camp and dungeon mouth is a block blueprint stamped into the generated world (the same on every machine; player edits are kept on top). Blueprints stay in 1 m cells (StructGen, Lands, Builder ...): each 1 m cell is laid as 2 x 2 x 2 half-size blocks (Structures.Expand: slabs and stairs become their full block in the half they filled, doors 1 m wide and 2 m tall on their wall side, one torch or chest per cell, fences and gates one line), and the far meshes stay in 1 m cells. blockStructures false = the old mesh buildings. farRange = metres the merged far-view meshes of the structures are drawn to (beyond the block radius).",
   "blockStructures": true, "farRange": 900
  }
 }

@@ -136,7 +136,7 @@ public static class Gfx
     static (Texture2D alb, Texture2D nrm)? Real(string kind)
     {
         if (!RealSet.TryGetValue(kind, out var set)) return null;
-        if (KayKitLook.FlatSurfaces) return null;   // "KayKit, made darker": the generated (painted-looking) patterns instead of scanned photos
+        if (KayKitLook.FlatSurfaces) return null;   // KayKit / bright toy look: the generated (painted-looking) patterns instead of scanned photos
         string a = $"res://assets/textures/gothic/{set}_col.jpg", n = $"res://assets/textures/gothic/{set}_nrm.jpg";
         if (!ResourceLoader.Exists(a) || !ResourceLoader.Exists(n)) return null;
         var img = GD.Load<Texture2D>(a)?.GetImage(); if (img == null) return null;

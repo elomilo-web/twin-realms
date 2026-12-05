@@ -14,13 +14,13 @@ public static class Water
     {
         if (BlockWorld.Enabled && BlockWorld.Drawn(p.X, p.Z) && BlockWorld.At(p) != 255)
         {
-            int x = Mathf.FloorToInt(p.X), z = Mathf.FloorToInt(p.Z), y0 = Mathf.FloorToInt(p.Y);
-            // the top water cell of the column near p: from a little above p downwards to the first water, then up to its top
-            for (int y = y0 + 1; y >= y0 - 3; y--)
+            int x = Blocks.Cell(p.X), z = Blocks.Cell(p.Z), y0 = Blocks.Cell(p.Y), P = Blocks.Per;
+            // the top water cell of the column near p: from a little above p downwards to the first water, then up to its top (block rows; the answer in metres)
+            for (int y = y0 + P; y >= y0 - 3 * P; y--)
             {
-                if (BlockWorld.FluidAt(new Vector3(x + .5f, y + .5f, z + .5f)) != "water") continue;
-                int t = y; while (t < y + 40 && BlockWorld.FluidAt(new Vector3(x + .5f, t + 1.5f, z + .5f)) == "water") t++;
-                return t + .88f;
+                if (BlockWorld.FluidAt(Blocks.Centre(x, y, z)) != "water") continue;
+                int t = y; while (t < y + 40 * P && BlockWorld.FluidAt(Blocks.Centre(x, t + 1, z)) == "water") t++;
+                return (t + .88f) * Blocks.Size;
             }
             return null;
         }
@@ -33,10 +33,11 @@ public static class Water
     {
         if (BlockWorld.Enabled && BlockWorld.Drawn(x, z))
         {
-            for (int k = 0; k < 12; k++)
+            float st = Blocks.Size;   // one block at a time, the answer in metres
+            for (int k = 0; k < 12 * Blocks.Per; k++)
             {
-                var q = new Vector3(x, surf - .5f - k, z); byte b = BlockWorld.At(q);
-                if (b == 255) return 0; if (BlockWorld.FluidAt(q) != "water") return k;
+                var q = new Vector3(x, surf - st * .5f - k * st, z); byte b = BlockWorld.At(q);
+                if (b == 255) return 0; if (BlockWorld.FluidAt(q) != "water") return k * st;
             }
             return 12;
         }

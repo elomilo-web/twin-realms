@@ -22,14 +22,14 @@ public partial class DevCapture
     /// <summary>A flat pad: stone below the hero's feet row, air above (x0..x1, z0..z1 relative to the hero's cell).</summary>
     void Pad(int x0, int x1, int z0, int z1)
     {
-        _bx = Mathf.FloorToInt(P.GlobalPosition.X); _bz = Mathf.FloorToInt(P.GlobalPosition.Z); _L = Mathf.FloorToInt(P.GlobalPosition.Y + .05f);
+        _bx = Blocks.Cell(P.GlobalPosition.X); _bz = Blocks.Cell(P.GlobalPosition.Z); _L = Blocks.Cell(P.GlobalPosition.Y + .05f);
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++)
         {
             SetB(x, -2, z, "stone"); SetB(x, -1, z, "cobblestone");
             for (int y = 0; y <= 5; y++) SetB(x, y, z, "");
         }
     }
-    Vector3 C(float dx, float dy, float dz) => new(_bx + dx, _L + dy, _bz + dz);
+    Vector3 C(float dx, float dy, float dz) => Blocks.W(_bx + dx, _L + dy, _bz + dz);   // offsets in blocks
     Npc DevNpc(string name, Vector3 at)
     {
         var n = new Npc { Id = "dev_" + name, NpcName = name, Role = "talk", Position = at }; Game.Root!.AddChild(n); _devNodes.Add(n); return n;

@@ -116,36 +116,128 @@ public static class Structures
         if (!_far.TryGetValue(k, out var d)) _far[k] = d = new Dictionary<long, ushort>(); return d;
     }
 
-    /// <summary>Lays a blueprint into the world: its origin at block (ox, oy, oz) (oy = the floor surface), turned rot quarter turns.</summary>
+    /// <summary>
+    /// Lays a blueprint into the world: its origin at (ox, oy, oz) (oy = the floor surface), turned rot quarter turns. Blueprints, origins,
+    /// <see cref="Floor"/>, <see cref="Free"/> and the far meshes stay in whole metres (1 m cells, as they were authored); each 1 m cell is
+    /// laid as Blocks.Per x Per x Per blocks (2 x 2 x 2 at 0.5 m blocks) so buildings keep their size: full blocks fill the cube, slabs and stairs
+    /// become their full block in the half they filled (thin awnings stay a slab in one layer), doors and ladders stand only in the blocks on
+    /// their wall side (a door is Per wide and 2 m tall), a torch or a chest is one block, crops one layer, fences and gates one line of blocks.
+    /// </summary>
     public static void Place(Blueprint bp, int ox, int oy, int oz, int rot = 0)
     {
-        if (!On) return;
+        if (!On) return; int P = Blocks.Per;
         foreach (var (k, p) in bp.Pads)
         {
             var (x, _, z) = Blueprint.U(k); var (rx, rz) = Rot(x, z, rot); int wx = ox + rx, wz = oz + rz;
-            J(wx, wz).Pads.Add(new PadCol { Lx = L(wx), Lz = L(wz), Floor = (short)(oy + p.Dy), Top = p.Top, Fill = p.Fill, Clear = p.Clear });
+            for (int i = 0; i < P; i++) for (int kk = 0; kk < P; kk++)
+            {
+                int sx = wx * P + i, sz = wz * P + kk;
+                J(sx, sz).Pads.Add(new PadCol { Lx = L(sx), Lz = L(sz), Floor = (short)((oy + p.Dy) * P), Top = p.Top, Fill = p.Fill, Clear = (byte)Math.Min(255, p.Clear * P) });
+            }
         }
+        var cells = new Dictionary<long, (int wx, int wy, int wz, byte id, byte meta)>();
         foreach (var (k, v) in bp.Cells)
         {
             var (x, y, z) = Blueprint.U(k); var (rx, rz) = Rot(x, z, rot); int wx = ox + rx, wz = oz + rz, wy = oy + y;
-            if (wy < Blocks.MinY + 1 || wy >= Blocks.MaxY) continue;
+            if (wy * P < Blocks.MinY + 1 || wy * P >= Blocks.MaxY) continue;
             byte id = (byte)(v & 255), meta = RotMeta(id, (byte)(v >> 8), rot);
-            J(wx, wz).Cells.Add(new Cell { Lx = L(wx), Lz = L(wz), Y = (short)wy, Id = id, Meta = meta });
+            cells[BlockArea.BKey(wx, wy, wz)] = (wx, wy, wz, id, meta);
             if (id != 0) _occ.Add(((long)wx << 32) ^ (uint)wz);
-            var f = Far(wx, wz); long bk = BlockArea.BKey(wx, wy, wz);
+            var f = Far(wx, wz); long bk = BlockArea.BKey(wx, wy, wz);   // the far view stays in 1 m cells
             if (id == 0) f.Remove(bk); else f[bk] = (ushort)(id | meta << 8);
-            CellCount++;
         }
+        foreach (var c in cells.Values) Expand(c.wx, c.wy, c.wz, c.id, c.meta, cells);
         foreach (var (x, y, z, id) in bp.Posts)
         {
             var (rx, rz) = Rot(x, z, rot); int wx = ox + rx, wz = oz + rz, wy = oy + y;
-            J(wx, wz).Posts.Add(new PostCol { Lx = L(wx), Lz = L(wz), Y = (short)wy, Id = id });
+            for (int i = 0; i < P; i++) for (int kk = 0; kk < P; kk++) { int sx = wx * P + i, sz = wz * P + kk; J(sx, sz).Posts.Add(new PostCol { Lx = L(sx), Lz = L(sz), Y = (short)(wy * P + P - 1), Id = id }); }
             // far view: down to the smooth ground (or the sea bed)
             int gy = Mathf.FloorToInt(World.GroundAt(wx + .5f, wz + .5f) + .5f); var f = Far(wx, wz);
             for (int yy = wy; yy >= Math.Max(gy, wy - 40); yy--) { long bk = BlockArea.BKey(wx, yy, wz); if (!f.ContainsKey(bk)) f[bk] = id; }
         }
     }
 
+    /// <summary>One 1 m blueprint cell as Per^3 blocks (see <see cref="Place"/>); cells = this blueprint's cells by 1 m key (fences look at their neighbours).</summary>
+    static void Expand(int wx, int wy, int wz, byte id, byte meta, Dictionary<long, (int wx, int wy, int wz, byte id, byte meta)> cells)
+    {
+        int P = Blocks.Per, h = P / 2, bx = wx * P, by = wy * P, bz = wz * P;
+        void Add(int i, int j, int k, byte bid, byte bm)
+        {
+            int sx = bx + i, sy = by + j, sz = bz + k; if (sy < Blocks.MinY + 1 || sy >= Blocks.MaxY) return;
+            J(sx, sz).Cells.Add(new Cell { Lx = L(sx), Lz = L(sz), Y = (short)sy, Id = bid, Meta = bm }); CellCount++;
+        }
+        string sh = id == 0 || id >= Blocks.Defs.Count ? "" : Blocks.Def(id).Shape;
+        if (P == 1) { Add(0, 0, 0, id, meta); return; }
+        bool Wall(int i, int k, int dir) => (dir & 3) switch { 0 => i == P - 1, 1 => i == 0, 2 => k == P - 1, _ => k == 0 };
+        bool Joins(int dx, int dz) => cells.TryGetValue(BlockArea.BKey(wx + dx, wy, wz + dz), out var n) && n.id != 0 && n.id < Blocks.Defs.Count && (Blocks.Def(n.id).Shape is "fence" or "gate" || Blocks.Def(n.id).Opaque);
+        for (int j = 0; j < P; j++) for (int k = 0; k < P; k++) for (int i = 0; i < P; i++)
+        {
+            switch (sh)
+            {
+                case "slab":
+                {
+                    bool up = (meta & 4) != 0; byte full = FullTwin(id);
+                    if (full != 0) { bool on = up ? j >= h : j < h; Add(i, j, k, on ? full : (byte)0, 0); }
+                    else Add(i, j, k, j == (up ? P - 1 : 0) ? id : (byte)0, meta);   // a thin awning: a slab in one layer
+                    break;
+                }
+                case "stairs":
+                {
+                    byte full = FullTwin(id); if (full == 0) { Add(i, j, k, id, meta); break; }
+                    bool inv = (meta & 4) != 0, solidLayer = inv ? j >= h : j < h;
+                    bool high = (meta & 3) switch { 0 => i >= h, 1 => i < h, 2 => k >= h, _ => k < h };
+                    Add(i, j, k, solidLayer || high ? full : (byte)0, 0);
+                    break;
+                }
+                case "door":
+                    Add(i, j, k, Wall(i, k, meta) ? id : (byte)0, Wall(i, k, meta) ? (byte)((meta & ~4) | ((meta & 4) != 0 || j > 0 ? 4 : 0)) : (byte)0);
+                    break;
+                case "ladder":
+                    Add(i, j, k, Wall(i, k, meta) ? id : (byte)0, Wall(i, k, meta) ? meta : (byte)0);
+                    break;
+                case "post":
+                {
+                    int m = meta & 7, ti = h, tj = 0, tk = h;
+                    if (m is >= 1 and <= 4) { int sd = m - 1; ti = sd == 0 ? P - 1 : sd == 1 ? 0 : h; tk = sd == 2 ? P - 1 : sd == 3 ? 0 : h; tj = h; }
+                    Add(i, j, k, i == ti && j == tj && k == tk ? id : (byte)0, i == ti && j == tj && k == tk ? meta : (byte)0);
+                    break;
+                }
+                case "chest":
+                    Add(i, j, k, i == 0 && j == 0 && k == 0 ? id : (byte)0, i == 0 && j == 0 && k == 0 ? meta : (byte)0);   // one chest at the cell's low corner (ChestCell)
+                    break;
+                case "crop":
+                    Add(i, j, k, j == 0 ? id : (byte)0, j == 0 ? meta : (byte)0);
+                    break;
+                case "fence":
+                {
+                    bool on = (i == 0 && k == 0) || (k == 0 && Joins(1, 0)) || (i == 0 && Joins(0, 1));   // a line of posts along the joined sides
+                    Add(i, j, k, on ? id : (byte)0, 0);
+                    break;
+                }
+                case "gate":
+                {
+                    bool spanZ = (meta & 3) < 2, on = spanZ ? i == 0 : k == 0;   // in line with the fences (their posts stand at the cell's low edge)
+                    Add(i, j, k, on ? id : (byte)0, on ? meta : (byte)0);
+                    break;
+                }
+                default: Add(i, j, k, id, meta); break;
+            }
+        }
+    }
+    /// <summary>The block a blueprint chest in the 1 m cell (wx, wy, wz) was laid in (Expand puts it at the low corner).</summary>
+    public static Vector3I ChestCell(int wx, int wy, int wz) => new(wx * Blocks.Per, wy * Blocks.Per, wz * Blocks.Per);
+    static readonly Dictionary<byte, byte> _twin = new();
+    /// <summary>The full block a slab or stair is cut from (planks_slab -> planks, cobble_stairs -> cobblestone ...), 0 = none (awnings).</summary>
+    static byte FullTwin(byte id)
+    {
+        lock (_twin)
+        {
+            if (_twin.TryGetValue(id, out var t)) return t;
+            string k = Blocks.Def(id).Key, b = k.EndsWith("_slab") ? k[..^5] : k.EndsWith("_stairs") ? k[..^7] : "";
+            b = b switch { "cobble" => "cobblestone", "brick" => "stone_bricks", "roof" => "roof_tiles", _ => b };
+            t = b != "" && Blocks.Exists(b) ? Blocks.Id(b) : (byte)0; _twin[id] = t; return t;
+        }
+    }
     static readonly HashSet<long> _occ = new();
     /// <summary>No structure block stands in the square of half size r round column (x, z) (so shrines are not built into houses).</summary>
     public static bool Free(int x, int z, int r)
@@ -153,7 +245,7 @@ public static class Structures
         for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) if (_occ.Contains(((long)(x + dx) << 32) ^ (uint)(z + dz))) return false;
         return true;
     }
-    /// <summary>The floor level (block surface) for a smooth ground height.</summary>
+    /// <summary>The floor level for a smooth ground height, in whole metres (the blueprint grid; Place multiplies by Blocks.Per).</summary>
     public static int Floor(float h) => Mathf.FloorToInt(h + .5f);
 
     /// <summary>Lays this chunk's share of the structures over freshly generated terrain (worker thread; the tables are read-only by then).</summary>

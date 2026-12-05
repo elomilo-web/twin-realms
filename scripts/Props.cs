@@ -280,7 +280,7 @@ public partial class Npc : Node3D, IInteractable
         for (int i = _opened.Count - 1; i >= 0; i--)   // close the doors we came through once we are clear of them
         {
             var dc = _opened[i];
-            if (new Vector2(GlobalPosition.X - dc.X - .5f, GlobalPosition.Z - dc.Z - .5f).Length() < 1.3f) continue;
+            if (new Vector2(GlobalPosition.X - (dc.X + .5f) * Blocks.Size, GlobalPosition.Z - (dc.Z + .5f) * Blocks.Size).Length() < 1.3f) continue;
             if (a != null) BlockUse.SetDoor(a, dc.X, dc.Y, dc.Z, false);
             _opened.RemoveAt(i);
         }

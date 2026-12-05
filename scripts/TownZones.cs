@@ -43,7 +43,7 @@ public static class TownZones
         return null;
     }
     /// <summary>The zone a block cell is in, ignoring admins (server-side checks).</summary>
-    public static Zone? AtBlock(int bx, int bz) => At(bx + .5f, bz + .5f);
+    public static Zone? AtBlock(int bx, int bz) => At((bx + .5f) * global::TwinRealms.Blocks.Size, (bz + .5f) * global::TwinRealms.Blocks.Size);   // block cell -> world metres
     /// <summary>The refusal text for a zone (the host sends it with a rejected edit).</summary>
     public static string Message(Zone z) => _msg.Replace("{town}", z.Name);
 

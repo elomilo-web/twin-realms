@@ -81,7 +81,7 @@ public static class KayKitWeapons
         foreach (var (word, model) in _shieldWords) if (itemName.Contains(word)) { kk = model; break; }
         if (kk == "" && !_shields.TryGetValue(kitShield, out kk!)) kk = "";
         if (kk == "") return "";
-        var path = "res://assets/models/env/" + _folder + "/" + kk + ".gltf";
+        var path = "res://assets/models/env/" + (kk.Contains('/') ? kk : _folder + "/" + kk) + ".gltf";   // "kk_made/x": a model from another env folder
         return ResourceLoader.Exists(path) ? path : "";
     }
 }

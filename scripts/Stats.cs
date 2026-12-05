@@ -64,6 +64,7 @@ public class PlayerStats
     public List<CraftedSpell> Spells = new();
     public bool CardsGiven = false; public int SpellSeq = 0;
     public Dictionary<string, int> CraftTree = new();   // spell tree ranks (Spellcraft menu > Spell tree): node id -> rank
+    public float BlockGrid;   // metres per block the BlockDiffs, BlockOwners and Chests keys were saved on (0 = older saves: 1 m blocks); BlockWorld.CheckGrid drops them when it differs from Blocks.Size
     public Dictionary<string, string> BlockDiffs = new();   // block world changes per area ("overworld", "dun:...") as packed diffs (BlockArea.Encode); older saves have none
     // Placed blocks with state (BlockUse.cs): chest contents and who placed a door or chest (locks), keyed "area|x,y,z". Older saves have none.
     public Dictionary<string, List<Item>> Chests = new();

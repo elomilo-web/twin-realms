@@ -57,6 +57,9 @@ public partial class World
         _env.VolumetricFogEnabled = LF("volFog", .004f) > 0; _env.VolumetricFogDensity = LF("volFog", .004f); _env.VolumetricFogAnisotropy = .6f;
         _env.VolumetricFogLength = 160f; _env.VolumetricFogGIInject = .5f; _env.VolumetricFogSkyAffect = 0f; _env.VolumetricFogTemporalReprojectionEnabled = true;
         Env = new WorldEnvironment { Environment = _env }; AddChild(Env);
+        // bright chibi toy look: gentle tilt-shift depth of field (look.json env dof*), focused on the hero, off in first person (UpdateDof)
+        _dof = new CameraAttributesPractical { DofBlurAmount = LF("dofAmount", .05f), DofBlurFarEnabled = false, DofBlurNearEnabled = false };
+        Env.CameraAttributes = _dof;
         // crisp shadows suit the toon look; soft (PCSS) shadows add sampling noise that toon banding turns into a checker pattern
         Sun = new DirectionalLight3D { ShadowEnabled = true, DirectionalShadowMaxDistance = LF("shadowDistance", 260f), LightEnergy = 1.2f, LightAngularDistance = LF("sunSoftness", 0f),
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits, DirectionalShadowBlendSplits = true, DirectionalShadowSplit1 = .04f, DirectionalShadowSplit2 = .12f, DirectionalShadowSplit3 = .35f,
@@ -239,8 +242,30 @@ void fragment(){
     /// <summary>The camera far plane for the view distance setting (metres).</summary>
     static float FarPlane => Mathf.Max(Game.Set.ViewDist + 200f, 600f);
     float _lastRealmT = -1f, _lastNight = -1f;
+    CameraAttributesPractical? _dof; float _dofFocus = -1f; bool _dofOn;
+    /// <summary>
+    /// Tilt-shift depth of field (data/look.json env): dof 1/0 on/off; the far blur starts dofFarStart metres behind the hero (focus =
+    /// the camera's distance to the hero) and is full dofFarTransition metres later; dofNear 1/0 blurs things closer than dofNearDist to
+    /// the camera (over dofNearTransition); dofAmount = blur strength; dofDungeon 0 = off in dungeons. Off in first person and on Low quality.
+    /// </summary>
+    void UpdateDof()
+    {
+        if (_dof == null) return;
+        var pl = Player.Instance;
+        bool on = LF("dof", 1f) > 0 && Game.Set.Quality >= 1 && !(pl?.Rig?.FirstPerson ?? false) && !(Dungeon.Active && LF("dofDungeon", 1f) <= 0);
+        float focus = 6f;
+        if (pl != null && GetViewport()?.GetCamera3D() is { } cam) focus = Mathf.Clamp(cam.GlobalPosition.DistanceTo(pl.GlobalPosition), 1f, 60f);
+        if (on == _dofOn && Mathf.Abs(focus - _dofFocus) < .25f) return;
+        _dofOn = on; _dofFocus = focus;
+        _dof.DofBlurFarEnabled = on; _dof.DofBlurNearEnabled = on && LF("dofNear", 1f) > 0;
+        _dof.DofBlurFarDistance = focus + LF("dofFarStart", 18f); _dof.DofBlurFarTransition = LF("dofFarTransition", 60f);
+        _dof.DofBlurNearDistance = Mathf.Min(LF("dofNearDist", 1.2f), focus * .5f); _dof.DofBlurNearTransition = LF("dofNearTransition", 1f);
+        _dof.DofBlurAmount = LF("dofAmount", .05f);
+    }
+
     void UpdateVisuals(float dt, bool force)
     {
+        UpdateDof();
         if (_suspend) return;
         // sun angle: noon at 0.5, midnight 0.0/1.0
         float ang = (TimeOfDay - 0.25f) * Mathf.Tau; float elev = Mathf.Sin(ang);
@@ -272,9 +297,10 @@ void fragment(){
         _env.AmbientLightEnergy = Mathf.Lerp(LF("ambientNight", .45f), LF("ambientDay", .62f), day) * Mathf.Lerp(1f, Mathf.Max(LF("ambientShadow", 1.25f), 0.6f * LF("ambientDay", .62f) / Mathf.Max(.01f, Mathf.Lerp(LF("ambientNight", .45f), LF("ambientDay", .62f), day))), RealmT);
         _env.AdjustmentSaturation = Mathf.Lerp(LF("saturation", 1.2f), LF("saturationShadow", .9f), RealmT);
         { float wr = Weather.Rain, wc = Weather.Cloud, wg = Mathf.Max(wr, wc * .5f);   // weather mood (Weather.cs): heavier cloud, dimmer cooler light, thicker fog
-          _sky.SetShaderParameter("cover", Mathf.Lerp(LF("cloudCover", .48f), .95f, wc)); Sun.LightEnergy *= 1f - .25f * wg; Sun.LightColor = Sun.LightColor.Lerp(new Color(.62f, .68f, .76f), .3f * wg);
-          _env.AmbientLightEnergy *= 1f - .2f * wg; _env.AmbientLightColor = _env.AmbientLightColor.Lerp(new Color(.5f, .55f, .62f), .3f * wg); _env.FogDensity *= 1f + .8f * wg;
-          _env.FogLightColor = _env.FogLightColor.Lerp(new Color(.4f, .46f, .54f), .45f * wg); _env.AdjustmentSaturation *= 1f - .15f * wg;
+          // (look.json env rain*: how much rain dims the sun / fill light, thickens the fog and greys the colours; defaults = the old mood)
+          _sky.SetShaderParameter("cover", Mathf.Lerp(LF("cloudCover", .48f), LF("rainCover", .95f), wc)); Sun.LightEnergy *= 1f - LF("rainSunDim", .25f) * wg; Sun.LightColor = Sun.LightColor.Lerp(LC("rainSunColor", "9eadc2"), .3f * wg);
+          _env.AmbientLightEnergy *= 1f - LF("rainAmbientDim", .2f) * wg; _env.AmbientLightColor = _env.AmbientLightColor.Lerp(LC("rainAmbientColor", "808c9e"), .3f * wg); _env.FogDensity *= 1f + LF("rainFog", .8f) * wg;
+          _env.FogLightColor = _env.FogLightColor.Lerp(LC("rainFogColor", "66758a"), .45f * wg); _env.AdjustmentSaturation *= 1f - LF("rainDesaturate", .15f) * wg;
           // lightning before thunder (Weather.Flash 0..1, decays): a brief cold-white wash over the ambient light
           if (Weather.Flash > .01f) { _env.AmbientLightEnergy += 1.6f * Weather.Flash; _env.AmbientLightColor = _env.AmbientLightColor.Lerp(new Color(.85f, .9f, 1f), Weather.Flash); } }
         {   // A-05, the pale band where the view distance ends: the camera's far plane cuts the ground and the sea off, and what showed behind the
@@ -326,7 +352,7 @@ void fragment(){
                 _dungSaved = true;
                 _sv = (_env.VolumetricFogEnabled, _env.VolumetricFogDensity, _env.VolumetricFogAlbedo, _env.VolumetricFogEmission, _env.VolumetricFogLength, _env.VolumetricFogDetailSpread, _env.VolumetricFogGIInject, _env.FogHeight, _env.FogHeightDensity);
             }
-            _env.BackgroundMode = Godot.Environment.BGMode.Color; _env.BackgroundColor = new Color(.02f, .015f, .03f); _env.AmbientLightSource = Godot.Environment.AmbientSource.Color; _env.AmbientLightColor = LC("dungeonAmbientColor", "8fa0d0").Lerp((ambient ?? new Color(.5f, .5f, .6f)).Lightened(.5f), .2f); _env.AmbientLightEnergy = LF("dungeonAmbient", 3.2f);
+            _env.BackgroundMode = Godot.Environment.BGMode.Color; _env.BackgroundColor = LC("dungeonBackground", "050408"); _env.AmbientLightSource = Godot.Environment.AmbientSource.Color; _env.AmbientLightColor = LC("dungeonAmbientColor", "8fa0d0").Lerp((ambient ?? new Color(.5f, .5f, .6f)).Lightened(.5f), .2f); _env.AmbientLightEnergy = LF("dungeonAmbient", 3.2f);
             _env.FogDensity = LF("dungeonFogDensity", .004f); _env.FogLightColor = LC("dungeonFogColor", "3a3a52"); _suspend = true;
             if (!_ssaoSaved) { _ssaoSaved = true; _ssaoSv = _env.SsaoIntensity; }
             _env.SsaoIntensity = LF("dungeonSsao", .5f);

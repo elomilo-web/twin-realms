@@ -98,10 +98,14 @@ public partial class Avatar
         KayModel = model; _libKey = "kk_" + model;
         Body = GD.Load<PackedScene>(path).Instantiate<Node3D>(); Body.Name = "Body"; AddChild(Body);
         Body.Rotation = new Vector3(0, Mathf.Pi, 0);   // glTF faces +Z, the game faces -Z
-        _kkScale = KF("height", 1.7f) / KayTop(model, Body);
-        Body.Scale = new Vector3(ap.Bulk, ap.Height, ap.Bulk) * _kkScale;   // race height and the creator's height / build sliders still apply
         _sk = (Skeleton3D)Body.FindChild("Skeleton3D", true, false)!;
+        var (cH, cT, cL) = KayChibi();
+        _kkScale = KF("height", 1.7f) / ChibiTop(_sk, KayTop(model, Body), cH, cT, cL);
+        Body.Scale = new Vector3(ap.Bulk, ap.Height, ap.Bulk) * _kkScale;   // race height and the creator's height / build sliders still apply
         if (_sk.FindBone("Head") >= 0) _sk.AddChild(new HeadLook { Name = "HeadLook", Av = this });
+        if (_sk.FindBone("Head") >= 0 && (Mathf.Abs(cH - 1f) > .005f || Mathf.Abs(cL - 1f) > .005f))
+            _sk.AddChild(new BodyShape { Name = "BodyShape", Head = cH, Legs = cL });   // bright chibi toy look: bigger head, shorter legs (after the animation)
+        if (Mathf.Abs(cT - 1f) > .005f) _sk.AddChild(new KayTorso { Name = "KayTorso", Torso = cT });
         Color? mul = tint; if (KayTint is { } kt) mul = (mul ?? Colors.White) * kt;
         foreach (var c in _sk.GetChildren())
         {
@@ -117,6 +121,34 @@ public partial class Avatar
         return true;
     }
 
+    /// <summary>
+    /// Bright chibi toy look (docs/KAYKIT.md, 2026-12-04): data/avatar.json kaykit.chibi = { use, head, torso, legs }. head scales the
+    /// Head bone (head, hair, hats grow from the neck), torso shortens pelvis-to-neck, legs shorten thigh + shin. All 1 or use false =
+    /// the plain KayKit proportions.
+    /// </summary>
+    static (float head, float torso, float legs) KayChibi()
+    {
+        if (KayCfg is not { } c || !c.TryGetProperty("chibi", out var ch) || ch.ValueKind != JsonValueKind.Object) return (1f, 1f, 1f);
+        if (ch.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False) return (1f, 1f, 1f);
+        return (Mathf.Clamp(JsonUtil.F(ch, "head", 1f), .5f, 2f), Mathf.Clamp(JsonUtil.F(ch, "torso", 1f), .5f, 1.5f), Mathf.Clamp(JsonUtil.F(ch, "legs", 1f), .5f, 1.5f));
+    }
+
+    /// <summary>
+    /// The head top (model units) once the chibi proportions are applied, so kaykit.height still sets the drawn height: the head part
+    /// above the Head joint grows by head, pelvis-to-neck shrinks by torso, and the hips drop by the leg shortening (BodyShape).
+    /// </summary>
+    static float ChibiTop(Skeleton3D sk, float top, float head, float torso, float legs)
+    {
+        float Y(string b) { int i = sk.FindBone(b); return i >= 0 ? sk.GetBoneGlobalRest(i).Origin.Y : float.NaN; }
+        float t = top, hy = Y("Head"), ny = Y("neck_01"), py = Y("pelvis");
+        if (!float.IsNaN(hy) && top > hy) t += (top - hy) * (head - 1f);
+        if (!float.IsNaN(ny) && !float.IsNaN(py) && ny > py) t += (ny - py) * (torso - 1f);
+        int cl = sk.FindBone("calf_l"), fl = sk.FindBone("foot_l");
+        if (cl >= 0 && fl >= 0 && sk.FindBone("calf_r") >= 0 && sk.FindBone("foot_r") >= 0)
+            t += (sk.GetBoneRest(cl).Origin.Length() + sk.GetBoneRest(fl).Origin.Length()) * (legs - 1f);
+        return Mathf.Max(t, top * .3f);
+    }
+
     /// <summary>Dress for a KayKit body: the model's own helmet / hat shows with a head item, its cape per kaykit.cape; no worn garments.</summary>
     void DressKay(Func<string, Item?> eq)
     {
@@ -126,5 +158,25 @@ public partial class Avatar
         bool wings = cp != null && (cp.Wings || Rule("cape", cp.Name) is { } cr && S(cr, "proc") == "wings");
         foreach (var mi in _kkCape) if (IsInstanceValid(mi)) mi.Visible = !wings && (mode == "always" || cp != null);
         if (wings) { AddWings(new Color(1f, .8f, .32f), new Color(1f, .93f, .6f)); foreach (var n in SlotNodes("cape")) if (n is Node3D n3) GearFx.Apply(n3, cp!, false); RestoreFeathers(); }
+    }
+}
+
+/// <summary>
+/// Bright chibi toy look: shortens the torso of a KayKit body after the animation (the clips only rotate these bones, so their
+/// positions are free): spine_01 .. neck_01 sit Torso times as far from their parents, so the chest, arms and head come down together.
+/// </summary>
+public partial class KayTorso : SkeletonModifier3D
+{
+    public float Torso = 1f;
+    readonly List<(int bone, Vector3 rest)> _bones = new(); bool _init;
+    public override void _ProcessModificationWithDelta(double delta)
+    {
+        var sk = GetSkeleton(); if (sk == null) return;
+        if (!_init)
+        {
+            _init = true;
+            foreach (var n in new[] { "spine_01", "spine_02", "spine_03", "neck_01" }) { int i = sk.FindBone(n); if (i >= 0) _bones.Add((i, sk.GetBoneRest(i).Origin)); }
+        }
+        foreach (var (bone, rest) in _bones) sk.SetBonePosePosition(bone, rest * Torso);
     }
 }

@@ -75,8 +75,8 @@ public static class Ranch
                 Vector3I? to = null;
                 if (Free(b0) && Free(b1))
                 {
-                    int ny = c.Y; while (ny > c.Y - 4 && Free(a.Get(nx, ny - 1, nz))) ny--;
-                    if (ny > c.Y - 4) to = new Vector3I(nx, ny, nz);
+                    int ny = c.Y, drop = 4 * Blocks.Per; while (ny > c.Y - drop && Free(a.Get(nx, ny - 1, nz))) ny--;
+                    if (ny > c.Y - drop) to = new Vector3I(nx, ny, nz);
                 }
                 else if (Climbable(b0) && Free(b1) && Free(a.Get(nx, c.Y + 2, nz)) && Free(a.Get(c.X, c.Y + 2, c.Z))) to = new Vector3I(nx, c.Y + 1, nz);
                 if (to is { } t && seen.Add(t)) { if (seen.Count > max) return null; q.Enqueue(t); }
@@ -84,13 +84,13 @@ public static class Ranch
         }
         return seen;
     }
-    static Vector3I CellOf(Vector3 p) => new(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y + .3f), Mathf.FloorToInt(p.Z));
+    static Vector3I CellOf(Vector3 p) => new(Blocks.Cell(p.X), Blocks.Cell(p.Y + .1f), Blocks.Cell(p.Z));
     static HashSet<Vector3I>? PenAt(Vector3 p)
     {
         var a = BlockWorld.I?.Area; if (a == null || a.Key != "overworld") return null;
-        return Pen(a, CellOf(p), (int)R("penMax", 400));
+        return Pen(a, CellOf(p), (int)(R("penMax", 400) * Blocks.Per * Blocks.Per));   // penMax in 1 m cells
     }
-    static Vector3 Centre(HashSet<Vector3I> pen) { var s = Vector3.Zero; foreach (var c in pen) s += new Vector3(c.X + .5f, c.Y, c.Z + .5f); return s / Mathf.Max(1, pen.Count); }
+    static Vector3 Centre(HashSet<Vector3I> pen) { var s = Vector3.Zero; foreach (var c in pen) s += Blocks.W(c.X + .5f, c.Y, c.Z + .5f); return s / Mathf.Max(1, pen.Count); }
 
     // ---------------------------------------------------------------- the tick
     public static void Tick(Player p, float dt)

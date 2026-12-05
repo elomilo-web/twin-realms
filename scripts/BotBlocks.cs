@@ -31,11 +31,11 @@ public partial class Bot
 
         // the map keeps its shape: block tops follow the smooth ground, structures stand where they were
         var gen = new OverworldGen(); int off = 0, n = 0;
-        foreach (var poi in World.Pois) { if (Mathf.Abs(poi.X) > World.Half || Mathf.Abs(poi.Z) > World.Half) continue; n++; var c = gen.Column(Mathf.FloorToInt(poi.X), Mathf.FloorToInt(poi.Z)); if (Mathf.Abs(c.top - World.GroundAt(poi.X + .5f, poi.Z + .5f)) > .51f) off++; }
+        foreach (var poi in World.Pois) { if (Mathf.Abs(poi.X) > World.Half || Mathf.Abs(poi.Z) > World.Half) continue; n++; var c = gen.Column(Blocks.Cell(poi.X), Blocks.Cell(poi.Z)); if (Mathf.Abs(c.top * Blocks.Size - World.GroundAt((Blocks.Cell(poi.X) + .5f) * Blocks.Size, (Blocks.Cell(poi.Z) + .5f) * Blocks.Size)) > Blocks.Size * .51f) off++; }
         Check("structures stand on the converted ground where they were", n > 0 && off == 0, $"{off} of {n} places off by more than half a block");
 
         // dig a block: it breaks and drops
-        int bx = Mathf.FloorToInt(spot.X) + 2, bz = Mathf.FloorToInt(spot.Z); int by = TopOf(a, bx, bz);
+        int bx = Blocks.Cell(spot.X) + 2, bz = Blocks.Cell(spot.Z); int by = TopOf(a, bx, bz);
         byte was = a.Get(bx, by, bz); string drop = Blocks.DropItem(Blocks.Def(was).Drops); int had = Game.D.Mats.GetValueOrDefault(drop);
         Player.BuildMode = true; Player.ForcedTarget = (new Vector3I(bx, by, bz), Vector3I.Up);
         float need = Blocks.DigTime(Blocks.Def(was), Game.D.WType());
@@ -46,33 +46,33 @@ public partial class Bot
         // place a block and stand on it
         string cob = Blocks.Item("cobblestone"); Game.D.Mats[cob] = Game.D.Mats.GetValueOrDefault(cob) + 5;
         int px = bx - 4, pz = bz + 3, py = TopOf(a, px, pz);
-        P.Teleport(new Vector3(px + .5f, py + 1.5f, pz + 3.5f), 0f); await Wait(.4f);
+        P.Teleport(Blocks.W(px + .5f, py + 1.5f, pz + 3.5f), 0f); await Wait(.4f);
         P.CycleBlock(0); for (int i = 0; i < 20 && P.BlockSelected != "cobblestone"; i++) P.CycleBlock(1);
         Player.ForcedTarget = (new Vector3I(px, py, pz), Vector3I.Up);
         Press(Inputs.Heavy, true); await Wait(.15f); Press(Inputs.Heavy, false); await Wait(.15f);
         bool placed = a.Get(px, py + 1, pz) == Blocks.Id("cobblestone");
         Check("a block can be placed", placed, $"selected {P.BlockSelected}, at {px},{py + 1},{pz}: {Blocks.Def(a.Get(px, py + 1, pz) is var q && q != 255 ? q : (byte)0).Name}");
         Player.ForcedTarget = null; Player.BuildMode = false;
-        P.Teleport(new Vector3(px + .5f, py + 3f, pz + .5f), 0f); await Wait(1.2f);
+        P.Teleport(Blocks.W(px + .5f, py + 3f, pz + .5f), 0f); await Wait(1.2f);
         Check("you can stand on a placed block", placed && P.IsOnFloor() && P.GlobalPosition.Y > py + 1.85f, $"feet at {P.GlobalPosition.Y:0.00}, block top {py + 2}");
-        Check("no block can be placed inside the player", BlockFx.CanPlace(Mathf.FloorToInt(P.GlobalPosition.X), Mathf.FloorToInt(P.GlobalPosition.Y + .5f), Mathf.FloorToInt(P.GlobalPosition.Z)) != null);
+        Check("no block can be placed inside the player", BlockFx.CanPlace(Blocks.Cell(P.GlobalPosition.X), Blocks.Cell(P.GlobalPosition.Y + .5f), Blocks.Cell(P.GlobalPosition.Z)) != null);
 
         // frost turns water to ice you can walk on
-        int wx = Mathf.FloorToInt(spot.X) - 6, wz = Mathf.FloorToInt(spot.Z) - 6, wy = TopOf(a, wx, wz);
+        int wx = Blocks.Cell(spot.X) - 6, wz = Blocks.Cell(spot.Z) - 6, wy = TopOf(a, wx, wz);
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) { bw.Change(wx + dx, wy + 1, wz + dz, Blocks.Dirt); bw.Change(wx + dx, wy, wz + dz, Blocks.Water); }
         for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) if (Math.Abs(dx) == 2 || Math.Abs(dz) == 2) bw.Change(wx + dx, wy, wz + dz, Blocks.Stone);   // a rim so it stays a pool
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) bw.Change(wx + dx, wy + 1, wz + dz, 0);
         await Wait(.6f);
         int water = 0; for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (a.Get(wx + dx, wy, wz + dz) == Blocks.Water) water++;
-        BlockFx.Skill(Skills.Compute("nova"), new Vector3(wx + .5f, wy + 1.2f, wz + .5f), 3f);
+        BlockFx.Skill(Skills.Compute("nova"), Blocks.W(wx + .5f, wy + 1.2f, wz + .5f), 3f);
         int ice = 0; for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (a.Get(wx + dx, wy, wz + dz) == Blocks.Ice) ice++;
         Check("a frost spell leaves the water alone (A-08: spells change no blocks)", water >= 6 && ice == 0, $"{water} water, {ice} ice");
 
         // fire sets wood burning and it burns out
-        int fx = Mathf.FloorToInt(spot.X) + 6, fz = Mathf.FloorToInt(spot.Z) - 6, fy = TopOf(a, fx, fz) + 1; byte planks = Blocks.Id("planks");
+        int fx = Blocks.Cell(spot.X) + 6, fz = Blocks.Cell(spot.Z) - 6, fy = TopOf(a, fx, fz) + 1; byte planks = Blocks.Id("planks");
         for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) bw.Change(fx + k, fy + i, fz, planks);
-        P.Teleport(new Vector3(fx + .5f, fy + .5f, fz + 6.5f), 0f); await Wait(.3f);
-        BlockFx.Skill(Skills.Compute("fire"), new Vector3(fx + 1f, fy + 1.5f, fz + .5f), 3f);
+        P.Teleport(Blocks.W(fx + .5f, fy + .5f, fz + 6.5f), 0f); await Wait(.3f);
+        BlockFx.Skill(Skills.Compute("fire"), Blocks.W(fx + 1f, fy + 1.5f, fz + .5f), 3f);
         int burning = 0; for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) if (bw.Burning(fx + k, fy + i, fz)) burning++;
         await Wait(1.5f); int left = 0; for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) if (a.Get(fx + k, fy + i, fz) == planks) left++;
         Check("a fire spell does not set wood burning (A-08)", burning == 0 && left == 8, $"{burning} of 8 planks burning, {left} left");
@@ -85,17 +85,17 @@ public partial class Bot
             return cy + 5;
         }
         int Stones(int cx, int cy, int cz) { int s = 0; for (int y = cy - 5; y < cy; y++) for (int z = cz - 3; z <= cz + 3; z++) for (int x = cx - 3; x <= cx + 3; x++) if (a.Get(x, y, z) == Blocks.Stone) s++; return s; }
-        int ax = Mathf.FloorToInt(spot.X) - 10, az = Mathf.FloorToInt(spot.Z) + 10, bx2 = ax + 14;
+        int ax = Blocks.Cell(spot.X) - 10, az = Blocks.Cell(spot.Z) + 10, bx2 = ax + 14;
         int ay = Cube(ax, az), by2 = Cube(bx2, az); int sa = Stones(ax, ay, az), sb = Stones(bx2, by2, az);
         var weak = Skills.Compute("fire"); var strong = Skills.Compute("meteor");
-        BlockFx.Skill(weak, new Vector3(ax + .5f, ay, az + .5f), weak.Radius);
-        BlockFx.Skill(strong, new Vector3(bx2 + .5f, by2, az + .5f), strong.Radius);
+        BlockFx.Skill(weak, Blocks.W(ax + .5f, ay, az + .5f), weak.Radius);
+        BlockFx.Skill(strong, Blocks.W(bx2 + .5f, by2, az + .5f), strong.Radius);
         int brokeWeak = sa - Stones(ax, ay, az), brokeStrong = sb - Stones(bx2, by2, az);
         Check("a weak spell does nothing to stone", brokeWeak == 0, $"Firebolt ({weak.Dmg:0} damage) broke {brokeWeak}");
         Check("a strong spell breaks no blocks either (A-08: blocks are only mined)", brokeStrong == 0, $"Meteor ({strong.Dmg:0} damage, radius {strong.Radius:0.#}) broke {brokeStrong}");
 
         // save and load keep the changes
-        int sx = Mathf.FloorToInt(spot.X) + 1, sz = Mathf.FloorToInt(spot.Z) + 4, sy = TopOf(a, sx, sz); bw.Change(sx, sy, sz, 0);
+        int sx = Blocks.Cell(spot.X) + 1, sz = Blocks.Cell(spot.Z) + 4, sy = TopOf(a, sx, sz); bw.Change(sx, sy, sz, 0);
         P.Teleport(spot, 0f); Game.Save(); bw.ReloadOverworld(); ready = await BlocksReady();
         a = bw.Area!;
         Check("saving and loading keep dug blocks", ready && a.Get(sx, sy, sz) == 0 && a.Get(px, py + 1, pz) == Blocks.Id("cobblestone"), $"dug {a.Get(sx, sy, sz)}, placed {a.Get(px, py + 1, pz)}");
@@ -110,7 +110,7 @@ public partial class Bot
             bool Reach()
             {
                 if (boss == null) return false;
-                var s = new Vector3I(Mathf.FloorToInt(P.GlobalPosition.X), 0, Mathf.FloorToInt(P.GlobalPosition.Z)); var g = new Vector2I(Mathf.FloorToInt(boss.GlobalPosition.X), Mathf.FloorToInt(boss.GlobalPosition.Z));
+                var s = new Vector3I(Blocks.Cell(P.GlobalPosition.X), 0, Blocks.Cell(P.GlobalPosition.Z)); var g = new Vector2I(Blocks.Cell(boss.GlobalPosition.X), Blocks.Cell(boss.GlobalPosition.Z));
                 var seen = new HashSet<(int, int)> { (s.X, s.Z) }; var q = new Queue<(int, int)>(); q.Enqueue((s.X, s.Z));
                 bool Walk(int x, int z) { byte f = da.Get(x, -1, z); return f != 255 && f != 0 && Blocks.Def(f).Solid && da.Get(x, 0, z) == 0 && da.Get(x, 1, z) == 0; }
                 while (q.Count > 0 && seen.Count < 60000)
@@ -123,7 +123,7 @@ public partial class Bot
             Check($"dungeon {key}: the boss room can be reached", Reach());
             // a boss stamping and a huge blast in the boss room do not cut the way
             if (boss != null) { BlockFx.Enemy(boss.GlobalPosition + Vector3.Up * .2f, 8f, 5000f, true); BlockFx.Hit(boss.GlobalPosition, 6f, 5000f, "physical", BlockFx.Src.Skill, false); }
-            int pathFloor = 0; if (boss != null) for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) { byte f = da.Get(Mathf.FloorToInt(boss.GlobalPosition.X) + dx, -1, Mathf.FloorToInt(boss.GlobalPosition.Z) + dz); if (f != 0 && f != 255) pathFloor++; }
+            int pathFloor = 0; if (boss != null) for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) { byte f = da.Get(Blocks.Cell(boss.GlobalPosition.X) + dx, -1, Blocks.Cell(boss.GlobalPosition.Z) + dz); if (f != 0 && f != 255) pathFloor++; }
             Check($"dungeon {key}: blasts do not break the boss room floor", pathFloor == 25 && Reach(), $"{pathFloor}/25 floor blocks");
             await Shot("44_blocks_dungeon_" + key);
             Dungeon.Leave(false); await Wait(1f);

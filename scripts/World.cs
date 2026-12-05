@@ -121,8 +121,8 @@ public partial class World : Node3D
         return u + v <= 1 ? h0 + u * (h1 - h0) + v * (h2 - h0) : h3 + (1 - u) * (h2 - h3) + (1 - v) * (h1 - h3);
     }
     /// <summary>
-    /// A point on the ground the player sees: near the hero the ground is 1 m blocks (BlockGen: a column's top is round(smooth height), so up to
-    /// half a metre off the smooth ground, and a step can be a whole block), so this stands on the block column's top. A lift of half a metre or
+    /// A point on the ground the player sees: near the hero the ground is blocks of Blocks.Size (BlockGen: a column's top is round(smooth height) in block rows, so up to
+    /// half a block off the smooth ground, and a step can be a whole block), so this stands on the block column's top. A lift of half a metre or
     /// more is a body's spawn point (hero, teleports): it stands on the highest column under a 0.45 m footprint so it never starts inside a block.
     /// </summary>
     public static Vector3 OnGround(float x, float z, float up = 0f)
@@ -139,10 +139,10 @@ public partial class World : Node3D
     public static float StandAt(float x, float z)
     {
         float h = GroundAt(x, z);
-        if (Net.Dedicated || h > Blocks.MaxY - 3 || h < Blocks.MinY + 3 || Mathf.Abs(x) > Lands.Extent || Mathf.Abs(z) > Lands.Extent) return h;
-        int bx = Mathf.FloorToInt(x), bz = Mathf.FloorToInt(z);
-        int top = Mathf.FloorToInt(GroundAt(bx + .5f, bz + .5f) + .5f);   // OverworldGen.Column
-        if (BlockWorld.StandTop(bx, bz, top) is int t) top = t;
+        if (Net.Dedicated || h > (Blocks.MaxY - 3) * Blocks.Size || h < (Blocks.MinY + 3) * Blocks.Size || Mathf.Abs(x) > Lands.Extent || Mathf.Abs(z) > Lands.Extent) return h;
+        int bx = Blocks.Cell(x), bz = Blocks.Cell(z);
+        float top = Blocks.M(Mathf.FloorToInt(GroundAt((bx + .5f) * Blocks.Size, (bz + .5f) * Blocks.Size) * Blocks.Inv + .5f));   // OverworldGen.Column (block rows, in metres)
+        if (BlockWorld.StandTop(x, z, top + Blocks.Size * .5f) is float t) top = t;
         return top;
     }
 
@@ -166,7 +166,7 @@ public partial class World : Node3D
         void Lift(Enemy e)
         {
             if (!IsInstanceValid(e) || e.Dead || e.Puppet || !e.Visible) return; var p = e.GlobalPosition; if (!BlockWorld.Drawn(p.X, p.Z)) return;
-            if (BlockWorld.StandTop(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Z), Mathf.FloorToInt(p.Y + .05f)) is int t && t > p.Y + .02f && t - p.Y < 2.5f)
+            if (BlockWorld.StandTop(p.X, p.Z, p.Y + .05f) is float t && t > p.Y + .02f && t - p.Y < 2.5f)
             { e.GlobalPosition = new Vector3(p.X, t + .05f, p.Z); e.Velocity = e.Velocity with { Y = 0 }; }
         }
         foreach (var e in NetEnemies) Lift(e);
@@ -176,7 +176,7 @@ public partial class World : Node3D
     public static Vector3 SnapToBlocks(Vector3 p)
     {
         if (!BlockWorld.Drawn(p.X, p.Z)) return p;
-        return BlockWorld.StandTop(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Z), Mathf.FloorToInt(p.Y + .05f)) is int t && t > p.Y ? new Vector3(p.X, t + .02f, p.Z) : p;
+        return BlockWorld.StandTop(p.X, p.Z, p.Y + .05f) is float t && t > p.Y ? new Vector3(p.X, t + .02f, p.Z) : p;
     }
 
     // =================================================================== data

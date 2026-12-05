@@ -198,6 +198,7 @@ public static class Commands
             }
         });
         AdminCommands.RegisterAll();
+        DevMenu.RegisterCommands();   // /dev and /tune: the dev menu (scripts/dev/DevMenu.cs)
     }
 }
 

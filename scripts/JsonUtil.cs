@@ -12,15 +12,20 @@ public static class JsonUtil
     /// <summary>
     /// Loads a data file. If data/tuning.json (the master tuning file) has an entry for this file under "files",
     /// those values are laid over it first: objects merge key by key, anything else (numbers, text, arrays) is replaced.
+    /// Then the owner's dev menu edits (user://dev_tuning.json, scripts/dev/DevTunables.cs) are laid over that.
     /// </summary>
-    public static JsonDocument Load(string path)
+    public static JsonDocument Load(string path) => Load(path, true);
+    /// <summary>dev false: without the dev menu edits (the dev menu's base values).</summary>
+    public static JsonDocument Load(string path, bool dev)
     {
         string text = Read(path); if (text == "") return JsonDocument.Parse("{}");
         string name = path.Replace("res://data/", "");
-        if (path != TuningPath && Files() is { } files && files[name] is JsonObject over)
+        var over = path != TuningPath && Files() is { } files ? files[name] as JsonObject : null;
+        bool devOn = dev && path != TuningPath && DevTunables.HasFileEdits(name);
+        if (over != null || devOn)
         {
-            try { var node = JsonNode.Parse(text, null, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); if (node is JsonObject o) { Merge(o, over); return JsonDocument.Parse(o.ToJsonString()); } }
-            catch (System.Exception e) { GD.PushError($"tuning.json could not be applied to {name}: {e.Message}"); }
+            try { var node = JsonNode.Parse(text, null, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); if (node is JsonObject o) { if (over != null) Merge(o, over); if (devOn) DevTunables.ApplyFile(name, o); return JsonDocument.Parse(o.ToJsonString()); } }
+            catch (System.Exception e) { GD.PushError($"tuning.json / dev menu edits could not be applied to {name}: {e.Message}"); }
         }
         return JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
     }
@@ -65,10 +70,18 @@ public static class JsonUtil
 /// </summary>
 public static class Tune
 {
-    static readonly System.Collections.Generic.Dictionary<string, float> _cache = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> _cache = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> _seen = new();
+    /// <summary>Every path the code has asked for this session, with the default written in the code (the dev menu lists them all).</summary>
+    public static System.Collections.Generic.IReadOnlyDictionary<string, float> Seen => _seen;
+    /// <summary>Dev menu: sets (null: removes) the owner's value for a path; the next Tune.F of it returns that.</summary>
+    public static void Set(string path, float? v) => DevTunables.Set("", path, v.HasValue ? (double)v.Value : null);
+    public static void ClearCache() => _cache.Clear();
     public static float F(string path, float d)
     {
+        if (DevTunables.GameEdits != 0 && DevTunables.TryGame(path, out var dv)) { _seen.TryAdd(path, d); return dv; }   // the dev menu's edit (user://dev_tuning.json)
         if (_cache.TryGetValue(path, out var c)) return c;
+        _seen.TryAdd(path, d);
         JsonNode? n = JsonUtil.Tuning()?["game"];
         // dotted path; a number part indexes an array ("items.armor.def.1" = the second number of [base, perLevel])
         foreach (var part in path.Split('.')) { n = n is JsonObject o ? o[part] : n is JsonArray a && int.TryParse(part, out int i) && i >= 0 && i < a.Count ? a[i] : null; if (n == null) break; }

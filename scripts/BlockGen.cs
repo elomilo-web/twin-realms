@@ -7,8 +7,8 @@ namespace TwinRealms;
 
 /// <summary>
 /// The overworld as blocks, made from the same heightfield, ground types and water as the smooth world, so hills, roads, rivers, lakes
-/// and coasts sit where they always were. A column's top block is at round(ground height): the top of the block is within half a metre
-/// of the old surface. Layers: the ground type's top block, a few blocks of subsoil, then stone with ores, bedrock at the bottom.
+/// and coasts sit where they always were. A column's top block is at round(ground height / Blocks.Size): the top of the block is within half a block
+/// of the old surface (depths, dirtDepth, ores "below", minY/maxY in data/blocks.json are in blocks). Layers: the ground type's top block, a few blocks of subsoil, then stone with ores, bedrock at the bottom.
 /// Water fills up to round(water height) as source blocks (sea, lakes, rivers); under water the top is sand (gravel when deep).
 /// </summary>
 public sealed class OverworldGen : IBlockGen
@@ -33,7 +33,7 @@ public sealed class OverworldGen : IBlockGen
         _extent = Lands.Extent;
     }
 
-    public bool InBounds(int cx, int cz) { float e = _extent + 16; return Math.Abs(cx * Blocks.Chunk) < e && Math.Abs(cz * Blocks.Chunk) < e; }
+    public bool InBounds(int cx, int cz) { float e = _extent + 16, cm = Blocks.Chunk * Blocks.Size; return Math.Abs(cx * cm) < e && Math.Abs(cz * cm) < e; }
     public bool Protected(int x, int y, int z) => false;
     public bool KeepClear(int x, int y, int z) => false;
 
@@ -42,9 +42,9 @@ public sealed class OverworldGen : IBlockGen
     /// <summary>Ground height, top block and water height of one column (also used by tests).</summary>
     public (int top, byte topId, byte underId, int water) Column(int x, int z)
     {
-        float fx = x + .5f, fz = z + .5f, h = World.GroundAt(fx, fz);
-        int top = Mathf.FloorToInt(h + .5f);
-        float wl = Lands.WaterAt(fx, fz); int water = Mathf.FloorToInt(wl + .5f);
+        float fx = (x + .5f) * Blocks.Size, fz = (z + .5f) * Blocks.Size, h = World.GroundAt(fx, fz);   // metres; top and water are block rows
+        int top = Mathf.FloorToInt(h * Blocks.Inv + .5f);
+        float wl = Lands.WaterAt(fx, fz); int water = Mathf.FloorToInt(wl * Blocks.Inv + .5f);
         // lakes and rivers: where the smooth world shows water over the bed (ground below the surface) the blocks must too, even when both round to the same y
         if (wl > .3f && wl > h && water <= top) water = top + 1;
         string kind = Math.Abs(fx) < World.Half && Math.Abs(fz) < World.Half && fx * fx + fz * fz < 9.2f * 9.2f ? "plaza" : World.SurfaceAt(fx, fz, h);
@@ -116,7 +116,7 @@ public sealed class OverworldGen : IBlockGen
 }
 
 /// <summary>
-/// A dungeon floor as blocks: the room grid from Dungeon.Generate, 4 blocks per tile. Bedrock below and above and at the grid's edge
+/// A dungeon floor as blocks: the room grid from Dungeon.Generate, a 4 m tile = 4 / Blocks.Size blocks (8 at 0.5 m). Bedrock below and above and at the grid's edge
 /// (nothing leaves the floor), a floor layer and walls and ceiling in the theme's blocks (data/dungeons.json "blocks"). The way from the
 /// entry room to the boss room, the entry room and the boss room are protected: their floor never breaks and they stay clear of placed
 /// blocks and flowing lava, so every floor can be finished. Ashen Depths has lava pools in room corners.
@@ -129,8 +129,8 @@ public sealed class DungeonGen : IBlockGen
     readonly byte _floor, _wall, _ceil, _bed;
     public DungeonGen(bool[] grid, bool[] keep, bool[]? lava, int gw, int gh, float tile, float wallH, Vector3 origin, string floor, string wall, string ceil)
     {
-        _grid = grid; _keep = keep; _lava = lava; _gw = gw; _gh = gh; _tile = Mathf.RoundToInt(tile); _wallH = Mathf.RoundToInt(wallH);
-        _ox = Mathf.RoundToInt(origin.X); _oz = Mathf.RoundToInt(origin.Z); MaxY = _wallH + 3;
+        _grid = grid; _keep = keep; _lava = lava; _gw = gw; _gh = gh; _tile = Mathf.RoundToInt(tile * Blocks.Inv); _wallH = Mathf.RoundToInt(wallH * Blocks.Inv);   // metres in, blocks kept
+        _ox = Mathf.RoundToInt(origin.X * Blocks.Inv); _oz = Mathf.RoundToInt(origin.Z * Blocks.Inv); MaxY = _wallH + 3;
         _floor = Blocks.Id(floor); _wall = Blocks.Id(wall); _ceil = Blocks.Id(ceil); _bed = Blocks.Bedrock;
         if (_floor == 0) _floor = Blocks.Id("cobblestone"); if (_wall == 0) _wall = Blocks.Id("dark_stone"); if (_ceil == 0) _ceil = _wall;
     }

@@ -137,7 +137,7 @@ public partial class Player
         bool wood = def.Tool == "axe"; string sk = wood ? "woodcutting" : "mining";
         bool ore = def.Key.EndsWith("_ore");
         LifeSkills.Award(sk, .6f + Mathf.Max(0, def.Hardness) * (ore ? 3f : .8f));
-        var at = new Vector3(b.X + .5f, b.Y + .5f, b.Z + .5f);
+        var at = Blocks.Centre(b);
         string item = Blocks.DropItem(def.Drops);
         if (item != "" && GD.Randf() * 100f < StatPipeline.Key(wood ? "chopExtraChance" : "mineDropChance")) { GatherDb.Give(item, 1, at); MineBonus++; }
         if (!wood && def.Tool == "pickaxe" && GD.Randf() * 100f < StatPipeline.Key("mineGemChance"))

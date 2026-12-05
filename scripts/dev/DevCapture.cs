@@ -540,7 +540,7 @@ public partial class DevCapture : Node
         {   // a block of that key two metres in front of the hero, on the ground (needs the block world)
             byte id = Blocks.Id(action[6..]);
             var fwd = -P.GlobalTransform.Basis.Z with { Y = 0 }; fwd = fwd.LengthSquared() > .01f ? fwd.Normalized() : Vector3.Forward;
-            var at = P.GlobalPosition + fwd * 2f; int bx = Mathf.FloorToInt(at.X), bz = Mathf.FloorToInt(at.Z), by = Mathf.FloorToInt(P.GlobalPosition.Y + .05f);
+            var at = P.GlobalPosition + fwd * 2f; int bx = Blocks.Cell(at.X), bz = Blocks.Cell(at.Z), by = Blocks.Cell(P.GlobalPosition.Y + .05f);
             bool ok = id != 0 && (BlockFx.Place(bx, by, bz, id, 0) || BlockFx.Place(bx, by + 1, bz, id, 0));
             Say($"place {action[6..]} (id {id}) at {bx},{by},{bz}: {(ok ? "ok" : "failed")}");
             await Secs(.5f); return;
@@ -555,12 +555,12 @@ public partial class DevCapture : Node
             var m = Game.D.Mats; foreach (var k in new[] { "planks", "cobblestone", "torch", "planks_stairs", "cobble_stairs", "planks_slab", "glass", "fence", "log" }) if (Blocks.Exists(k)) m[Blocks.Item(k)] = 20;
             Game.D.Pick = Math.Max(Game.D.Pick, 3); Player.BuildMode = true; Game.Notify();
             var fwd = -P.GlobalTransform.Basis.Z with { Y = 0 }; fwd = fwd.LengthSquared() > .01f ? fwd.Normalized() : Vector3.Forward; var side = fwd.Cross(Vector3.Up);
-            int by = Mathf.FloorToInt(P.GlobalPosition.Y + .05f);
+            int by = Blocks.Cell(P.GlobalPosition.Y + .05f);
             byte facing = (byte)(Mathf.Abs(fwd.X) > Mathf.Abs(fwd.Z) ? (fwd.X > 0 ? 0 : 1) : (fwd.Z > 0 ? 2 : 3));
             void Put(float f, float s, int dy, string key, byte meta = 0)
             {
                 var at = P.GlobalPosition + fwd * f + side * s; byte bid = Blocks.Id(key); if (bid == 0) return;
-                int bx = Mathf.FloorToInt(at.X), bz = Mathf.FloorToInt(at.Z);
+                int bx = Blocks.Cell(at.X), bz = Blocks.Cell(at.Z);
                 for (int up = 0; up < 3; up++) if (BlockFx.Place(bx, by + dy + up, bz, bid, meta)) return;
             }
             Put(2.5f, 0, 0, "planks"); Put(3.5f, 0, 0, "planks_stairs", facing); Put(3.5f, 1, 0, "cobble_stairs", facing); Put(2.5f, -1.2f, 0, "planks_slab");

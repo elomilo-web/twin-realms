@@ -1,12 +1,21 @@
 {
-  "_help": "Dark grade for the KayKit palette atlases (tools/kaykit/kaykit.py). Each pack's models are coloured from one small palette image, so this file sets the whole look of that pack. saturation and value multiply (1 = unchanged); tint is mixed in by tintMix, scaled by the pixel's own brightness; contrast pivots on mid grey. A pack entry overrides the defaults for that pack. Rerun: uv run --with pillow python tools/kaykit/kaykit.py",
+  "_help": "Grade for the KayKit palette atlases (tools/kaykit/kaykit.py). Each pack's models are coloured from one small palette image, so this file sets the whole look of that pack. saturation and value multiply (1 = unchanged); tint is mixed in by tintMix, scaled by the pixel's own brightness; contrast pivots on mid grey. A pack entry overrides the defaults for that pack. Rerun: uv run --with pillow python tools/kaykit/kaykit.py --grade",
+  "_brightHelp": "Bright chibi toy look (2026-12-04): a touch more saturation, value ~1, a faint warm sunny tint. The dungeon pack stays a little dimmer. The old 'KayKit, made darker' grade is in _darkDefault / _darkPacks (copy those values back into default / packs to return to it).",
   "source": "../Assests",
-  "default": { "saturation": 0.55, "value": 0.68, "contrast": 1.08, "tint": "6e6658", "tintMix": 0.18 },
+  "default": { "saturation": 1.12, "value": 1.0, "contrast": 1.02, "tint": "fff2dc", "tintMix": 0.04 },
   "packs": {
-    "forest":   { "src": "KayKit_Forest_Nature_Pack_1.0_FREE", "dst": "kk_forest",   "saturation": 0.5,  "value": 0.62, "tint": "5a5e48" },
-    "dungeon":  { "src": "KayKit_Dungeon_Pack_1.1_FREE",       "dst": "kk_dungeon",  "saturation": 0.5,  "value": 0.66 },
-    "resource": { "src": "KayKit_ResourceBits_1.0_FREE",       "dst": "kk_resource", "saturation": 0.6,  "value": 0.72 },
-    "blocks":   { "src": "KayKit_BlockBits_1.0_FREE",          "dst": "kk_blocks",   "saturation": 0.55, "value": 0.7 },
-    "adv":      { "src": "KayKit_Adventurers_2.0_FREE",        "dst": "kk_adv",      "saturation": 0.6,  "value": 0.72 }
+    "forest":   { "src": "KayKit_Forest_Nature_Pack_1.0_FREE", "dst": "kk_forest",   "saturation": 1.16, "value": 1.02 },
+    "dungeon":  { "src": "KayKit_Dungeon_Pack_1.1_FREE",       "dst": "kk_dungeon",  "saturation": 1.06, "value": 0.95 },
+    "resource": { "src": "KayKit_ResourceBits_1.0_FREE",       "dst": "kk_resource", "saturation": 1.12, "value": 1.0 },
+    "blocks":   { "src": "KayKit_BlockBits_1.0_FREE",          "dst": "kk_blocks",   "saturation": 1.12, "value": 1.0 },
+    "adv":      { "src": "KayKit_Adventurers_2.0_FREE",        "dst": "kk_adv",      "saturation": 1.1,  "value": 1.02 }
+  },
+  "_darkDefault": { "saturation": 0.55, "value": 0.68, "contrast": 1.08, "tint": "6e6658", "tintMix": 0.18 },
+  "_darkPacks": {
+    "forest":   { "saturation": 0.5,  "value": 0.62, "tint": "5a5e48" },
+    "dungeon":  { "saturation": 0.5,  "value": 0.66 },
+    "resource": { "saturation": 0.6,  "value": 0.72 },
+    "blocks":   { "saturation": 0.55, "value": 0.7 },
+    "adv":      { "saturation": 0.6,  "value": 0.72 }
   }
 }

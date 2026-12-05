@@ -13,6 +13,7 @@
   "Coat: main, back, belly, legCol, footCol, headCol, neckCol, muzzle, snoutCol (beaks), nose, earCol, hornCol, tailCol, tailTipCol, tailUnder, wingCol, wingTipCol, spineCol, shellCol; pattern spots | fawn | patch | stripe | scale with patCol and patFreq.",
   "Other: grazer (lowers its head to feed when calm), grazeAng, hump, shell, spines (0..1.5 row of back spines), saddleZ (rider seat, fraction of len from the middle, - = forward), saddleUp, vis (drawn size x this over the hit size)."
  ],
+  "kaykit": { "use": true, "_help": "Chibi toy bodies (bright KayKit palette, big heads, stubby legs): assets/models/creatures_kk/a_<id>.glb built by tools/kaykit/kk_creatures.py (animals). Each is a set of parts on empties named after the pivots below, so the same procedural animation moves them; the numbers here still set the gait, grazing, wings and eye colour. use false = the lofted bodies built from the numbers; a species with \"kk\": false keeps its lofted body." },
  "defaults": {
   "len": 0.98, "leg": 0.5, "chest": [0.15, 0.215], "waist": [0.115, 0.135], "rump": [0.135, 0.165], "wither": 0.055, "seg": 14,
   "legs": 4, "legR": 0.05, "hindK": 1.3, "stance": 0.7, "foot": "paw",

@@ -145,7 +145,7 @@ public partial class LoadScreen : CanvasLayer
         var pos = p.GlobalPosition; float frac = 1f; bool blocks = true;
         if (BlockWorld.I is { } bw && IsInstanceValid(bw) && bw.Area is { } a)
         {
-            int ring = Dungeon.Active ? 1 : 2, cx = a.CFloor(Mathf.FloorToInt(pos.X)), cz = a.CFloor(Mathf.FloorToInt(pos.Z)), n = 0, ready = 0;
+            int ring = Dungeon.Active ? 1 : 2, cx = a.CFloor(Blocks.Cell(pos.X)), cz = a.CFloor(Blocks.Cell(pos.Z)), n = 0, ready = 0;
             for (int dz = -ring; dz <= ring; dz++) for (int dx = -ring; dx <= ring; dx++)
             {
                 if (!a.Gen.InBounds(cx + dx, cz + dz)) continue;

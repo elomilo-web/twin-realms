@@ -172,7 +172,7 @@ public static class BlockAudit
     public static string QueryCell(int x, int y, int z, int page) => Query(e => e.X == x && e.Y == y && e.Z == z, $"block {x} {y} {z}", page);
     public static string QueryRadius(Vector3 at, float r, int page)
     {
-        int cx = Mathf.FloorToInt(at.X), cy = Mathf.FloorToInt(at.Y), cz = Mathf.FloorToInt(at.Z); float r2 = r * r;
+        int cx = Blocks.Cell(at.X), cy = Blocks.Cell(at.Y), cz = Blocks.Cell(at.Z); float r2 = r * r * Blocks.Inv * Blocks.Inv;   // r in metres, cells in blocks
         return Query(e => { float dx = e.X - cx, dy = e.Y - cy, dz = e.Z - cz; return dx * dx + dy * dy + dz * dz <= r2; }, $"within {r:0} m of {cx} {cy} {cz}", page);
     }
     public static string QueryPlayer(string who, int page) => Query(e => IsPlayer(e, who), "player " + who, page);

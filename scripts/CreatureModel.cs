@@ -53,6 +53,8 @@ public partial class CreatureModel : Node3D
         public readonly List<LegRef> Legs = new(); public readonly List<int> Tail = new(), Ears = new(); public readonly List<WingRef> Wings = new();
         public bool Sprawl, Grazer, Flies, Bat; public float GrazeAng = .9f, TailSway = .22f, FlapHz = 2.5f, WingRest = 1, Glide;
         public Color Eye = new(.08f, .06f, .05f), Glow = new(1f, .4f, .1f); public float EyeGlow;
+        /// <summary>Chibi toy body from a glb (creatures.json kaykit): its meshes per pivot, with their local transforms.</summary>
+        public bool Kk; public readonly List<(int piv, Mesh mesh, Transform3D xf)> KkMeshes = new();
     }
     const int MSkin = 0, MEye = 1, MSheet = 2, MGlow = 3, MHorn = 4;   // MHorn = skin, but left out of the height (antlers, horns)
 
@@ -100,11 +102,82 @@ public partial class CreatureModel : Node3D
                 var cs = _root.GetProperty("creatures"); var pm = new Pm(); string cur = id;
                 for (int guard = 0; guard < 6 && cur != "" && cs.TryGetProperty(cur, out var e) && e.ValueKind == JsonValueKind.Object; guard++) { pm.Add(e); cur = JsonUtil.S(e, "like"); }
                 if (_root.TryGetProperty("defaults", out var df)) pm.Add(df);
-                b = Build(pm);
+                string kk = $"res://assets/models/creatures_kk/a_{id}.glb";
+                if (KkUse && pm.B("kk", true) && ResourceLoader.Exists(kk))
+                {
+                    try { b = BuildKk(pm, kk); } catch (Exception ex) { GD.PushWarning($"creature '{id}' chibi body: {ex.Message}"); b = null; }
+                }
+                b ??= Build(pm);
             }
             catch (Exception ex) { GD.PushError($"creature '{id}': {ex.Message}"); b = null; }
         }
         _bps[id] = b; return b;
+    }
+
+    /// <summary>creatures.json kaykit.use: the chibi toy bodies (assets/models/creatures_kk/a_&lt;id&gt;.glb, tools/kaykit/kk_creatures.py).</summary>
+    static bool KkUse => _root.ValueKind == JsonValueKind.Object && _root.TryGetProperty("kaykit", out var k) && k.ValueKind == JsonValueKind.Object
+                         && k.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.True;
+
+    /// <summary>
+    /// A chibi toy body from a glb whose empties are the pivots (root, body, hipFL / kneeFL ..., neck, head, jaw, earL / earR, tail0..,
+    /// wingL / wingOutL ...) and whose meshes hang under them; marker empties "bite" (under head) and "saddle" (under root). The pivot
+    /// names drive the same procedural animation as the built bodies; behaviour numbers (gait, grazing, wings, eyes) still come from
+    /// the species data.
+    /// </summary>
+    static Blueprint BuildKk(Pm p, string path)
+    {
+        var bp = new Blueprint { Kk = true };
+        var inst = GD.Load<PackedScene>(path).Instantiate<Node3D>();
+        var horn = new HashSet<int>(); Vector3? bite = null, saddle = null; int bitePiv = -1;
+        void Walk(Node n, int parent)
+        {
+            foreach (var ch in n.GetChildren())
+            {
+                if (ch is MeshInstance3D mi) { if (parent >= 0 && mi.Mesh != null) { bp.KkMeshes.Add((parent, mi.Mesh, mi.Transform)); if (mi.Name.ToString().Contains("horn")) horn.Add(bp.KkMeshes.Count - 1); } continue; }
+                if (ch is not Node3D n3) { Walk(ch, parent); continue; }
+                string nm = n3.Name;
+                if (nm == "bite") { bite = n3.Position; bitePiv = parent; continue; }
+                if (nm == "saddle") { saddle = n3.Position; continue; }
+                bp.Pivs.Add(new Piv { Name = nm, Parent = parent, Pos = n3.Position, Rot = n3.Rotation });
+                Walk(n3, bp.Pivs.Count - 1);
+            }
+        }
+        Walk(inst, -1);
+        int Find(string nm) => bp.Pivs.FindIndex(v => v.Name == nm);
+        bp.Body = Find("body"); bp.Neck = Find("neck"); bp.Head = Find("head"); bp.Jaw = Find("jaw");
+        bool fore = Find("hipFL") >= 0;
+        foreach (var (nm, hind, side, ph4, ph2) in new[] { ("FL", false, -1f, 0f, 0f), ("FR", false, 1f, Mathf.Pi, 0f), ("HL", true, -1f, Mathf.Pi, 0f), ("HR", true, 1f, 0f, Mathf.Pi) })
+        {
+            int hip = Find("hip" + nm); if (hip < 0) continue;
+            bp.Legs.Add(new LegRef { Hip = hip, Knee = Find("knee" + nm), Hind = hind, Side = side, Phase = fore ? ph4 : ph2 });
+        }
+        for (int i = 0; i < 12; i++) { int t = Find("tail" + i); if (t < 0) break; bp.Tail.Add(t); }
+        foreach (var e in new[] { "earL", "earR" }) { int ei = Find(e); if (ei >= 0) bp.Ears.Add(ei); }
+        foreach (var (s, side) in new[] { ("L", -1f), ("R", 1f) }) { int sh = Find("wing" + s), el = Find("wingOut" + s); if (sh >= 0 && el >= 0) bp.Wings.Add(new WingRef { Sh = sh, El = el, Side = side }); }
+        // the height (rest pose; horns, ears and wings left out), the jaws and the saddle
+        var xf = new Transform3D[bp.Pivs.Count];
+        for (int i = 0; i < bp.Pivs.Count; i++) { var pv = bp.Pivs[i]; var loc = new Transform3D(Basis.FromEuler(pv.Rot), pv.Pos); xf[i] = pv.Parent >= 0 ? xf[pv.Parent] * loc : loc; }
+        float maxY = .05f; float headR = .08f;
+        for (int k = 0; k < bp.KkMeshes.Count; k++)
+        {
+            var (piv, mesh, mx) = bp.KkMeshes[k]; var box = mesh.GetAabb();
+            if (piv == bp.Head) headR = Mathf.Max(headR, Mathf.Max(box.Size.X, box.Size.Z) * .5f);
+            bool wingPart = false; foreach (var w in bp.Wings) if (piv == w.Sh || piv == w.El) wingPart = true;
+            if (horn.Contains(k) || wingPart || bp.Ears.Contains(piv)) continue;
+            var t = xf[piv] * mx;
+            for (int c = 0; c < 8; c++) maxY = Mathf.Max(maxY, (t * box.GetEndpoint(c)).Y);
+        }
+        bp.Top = maxY;
+        if (bite is { } bt && bitePiv == bp.Head) bp.Bite = bt; else if (bp.Head >= 0) bp.Bite = new Vector3(0, 0, -headR * 1.2f);
+        bp.BiteR = headR * .7f;
+        bp.Leg = bp.Legs.Count > 0 ? bp.Pivs[bp.Legs[0].Hip].Pos.Y : p.F("leg", .5f) * .6f;
+        if (saddle is { } sd) { bp.SaddleY = sd.Y; bp.SaddleZ = sd.Z; } else { bp.SaddleY = maxY * .8f; bp.SaddleZ = 0; }
+        inst.Free();
+        // behaviour from the species data
+        bp.Vis = p.F("vis", 1); bp.Sprawl = p.F("sprawl", 0) > 0; bp.Grazer = p.B("grazer"); bp.GrazeAng = Mathf.DegToRad(p.F("grazeAng", 55)); bp.TailSway = p.F("sway", .22f);
+        bp.Eye = p.C("eye", new Color(.08f, .06f, .05f)); bp.EyeGlow = p.F("eyeGlow", 0); bp.Glow = p.C("glow", new Color(1f, .4f, .1f));
+        string wing = p.S("wing"); bp.Flies = wing != "" && p.B("flies", true); bp.Bat = wing == "bat"; bp.FlapHz = p.F("flapHz", 2.5f); bp.WingRest = p.F("wingRest", 1f); bp.Glide = p.F("glide", 0);
+        return bp;
     }
 
     /// <summary>
@@ -153,6 +226,31 @@ public partial class CreatureModel : Node3D
                     mt = skin; break;
             }
             _n[piv].AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = mt });
+        }
+        StandardMaterial3D? toy = null;   // the chibi body: one per-instance copy of its palette-atlas material (tint, flash, fades)
+        foreach (var (piv, mesh, xf) in bp.KkMeshes)
+        {
+            var mi = new MeshInstance3D { Mesh = mesh, Transform = xf };
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                var src = mesh.SurfaceGetMaterial(s); string nm = src?.ResourceName ?? "";
+                Material mt;
+                if (nm.StartsWith("KK_Eye"))
+                    mt = _eyeMat ??= new StandardMaterial3D { AlbedoColor = bp.EyeGlow > 0 ? bp.Eye : new Color(.05f, .045f, .06f), Roughness = .12f, EmissionEnabled = bp.EyeGlow > 0, Emission = bp.Eye, EmissionEnergyMultiplier = bp.EyeGlow };
+                else if (nm.StartsWith("KK_Glow"))
+                    mt = _glowMat ??= new StandardMaterial3D { AlbedoColor = bp.Glow.Darkened(.55f), Roughness = .5f, EmissionEnabled = true, Emission = bp.Glow, EmissionEnergyMultiplier = .25f };
+                else
+                {
+                    if (toy == null)
+                    {
+                        toy = src is StandardMaterial3D sm ? (StandardMaterial3D)sm.Duplicate() : new StandardMaterial3D();
+                        toy.AlbedoColor = tint; toy.Roughness = .7f; toy.CullMode = BaseMaterial3D.CullModeEnum.Disabled; Mats.Add(toy);
+                    }
+                    mt = toy;
+                }
+                mi.SetSurfaceOverrideMaterial(s, mt);
+            }
+            _n[piv].AddChild(mi);
         }
         ApplyGlow(0);
     }

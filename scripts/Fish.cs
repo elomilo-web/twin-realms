@@ -101,8 +101,8 @@ public static class FishDb
         float w = Lands.WaterAt(x, z);
         if (BlockWorld.Drawn(x, z) && BlockWorld.FluidAt(new Vector3(x, y, z)) == "water")
         {   // climb the water blocks to their top
-            float yy = Mathf.Floor(y) + .5f; for (int i = 0; i < 24 && BlockWorld.FluidAt(new Vector3(x, yy + 1, z)) == "water"; i++) yy += 1;
-            return Mathf.Floor(yy) + .9f;
+            float bs = Blocks.Size, yy = (Blocks.Cell(y) + .5f) * bs; for (int i = 0; i < 24 * Blocks.Per && BlockWorld.FluidAt(new Vector3(x, yy + bs, z)) == "water"; i++) yy += bs;
+            return (Blocks.Cell(yy) + .9f) * bs;
         }
         return w;
     }
@@ -111,7 +111,7 @@ public static class FishDb
     {
         if (BlockWorld.Drawn(x, z) && BlockWorld.At(new Vector3(x, s - .3f, z)) != 255)
         {
-            float y = s - .3f; for (int i = 0; i < 40 && InWater(new Vector3(x, y - .5f, z)); i++) y -= .5f;
+            float y = s - .3f; for (int i = 0; i < 40 * Blocks.Per; i++) { if (!InWater(new Vector3(x, y - Blocks.Size * .5f, z))) break; y -= Blocks.Size * .5f; }
             return y;
         }
         return World.GroundAt(x, z);

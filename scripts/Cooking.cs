@@ -134,11 +134,11 @@ public static class Cooking
         Load(); float best = Range * Range; Vector3? at = null;
         if (BlockWorld.Enabled && BlockWorld.I?.Area is { } a)
         {
-            LoadStations(); int r = Mathf.CeilToInt(Range); int px = Mathf.FloorToInt(p.X), py = Mathf.FloorToInt(p.Y + .5f), pz = Mathf.FloorToInt(p.Z);
-            for (int x = px - r; x <= px + r; x++) for (int y = py - 2; y <= py + 2; y++) for (int z = pz - r; z <= pz + r; z++)
+            LoadStations(); int r = Mathf.CeilToInt(Range * Blocks.Inv), ry = 2 * Blocks.Per; int px = Blocks.Cell(p.X), py = Blocks.Cell(p.Y + .5f), pz = Blocks.Cell(p.Z);   // Range in metres, the scan in blocks
+            for (int x = px - r; x <= px + r; x++) for (int y = py - ry; y <= py + ry; y++) for (int z = pz - r; z <= pz + r; z++)
             {
                 byte id = a.Get(x, y, z); if (id == 0 || id == 255 || !_stations.Contains(id)) continue;
-                var c = new Vector3(x + .5f, y + .5f, z + .5f); float d2 = c.DistanceSquaredTo(p + Vector3.Up * .5f);
+                var c = Blocks.Centre(x, y, z); float d2 = c.DistanceSquaredTo(p + Vector3.Up * .5f);
                 if (d2 < best) { best = d2; at = c; }
             }
         }

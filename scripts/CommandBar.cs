@@ -59,6 +59,8 @@ public partial class CommandBar : CanvasLayer
     public static void ClearLog() { _lines.Clear(); if (_i != null && IsInstanceValid(_i)) _i.Refresh(); }
     /// <summary>Opens the bar with this text typed (dev captures).</summary>
     public static void OpenWith(string text) { if (_i != null && IsInstanceValid(_i)) _i.Open(text); }
+    /// <summary>Closes the bar (the dev menu opening from it).</summary>
+    public static void CloseBar() { if (_i != null && IsInstanceValid(_i)) _i.Close(); }
     /// <summary>Runs a line as if it was typed and Enter pressed (dev captures).</summary>
     public static void Type(string line) { if (_i != null && IsInstanceValid(_i)) _i.OnSubmit(line); }
 
@@ -102,7 +104,7 @@ public partial class CommandBar : CanvasLayer
         if (e is not InputEventKey { Pressed: true } k) return;
         if (!_open)
         {
-            if (k.Echo || !Ui.InGame || Ui.AnyOpen || GetTree().Paused || Player.Instance == null || TypingElsewhere(GetViewport())) return;
+            if (k.Echo || !Ui.InGame || Ui.AnyOpen || DevMenu.IsOpen || GetTree().Paused || Player.Instance == null || TypingElsewhere(GetViewport())) return;
             bool slash = k.Keycode == Key.Slash || k.Unicode == '/' || k.Keycode == Key.KpDivide, tilde = k.Keycode == Key.Quoteleft || k.Keycode == Key.Asciitilde || k.Unicode == '~' || k.Unicode == '`';
             if (!slash && !tilde) return;
             GetViewport().SetInputAsHandled(); Open("/");

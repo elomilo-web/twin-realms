@@ -91,7 +91,7 @@ public partial class Player
     {
         if (n.Y < 0) return true; if (n.Y > 0) return false;
         if (ForcedTarget != null) return ForcedUpper;
-        return AimNow() is { } t && t.hit.Y - Mathf.Floor(t.hit.Y) > .5f;   // the same aim answer the outline and the ghost show
+        return AimNow() is { } t && t.hit.Y * Blocks.Inv - Mathf.Floor(t.hit.Y * Blocks.Inv) > .5f;   // the same aim answer the outline and the ghost show
     }
     /// <summary>Tests: with a ForcedTarget on a wall, place as if aimed at the upper half of the face.</summary>
     public static bool ForcedUpper;
@@ -105,7 +105,7 @@ public partial class Player
     bool BlockUseInput(bool captured)
     {
         if (!captured || !BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
-        if (Aim() is not { } t || (new Vector3(t.b.X + .5f, t.b.Y + .5f, t.b.Z + .5f) - (GlobalPosition + Vector3.Up)).Length() > 3.6f) return false;
+        if (Aim() is not { } t || (Blocks.Centre(t.b) - (GlobalPosition + Vector3.Up)).Length() > 3.6f) return false;
         byte id = a.Get(t.b.X, t.b.Y, t.b.Z); bool door = BlockUse.IsDoor(id), chest = BlockUse.IsChest(id);
         if (SteadBlockUse(a, t.b, t.n, id) is { } steadUsed) return steadUsed;   // A-24..A-27 (Stead.cs): crops, tilling, gates, stations, home and party chests
         if (!door && !chest) return false;
@@ -154,7 +154,7 @@ public partial class Player
         if (captured && !lockUsed && Input.IsActionJustPressed(Inputs.BlockRotate)) { _rot = (byte)((_rot + 1) % 3); Ui.Note("Placing along " + (_rot == 0 ? "up" : _rot == 1 ? "east-west" : "north-south"), Ui.Dim); }
         _placeCd = Mathf.Max(0, _placeCd - dt); _placeRep -= dt;
         // A-01: one aim answer for everything below (the one the last drawn frame showed: BlockAimFrame); tests force a cell instead
-        if (ForcedTarget is { } ft) { _bTarget = ft; _bHit = new Vector3(ft.b.X + .5f, ft.b.Y + .5f, ft.b.Z + .5f) + new Vector3(ft.n.X, ft.n.Y, ft.n.Z) * .5f; }
+        if (ForcedTarget is { } ft) { _bTarget = ft; _bHit = Blocks.W(new Vector3(ft.b.X + .5f, ft.b.Y + .5f, ft.b.Z + .5f) + new Vector3(ft.n.X, ft.n.Y, ft.n.Z) * .5f); }
         else if (AimNow() is { } an) { _bTarget = (an.b, an.n); _bHit = an.hit; }
         else _bTarget = null;
         bool act = captured || ForcedTarget != null;
@@ -203,13 +203,15 @@ public partial class Player
                 if (_digT >= need)
                 {
                     byte dm = a.GetMeta(t.b.X, t.b.Y, t.b.Z);
+                    var doorCells = def.Shape == "door" ? BlockUse.DoorCells(a, t.b.X, t.b.Y, t.b.Z) : null;
+                    var doorAnchor = def.Shape == "door" ? BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z) : t.b;
                     bool dug = BlockFx.Dig(t.b.X, t.b.Y, t.b.Z);
                     if (dug) MinedBlock(t.b, def);   // F-24: mining / woodcutting XP and perks
                     if (dug) Stead.Dug(t.b, def, dm);   // A-24 / A-26: a crop gives its seed back, a forge what it held
-                    if (dug && def.Shape == "door")   // the other half goes too (no second drop)
+                    if (dug && doorCells != null)   // the rest of the door goes too (no second drop)
                     {
-                        int oy = (dm & 4) != 0 ? t.b.Y - 1 : t.b.Y + 1; byte ob = a.Get(t.b.X, oy, t.b.Z);
-                        if (Blocks.Def(ob).Shape == "door") BlockWorld.I.Change(t.b.X, oy, t.b.Z, 0);
+                        foreach (var oc in doorCells) if (oc != t.b && Blocks.Def(a.Get(oc.X, oc.Y, oc.Z)).Shape == "door") BlockWorld.I.Change(oc.X, oc.Y, oc.Z, 0);
+                        BlockUse.SetOwner(a, doorAnchor, "");
                     }
                     _digT = 0; _barRefresh = 0;
                 }
@@ -221,9 +223,9 @@ public partial class Player
         var at = t.b + t.n;
         string shape = _sel == "" ? "" : Blocks.Def(Blocks.Id(_sel)).Shape;
         string? why = _sel == "" ? (Owned().Any() ? "Nothing in this slot" : "No blocks in your pack") : BlockFx.CanPlace(at.X, at.Y, at.Z);
-        if (why == null && shape == "door") why = BlockFx.CanPlace(at.X, at.Y + 1, at.Z);   // a door is two blocks tall
-        why ??= Stead.PlaceRule(_sel, at.X, at.Y, at.Z);   // A-24: seeds only on farmland
         byte pm = PlaceMeta(shape, t.n);
+        if (why == null && shape == "door") foreach (var (dc, _) in BlockUse.NewDoorCells(at, pm)) if (dc != at) why ??= BlockFx.CanPlace(dc.X, dc.Y, dc.Z);   // a door is Per wide and 2 m tall
+        why ??= Stead.PlaceRule(_sel, at.X, at.Y, at.Z);   // A-24: seeds only on farmland
         ShowGhost(at, why == null, shape, pm);
         bool press = act && Input.IsActionJustPressed(Inputs.Heavy), hold = act && Input.IsActionPressed(Inputs.Heavy);
         if ((press || (hold && _placeRep <= 0)) && _placeCd <= 0)
@@ -234,7 +236,16 @@ public partial class Player
             {
                 var bid = Blocks.Id(_sel);
                 bool placed = BlockFx.Place(at.X, at.Y, at.Z, bid, pm);
-                if (placed && shape == "door" && !BlockFx.Place(at.X, at.Y + 1, at.Z, bid, (byte)(pm | 4))) { BlockWorld.I.Change(at.X, at.Y, at.Z, 0); placed = false; }
+                if (placed && shape == "door")
+                {
+                    var done = new List<Vector3I> { at };
+                    foreach (var (dc, up) in BlockUse.NewDoorCells(at, pm))
+                    {
+                        if (dc == at) continue;
+                        if (!BlockFx.Place(dc.X, dc.Y, dc.Z, bid, (byte)(pm | (up ? 4 : 0)))) { foreach (var u in done) BlockWorld.I.Change(u.X, u.Y, u.Z, 0); placed = false; break; }
+                        done.Add(dc);
+                    }
+                }
                 if (placed)
                 {
                     BlockUse.Placed(a, at.X, at.Y, at.Z, BlockUse.Me);   // doors and chests: you own them (and may lock them)
@@ -294,7 +305,7 @@ public partial class Player
         {
             if (BlockFx.NoEdit() != null) { _ghost.Visible = false; return; }
             var at = t.b + t.n; string shape = _sel == "" ? "" : Blocks.Def(Blocks.Id(_sel)).Shape;
-            bool ok = _sel != "" && BlockFx.CanPlace(at.X, at.Y, at.Z) == null && (shape != "door" || BlockFx.CanPlace(at.X, at.Y + 1, at.Z) == null);
+            bool ok = _sel != "" && BlockFx.CanPlace(at.X, at.Y, at.Z) == null && (shape != "door" || BlockUse.NewDoorCells(at, PlaceMeta(shape, t.n)).All(dc => BlockFx.CanPlace(dc.c.X, dc.c.Y, dc.c.Z) == null));
             ShowGhost(at, ok, shape, PlaceMeta(shape, t.n));
         }
     }
@@ -422,7 +433,7 @@ public partial class Player
         var c = new Vector3(at.X + .5f, at.Y + .5f, at.Z + .5f); var sc = Vector3.One;
         if (shape == "slab") { sc = new Vector3(1, .5f, 1); c.Y += (meta & 4) != 0 ? .25f : -.25f; }
         else if (shape is "post" or "fence") { sc = new Vector3(.3f, shape == "post" ? .8f : 1f, .3f); c.Y -= shape == "post" ? .1f : 0; }
-        _ghost.GlobalPosition = c; _ghost.Scale = sc;
+        _ghost.GlobalPosition = Blocks.W(c); _ghost.Scale = sc * Blocks.Size;
         var col = _sel != "" ? Blocks.Tint(Blocks.Def(Blocks.Id(_sel))) : Colors.White;
         _ghostMat!.AlbedoColor = ok ? new Color(col.Lerp(Colors.White, .4f), .35f) : new Color(1f, .25f, .2f, .35f);
     }
@@ -435,7 +446,7 @@ public partial class Player
             _crack = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.02f, 1.02f, 1.02f) }, MaterialOverride = _crackMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true };
             AddChild(_crack);
         }
-        _crack.Visible = k > .02f; _crack.GlobalPosition = new Vector3(b.X + .5f, b.Y + .5f, b.Z + .5f);
+        _crack.Visible = k > .02f; _crack.GlobalPosition = Blocks.Centre(b); _crack.Scale = Vector3.One * Blocks.Size;
         _crackMat!.AlbedoTexture = _cracks[Mathf.Clamp((int)(k * _cracks.Length), 0, _cracks.Length - 1)];
     }
     void HideBlockFx()
@@ -476,7 +487,7 @@ public partial class Player
         var c = new Vector3(b.X + .5f, b.Y + .5f, b.Z + .5f); var sc = Vector3.One;
         var a = BlockWorld.I?.Area; string shape = id != 0 && id != 255 ? Blocks.Def(id).Shape : "";
         if (shape == "slab" && a != null) { sc = new Vector3(1, .5f, 1); c.Y += (a.GetMeta(b.X, b.Y, b.Z) & 4) != 0 ? .25f : -.25f; }
-        _outline.GlobalPosition = c; _outline.Scale = sc;
+        _outline.GlobalPosition = Blocks.W(c); _outline.Scale = sc * Blocks.Size;
     }
     /// <summary>Five crack stages, drawn once: random walks from the centre, more and longer each stage.</summary>
     static ImageTexture[] MakeCracks()

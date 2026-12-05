@@ -1,4 +1,4 @@
-"""KayKit-style ground textures ("KayKit, made darker"): flat palette colours with only soft, large blotches, flat normals, white AO.
+"""KayKit-style ground textures (bright chibi toy look since 2026-12-04; --dark = the old "made darker" colours): flat palette colours with only soft, large blotches, flat normals, white AO.
 Writes assets/textures/terrain_kaykit/<layer>_{col,nrm,ao}.jpg (the same layers as assets/textures/terrain), used when
 data/look.json terrain._set = "terrain_kaykit".
     uv run --with pillow --with numpy python tools/kaykit/terrain_gen.py
@@ -11,12 +11,18 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/textures/terrain_kaykit"
 S = 512
 # layer -> (base hex, blotch strength, second hex blended in by the blotches)
+# Bright chibi toy look (2026-12-04): sunny saturated greens, warm sandy paths, light stones. The old "made darker" set is DARK.
 LAYERS = {
+    "grass": ("6cbd48", 0.10, "84cc54"), "meadow": ("8cc252", 0.12, "aac45c"), "forest": ("4f9a3e", 0.12, "64903c"),
+    "gravel": ("b4aa98", 0.08, "a49c8a"), "path": ("d0a46c", 0.08, "c0925a"), "rock": ("aaa6a2", 0.08, "9a96a0"),
+    "sand": ("f2da9a", 0.06, "e8cc86"), "snow": ("f4f8ff", 0.05, "e2eaf8"), "cobble": ("b4aca2", 0.08, "a29a90"),
+}
+DARK = {
     "grass": ("4c6638", 0.10, "56703c"), "meadow": ("5a6a3a", 0.12, "6a6444"), "forest": ("3c4a2e", 0.12, "4a4632"),
     "gravel": ("66645e", 0.08, "5a5852"), "path": ("6e5a44", 0.08, "62503c"), "rock": ("64625c", 0.08, "56544e"),
     "sand": ("968866", 0.06, "8a7c5c"), "snow": ("c4c8cc", 0.05, "b8bcc4"), "cobble": ("5c5a56", 0.08, "504e4a"),
 }
-
+if "--dark" in __import__("sys").argv: LAYERS = DARK
 
 def hexrgb(h): return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float32)
 

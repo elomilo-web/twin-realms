@@ -39,7 +39,7 @@ public static class Stead
     public static void Dug(Vector3I b, BlockDef def, byte meta)
     {
         if (def.Shape == "crop") Farm.DugCrop(b, def, meta);
-        else if (def.Key == "forge" && BlockWorld.I?.Area is { } a) Stations.ForgeGone(BlockUse.Key(a, b.X, b.Y, b.Z), new Vector3(b.X + .5f, b.Y + .5f, b.Z + .5f));
+        else if (def.Key == "forge" && BlockWorld.I?.Area is { } a) Stations.ForgeGone(BlockUse.Key(a, b.X, b.Y, b.Z), Blocks.Centre(b));
     }
 }
 
@@ -50,7 +50,16 @@ public static class Gates
     public static void Toggle(BlockArea a, Vector3I b)
     {
         byte id = a.Get(b.X, b.Y, b.Z); if (!Is(id)) return; byte twin = BlockUse.Twin(id); if (twin == 0) return;
-        BlockWorld.I?.Change(b.X, b.Y, b.Z, twin, a.GetMeta(b.X, b.Y, b.Z));
+        // a gate is a few blocks at half-size blocks (Structures lays a 1 m gate as a line Per wide and Per tall): all the joined ones of the same kind turn
+        int side = a.GetMeta(b.X, b.Y, b.Z) & 3, max = 2 * Blocks.Per * Blocks.Per; var along = side < 2 ? new Vector3I(0, 0, 1) : new Vector3I(1, 0, 0);
+        var seen = new HashSet<Vector3I> { b }; var q = new Queue<Vector3I>(); q.Enqueue(b); var all = new List<Vector3I>();
+        while (q.Count > 0 && all.Count < max)
+        {
+            var c = q.Dequeue(); all.Add(c);
+            foreach (var d in new[] { along, -along, Vector3I.Up, Vector3I.Down })
+            { var n = c + d; if (seen.Add(n) && a.Get(n.X, n.Y, n.Z) == id && (a.GetMeta(n.X, n.Y, n.Z) & 3) == side) q.Enqueue(n); }
+        }
+        foreach (var c in all) BlockWorld.I?.Change(c.X, c.Y, c.Z, twin, a.GetMeta(c.X, c.Y, c.Z));
         Sfx.Play(BlockUse.IsOpen(twin) ? "door_open" : "door_close", .7f, 1.2f);
     }
 }
@@ -97,7 +106,7 @@ public static class Farm
     }
     public static Crop? Of(byte id) { Load(); return _crops.TryGetValue(id, out var c) ? c : null; }
     static int Rand(int lo, int hi) => hi <= lo ? lo : lo + (int)(GD.Randi() % (uint)(hi - lo + 1));
-    static Vector3 Mid(int x, int y, int z) => new(x + .5f, y + .4f, z + .5f);
+    static Vector3 Mid(int x, int y, int z) => Blocks.W(x + .5f, y + .4f, z + .5f);
 
     // ---------------------------------------------------------------- tilling and planting
     public static bool CanTill(BlockArea a, Vector3I b) { Load(); return a.Key == "overworld" && _till.Contains(a.Get(b.X, b.Y, b.Z)) && a.Get(b.X, b.Y + 1, b.Z) == 0; }
@@ -173,7 +182,7 @@ public static class Farm
         string tag = Stead.WorldTag; if (tag == "guest") return;
         var crops = Stead.S.Crops; if (crops.Count == 0) return;
         var w = BlockWorld.I; var a = w?.Area; bool over = w != null && a != null && a.Key == "overworld" && BlockWorld.Enabled;
-        float now = Game.D.Played, mul = N("water.mul", 1.6f), skill = 1 + StatPipeline.Key("farmGrowP") / 100f; int range = (int)N("water.range", 4);
+        float now = Game.D.Played, mul = N("water.mul", 1.6f), skill = 1 + StatPipeline.Key("farmGrowP") / 100f; int range = (int)N("water.range", 4) * Blocks.Per;   // water.range in metres (1 m blocks), the scan in blocks
         bool rain = Weather.Rain > N("water.rainAt", .25f); List<string>? gone = null;
         foreach (var (k, c) in crops)
         {

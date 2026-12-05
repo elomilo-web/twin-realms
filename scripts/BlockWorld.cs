@@ -7,7 +7,7 @@ using Godot;
 namespace TwinRealms;
 
 /// <summary>
-/// The block world (data/blocks.json, docs/DESIGN.md "Block world"). Around the player the ground is made of 1 m blocks in 16 x 16 chunks
+/// The block world (data/blocks.json, docs/DESIGN.md "Block world"). Around the player the ground is made of blocks (Blocks.Size, 0.5 m) in chunks of world.chunk blocks a side
 /// (generated and meshed on worker threads, a few meshes put in the scene per frame); farther out the smooth heightfield is drawn as the
 /// low-detail far ground. Where the blocks are ready, the smooth ground is cut away (a shader rectangle, global uniform vox_rect) and its
 /// collision tiles are switched off, so the two never overlap. Dungeon floors are block areas of their own.
@@ -31,7 +31,7 @@ public partial class BlockWorld : Node3D
     public bool ReadyAround(Vector3 p, int ring = 1)
     {
         if (Area == null) return false;
-        int cx = Area.CFloor(Mathf.FloorToInt(p.X)), cz = Area.CFloor(Mathf.FloorToInt(p.Z));
+        int cx = Area.CFloor(Blocks.Cell(p.X)), cz = Area.CFloor(Blocks.Cell(p.Z));
         for (int dz = -ring; dz <= ring; dz++) for (int dx = -ring; dx <= ring; dx++)
             if (!Area.Chunks.TryGetValue(BlockArea.CKey(cx + dx, cz + dz), out var c) || c.State < 5) return false;
         return true;
@@ -87,7 +87,7 @@ public partial class BlockWorld : Node3D
         if ((Game.D.BlockDiffs ??= new()).TryGetValue(a.Key, out var s)) a.Decode(s);
         // a dungeon floor is small: make it all now, so the player lands on solid blocks
         var g = a.Gen; var list = new List<BlockChunk>();
-        int S = a.S, ocx = a.CFloor(Mathf.FloorToInt(Dungeon.Origin.X)), ocz = a.CFloor(Mathf.FloorToInt(Dungeon.Origin.Z));
+        int S = a.S, ocx = a.CFloor(Blocks.Cell(Dungeon.Origin.X)), ocz = a.CFloor(Blocks.Cell(Dungeon.Origin.Z));
         for (int cz = ocz - 2; cz <= ocz + 40; cz++) for (int cx = ocx - 2; cx <= ocx + 40; cx++)
         {
             if (!g.InBounds(cx, cz)) continue;
@@ -122,7 +122,25 @@ public partial class BlockWorld : Node3D
             while (old.Count > 5) { d.BlockDiffs.Remove(old[0]); old.RemoveAt(0); }
         }
     }
-    /// <summary>Tests: forget the loaded overworld and make it again from the hero's saved changes.</summary>
+    /// <summary>
+    /// A hero saved on another block size (0 = before half-size blocks: 1 m): their block changes, door/chest owners and placed chests are on
+    /// the old grid, so they are dropped (the owner accepted that placed blocks reset); what the placed chests held goes to the home storage.
+    /// </summary>
+    public static void CheckGrid(PlayerStats d)
+    {
+        Blocks.Load(); float was = d.BlockGrid <= 0 ? 1f : d.BlockGrid;
+        if (Mathf.IsEqualApprox(was, Blocks.Size)) { d.BlockGrid = Blocks.Size; return; }
+        int n = d.BlockDiffs?.Count ?? 0, items = 0;
+        if (d.Chests != null) { foreach (var l in d.Chests.Values) { d.Stash.AddRange(l); items += l.Count; } d.Chests.Clear(); }
+        d.BlockDiffs?.Clear(); d.BlockOwners?.Clear(); d.BlockGrid = Blocks.Size;
+        if (d.Stead != null)
+        {
+            // planted crops and forges are block cells too: the crops go (their blocks reset), what the forges held goes into the pack
+            foreach (var f in d.Stead.Forges.Values) { if (f == null) continue; foreach (var (k, nn) in new[] { (f.In, f.InN), (f.Fuel, f.FuelN), (f.Out, f.OutN) }) if (k != "" && nn > 0) d.Mats[k] = d.Mats.GetValueOrDefault(k) + nn; }
+            d.Stead.Crops.Clear(); d.Stead.Forges.Clear();
+        }
+        GD.Print($"[BLOCKS] save was on {was} m blocks, the world is now {Blocks.Size} m: dropped {n} areas of block changes (placed blocks reset); {items} chest items moved to the home storage");
+    }    /// <summary>Tests: forget the loaded overworld and make it again from the hero's saved changes.</summary>
     public void ReloadOverworld() { bool cur = Area == _over; if (cur) DropArea(); _over = null; if (cur) { Area = Overworld(); _center = (int.MinValue, 0); } }
 
     // ---------------------------------------------------------------- streaming
@@ -132,7 +150,7 @@ public partial class BlockWorld : Node3D
         if (!Structures.Ready) return;   // the world build is still stamping its block structures (F-19)
         if (Area == null && !Dungeon.Active && World.I != null) UseOverworld();
         var a = Area; var p = Player.Instance; if (a == null || p == null || !IsInstanceValid(p)) return;
-        int S = a.S, pcx = a.CFloor(Mathf.FloorToInt(p.GlobalPosition.X)), pcz = a.CFloor(Mathf.FloorToInt(p.GlobalPosition.Z));
+        int S = a.S, pcx = a.CFloor(Blocks.Cell(p.GlobalPosition.X)), pcz = a.CFloor(Blocks.Cell(p.GlobalPosition.Z));
         bool overworld = a == _over;
         if (overworld && (pcx, pcz) != _center)
         {
@@ -213,7 +231,7 @@ public partial class BlockWorld : Node3D
         {
             float gs = Game.Set.Grass; var ts = new List<Transform3D>(); var tcs = new List<Color>();
             var cam = GetViewport().GetCamera3D();   // full density within ~2 chunks of the camera, half beyond, capped per chunk
-            if (cam != null) { var cc = c.Node.ToGlobal(new Vector3((c.Cx + .5f) * c.S, cam.GlobalPosition.Y, (c.Cz + .5f) * c.S)); if (cc.DistanceTo(cam.GlobalPosition) > c.S * 2.5f) gs *= .5f; }
+            if (cam != null) { var cc = c.Node.ToGlobal(new Vector3((c.Cx + .5f) * c.S * Blocks.Size, cam.GlobalPosition.Y, (c.Cz + .5f) * c.S * Blocks.Size)); if (cc.DistanceTo(cam.GlobalPosition) > Tune.F("blocks.tuftFullM", 40f)) gs *= .5f; }
             for (int i = 0; i < md.Tufts.Count && ts.Count < 600; i++) if (md.TuftKeep[i] < gs) { ts.Add(md.Tufts[i]); tcs.Add(md.TuftCols[i]); }
             _tuftTotal += ts.Count; if (++_tuftChunks % 40 == 0) GD.Print($"[tufts] {_tuftTotal} instances built over {_tuftChunks} chunk builds");
             if (ts.Count > 0)
@@ -253,7 +271,7 @@ public partial class BlockWorld : Node3D
         foreach (var (k, list) in _lightBlocks.ToList())
         {
             if (!a.Chunks.TryGetValue(k, out var ch) || ch.State < 5) { _lightBlocks.Remove(k); continue; }
-            foreach (var p in list) { if (Blocks.Def(a.Get(p.X, p.Y, p.Z)).LightRange <= 0) continue; want.Add((p, pp.DistanceSquaredTo(new Vector3(p.X + .5f, p.Y, p.Z + .5f)))); }
+            foreach (var p in list) { if (Blocks.Def(a.Get(p.X, p.Y, p.Z)).LightRange <= 0) continue; want.Add((p, pp.DistanceSquaredTo(Blocks.W(p.X + .5f, p.Y, p.Z + .5f)))); }
         }
         want.Sort((m, n) => m.d.CompareTo(n.d));
         if (want.Count > MaxLights) want.RemoveRange(MaxLights, want.Count - MaxLights);
@@ -267,8 +285,8 @@ public partial class BlockWorld : Node3D
             var p = want[i].p; bool fl = i < flames;
             if (_lightNodes.TryGetValue(p, out var have)) { if (IsInstanceValid(have)) have.SetFlames(fl); continue; }
             var d = Blocks.Def(a.Get(p.X, p.Y, p.Z));
-            var pos = d.Shape == "post" ? BlockMesher.TorchFlame(p.X, p.Y, p.Z, a.GetMeta(p.X, p.Y, p.Z)) - new Vector3(0, .04f, 0) : new Vector3(p.X + .5f, p.Y + .62f, p.Z + .5f);
-            var t = new Torch { Col = d.LightCol, Range = d.LightRange, Energy = d.LightEnergy, Size = .5f, Position = pos, HueFlicker = true, Flames = fl };
+            var pos = d.Shape == "post" ? BlockMesher.TorchFlame(p.X, p.Y, p.Z, a.GetMeta(p.X, p.Y, p.Z)) - new Vector3(0, .04f, 0) : Blocks.W(p.X + .5f, p.Y + .62f, p.Z + .5f);
+            var t = new Torch { Col = d.LightCol, Range = d.LightRange, Energy = d.LightEnergy, Size = .5f * Blocks.Size, Position = pos, HueFlicker = true, Flames = fl };
             AddChild(t); _lightNodes[p] = t;
         }
     }
@@ -297,7 +315,7 @@ public partial class BlockWorld : Node3D
         }
         if (r == _cut) return; _cut = r;
         if (r < 0) { SetCut(null); return; }
-        int S = a.S; float x0 = (_center.cx - r) * S, z0 = (_center.cz - r) * S, x1 = (_center.cx + r + 1) * S, z1 = (_center.cz + r + 1) * S;
+        float S = a.S * Blocks.Size; float x0 = (_center.cx - r) * S, z0 = (_center.cz - r) * S, x1 = (_center.cx + r + 1) * S, z1 = (_center.cz + r + 1) * S;
         SetCut(new Rect2(x0, z0, x1 - x0, z1 - z0));
     }
     /// <summary>The square where the smooth ground is hidden and its collision off (null: none).</summary>
@@ -312,20 +330,22 @@ public partial class BlockWorld : Node3D
     }
 
     // ---------------------------------------------------------------- questions the rest of the game asks
-    static (int, int, int) B(Vector3 p) => (Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y), Mathf.FloorToInt(p.Z));
+    static (int, int, int) B(Vector3 p) { var c = Blocks.Cell(p); return (c.X, c.Y, c.Z); }
     /// <summary>The block at a world point (0 air; 255 not loaded or no block world).</summary>
     public static byte At(Vector3 p) { var a = I?.Area; if (a == null) return 255; var (x, y, z) = B(p); return a.Get(x, y, z); }
     /// <summary>
     /// Standing height on the loaded overworld blocks in column (x, z) near block row y: the first free row above the solid ground there
     /// (scans up to 4 rows up out of the ground, or 4 rows down to it). Null when the column is not made yet, not the overworld, or no ground is near.
     /// </summary>
-    public static int? StandTop(int x, int z, int y)
+    /// <remarks>Takes and returns world metres (column holding (mx, mz), near height my; the answer is the top of the solid block in metres).</remarks>
+    public static float? StandTop(float mx, float mz, float my) => StandTopB(Blocks.Cell(mx), Blocks.Cell(mz), Blocks.Cell(my)) is int t ? Blocks.M(t) : null;
+    static int? StandTopB(int x, int z, int y)
     {
-        var w = I; var a = w?.Area; if (a == null || a != w!._over) return null;
+        var w = I; var a = w?.Area; if (a == null || a != w!._over) return null; int n = 4 * Blocks.Per;
         static bool Solid(byte b) { if (b == 0 || b == 255) return false; var d = Blocks.Def(b); return d.Solid && !d.IsFluid; }
         byte b0 = a.Get(x, y, z); if (b0 == 255) return null;
-        if (Solid(b0)) { for (int k = 1; k <= 4; k++) if (!Solid(a.Get(x, y + k, z))) return y + k; return null; }
-        for (int k = 1; k <= 4; k++) { byte b = a.Get(x, y - k, z); if (b == 255) return null; if (Solid(b)) return y - k + 1; }
+        if (Solid(b0)) { for (int k = 1; k <= n; k++) if (!Solid(a.Get(x, y + k, z))) return y + k; return null; }
+        for (int k = 1; k <= n; k++) { byte b = a.Get(x, y - k, z); if (b == 255) return null; if (Solid(b)) return y - k + 1; }
         return null;
     }
     /// <summary>True when the blocks are drawn at (x, z) (inside the cut-out square of the overworld).</summary>
@@ -335,7 +355,7 @@ public partial class BlockWorld : Node3D
     /// <summary>Ice, packed ice or a frozen block under the feet.</summary>
     public static bool SlipperyAt(Vector3 feet)
     {
-        var a = I?.Area; if (a == null) return false; var (x, y, z) = B(feet + Vector3.Down * .15f);
+        var a = I?.Area; if (a == null) return false; var (x, y, z) = B(feet + Vector3.Down * .1f);
         byte b = a.Get(x, y, z); if (b == 255 || b == 0) return false;
         return Blocks.Def(b).Slippery || (I!._frozen.ContainsKey(BlockArea.BKey(x, y, z)));
     }

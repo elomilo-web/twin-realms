@@ -151,6 +151,7 @@ public static class Game
             D.GainXp(0);   // the levelling curve changed: settle any experience already past the next level
             if (D.TreeVer < TreeDb.Version) { D.SkillPts += D.Tree.Count + Progression.TreeRetro(D.TreeVer, D.Level); D.Tree.Clear(); D.TreeVer = TreeDb.Version; TreeRefunded = true; }   // the tree was rebuilt: refund every point (base and advanced nodes share D.Tree); A-15: plus the points the new per-level rate would have given
             D.Tree.RemoveAll(id => TreeDb.Get(id) == null);   // (an id no layout has: dropped, never a crash)
+            BlockWorld.CheckGrid(D);   // block changes saved on another block size are dropped (half-size blocks, 2026-12-04)
             Skills.GrantStarting(D); RecalcTree(); return true;
         }
         catch (Exception e) { GD.PushError("load failed: " + e.Message); return false; }
@@ -163,7 +164,7 @@ public static class Game
         void Attr(Dictionary<string, int> a) { foreach (var kv in a) D.AddAttr(kv.Key, kv.Value); }   // (A-14: also wis, agi, lck, end)
         Attr(c.Attr); Attr(r.Attr); D.SkillPts += r.Pts;
         foreach (var kv in Classes.StartGear(c)) D.Eq[kv.Key] = kv.Value;   // weapon, shield and the class gear set (F-34)
-        Skills.GrantStarting(D); TreeDb.Load(); D.TreeVer = TreeDb.Version;
+        Skills.GrantStarting(D); TreeDb.Load(); D.TreeVer = TreeDb.Version; Blocks.Load(); D.BlockGrid = Blocks.Size;
         PlayTime = 0; RecalcTree();
     }
 

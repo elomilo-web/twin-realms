@@ -183,7 +183,7 @@ public partial class Player
             AddChild(_selBox);
         }
         var size = new Vector3(b.mx.X - b.mn.X + 1, b.mx.Y - b.mn.Y + 1, b.mx.Z - b.mn.Z + 1);
-        _selBox.Visible = true; _selBox.GlobalPosition = new Vector3(b.mn.X, b.mn.Y, b.mn.Z) + size * .5f; _selBox.Scale = size + Vector3.One * .04f;
+        _selBox.Visible = true; _selBox.GlobalPosition = Blocks.W(new Vector3(b.mn.X, b.mn.Y, b.mn.Z) + size * .5f); _selBox.Scale = size * Blocks.Size + Vector3.One * .04f;
     }
 
     /// <summary>Build mode: the corner keys, the library key, and placing a design (true = the normal dig / place is skipped this frame).</summary>
@@ -214,11 +214,11 @@ public partial class Player
                 var gm = new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true };
                 _dGhost = new MultiMeshInstance3D { MaterialOverride = gm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true, Name = "DesignGhost" }; AddChild(_dGhost);
             }
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new BoxMesh { Size = new Vector3(.96f, .96f, .96f) }, InstanceCount = cells.Count };
+            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new BoxMesh { Size = Vector3.One * .96f * Blocks.Size }, InstanceCount = cells.Count };
             for (int i = 0; i < cells.Count; i++)
             {
                 var c = cells[i]; bool free = BuildLibrary.CellFree(a, c.p); var col = Blocks.Tint(Blocks.Def(c.id)).Lerp(Colors.White, .35f);
-                mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(c.p.X + .5f, c.p.Y + .5f, c.p.Z + .5f)));
+                mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, Blocks.Centre(c.p)));
                 mm.SetInstanceColor(i, free ? new Color(col, .42f) : new Color(1f, .22f, .18f, .5f));
             }
             _dGhost.Multimesh = mm; _dGhost.GlobalTransform = Transform3D.Identity;

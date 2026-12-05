@@ -24,8 +24,43 @@ public static class BlockUse
     // ---------------------------------------------------------------- owners and locks
     public static bool IsDoor(byte id) => id != 0 && id != 255 && Blocks.Def(id).Shape == "door";
     public static bool IsChest(byte id) => id != 0 && id != 255 && Blocks.Def(id).Shape == "chest";
-    /// <summary>The cell that carries a door's or chest's owner and lock (a door's lower half).</summary>
-    public static Vector3I Anchor(BlockArea a, int x, int y, int z) => IsDoor(a.Get(x, y, z)) && (a.GetMeta(x, y, z) & 4) != 0 ? new Vector3I(x, y - 1, z) : new Vector3I(x, y, z);
+    /// <summary>The cell that carries a door's or chest's owner and lock (a door's lowest cell, the lowest x then z of its cells).</summary>
+    public static Vector3I Anchor(BlockArea a, int x, int y, int z)
+    {
+        if (!IsDoor(a.Get(x, y, z))) return new Vector3I(x, y, z);
+        var best = new Vector3I(x, y, z);
+        foreach (var c in DoorCells(a, x, y, z)) if (c.Y < best.Y || (c.Y == best.Y && (c.X < best.X || (c.X == best.X && c.Z < best.Z)))) best = c;
+        return best;
+    }
+    static string Family(byte id) { var k = Blocks.Def(id).Key; return k.EndsWith("_open") ? k[..^5] : k; }
+    static readonly Vector3I[] Six = { Vector3I.Up, Vector3I.Down, Vector3I.Left, Vector3I.Right, Vector3I.Forward, Vector3I.Back };
+    /// <summary>
+    /// Every cell of the door at (x, y, z): a door is Blocks.Per cells wide and 2 * Per tall (1 m by 2 m at any block size; 1 x 2 cells at 1 m
+    /// blocks); its cells are the joined door cells of the same kind and wall side (meta &amp; 3), at most 2 * Per * Per. Meta &amp; 4 = not the bottom row.
+    /// </summary>
+    public static List<Vector3I> DoorCells(BlockArea a, int x, int y, int z)
+    {
+        var l = new List<Vector3I>(); byte id0 = a.Get(x, y, z); if (!IsDoor(id0)) return l;
+        int side = a.GetMeta(x, y, z) & 3, max = 2 * Blocks.Per * Blocks.Per; string fam = Family(id0);
+        var s0 = new Vector3I(x, y, z); var q = new Queue<Vector3I>(); var seen = new HashSet<Vector3I> { s0 }; q.Enqueue(s0);
+        while (q.Count > 0 && l.Count < max)
+        {
+            var c = q.Dequeue(); l.Add(c);
+            foreach (var d in Six)
+            {
+                var n = c + d; if (!seen.Add(n)) continue;
+                if (d.Y == 0 && ((side < 2 && d.X != 0) || (side >= 2 && d.Z != 0))) continue;   // only along the panel and up/down
+                byte b = a.Get(n.X, n.Y, n.Z); if (IsDoor(b) && Family(b) == fam && (a.GetMeta(n.X, n.Y, n.Z) & 3) == side) q.Enqueue(n);
+            }
+        }
+        return l;
+    }
+    /// <summary>The cells a new door placed at (x, y, z) with wall side dir fills: Per wide along its panel, 2 * Per tall (meta &amp; 4 above the bottom row).</summary>
+    public static IEnumerable<(Vector3I c, bool upper)> NewDoorCells(Vector3I at, int dir)
+    {
+        var along = (dir & 3) < 2 ? new Vector3I(0, 0, 1) : new Vector3I(1, 0, 0);
+        for (int h = 0; h < 2 * Blocks.Per; h++) for (int w = 0; w < Blocks.Per; w++) yield return (at + along * w + Vector3I.Up * h, h > 0);
+    }
     public static string Owner(BlockArea a, Vector3I c) => (Game.D.BlockOwners ??= new()).GetValueOrDefault(Key(a, c.X, c.Y, c.Z), "");
     public static void SetOwner(BlockArea a, Vector3I c, string who) { if (who == "") (Game.D.BlockOwners ??= new()).Remove(Key(a, c.X, c.Y, c.Z)); else (Game.D.BlockOwners ??= new())[Key(a, c.X, c.Y, c.Z)] = who; }
     public static bool Locked(BlockArea a, Vector3I c) => (a.GetMeta(c.X, c.Y, c.Z) & LockBit) != 0;
@@ -45,8 +80,8 @@ public static class BlockUse
     public static void SetLock(BlockArea a, Vector3I c, bool on)
     {
         var w = BlockWorld.I; if (w == null) return;
-        void One(int y) { byte id = a.Get(c.X, y, c.Z); if (!IsDoor(id) && !IsChest(id)) return; byte m = a.GetMeta(c.X, y, c.Z); w.Change(c.X, y, c.Z, id, (byte)(on ? m | LockBit : m & ~LockBit)); }
-        One(c.Y); if (IsDoor(a.Get(c.X, c.Y, c.Z))) One(c.Y + 1);
+        void One(Vector3I p) { byte id = a.Get(p.X, p.Y, p.Z); if (!IsDoor(id) && !IsChest(id)) return; byte m = a.GetMeta(p.X, p.Y, p.Z); w.Change(p.X, p.Y, p.Z, id, (byte)(on ? m | LockBit : m & ~LockBit)); }
+        if (IsDoor(a.Get(c.X, c.Y, c.Z))) foreach (var p in DoorCells(a, c.X, c.Y, c.Z)) One(p); else One(c);
         Sfx.Play("lock", .8f, on ? .9f : 1.15f);
     }
 
@@ -58,7 +93,7 @@ public static class BlockUse
         var d = Game.D; string k = Key(a, x, y, z);
         if ((oldMeta & 4) == 0) d.BlockOwners?.Remove(k);
         if (Blocks.Def(oldId).Shape != "chest" || d.Chests == null || !d.Chests.TryGetValue(k, out var items)) return;
-        d.Chests.Remove(k); var at = new Vector3(x + .5f, y + .6f, z + .5f);
+        d.Chests.Remove(k); var at = Blocks.W(x + .5f, y + .6f, z + .5f);
         foreach (var it in items) Loot.Drop(at, item: it);
         if (items.Count > 0) Ui.Note($"The chest spills {items.Count} item{(items.Count == 1 ? "" : "s")}", Ui.Dim);
     }
@@ -75,11 +110,11 @@ public static class BlockUse
         var c = Anchor(a, x, y, z); byte lid = a.Get(c.X, c.Y, c.Z);
         if (!IsDoor(lid) || IsOpen(lid) == open) return false;
         byte nid = Twin(lid); if (nid == 0) return false;
-        for (int hy = c.Y; hy <= c.Y + 1; hy++)
+        foreach (var p in DoorCells(a, c.X, c.Y, c.Z))
         {
-            byte id = a.Get(c.X, hy, c.Z); if (!IsDoor(id)) continue; byte m = a.GetMeta(c.X, hy, c.Z);
-            DoorSwing.Start(a, c.X, hy, c.Z, nid, m);
-            w.Change(c.X, hy, c.Z, nid, m);
+            byte id = a.Get(p.X, p.Y, p.Z); if (!IsDoor(id)) continue; byte m = a.GetMeta(p.X, p.Y, p.Z);
+            DoorSwing.Start(a, p.X, p.Y, p.Z, nid, m);
+            w.Change(p.X, p.Y, p.Z, nid, m);
         }
         bool iron = Blocks.Def(lid).Sound == "iron";
         Sfx.Play(iron ? "door_iron" : open ? "door_open" : "door_close", .8f, iron ? (open ? 1f : .85f) : 1f);
@@ -99,7 +134,7 @@ public static class BlockUse
         var a = A; if (a == null) return null; var p = feet + dir * reach;
         foreach (float h in new[] { .3f, 1.2f })
         {
-            int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(feet.Y + h), z = Mathf.FloorToInt(p.Z); byte id = a.Get(x, y, z);
+            int x = Blocks.Cell(p.X), y = Blocks.Cell(feet.Y + h), z = Blocks.Cell(p.Z); byte id = a.Get(x, y, z);
             if (IsDoor(id) && !IsOpen(id)) return Anchor(a, x, y, z);
         }
         return null;
@@ -143,7 +178,7 @@ public partial class DoorSwing : Node3D
         var hinge = new Vector2(dc < 2 ? Line(dc) : Line(dop), dc < 2 ? Line(dop) : Line(dc));
         float Yaw(Vector2 m) { var d = m - hinge; return Mathf.Atan2(-d.X, -d.Y); }
         float aC = Yaw(Mid(dc)), aO = Yaw(Mid(dop));
-        var s = new DoorSwing { _a = a, _x = x, _z = z, _key = key, Position = new Vector3(x + hinge.X, y, z + hinge.Y), Name = "DoorSwing" };
+        var s = new DoorSwing { _a = a, _x = x, _z = z, _key = key, Position = Blocks.W(x + hinge.X, y, z + hinge.Y), Scale = Vector3.One * Blocks.Size, Name = "DoorSwing" };   // built in block units, scaled to the block size
         s._from = opening ? aC : aO; s._delta = Mathf.Wrap((opening ? aO : aC) - s._from, -Mathf.Pi, Mathf.Pi);
         s.Rotation = new Vector3(0, s._from, 0);
         var def = Blocks.Def(toId); var mat = PanelMat(toId);
@@ -185,23 +220,23 @@ public partial class DoorSwing : Node3D
 /// </summary>
 public static class BlockStep
 {
-    /// <summary>Top of what one can stand on in cell (x, y, z) at the point (px, pz), or null (air, fluid, doors, fences, torches).</summary>
+    /// <summary>Top (metres) of what one can stand on in block (x, y, z) at the world point (px, pz), or null (air, fluid, doors, fences, torches).</summary>
     public static float? TopAt(BlockArea a, int x, int y, int z, float px, float pz)
     {
         byte id = a.Get(x, y, z); if (id == 0 || id == 255) return null; var d = Blocks.Def(id); if (!d.Solid || d.IsFluid) return null;
-        byte m = a.GetMeta(x, y, z);
+        byte m = a.GetMeta(x, y, z); float bs = Blocks.Size;   // the answer is in metres; px, pz are metres
         switch (d.Shape)
         {
-            case "slab": return y + ((m & 4) != 0 ? 1f : .5f);
+            case "slab": return (y + ((m & 4) != 0 ? 1f : .5f)) * bs;
             case "stairs":
             {
-                if ((m & 4) != 0) return y + 1f;   // upside down: flat on top
-                float lx = px - x, lz = pz - z;
+                if ((m & 4) != 0) return (y + 1f) * bs;   // upside down: flat on top
+                float lx = px * Blocks.Inv - x, lz = pz * Blocks.Inv - z;
                 bool high = (m & 3) switch { 0 => lx >= .5f, 1 => lx < .5f, 2 => lz >= .5f, _ => lz < .5f };
-                return y + (high ? 1f : .5f);
+                return (y + (high ? 1f : .5f)) * bs;
             }
-            case "chest": return y + .86f;
-            case "": return y + 1f;
+            case "chest": return (y + .86f) * bs;
+            case "": return (y + 1f) * bs;
             default: return null;
         }
     }
@@ -213,10 +248,10 @@ public static class BlockStep
         if (!body.IsOnFloor() || v.Y > .1f || BlockWorld.I?.Area is not { } a) return 0;
         var hv = new Vector3(v.X, 0, v.Z); if (hv.LengthSquared() < .25f) return 0;
         var p = body.GlobalPosition + hv.Normalized() * reach; float feet = body.GlobalPosition.Y;
-        int cx = Mathf.FloorToInt(p.X), cy = Mathf.FloorToInt(feet + .05f), cz = Mathf.FloorToInt(p.Z);
+        int cx = Blocks.Cell(p.X), cy = Blocks.Cell(feet + .05f), cz = Blocks.Cell(p.Z);
         if (TopAt(a, cx, cy, cz, p.X, p.Z) is not float top) return 0;
-        float rise = top - feet; if (rise < .04f || rise > .56f) return 0;
-        for (int y = Mathf.CeilToInt(top - .01f); y <= Mathf.FloorToInt(top + height); y++) if (Blocks_(a, cx, y, cz)) return 0;
+        float rise = top - feet; if (rise < .04f || rise > Tune.F("blocks.stepUp", .56f)) return 0;   // metres: a whole 0.5 m block is one step
+        for (int y = Mathf.CeilToInt((top - .01f) * Blocks.Inv); y <= Blocks.Cell(top + height); y++) if (Blocks_(a, cx, y, cz)) return 0;
         body.GlobalPosition += Vector3.Up * (rise + .01f);
         return rise + .01f;
     }
@@ -229,14 +264,14 @@ public static class BlockStep
     {
         var a = BlockWorld.I?.Area;
         if (a == null || !BlockWorld.Drawn(x, z)) return World.GroundAt(x, z);
-        int bx = Mathf.FloorToInt(x), bz = Mathf.FloorToInt(z), start = Mathf.FloorToInt(feet + .56f);
-        for (int y = start; y >= start - 4; y--)
+        int bx = Blocks.Cell(x), bz = Blocks.Cell(z), start = Blocks.Cell(feet + .56f);
+        for (int y = start; y >= start - 4 * Blocks.Per; y--)
         {
             byte b = a.Get(bx, y, bz); if (b == 255) return World.GroundAt(x, z);
             if (TopAt(a, bx, y, bz, x, z) is float top)
             {
                 if (top - feet > .58f) return null;   // too high a step
-                for (int hy = Math.Max(y + 1, Mathf.FloorToInt(top + .01f)); hy <=Mathf.FloorToInt(top + height); hy++) if (Blocks_(a, bx, hy, bz)) return null;
+                for (int hy = Math.Max(y + 1, Blocks.Cell(top + .01f)); hy <= Blocks.Cell(top + height); hy++) if (Blocks_(a, bx, hy, bz)) return null;
                 return top;
             }
             if (Blocks_(a, bx, y, bz)) return null;   // a fence, a closed door: in the way

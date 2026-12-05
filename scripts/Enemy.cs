@@ -352,7 +352,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// <summary>Loads Def.Model, scales it to Def.H metres, turns it to face forward (-Z), gives it its own materials (hit flash, status tint) and finds its clips.</summary>
     bool BuildModel(Color col)
     {
-        string path = $"res://assets/models/monsters/{Def.Model}.glb";
+        string path = KayKitLook.ChibiMonster(Def.Model) ?? $"res://assets/models/monsters/{Def.Model}.glb";   // chibi toy remake (tools/kaykit/kk_creatures.py) when look.json kaykitMonsters.chibi
         if (!_models.TryGetValue(path, out var ps)) _models[path] = ps = ResourceLoader.Exists(path) ? GD.Load<PackedScene>(path) : null;
         if (ps == null) { GD.PushWarning($"[ENEMY] model missing: {path}"); return false; }
         var inst = ps.Instantiate<Node3D>(); _mdl = new Node3D { Name = "Model" }; _mdl.AddChild(inst); _body.AddChild(_mdl);
