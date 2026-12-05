@@ -608,6 +608,7 @@ void fragment(){
         var pines = new List<Transform3D>(); var oaks = new List<Transform3D>(); var rocks = new List<Transform3D>(); var rockKit = new List<Transform3D>(); var flowers = new List<(Transform3D, Color)>();
         _veg = new Node3D { Name = "Vegetation" }; Over.AddChild(_veg);   // one holder, so the World Lab can rebuild it
         var col = new StaticBody3D { Name = "TreeColliders", CollisionLayer = 1 }; _veg.AddChild(col);
+        TreeChop.Prune();   // 2026-12-04 choppable trees (TreeChop.cs): forget the trees of an older vegetation
         int tries = 0;
         while ((pines.Count + oaks.Count) < 1100 && tries++ < 9000)
         {
@@ -617,7 +618,8 @@ void fragment(){
             float ny = (GroundAt(x + 2, z) - GroundAt(x - 2, z)); if (Mathf.Abs(ny) > 3.5f) continue;
             float sc = R(.8f, 1.4f); var tf = T(new Vector3(x, h - 0.1f, z), new Vector3(sc, sc * R(.9f, 1.25f), sc), new Vector3(0, R(0, Mathf.Tau), 0));
             if (h > 11f || rg() < .35f) pines.Add(tf); else oaks.Add(tf);
-            col.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.45f * sc, Height = 3f }, Position = new Vector3(x, h + 1.4f, z) });
+            var tcs = new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.45f * sc, Height = 3f }, Position = new Vector3(x, h + 1.4f, z) };
+            col.AddChild(tcs); TreeChop.AddCollider(tcs, x, z, .45f * sc);   // switched off while the tree is felled
         }
         for (int i = 0; i < 260; i++)
         {
@@ -677,7 +679,7 @@ void fragment(){
         // per-tree tint so a forest is not one flat green
         // (red kept lower: the lime-topped kit canopies turned orange under the warm sun)
         Color Tint(int i) { float k = (float)i * 0.618034f % 1f, j = (float)i * 0.414213f % 1f; return new Color(.68f + .2f * k, .86f + .16f * j, .74f + .16f * (1 - k)); }
-        void Spread(List<Kit.Model> models, List<Transform3D> list, float vis, Func<int, Color>? tint = null)
+        void Spread(List<Kit.Model> models, List<Transform3D> list, float vis, Func<int, Color>? tint = null, bool trees = false)
         {
             if (models.Count == 0 || list.Count == 0) return;
             for (int v = 0; v < models.Count; v++)
@@ -686,7 +688,7 @@ void fragment(){
                 var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * models[v].Scale), Vector3.Zero) * p.Xf;
                 var mine = new List<Transform3D>(); var cols = new List<Color>();
                 for (int i = v; i < list.Count; i += models.Count) { mine.Add(list[i] * local); cols.Add(tint?.Invoke(i) ?? Colors.White); }
-                Chunked(Flora.Windy(p.Mesh), mine, tint != null ? cols : null, vis, _veg);
+                Chunked(Flora.Windy(p.Mesh), mine, tint != null ? cols : null, vis, _veg, trees ? TreeChop.Register : null);   // trees: choppable (TreeChop.cs)
             }
         }
         // leafy trees in the lowlands, pines higher up (same spots; chosen by a hash, so the seed sequence is untouched)
@@ -709,8 +711,8 @@ void fragment(){
             return new Transform3D(tilt * t.Basis * Basis.FromScale(new Vector3(w, hgt, w)), t.Origin - new Vector3(0, .15f * w, 0));
         }
         foreach (var t0 in pines.Concat(oaks)) { var t = Vary(t0); float hsh = (n++ * 0.754877f) % 1f; (t.Origin.Y < oakBelow && hsh < oakShare ? ko : kp).Add(t); }
-        Spread(Kit.Models("trees", "pine"), kp, treeVis, Tint);
-        Spread(Kit.Models("trees", "oak"), ko, treeVis, Tint);
+        Spread(Kit.Models("trees", "pine"), kp, treeVis, Tint, true);
+        Spread(Kit.Models("trees", "oak"), ko, treeVis, Tint, true);
         Spread(Kit.Models("rocks"), rocks.FindAll(t => FreeSpot(t.Origin.X, t.Origin.Z, 1.5f + t.Basis.Scale.X * 2.2f)), treeVis);   // kit rocks are wider than the old boulders: keep them off gates and roads
         var fl = new List<Transform3D>(); for (int i = 0; i < flowers.Count; i++) { var o = flowers[i].t.Origin; fl.Add(new Transform3D(new Basis(Vector3.Up, i * 2.4f), new Vector3(o.X, o.Y - .12f, o.Z))); }
         Spread(Kit.Models("flowers"), fl, 120f);
@@ -730,8 +732,9 @@ void fragment(){
         }
     }
 
-    /// <summary>A MultiMesh split into 64 m patches, so off-screen and far patches are skipped.</summary>
-    public void Chunked(Mesh mesh, List<Transform3D> list, List<Color>? cols, float visEnd, Node3D? parent = null)
+    /// <summary>A MultiMesh split into 64 m patches, so off-screen and far patches are skipped. each: called for every instance (its MultiMesh,
+    /// node, index, world transform and transform in the MultiMesh): the choppable trees register here (TreeChop.Register).</summary>
+    public void Chunked(Mesh mesh, List<Transform3D> list, List<Color>? cols, float visEnd, Node3D? parent = null, Action<MultiMesh, MultiMeshInstance3D, int, Transform3D, Transform3D>? each = null)
     {
         const float C = 64f;
         var groups = new Dictionary<(int, int), List<int>>();
@@ -748,6 +751,7 @@ void fragment(){
             for (int j = 0; j < idx.Count; j++) { var t = list[idx[j]]; t.Origin -= centre; mm.SetInstanceTransform(j, t); if (cols != null) mm.SetInstanceColor(j, cols[idx[j]]); }
             var mmi = new MultiMeshInstance3D { Multimesh = mm, Position = centre, VisibilityRangeEnd = visEnd, VisibilityRangeEndMargin = 12f };
             (parent ?? Over).AddChild(mmi); Scenery.Add((mmi, visEnd));
+            if (each != null) for (int j = 0; j < idx.Count; j++) { var t = list[idx[j]]; each(mm, mmi, j, t, new Transform3D(t.Basis, t.Origin - centre)); }
         }
     }
 

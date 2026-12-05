@@ -441,7 +441,7 @@ public static class Lands
     }
     static float DistSeg(Vector2 q, Vector2 a, Vector2 b) { var ab = b - a; float t = Mathf.Clamp((q - a).Dot(ab) / Mathf.Max(ab.LengthSquared(), 1e-4f), 0, 1); return (a + ab * t - q).Length(); }
 
-    sealed class Batch { public Kit.Model M; public Color? Leaf; public List<Transform3D> Xf = new(); public List<Color> Col = new(); }
+    sealed class Batch { public Kit.Model M; public Color? Leaf; public bool Tree; public List<Transform3D> Xf = new(); public List<Color> Col = new(); }   // Tree: choppable (TreeChop.cs)
     static readonly Dictionary<string, Mesh> _tinted = new();
     /// <summary>A copy of a tree mesh whose leaf material is recoloured (autumn reds and golds: instance colours cannot go above 1, so they can only darken green leaves).</summary>
     static Mesh LeafTinted(string name, Mesh src, Color leaf)
@@ -460,7 +460,7 @@ public static class Lands
     {
         var batches = new Dictionary<string, Batch>();
         var col = new StaticBody3D { Name = "TreeColliders", CollisionLayer = 1 }; parent.AddChild(col);
-        void Put(Kit.Model km, Transform3D t, Color c, Color? leaf = null) { var key = km.Name + "|" + km.Scale + "|" + (leaf?.ToHtml() ?? ""); if (!batches.TryGetValue(key, out var b)) batches[key] = b = new Batch { M = km, Leaf = leaf }; b.Xf.Add(t); b.Col.Add(c); }
+        void Put(Kit.Model km, Transform3D t, Color c, Color? leaf = null, bool tree = false) { var key = km.Name + "|" + km.Scale + "|" + (leaf?.ToHtml() ?? "") + (tree ? "|T" : ""); if (!batches.TryGetValue(key, out var b)) batches[key] = b = new Batch { M = km, Leaf = leaf, Tree = tree }; b.Xf.Add(t); b.Col.Add(c); }
         int tries = (int)(L.Size * L.Size / 150f), n = 0;
         for (int i = 0; i < tries; i++)
         {
@@ -475,8 +475,9 @@ public static class Lands
             if (giant < .07f) { float g = R(1.6f, 2.3f); w *= g; hgt *= g; }
             var t = new Transform3D(new Basis(Vector3.Up, yaw) * Basis.FromScale(new Vector3(w, hgt, w)), new Vector3(x, h - .15f * w, z));
             Color? leaf = m.Top.TreeTints.Count > 0 ? m.Top.TreeTints[(int)(Mathf.Abs(x * 7.3f + z * 3.1f)) % m.Top.TreeTints.Count] : null;
-            Put(km, t, Tint(n++), leaf);
-            col.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = .4f * w * km.Scale, Height = 4f }, Position = new Vector3(x, h + 2f, z) });
+            Put(km, t, Tint(n++), leaf, true);
+            var tcs = new CollisionShape3D { Shape = new CylinderShape3D { Radius = .4f * w * km.Scale, Height = 4f }, Position = new Vector3(x, h + 2f, z) };
+            col.AddChild(tcs); TreeChop.AddCollider(tcs, x, z, .4f * w * km.Scale);   // switched off while the tree is felled
         }
         // small props by biome (rocks, logs, reeds, crystals...)
         int ptries = (int)(L.Size * L.Size / 500f);
@@ -495,7 +496,7 @@ public static class Lands
             var p = Kit.Get(b.M.Name); if (p == null) continue;
             var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * b.M.Scale), Vector3.Zero) * p.Xf;
             var list = new List<Transform3D>(b.Xf.Count); foreach (var t in b.Xf) list.Add(t * local);
-            World.I!.Chunked(Flora.Windy(b.Leaf is { } lf && lf != Colors.White ? LeafTinted(b.M.Name, p.Mesh, lf) : p.Mesh), list, b.Col, 1800f);
+            World.I!.Chunked(Flora.Windy(b.Leaf is { } lf && lf != Colors.White ? LeafTinted(b.M.Name, p.Mesh, lf) : p.Mesh), list, b.Col, 1800f, null, b.Tree ? TreeChop.Register : null);
         }
     }
 

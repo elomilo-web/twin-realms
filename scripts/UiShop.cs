@@ -36,6 +36,8 @@ public partial class Ui
             LifeShopRows(list, tab);   // F-24/F-25: lockpicks and cooking recipe books (UiLife.cs)
             InstrumentShopRows(list, tab);   // F-40: lute, flute, drum, harp (Instruments.cs, data/instruments.json)
             FarmShopRows(list, tab);   // A-24: seeds (UiStations.cs, data/farm.json "shop")
+            ToolShopRows(list, tab);   // pickaxes, axes, shovels, hoes (PlayerTools.cs, data/blocks.json dig tiers "price")
+            PlaceShopRows(list, tab);  // furniture to set down (ItemPlace.cs, data/placeables.json "price")
             foreach (var cb in PetDb.Cubes)
             {   // Soul Cubes (data/pets.json "cubes"): bind a weakened monster as a pet
                 var cd = cb; int cc = Cost(cd.Cost); AddRow(list, $"{cd.Name}  (have {Cubes.Count(cd.Id)})  x{cd.Mul:0.#} catch", cd.Col.Lightened(.2f), $"Buy {cc}g",

@@ -39,6 +39,38 @@ public partial class StashChest : Node3D, IInteractable
     }
 }
 
+/// <summary>The hero's own bed by the home in Oakhaven: sleep in it to quiet the roads (Threat.Sleep: threat back to level 1, the next
+/// ambush a full timer away, night skipped to morning; data/progression.json threat.sleep*).</summary>
+public partial class HomeBed : Node3D, IInteractable
+{
+    public string Prompt => "Sleep in your bed";
+    public bool CanInteract => Player.Instance is { Dead: false };
+    float _next;
+
+    public override void _Ready()
+    {
+        AddToGroup("interact");
+        var wood = Gfx.Tex(World.Mat(new Color(.5f, .32f, .18f), new Color(.18f, .14f, .22f)), "planks", .9f);
+        var sheet = World.Mat(new Color(.95f, .93f, .86f)); var quilt = World.Mat(new Color(.75f, .2f, .22f)); var pillow = World.Mat(new Color(.98f, .97f, .92f));
+        var body = new StaticBody3D { CollisionLayer = 1 }; AddChild(body);
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.1f, .5f, 2.1f) }, Position = new Vector3(0, .25f, 0) });
+        void P(Mesh m, Material mt, Vector3 pos) => AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = mt, Position = pos });
+        P(new BoxMesh { Size = new Vector3(1.1f, .3f, 2.1f) }, wood, new Vector3(0, .2f, 0));               // frame
+        P(new BoxMesh { Size = new Vector3(1.1f, .8f, .1f) }, wood, new Vector3(0, .4f, -1.0f));             // headboard
+        P(new BoxMesh { Size = new Vector3(1.0f, .14f, 1.95f) }, sheet, new Vector3(0, .42f, .02f));         // mattress
+        P(new BoxMesh { Size = new Vector3(1.04f, .06f, 1.25f) }, quilt, new Vector3(0, .5f, .35f));         // quilt
+        P(new BoxMesh { Size = new Vector3(.7f, .12f, .35f) }, pillow, new Vector3(0, .55f, -.72f));         // pillow
+        AddChild(new Label3D { Text = "Your Bed", FontSize = 26, OutlineSize = 8, PixelSize = .005f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3(0, 1.3f, 0), Modulate = new Color(1f, .9f, .6f),
+            VisibilityRangeEnd = 14f, VisibilityRangeEndMargin = 3f, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self });
+    }
+
+    public void Interact()
+    {
+        if (World.Clock < _next) { Ui.Note("You have only just slept", new Color(.8f, .85f, 1f)); return; }
+        _next = World.Clock + 5f; Threat.Sleep();
+    }
+}
+
 public partial class Ui
 {
     /// <summary>Home Storage: click an item in your pack to store it, click a stored item to take it back. Hover shows the tooltip.</summary>

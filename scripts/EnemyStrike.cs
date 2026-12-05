@@ -64,7 +64,7 @@ public partial class Enemy
 
     // ------------------------------------------------------------------ the strike's hitbox
     bool _stHas, _stDodged; readonly HashSet<ulong> _stHit = new(); Vector3 _stA, _stB; float _stR; int _headBone = -2; Skeleton3D? _mdlSk;
-    void BeginStrike() { _state = State.Strike; _timer = ActiveTime; _stHas = false; _stDodged = false; _stHit.Clear(); StrikeTick(_hero); }
+    void BeginStrike() { _state = State.Strike; _timer = ActiveTime; _stHas = false; _stDodged = false; _stHit.Clear(); StrikesBegun++; StrikeTick(_hero); }
 
     /// <summary>This frame's hitbox: a segment (a == b for a sphere) and its radius, in world space.</summary>
     void StrikeShape(float k, out Vector3 a, out Vector3 b, out float r)
@@ -110,8 +110,9 @@ public partial class Enemy
             if (_stHit.Contains(t.GetInstanceId()) || t is not IDamageable dm || dm.Dead) continue;
             var body = t is Player p ? p.HurtBody() : t is Pet ? new Hitbox.Body(t.GlobalPosition, Tune.F("hitbox.petHeight", 1f), Tune.F("hitbox.petRadius", .45f))
                      : new Hitbox.Body(t.GlobalPosition, Tune.F("hitbox.heroHeight", 1.75f), Tune.F("hitbox.heroRadius", .36f));
-            if (!Hitbox.Sweep(_stA, _stB, a, b, Mathf.Max(r, _stR), body, out var at)) continue;
-            if (t is Player hero && hero.IFrames) { if (!_stDodged) { _stDodged = true; hero.Dodged(this); } continue; }   // through the dodge: the blow is still live
+            if (!Hitbox.Sweep(_stA, _stB, a, b, Mathf.Max(r, _stR), body, out var at) && !ReachAssist(t, body, out at)) continue;
+            if (t is Player hero && hero.IFrames) { if (!_stDodged) { _stDodged = true; StrikesDodged++; hero.Dodged(this); } continue; }   // through the dodge: the blow is still live
+            if (_stHit.Count == 0) StrikesHit++;
             _stHit.Add(t.GetInstanceId());
             dm.TakeHit(OnHit(new HitInfo { Damage = Damage, From = GlobalPosition, Knock = Def.Slam ? 9f : 4f, Stagger = Def.Slam, Attacker = this, Poise = PoiseDamage(), At = at }));
             HitboxDebug.Sphere(at, .1f, Colors.White, .5f);

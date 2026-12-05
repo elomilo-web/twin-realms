@@ -161,18 +161,13 @@ public static class Blocks
     /// <summary>Seconds to break a block with the hero's current weapon (its type counts as a tool, data/blocks.json "dig").</summary>
     /// <param name="pick">pickaxe tier in hand (0 = none; build mode passes Game.D.Pick): pickaxe blocks dig at its speed and only up to
     /// its max hardness (infinite = too hard for it, see <see cref="PickCanMine"/>); shovel blocks get half its bonus.</param>
+    /// 2026-12-04: the one rule is ToolDb.DigTime (what is held: a tool kind and tier, a weapon, or hands); this keeps the old callers (bots,
+    /// tests): a pickaxe tier when given, else the weapon as a tool.
     public static float DigTime(BlockDef b, string weaponType, int pick = 0)
     {
-        if (!b.Breakable) return float.PositiveInfinity;
-        float speed = 1f;
-        if (b.Tool != "" && Node("dig.tools." + b.Tool) is { } arr && arr.ValueKind == JsonValueKind.Array)
-            foreach (var x in arr.EnumerateArray()) if (x.GetString() == weaponType) { speed = F("dig.toolSpeed", 4f); break; }
-        if (pick > 0 && PickTier(pick) is { } pt)
-        {
-            if (b.Tool == "pickaxe") { if (b.Hardness > JsonUtil.F(pt, "maxHardness", 2.5f)) return float.PositiveInfinity; speed = Mathf.Max(speed, JsonUtil.F(pt, "speed", 2f)); }
-            else if (b.Tool is "shovel" or "") speed = Mathf.Max(speed, 1f + (JsonUtil.F(pt, "speed", 2f) - 1f) * .5f);
-        }
-        return Mathf.Max(.05f, b.Hardness / speed * F("dig.sizeTimeMul", 1f));   // smaller blocks dig faster (half-size blocks: about half the time)
+        if (pick <= 0) return ToolDb.DigTime(b, ToolDb.Weapon(weaponType));
+        float t = ToolDb.DigTime(b, ToolDb.Tool("pickaxe", pick));
+        return Mathf.Min(t, ToolDb.DigTime(b, ToolDb.Weapon(weaponType)));   // as before: the better of the pickaxe and the weapon
     }
 
     // ---------------------------------------------------------------- the pickaxe (data/blocks.json dig.pickaxes.tiers; Game.D.Pick = 1-based tier)

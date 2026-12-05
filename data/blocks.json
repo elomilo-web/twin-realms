@@ -21,16 +21,58 @@
   "crystal_ore": { "below": 24, "chance": 0.0015 }
  },
  "dig": {
-  "_help": "digging by hand: hold attack in build mode. time = hardness / speed * sizeTimeMul; speed 1 by hand, 'toolSpeed' with the right tool. Weapons count as tools: 'tools' maps a tool to weapon types. sizeTimeMul = one multiplier for every block's dig time (0.5: half-size blocks dig in about half the time; hardness and the pickaxes' maxHardness are unchanged). A dug block still drops one item (one half-size block = one pack item, as a 1 m block was).",
-  "toolSpeed": 4.0, "wrongToolSpeed": 1.0, "sizeTimeMul": 1.0,
-  "tools": { "pickaxe": ["mace", "greatsword"], "axe": ["axe"], "shovel": ["spear"] },
+  "_help": "digging in build / mining mode (scripts/Tools.cs ToolDb, PlayerTools.cs): hold attack. time = hardness / speed * sizeTimeMul. What the hero holds sets the speed: the right tool kind for the block (its 'tool': pickaxe, axe, shovel; hoe tills soil) digs at its tier's speed and only blocks up to the tier's maxHardness; any other tool, the bare hand or an item digs at wrongToolSpeed / handSpeed. A weapon counts as a tool at its weaponTools speed for those kinds (maxHardness weaponMaxHardness), else at weaponSpeed. Blocks whose tool is listed in 'gated' and whose hardness is above handMaxHardness cannot be broken at all without that kind (stone needs a pickaxe; ice and packed ice, softer, do not). sizeTimeMul = one multiplier for every block's dig time. A dug block still drops one item. 2026-12-04: before, the pickaxe was always held, gave shovel blocks half its bonus, and 'tools' listed weapon types per tool at one toolSpeed 4.",
+  "sizeTimeMul": 1.0, "handSpeed": 1.0, "wrongToolSpeed": 1.0, "weaponSpeed": 1.0, "weaponMaxHardness": 4.0, "handMaxHardness": 1.0,
+  "gated": ["pickaxe"],
+  "_tillHelp": "a hoe held in mining mode tills soil (data/farm.json 'till' blocks) with the attack: tillTime s at speed 1, divided by the hoe's speed (the Use key still tills by hand). chopHelp: trees are in data/gather.json 'trees'.",
+  "tillTime": 0.8,
+  "_weaponToolsHelp": "weapon type (data/weapons.json types) -> { tool kind: speed } (hand = 1; wooden tools 2, stone 3.5, iron 5.5). Axes and great axes chop well, blades chop slowly, maces and hammers mine slowly, spears and spades dig. A weapon type not listed digs at weaponSpeed and is no tool at all.",
+  "weaponTools": {
+   "axe": { "axe": 3.0 }, "greataxe": { "axe": 4.0 }, "colossalaxe": { "axe": 4.5 }, "halberd": { "axe": 2.5, "shovel": 1.3 }, "scythe": { "axe": 1.8, "hoe": 2.5 },
+   "sword": { "axe": 1.5 }, "katana": { "axe": 1.6 }, "scimitar": { "axe": 1.5 }, "rapier": { "axe": 1.1 }, "dagger": { "axe": 1.2 }, "claws": { "axe": 1.2, "shovel": 1.3 },
+   "greatsword": { "axe": 2.0, "pickaxe": 1.4 }, "colossal": { "axe": 2.2, "pickaxe": 1.8 },
+   "mace": { "pickaxe": 1.8 }, "flail": { "pickaxe": 1.5 }, "warhammer": { "pickaxe": 2.6 }, "colossalhammer": { "pickaxe": 3.2 }, "anchor": { "pickaxe": 2.2 }, "lamppost": { "pickaxe": 1.6 }, "door": { "pickaxe": 1.3 }, "staff": { "pickaxe": 1.2 },
+   "spear": { "shovel": 1.8 }, "spade": { "shovel": 3.5 }, "pitchfork": { "shovel": 2.0, "hoe": 2.5 }, "pan": { "shovel": 1.5 }, "unarmed": {}
+  },
+  "_kindsHelp": "the tool kinds, one section each (pickaxes, axes, shovels, hoes): tiers in order. n = name, model = the held model (kk_made/tool_<kind>_<tier>: tools/kaykit/kk_tools.py), speed = dig speed on blocks of its kind (hoes: how fast they till), maxHardness = the hardest block of its kind it breaks. The first tier of every kind is the hero's from the start. costs = alternative recipes (Crafting > Blocks, group Tools), each needing the tier before (or 'after' = the tier number needed first: the gilded tools need iron); price = what the shop asks (Buy tab; 0 / none = not sold). Ownership: PlayerStats.Pick (the pickaxe line, as before) and PlayerStats.Tools ('kind:tier'). Gilded tools are fast but soft: their maxHardness stops below iron ore's neighbours.",
   "pickaxes": {
-   "_help": "the hero's pickaxe (Game.D.Pick = tier 1..4, held in build mode): speed = dig speed on pickaxe blocks (shovel blocks get half the bonus over 1), maxHardness = the hardest block it can break (bedrock never). costs = alternative recipes (crafting > Blocks) that need the tier before; price = what Dorrin the smith asks.",
+   "_help": "the hero's pickaxes (PlayerStats.Pick = the best of tiers 1..4 owned; Gilded is owned through PlayerStats.Tools). Ore hardness: coal 2.5 (wooden), iron 3 (stone), gold 4.5 and crystal 6 (iron), obsidian 25 (runed).",
    "tiers": [
-    { "n": "Wooden Pickaxe", "model": "pickaxe_wood",  "speed": 2.0, "maxHardness": 2.5 },
-    { "n": "Stone Pickaxe",  "model": "pickaxe_stone", "speed": 3.5, "maxHardness": 4.0,  "costs": [ { "cobblestone": 3, "planks": 2 } ], "price": 150 },
-    { "n": "Iron Pickaxe",   "model": "pickaxe_iron",  "speed": 5.5, "maxHardness": 10.0, "costs": [ { "ironscrap": 3, "planks": 2 }, { "ironore": 3, "planks": 2 } ], "price": 600 },
-    { "n": "Runed Pickaxe",  "model": "pickaxe_rune",  "speed": 8.0, "maxHardness": 40.0, "costs": [ { "runeshard": 3 } ], "price": 2000 }
+    { "n": "Wooden Pickaxe", "model": "kk_made/tool_pickaxe_wood",   "speed": 2.0, "maxHardness": 2.5 },
+    { "n": "Stone Pickaxe",  "model": "kk_made/tool_pickaxe_stone",  "speed": 3.5, "maxHardness": 4.0,  "costs": [ { "cobblestone": 3, "planks": 2 } ], "price": 150 },
+    { "n": "Iron Pickaxe",   "model": "kk_made/tool_pickaxe_iron",   "speed": 5.5, "maxHardness": 10.0, "costs": [ { "ironscrap": 3, "planks": 2 }, { "ironore": 3, "planks": 2 } ], "price": 600 },
+    { "n": "Runed Pickaxe",  "model": "kk_made/tool_pickaxe_runed",  "speed": 8.0, "maxHardness": 40.0, "costs": [ { "runeshard": 3 } ], "price": 2000 },
+    { "n": "Gilded Pickaxe", "model": "kk_made/tool_pickaxe_gilded", "speed": 9.5, "maxHardness": 4.5, "after": 3, "costs": [ { "gold_ore": 3, "planks": 2 } ], "price": 900 }
+   ]
+  },
+  "axes": {
+   "_help": "axes: fast on wood blocks (logs, planks, doors, fences, leaves) and the best tool for chopping trees (data/gather.json 'trees': a blow takes the axe's speed off the tree's health).",
+   "tiers": [
+    { "n": "Wooden Axe", "model": "kk_made/tool_axe_wood",   "speed": 2.0, "maxHardness": 3.0 },
+    { "n": "Stone Axe",  "model": "kk_made/tool_axe_stone",  "speed": 3.5, "maxHardness": 6.0,  "costs": [ { "cobblestone": 3, "planks": 2 } ], "price": 120 },
+    { "n": "Iron Axe",   "model": "kk_made/tool_axe_iron",   "speed": 5.5, "maxHardness": 12.0, "costs": [ { "ironscrap": 3, "planks": 2 }, { "ironore": 3, "planks": 2 } ], "price": 500 },
+    { "n": "Runed Axe",  "model": "kk_made/tool_axe_runed",  "speed": 8.0, "maxHardness": 40.0, "costs": [ { "runeshard": 3, "log": 2 } ], "price": 1800 },
+    { "n": "Gilded Axe", "model": "kk_made/tool_axe_gilded", "speed": 9.5, "maxHardness": 5.0, "after": 3, "costs": [ { "gold_ore": 3, "planks": 2 } ], "price": 800 }
+   ]
+  },
+  "shovels": {
+   "_help": "shovels: fast on soft ground (dirt, grass, forest floor, paths, sand, gravel, snow, farmland).",
+   "tiers": [
+    { "n": "Wooden Shovel", "model": "kk_made/tool_shovel_wood",   "speed": 2.0, "maxHardness": 2.0 },
+    { "n": "Stone Shovel",  "model": "kk_made/tool_shovel_stone",  "speed": 3.5, "maxHardness": 4.0,  "costs": [ { "cobblestone": 1, "planks": 2 } ], "price": 80 },
+    { "n": "Iron Shovel",   "model": "kk_made/tool_shovel_iron",   "speed": 5.5, "maxHardness": 10.0, "costs": [ { "ironscrap": 1, "planks": 2 }, { "ironore": 1, "planks": 2 } ], "price": 350 },
+    { "n": "Runed Shovel",  "model": "kk_made/tool_shovel_runed",  "speed": 8.0, "maxHardness": 40.0, "costs": [ { "runeshard": 2, "planks": 2 } ], "price": 1500 },
+    { "n": "Gilded Shovel", "model": "kk_made/tool_shovel_gilded", "speed": 9.5, "maxHardness": 4.0, "after": 3, "costs": [ { "gold_ore": 1, "planks": 2 } ], "price": 600 }
+   ]
+  },
+  "hoes": {
+   "_help": "hoes: till soil into farmland with the attack in mining mode (speed = how fast); no block needs one to be dug.",
+   "tiers": [
+    { "n": "Wooden Hoe", "model": "kk_made/tool_hoe_wood",   "speed": 2.0, "maxHardness": 2.0 },
+    { "n": "Stone Hoe",  "model": "kk_made/tool_hoe_stone",  "speed": 3.5, "maxHardness": 4.0,  "costs": [ { "cobblestone": 2, "planks": 2 } ], "price": 80 },
+    { "n": "Iron Hoe",   "model": "kk_made/tool_hoe_iron",   "speed": 5.5, "maxHardness": 10.0, "costs": [ { "ironscrap": 2, "planks": 2 }, { "ironore": 2, "planks": 2 } ], "price": 300 },
+    { "n": "Runed Hoe",  "model": "kk_made/tool_hoe_runed",  "speed": 8.0, "maxHardness": 40.0, "costs": [ { "runeshard": 2, "planks": 2 } ], "price": 1200 },
+    { "n": "Gilded Hoe", "model": "kk_made/tool_hoe_gilded", "speed": 9.5, "maxHardness": 4.0, "after": 3, "costs": [ { "gold_ore": 2, "planks": 2 } ], "price": 500 }
    ]
   }
  },
@@ -303,10 +345,10 @@
   "planks_slab":  { "n": "Plank Slab", "step": "wood", "hardness": 2.0, "tool": "axe", "see": true, "shape": "slab", "drops": "planks_slab", "burn": 8, "burnsTo": "", "mat": { "gothic": "G_Planks", "color": "#a88a66", "tile": 1.5 } },
   "cobble_slab":  { "n": "Cobblestone Slab", "step": "stone", "hardness": 2.0, "tool": "pickaxe", "see": true, "shape": "slab", "drops": "cobble_slab", "mat": { "gothic": "G_Cobble", "color": "#9a958e", "tile": 1.5 } },
   "fence":        { "n": "Fence", "step": "wood", "hardness": 1.5, "tool": "axe", "see": true, "shape": "fence", "drops": "fence", "burn": 8, "burnsTo": "", "mat": { "gothic": "G_Planks", "color": "#8a6c4a", "tile": 1 } },
-  "coal_ore":     { "n": "Coal Ore",      "hardness": 3.0, "tool": "pickaxe", "drops": "coal_ore", "mat": { "gothic": "G_Rock", "color": "#4a4644", "tile": 1 } },
+  "coal_ore":     { "n": "Coal Ore",      "hardness": 2.5, "tool": "pickaxe", "drops": "coal_ore", "mat": { "gothic": "G_Rock", "color": "#4a4644", "tile": 1 } },
   "iron_ore":     { "n": "Iron Ore",      "hardness": 3.0, "tool": "pickaxe", "drops": "ironore", "mat": { "gothic": "G_Rock", "color": "#b08a70", "tile": 1 } },
-  "gold_ore":     { "n": "Gold Ore",      "hardness": 3.0, "tool": "pickaxe", "drops": "gold_ore", "mat": { "gothic": "G_Rock", "color": "#d8b860", "tile": 1 } },
-  "crystal_ore":  { "n": "Crystal Ore",   "hardness": 4.0, "tool": "pickaxe", "drops": "crystal", "light": 0.3, "mat": { "gothic": "G_Rock", "color": "#9a80d8", "glow": 0.25, "tile": 1 } },
+  "gold_ore":     { "n": "Gold Ore",      "hardness": 4.5, "tool": "pickaxe", "drops": "gold_ore", "mat": { "gothic": "G_Rock", "color": "#d8b860", "tile": 1 } },
+  "crystal_ore":  { "n": "Crystal Ore",   "hardness": 6.0, "tool": "pickaxe", "drops": "crystal", "light": 0.3, "mat": { "gothic": "G_Rock", "color": "#9a80d8", "glow": 0.25, "tile": 1 } },
   "path_rut":     { "n": "Cart Rut",      "hardness": 0.6, "tool": "shovel", "drops": "dirt", "mat": { "top": { "tex": "terrain/gravel", "color": "#7e705c", "tile": 2 }, "side": { "tex": "terrain/gravel", "color": "#6b5642", "tile": 2, "lip": "#5a4c3c" }, "bottom": { "tex": "terrain/gravel", "color": "#6b5642", "tile": 2 } } },
   "ladder":       { "n": "Ladder", "step": "wood", "hardness": 0.4, "tool": "axe", "solid": false, "see": true, "shape": "ladder", "drops": "ladder", "burn": 6, "burnsTo": "", "mat": { "gothic": "G_Planks", "color": "#8a6c4a", "tile": 1 } },
   "door":         { "n": "Oak Door", "step": "wood", "hardness": 1.0, "tool": "axe", "see": true, "shape": "door", "drops": "door", "burn": 8, "burnsTo": "", "mat": { "gothic": "G_Planks", "color": "#8a6a48", "tile": 1 } },

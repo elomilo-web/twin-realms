@@ -85,6 +85,17 @@ def main():
             kk = ROOT / "assets/models/char"
             for png in ch.glob("*.png"):
                 for f in kk.glob("KK_*_" + png.name): shutil.copy2(CHAR / png.name, f); print("  ->", f.relative_to(ROOT))
+    # the chibi monsters (tools/kaykit/kk_creatures.py) embed kk_bright_palette.png; Godot extracted a copy next to every glb
+    # (<model>_kk_bright_palette.png) and only rewrites it when the glb's own image changes, so the grade goes to all of them
+    cr = CFG.get("creatures")
+    if cr:
+        p = {**CFG["default"], **cr}
+        src = pack_dir(cr["src"]) / cr["file"]
+        out = ROOT / "assets/models/creatures_kk"
+        if src.exists() and out.is_dir():
+            grade(src, out / "kk_bright_palette.png", p); n = 0
+            for f in out.glob("*_kk_bright_palette.png"): shutil.copy2(out / "kk_bright_palette.png", f); n += 1
+            print(f"creatures: palette + {n} extracted copies -> {out.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

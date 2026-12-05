@@ -669,7 +669,8 @@ public partial class Player : CharacterBody3D, IDamageable
             Ui.Note(Game.Set.FirstPerson ? (Mounted ? "First person (after you dismount)" : $"First person ({Inputs.KeyOf(Inputs.View)} switches back)")
                 : CameraRig.AutoFirstPerson ? "Third person once build mode is put away (Settings > Game: first person while building)" : $"Third person ({Inputs.KeyOf(Inputs.View)} switches back)", new Color(.8f, .85f, 1f));
         }
-        if (captured && Input.IsActionJustPressed(Inputs.Realm)) World.TryShiftRealm();
+        ItemPlace.Tick(this, dt, captured);   // holding something to set down, and the placed things around (ItemPlace.cs, PlacedItems.cs)
+        if (captured && !ItemPlace.Busy && Input.IsActionJustPressed(Inputs.Realm)) World.TryShiftRealm();   // (while holding, the realm key turns the held thing)
         if (captured && Input.IsActionJustPressed(Inputs.Sneak)) ToggleSneak();   // F-25 (PlayerLife.cs)
         if (captured) ScanInteract(); else Prompt = "";
         BoatPlaceScan(captured);   // a boat in the pack: Interact on open water sets it there (PlayerSwim.cs)
@@ -691,7 +692,7 @@ public partial class Player : CharacterBody3D, IDamageable
         // attack (left mouse): tap = next step of the chain, hold = keep swinging the chain.
         // heavy (right mouse): pressing starts a short gather; the heavy attack fires by itself when it ends (not on release)
         BlockInput(dt, captured);   // build mode: dig and place instead of attacking (PlayerBlocks.cs)
-        bool building = BuildMode && BlockWorld.Enabled || Fishing.Busy || Instruments.Busy;   // the fishing rod in hand: attack casts and reels (Fishing.cs) instead of swinging
+        bool building = BuildMode && BlockWorld.Enabled || Fishing.Busy || Instruments.Busy || ItemPlace.Busy;   // (holding something to set down: attack places it, ItemPlace.cs) the fishing rod in hand: attack casts and reels (Fishing.cs) instead of swinging
         bool lmb = captured && !building && Input.IsActionPressed(Inputs.Attack);
         // a press during a swing or its recovery waits for them (it used to give up after 0.3 s, so a press early in a slow swing was lost)
         if (building) { }

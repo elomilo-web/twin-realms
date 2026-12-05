@@ -50,6 +50,10 @@ public class PlayerStats
     public Dictionary<string, int> Mats = new();   // gathered materials and disassembly scraps by id (data/gather.json); older saves load with an empty bag
     public Dictionary<string, int> Gems = new();   // loose gems by key "type:tier" (Gems.cs, focus F-10); older saves load with an empty bag
     public int Pick = 1;                                // pickaxe tier (data/blocks.json "pickaxes": 1 Wooden .. 4 Runed); older saves load with the wooden one
+    // Tools (Tools.cs, data/blocks.json dig axes / shovels / hoes / pickaxes): tiers owned beyond the first of each kind, "kind:tier"; the item held
+    // in mining mode ("" = the best pickaxe, "hand", "pickaxe:3", "axe:2", "wpn" = the equipped weapon, "item:<name>" = a weapon in the pack);
+    // trees chopped down (TreeChop.cs) by tree id -> unix time felled (they grow back). Older saves load with none.
+    public List<string> Tools = new(); public string HeldTool = ""; public Dictionary<string, long> Chopped = new();
     public int Rod = 0;                                 // fishing rod owned (Fishing.cs, F-23): 0 none, 1 rod; older saves load without one
     public Dictionary<string, int> Life = new();        // life skill XP by id ("fishing"; LifeSkills.cs, F-23/F-24); older saves load with none
     public List<string> Recipes = new();                // cooking recipes learned (data/cooking.json; Cooking.cs, F-24); older saves load with the starting ones
@@ -90,6 +94,7 @@ public class PlayerStats
     public Dictionary<string, long> Broken = new();  // A-36 (Breakables.cs): broken crates, barrels, pots and opened chests by prop id -> unix time broken (they come back after their respawn time). Older saves load with none.
     public List<string> Instruments = new(); public string Instrument = "";   // instruments owned (data/instruments.json ids) and the one taken out with the instrument key (Instruments.cs, F-40). Older saves load with none.
     public SteadSave Stead = new();   // A-24..A-26 (Stead.cs): planted crops, forge contents, ranch animals. Older saves load with none.
+    public List<PlacedSave> Placed = new();   // things set down on the ground: furniture, stations, any pack item (PlacedItems.cs, data/placeables.json; record format PlacedSave.V). Older saves load with none.
 
     // ---- derived stats (methods so they are not serialised)
     static TreeStats TS => Game.TS;

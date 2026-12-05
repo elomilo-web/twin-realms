@@ -889,7 +889,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                     // wander: amble to a spot near home, pause, pick another (wildlife grazes slower and closer)
                     bool wild = Def.Look != "";
                     _grazeT -= dt;
-                    if (_grazeT <= 0) { _grazeT = (float)GD.RandRange(3.0, 8.0); float a = (float)GD.RandRange(0, Mathf.Tau), d = (float)GD.RandRange(wild ? 2.0 : 1.5, wild ? 8.0 : FromDungeon ? 5.0 : 9.0); _grazeTo = _home + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d); }
+                    if (_grazeT <= 0) { _grazeT = (float)GD.RandRange(3.0, 8.0); _grazeTo = NavGrazeSpot(wild ? 2f : 1.5f, wild ? 8f : FromDungeon ? 5f : 9f); }   // only a spot it can walk to and stand on (EnemyNav.cs)
                     var g = _grazeTo - GlobalPosition; g.Y = 0;
                     if (g.Length() > 0.6f && _grazeT < 4.5f) { move = g.Normalized() * Def.Spd * (wild ? 0.18f : 0.28f); _yaw = Mathf.LerpAngle(_yaw, Util.YawTo(g.X, g.Z), 1f - Mathf.Exp(-4f * dt)); }
                     if (_lead != null) LeadStep(ref move, dt);   // livestock led by a hero (EnemyCreature.cs)
@@ -960,7 +960,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 }
                 break;
             case State.Strike:
-                _yaw = Mathf.LerpAngle(_yaw, yawToP, 1f - Mathf.Exp(-Tune.F("enemyAtk.strikeTurn", 2f) * dt));   // committed: it barely tracks a dodge
+                _yaw = Mathf.LerpAngle(_yaw, yawToP, 1f - Mathf.Exp(-Tune.F("enemyAtk.strikeTurn", 2f) * dt));   // committed: it only partly tracks a dodge
+                if (!ranged) StrikeLunge(ref move, dist);   // a short step in on the blow (EnemyNav.cs)
                 _timer -= dt; StrikeTick(pl);
                 if (_timer <= 0) { _state = State.Recover; _timer = Def.Cd * 0.6f; }
                 break;
@@ -1007,7 +1008,11 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _kb = _kb.MoveToward(Vector3.Zero, 22f * dt);
         // the block world: monsters wade slowly through water and lava and float rather than sink like stones
         if (BlockWorld.Enabled && BlockWorld.FluidAt(GlobalPosition + Vector3.Up * .6f) != "") { spdMul *= Blocks.F("fluids.swim.enemySpeed", .55f); v.Y = Mathf.Max(v.Y, -1.5f); }
+        bool navJump = NavSteer(ref move, dt); NavGrazeStuck();   // round walls and out of corners on the blocks (EnemyNav.cs)
+        if (Detouring && move.LengthSquared() > .01f) _yaw = Mathf.LerpAngle(_yaw, Util.YawTo(move.X, move.Z), 1f - Mathf.Exp(-12f * dt));   // going round: face the way it walks
+        MoveWant = move * spdMul;
         v.X = move.X * spdMul + _kb.X; v.Z = move.Z * spdMul + _kb.Z;
+        if (navJump && IsOnFloor() && _state != State.Idle) v.Y = Tune.F("enemyNav.jump", 6.8f);
         // ledges up to a whole block: monsters walk up them like stairs (the drawn body eases up) and follow a drop down without falling
         FloorSnapLength = BlockStep.DownMax;
         if (BlockWorld.Enabled && BlockStep.StepUp(this, v, .42f, Mathf.Clamp(HeightM() * .9f, .8f, 1.75f)) is var stepUpM && stepUpM > 0) { _stepE.Add(stepUpM); _body.Position += Vector3.Down * stepUpM; }
@@ -1016,6 +1021,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         MoveAndSlide();
         if (stepFloor0 && IsOnFloor() && stepY0 - GlobalPosition.Y is var stepDrop && stepDrop > .2f && stepDrop <= BlockStep.DownMax + .05f) { _stepE.Add(-stepDrop); _body.Position += Vector3.Up * stepDrop; }
         else if (BlockWorld.Enabled && !Flier) BlockStep.StickDown(this, stepFloor0);   // rolled off a block edge: down like a stair
+        if (NavContactStep() is var navUp && navUp > 0) { _stepE.Add(navUp); _body.Position += Vector3.Down * navUp; }   // pressed into a step it can climb (EnemyNav.cs)
         Rotation = new Vector3(0, _yaw, 0);
         if (_legs.Count > 0)
         {

@@ -34,7 +34,9 @@ MAP = os.path.join(ROOT, "data", "block_atlas.json")   # in data/ so exports inc
 S = 256          # paint / render size
 CELL = 64        # tile size in the atlas
 COLS = 16
-SAT = 1.12       # saturation boost of every tile (bright toy look)
+SAT = 1.26       # saturation boost of every tile (richer colours 2026-12-04; the first bright toy look was 1.12)
+DEEP = 1.12      # gamma on every tile: >1 deepens the midtones (less white mixed in); the first bright toy look was 1.0
+CON = 1.06       # contrast around mid grey; the first bright toy look was 1.0
 KEEP_ALPHA = {"glass"}   # pack blocks whose tiles keep their transparency
 
 # ------------------------------------------------------------------ helpers
@@ -558,6 +560,7 @@ def finish(c, a=None):
     c = np.clip(c, 0, 1)
     l = lum(c)[..., None]
     c = np.clip(l + (c - l) * SAT, 0, 1)
+    c = np.clip((c ** DEEP - .5) * CON + .5, 0, 1)
     if a is None:
         a = np.ones(c.shape[:2], np.float32)
     im = Image.fromarray((np.dstack([c, a]) * 255 + .5).astype(np.uint8), "RGBA")

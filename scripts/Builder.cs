@@ -217,6 +217,7 @@ public static class Builder
         // the hero's home: the cottage north of the plaza (at -7, 19, door facing the plaza); storage chest beside the door
         over.AddChild(new StashChest { Position = World.OnGround(-4.6f, 14.0f), Rotation = new Vector3(0, Mathf.Pi, 0) });
         over.AddChild(new PartyChestNode { Position = World.OnGround(-2.1f, 13.9f), Rotation = new Vector3(0, Mathf.Pi, 0) });
+        over.AddChild(new HomeBed { Position = World.OnGround(-10.0f, 14.4f), Rotation = new Vector3(0, -Mathf.Pi / 2, 0) });   // the hero's bed under the eaves, west of the door: sleep = threat back to 1 (Threat.Sleep)
         if (Kit.Available) KitVillageProps(over);
         // A-36: the village's stores are breakable props (a shop's in town: smashing them where someone sees is a crime)
         Breakables.Add("barrel", 22f, 3f); Breakables.Add("sack", -21f, -13f, .5f); Breakables.Add("sack", 20.2f, -21f, 2f);

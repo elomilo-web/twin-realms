@@ -154,12 +154,12 @@ public partial class Player
         if (captured && Input.IsActionJustPressed(Inputs.BuildMode))
         {
             BuildMode = !BuildMode;
-            Ui.Note(BuildMode ? $"Build mode ({Blocks.PickName(Game.D.Pick)}): hold attack to dig, heavy attack to place, 1-9 or the wheel to choose" : "Build mode off", UiTheme.Highlight);
+            Ui.Note(BuildMode ? $"Mining mode ({Held.Name}): hold attack to dig or chop, heavy attack to place, 1-9 / wheel choose the block, Q / Alt+wheel / Alt+1-9 switch the tool" : "Mining mode off", UiTheme.Highlight);
         }
         bool on = BuildMode && BlockWorld.Enabled && BlockWorld.I?.Area != null;
-        _av?.ShowTool(on && !Mounted ? Blocks.PickModel(Game.D.Pick) : null);   // the pickaxe in the right hand, weapon and shield away
+        _av?.ShowTool(on && !Mounted ? ToolDb.HeldModel(Held) : null);   // what is held (PlayerTools.cs): a tool, bare hands, a weapon from the pack; the worn weapon = null
         _swingT = Mathf.Max(0, _swingT - dt);
-        if (on) BarInput(captured, dt);
+        if (on) { BarInput(captured, dt); ToolBeltInput(captured, dt); }
         SteadTick(dt, captured);   // A-24 / A-25 / A-28 (Stead.cs): crops grow, the ranch runs, the design tools
         BlockHud(); bool lockUsed = BlockUseInput(captured);
         if (!on) { HideBlockFx(); _digT = 0; _swingCd = 0; _bTarget = null; SwingPose(false); return; }
@@ -172,6 +172,7 @@ public partial class Player
         else _bTarget = null;
         bool act = captured || ForcedTarget != null;
         bool dig = act && Input.IsActionPressed(Inputs.Attack);
+        if (TreeInput(dt, dig)) { SwingPose(_swingT > 0); return; }   // the crosshair on a tree trunk: chop it (PlayerTools.cs, TreeChop.cs)
         SwingPose(_swingT > 0 && _bTarget != null);
         if (_bTarget is not { } t)
         {
@@ -195,7 +196,8 @@ public partial class Player
         if (dig && id != 0 && id != 255)
         {
             if (t.b != _digAt) { _digAt = t.b; _digT = 0; }
-            var def = Blocks.Def(id); float need = Blocks.DigTime(def, Game.D.WType(), Game.D.Pick) * (BlockWorld.I.Frozen(t.b.X, t.b.Y, t.b.Z) ? .5f : 1f) / DigMul(def);   // F-24: mining / woodcutting levels dig faster
+            var def = Blocks.Def(id); var held = Held; float till = TillTime(a, t.b);   // a hoe on soil tills it (PlayerTools.cs)
+            float need = !float.IsInfinity(till) ? till : ToolDb.DigTime(def, held) * (BlockWorld.I.Frozen(t.b.X, t.b.Y, t.b.Z) ? .5f : 1f) / DigMul(def);   // what is held (ToolDb); F-24: mining / woodcutting levels dig faster
             bool locked = BlockUse.Protects(a, t.b.X, t.b.Y, t.b.Z) && !BlockUse.MayOpen(a, BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z), BlockUse.Me, BlockUse.Admin);
             string? townMsg = TownZones.Deny(t.b.X, t.b.Z) ?? OnlineRules.DenyDig(a, t.b.X, t.b.Y, t.b.Z);   // F-18 town zone, F-44 no mining on the online server
             bool prot = a.Gen.Protected(t.b.X, t.b.Y, t.b.Z) || locked || townMsg != null;
@@ -205,15 +207,16 @@ public partial class Player
                 if (townMsg != null) TownZones.Notify(townMsg);
                 else if (_digT == 0)
                 {
-                    int needT = Blocks.PickNeeded(def);
-                    Ui.Note(locked ? def.Name + " is locked: only its owner can break it" : !prot && def.Breakable && needT > Game.D.Pick ? $"{def.Name} needs a {Blocks.PickName(needT)}" : def.Name + " cannot be broken", Ui.Dim);
+                    string whyNot = ToolDb.Why(def, held, Game.D);
+                    Ui.Note(locked ? def.Name + " is locked: only its owner can break it" : !prot && whyNot != "" ? whyNot : def.Name + " cannot be broken", Ui.Dim);
                 }
                 _digT = .001f; DigSwing(dt, null);
             }
             else
             {
                 _digT += dt; DigSwing(dt, t.b);
-                if (_digT >= need)
+                if (_digT >= need && !float.IsInfinity(till)) { Farm.Till(a, t.b); _digT = 0; _barRefresh = 0; }   // tilled with the hoe
+                else if (_digT >= need)
                 {
                     byte dm = a.GetMeta(t.b.X, t.b.Y, t.b.Z);
                     var doorCells = def.Shape == "door" ? BlockUse.DoorCells(a, t.b.X, t.b.Y, t.b.Z) : null;
@@ -241,6 +244,7 @@ public partial class Player
         why ??= Stead.PlaceRule(_sel, at.X, at.Y, at.Z);   // A-24: seeds only on farmland
         ShowGhost(at, why == null, shape, pm);
         bool press = act && Input.IsActionJustPressed(Inputs.Heavy), hold = act && Input.IsActionPressed(Inputs.Heavy);
+        if (press && _sel != "" && PlacedItems.ForItem(Blocks.Item(_sel)) != null && ItemPlace.Hold(Blocks.Item(_sel))) return;   // a station / chest / furniture in the slot: set it down as a model (ItemPlace.cs)
         if ((press || (hold && _placeRep <= 0)) && _placeCd <= 0)
         {
             _placeCd = Blocks.F("world.placeCooldown", .18f); _placeRep = press ? .3f : .2f;
@@ -332,7 +336,7 @@ public partial class Player
         _modelYaw = _swingYaw;
     }
     /// <summary>Keeps the hero turned to the aimed block for the length of a pickaxe swing (called after the movement facing; Player.cs).</summary>
-    void BlockSwingFacing() { if (BuildMode && _swingT > 0 && _bTarget != null && !(Rig?.FirstPerson ?? false)) _modelYaw = _swingYaw; }
+    void BlockSwingFacing() { if (BuildMode && _swingT > 0 && (_bTarget != null || _treeAim) && !(Rig?.FirstPerson ?? false)) _modelYaw = _swingYaw; }
     /// <summary>The pose layer over the clips (HeroPose: crouch and swing pitch), made on first use on the current skeleton.</summary>
     HeroPose? PoseLayer()
     {
@@ -381,7 +385,7 @@ public partial class Player
             {
                 bool down = Input.IsPhysicalKeyPressed(Key.Key1 + i);
                 string sp = "spell" + (i + 1);
-                if ((down && !_numDown[i]) || (i < 6 && InputMap.HasAction(sp) && Input.IsActionJustPressed(sp))) SelectSlot(i);
+                if ((down && !_numDown[i]) || (i < 6 && InputMap.HasAction(sp) && Input.IsActionJustPressed(sp))) { if (AltHeld) SelectTool(i); else SelectSlot(i); }   // Alt + 1-9: the tool belt (PlayerTools.cs)
                 _numDown[i] = down;
             }
             if (InputMap.HasAction("ui_left") && Input.IsActionJustPressed("ui_left")) CycleBlock(-1);   // D-pad
@@ -394,6 +398,7 @@ public partial class Player
     /// <summary>Mouse wheel / D-pad in build mode: the next hotbar slot that holds a block (Ui and CameraRig forward wheel events here).</summary>
     public void CycleBlock(int dir)
     {
+        if (AltHeld && dir != 0) { CycleTool(dir); return; }   // Alt + wheel: the tool in hand (PlayerTools.cs)
         RefreshBar(); var b = Bar;
         if (!b.Any(k => k != "")) { _barSel = ((_barSel + dir) % 9 + 9) % 9; _sel = ""; return; }
         int i = _barSel;
@@ -567,9 +572,10 @@ public partial class BuildHotbar : Control
         float nameY = y0 - s * .32f;
         if (p.HotbarNameT > 0 && sk != "" && Blocks.Exists(sk))
             Txt(font, new Vector2(0, nameY), Blocks.Def(Blocks.Id(sk)).Name, fs + 4, Gold with { A = Mathf.Clamp(p.HotbarNameT, 0, 1) }, HorizontalAlignment.Center, sz.X);
-        string hint = $"{Blocks.PickName(Game.D.Pick)}   ·   hold {Inputs.KeyOf(Inputs.Attack)} dig   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   1-9 / wheel choose   ·   {Inputs.KeyOf(Inputs.BlockRotate)} rotate   ·   {Inputs.KeyOf(Inputs.View)} first / third person   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave";
+        string hint = $"hold {Inputs.KeyOf(Inputs.Attack)} dig / chop   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   1-9 / wheel block   ·   {Inputs.KeyOf(Inputs.Unlock)} / Alt+wheel tool   ·   {Inputs.KeyOf(Inputs.BlockRotate)} rotate   ·   {Inputs.KeyOf(Inputs.View)} first / third person   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave";
         if (keys.All(x => x == "")) hint = "No blocks in your pack: dig some   ·   " + hint;
         Txt(font, new Vector2(0, nameY - fs * 1.9f), hint, fs, UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, sz.X);
+        ToolHud.Draw(this, p, font, fs, x0, y0, s);   // the tool in hand, the belt, what the aimed block or tree needs (PlayerTools.cs)
     }
 
     void Txt(Font f, Vector2 at, string t, int size, Color c, HorizontalAlignment al, float width)

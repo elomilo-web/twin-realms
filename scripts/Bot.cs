@@ -803,6 +803,7 @@ public partial class Bot : Node
 
         await Step("block world", async () => await BlockChecks());
         await Step("steps and speed", async () => await StepChecks());   // BotSteps.cs
+        await Step("mobpaths and mob blows", async () => await MobChecks());   // BotMobs.cs
 
         await Step("save and load", async () =>
         {

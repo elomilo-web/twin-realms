@@ -32,7 +32,7 @@ public partial class CameraRig : Node3D
     public bool Sprinting; float _spr, _bob;
     Vector3 _lead, _lastTp; float _lockB, _camLen = -1f; Node3D? _interpFor;
     Vector3 _frame; float _frameDist, _framePitch, _flickX, _switchT; double _flickT0, _flickCool;
-    public void StepBob() { if (Sprinting && Game.Set.Shake > 0) _bob = .03f; }
+    public void StepBob() { if (Sprinting && Game.Set.Shake > 0) _bob = .03f * (Player.BuildMode ? Mathf.Clamp(Tune.F("camera.buildBobMul", .15f), 0f, 1f) : 1f); }   // mining mode: much less
 
     public Camera3D Camera => _cam;
     /// <summary>
@@ -44,7 +44,7 @@ public partial class CameraRig : Node3D
     public bool FirstPerson => (Game.Set.FirstPerson || AutoFirstPerson) && Target is Player p && p == Player.Instance && !p.Mounted && !p.Dead;
     /// <summary>A-09, Settings > Game "First person while building": build mode (the pickaxe out) switches to first person by itself and back when it is put away.</summary>
     public static bool AutoFirstPerson => Game.Set.FirstPersonBuild && Player.BuildMode && BlockWorld.Enabled && BlockWorld.I?.Area != null;
-    Vector3 _fpRel; bool _fpWas; float _sneakY;
+    Vector3 _fpRel, _fpBase; bool _fpWas; float _sneakY;
     /// <summary>Horizontal facing of the camera in radians (rig yaw).</summary>
     public float Yaw => Rotation.Y;
 
@@ -127,6 +127,11 @@ public partial class CameraRig : Node3D
             if (hb >= 0) { var hp = (sk.GlobalTransform * sk.GetBoneGlobalPose(hb)).Origin - p.GlobalPosition; if (hp.Y > .5f && hp.Length() < 2.6f) rel = hp + new Vector3(0, .07f, 0); }
         }
         if (_fpRel == Vector3.Zero) _fpRel = rel;
+        // mining mode (2026-12-04, the owner: "reduce head bob greatly in building/mining mode"): only game.camera.buildBobMul of the
+        // head's sway about a slowly smoothed mean comes through
+        if (_fpBase == Vector3.Zero) _fpBase = rel;
+        _fpBase = _fpBase.Lerp(rel, 1f - Mathf.Exp(-2.5f * dt));
+        if (Player.BuildMode) rel = _fpBase + (rel - _fpBase) * Mathf.Clamp(Tune.F("camera.buildBobMul", .15f), 0f, 1f);
         // horizontal: follow tightly (a lag would pull the camera back into the head); vertical: softer, so steps only bob it a little
         _fpRel = new Vector3(Mathf.Lerp(_fpRel.X, rel.X, 1f - Mathf.Exp(-30f * dt)), Mathf.Lerp(_fpRel.Y, rel.Y, 1f - Mathf.Exp(-9f * dt)), Mathf.Lerp(_fpRel.Z, rel.Z, 1f - Mathf.Exp(-30f * dt)));
         var fwd = new Vector3(-Mathf.Sin(Rotation.Y), 0, -Mathf.Cos(Rotation.Y));

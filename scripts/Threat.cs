@@ -33,11 +33,29 @@ public static class Threat
         _int = JsonUtil.F(t, "interval", _int); _intPer = JsonUtil.F(t, "intervalPerLevel", _intPer); _intMin = JsonUtil.F(t, "minInterval", _intMin);
         _packBase = (int)JsonUtil.F(t, "packBase", _packBase); _packPer = (int)JsonUtil.F(t, "packPerLevel", _packPer); _aliveBase = (int)JsonUtil.F(t, "aliveBase", _aliveBase); _alivePer = (int)JsonUtil.F(t, "alivePerLevel", _alivePer);
         _dist = JsonUtil.F(t, "ambushDist", _dist); _safe = JsonUtil.F(t, "safeRadius", _safe);
+        _sleepLv = (int)JsonUtil.F(t, "sleepLevel", _sleepLv); _morning = JsonUtil.F(t, "sleepMorningHour", _morning); _nightFrom = JsonUtil.F(t, "sleepNightFrom", _nightFrom); _sleepHeal = JsonUtil.F(t, "sleepHeal", _sleepHeal);
         if (t.TryGetProperty("pools", out var p)) foreach (var o in p.EnumerateObject()) { var l = new List<string>(); foreach (var x in o.Value.EnumerateArray()) l.Add(x.GetString() ?? "wolf"); _pools[int.Parse(o.Name)] = l.ToArray(); }
     }
 
     /// <summary>A new session (scene start): calm again.</summary>
     public static void Reset() { _t = 0; _spawnT = 60f; _shown = 0; _live.Clear(); }
+
+    static int _sleepLv = 1; static float _morning = 7, _nightFrom = 19, _sleepHeal = 1;
+    /// <summary>Slept in the home bed (HomeBed, data/progression.json threat.sleep*): threat back to sleepLevel, the next ambush a full
+    /// interval away, the clock on to morning if it is night. In multiplayer only the host's sleep counts (the host runs the ambushes).</summary>
+    public static void Sleep()
+    {
+        Load(); var p = Player.Instance;
+        if (Net.IsClient) { Ui.Note("You rest a while (only the host's sleep quiets the roads)", new Color(.8f, .85f, 1f)); return; }
+        int lv = Mathf.Clamp(_sleepLv, 0, _max);
+        _t = Mathf.Min(_t, lv * 60f * Mathf.Max(.1f, _minPer)); _shown = Level;
+        _spawnT = Mathf.Max(_intMin, _int - _intPer * Level);
+        float h = World.TimeOfDay * 24f; bool night = _nightFrom > _morning ? h >= _nightFrom || h < _morning : h >= _nightFrom && h < _morning;
+        if (night) World.TimeOfDay = Mathf.PosMod(_morning / 24f, 1f);   // a host sends the clock to everyone every 2 s
+        if (_sleepHeal > 0 && p != null && !p.Dead) { p.Hp = Game.D.MaxHp(); p.Mp = Game.D.MaxMp(); p.St = Game.D.MaxSt(); }
+        Ui.Flash(new Color(0f, 0f, .05f, .9f)); Sfx.Play("click");
+        Ui.Note(night ? "You sleep until morning. You feel rested: the roads seem quieter" : "You feel rested: the roads seem quieter", new Color(.75f, .9f, 1f));
+    }
 
     /// <summary>Test hook (MpBot): skip the wait and spawn an ambush now (threat counted as at least 1).</summary>
     public static bool ForceNext;

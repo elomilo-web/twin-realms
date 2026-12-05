@@ -1231,7 +1231,10 @@ public partial class HeadLook : SkeletonModifier3D
         // right of the view; faded out during one-shot clips (swings, digs, casts, bow draws), which reach into view on their own
         if (_uaR == -2) { _uaR = sk.FindBone("upperarm_r"); _laR = sk.FindBone("lowerarm_r"); _hR = sk.FindBone("hand_r"); }
         bool fp = Player.Instance is { } me && me.Av == Av && me.Rig is { } rg && rg.FirstPerson;
-        _fw = Mathf.MoveToward(_fw, fp && !Av.Busy ? 1f : 0f, dt * 5f);
+        // the held weapon and shield are hidden in first person until a swing, block or cast (FpGear.cs): the arm is carried up only
+        // for a tool or rod in the hand (or when that hiding is off), not as an empty hand
+        if (Player.Instance is { } me2 && me2.Av == Av) FpGear.Tick(Av, fp, dt);
+        _fw = Mathf.MoveToward(_fw, fp && !Av.Busy && (!FpGear.On || FpGear.ToolHeld(Av)) ? 1f : 0f, dt * 5f);
         if (_fw > .001f && _uaR >= 0)
         {
             var qU = new Quaternion(Vector3.Up, FpIn * _fw) * new Quaternion(Vector3.Right, -FpUpper * _fw); var qL = new Quaternion(Vector3.Right, -FpLower * _fw);

@@ -4,7 +4,7 @@ using Godot;
 namespace TwinRealms;
 
 public class MatDef { public string Id = "", Name = ""; public int Value; public Color Col = Colors.White; public bool Scrap; }   // Scrap: from disassembly, used in crafting
-public class NodeDef { public string Id = "", Shape = "herb", Verb = "Gather", Mat = ""; public int A0 = 1, A1 = 1, Count, Realm = -1; public string Where = "meadow"; public float Scale = 1f, MinH, MaxH = 99, Respawn = 180, Time = .6f; public System.Text.Json.JsonElement Kk; }
+public class NodeDef { public string Id = "", Shape = "herb", Verb = "Gather", Mat = ""; public int A0 = 1, A1 = 1, Count, Realm = -1; public string Where = "meadow"; public float Scale = 1f, MinH, MaxH = 99, Respawn = 180, Time = .6f; public System.Text.Json.JsonElement Kk; public string Tool = ""; public float Hardness; }   // Tool / Hardness: toughness (ToolDb.GatherMul)
 
 /// <summary>Materials and gatherable node types from data/gather.json, and the scattering of nodes over the island.</summary>
 public static class GatherDb
@@ -15,6 +15,8 @@ public static class GatherDb
 
     // KayKit look (gather.json "kaykit", default on): node models from "kk", and a material's "kk" model pops out and flies to the hero when it is given
     public static bool Kk = true; static float _dropSize = .32f; static int _dropCap = 10, _dropLive;
+    /// <summary>gather.json "toolRef": the tool speed at which a node takes its verb's time (ToolDb.GatherMul).</summary>
+    public static float ToolRef = 2f;
     static readonly Dictionary<string, string> _dropModel = new();
 
     public static void Load()
@@ -22,7 +24,7 @@ public static class GatherDb
         if (Mats.Count > 0) return;
         using var doc = JsonUtil.Load("res://data/gather.json"); var r = doc.RootElement; _seed = (int)JsonUtil.F(r, "seed", 9137);
         Kk = !(r.TryGetProperty("kaykit", out var kkOn) && kkOn.ValueKind == System.Text.Json.JsonValueKind.False);
-        _dropSize = JsonUtil.F(r, "dropSize", .32f); _dropCap = (int)JsonUtil.F(r, "dropCap", 10);
+        _dropSize = JsonUtil.F(r, "dropSize", .32f); _dropCap = (int)JsonUtil.F(r, "dropCap", 10); ToolRef = JsonUtil.F(r, "toolRef", 2f);
         foreach (var p in r.GetProperty("materials").EnumerateObject())
         {
             Mats[p.Name] = new MatDef { Id = p.Name, Name = JsonUtil.S(p.Value, "n", p.Name), Value = (int)JsonUtil.F(p.Value, "value", 1), Col = Color.FromHtml(JsonUtil.S(p.Value, "color", "#ffffff")), Scrap = p.Value.TryGetProperty("scrap", out var sc) && sc.ValueKind == System.Text.Json.JsonValueKind.True };
@@ -33,6 +35,7 @@ public static class GatherDb
             foreach (var p in dm.EnumerateObject()) if (p.Value.ValueKind == System.Text.Json.JsonValueKind.String && !p.Name.StartsWith("_")) _dropModel[p.Name] = p.Value.GetString() ?? "";
         FishDb.AddMats(Mats);   // caught fish and fishing junk are materials too (data/fishing.json, F-23)
         Cooking.AddMats(Mats);  // cooked dishes "food_<id>" (data/cooking.json, F-24)
+        PlacedItems.AddMats(Mats);   // furniture to set down "pl_<id>" (data/placeables.json, PlacedItems.cs)
         foreach (var p in r.GetProperty("nodes").EnumerateObject())
         {
             var e = p.Value; var d = new NodeDef { Id = p.Name, Shape = JsonUtil.S(e, "shape", "herb"), Verb = JsonUtil.S(e, "verb", "Gather"), Mat = JsonUtil.S(e, "mat"), Count = (int)JsonUtil.F(e, "count"), Where = JsonUtil.S(e, "where", "meadow"),
@@ -41,10 +44,13 @@ public static class GatherDb
             d.Time = JsonUtil.F(e, "time", r.TryGetProperty("verbTimes", out var vt) && vt.TryGetProperty(d.Verb, out var vv) ? vv.GetSingle() : .6f);
             if (e.TryGetProperty("amount", out var a)) { d.A0 = a[0].GetInt32(); d.A1 = a[1].GetInt32(); }
             d.Scale = Mathf.Max(.05f, JsonUtil.F(e, "scale", 1f));   // drawn size (World Lab pick & edit); 1 = as made
+            d.Tool = JsonUtil.S(e, "tool"); d.Hardness = JsonUtil.F(e, "hardness");   // 2026-12-04 toughness: the right tool gathers faster (ToolDb.GatherMul)
             Nodes.Add(d);
         }
     }
     public static MatDef Mat(string id) { Load(); return Mats.TryGetValue(id, out var m) ? m : new MatDef { Id = id, Name = id }; }
+    /// <summary>The env model a material is drawn with when it pops out (gather.json kk / dropModels), or "" (PlacedItems: how it lies on the ground).</summary>
+    public static string DropModel(string id) { Load(); return _dropModel.GetValueOrDefault(id, ""); }
     /// <summary>Colour of the material with this display name (scrap icons are drawn as gems in their colour).</summary>
     public static Color? ColorOfName(string name) { Load(); foreach (var m in Mats.Values) if (m.Name == name) return m.Col; return null; }
 
@@ -133,7 +139,9 @@ public partial class Gatherable : Node3D, IInteractable
 {
     public NodeDef Def = new();
     Node3D _yield = null!; float _regrow; bool _ready = true; OmniLight3D? _glow;
-    public string Prompt => $"{Def.Verb} {GatherDb.Mat(Def.Mat).Name}";
+    public string Prompt => $"{Def.Verb} {GatherDb.Mat(Def.Mat).Name}" + (ToolMul(out var need) is float.PositiveInfinity ? $" (needs a {need})" : "");
+    /// <summary>Toughness: the time multiplier from the hero's best tool for this node (ToolDb.GatherMul; infinity = nothing hard enough).</summary>
+    float ToolMul(out string need) => ToolDb.GatherMul(Game.D, Def.Tool, Def.Hardness, out need);
     public bool CanInteract => _ready && !_busy && RealmOk;
     bool RealmOk => Def.Realm < 0 || (Def.Realm == 1) == (World.RealmT > 0.5f);
 
@@ -302,7 +310,7 @@ public partial class Gatherable : Node3D, IInteractable
     public string Skill => Def.Verb is "Mine" or "Harvest" ? "mining" : Def.Verb == "Chop" ? "woodcutting" : "herbalism";
     string SpeedKey => Skill switch { "mining" => "digP", "woodcutting" => "chopP", _ => "gatherSpeedP" };
     string ExtraKey => Skill switch { "mining" => "mineDropChance", "woodcutting" => "chopExtraChance", _ => "gatherExtraChance" };
-    float GatherTime => Def.Time / Mathf.Max(.2f, 1 + StatPipeline.Key(SpeedKey) / 100f);
+    float GatherTime => Def.Time * Mathf.Min(ToolMul(out _), 20f) / Mathf.Max(.2f, 1 + StatPipeline.Key(SpeedKey) / 100f);
     void Cancel() { _busy = false; _yield.Position = Vector3.Zero; }
 
     void Tick(bool big)
@@ -320,6 +328,7 @@ public partial class Gatherable : Node3D, IInteractable
     public void Interact()
     {
         if (!CanInteract) return;
+        if (ToolMul(out var need) is float.PositiveInfinity) { Ui.Note($"{GatherDb.Mat(Def.Mat).Name}: too hard to {Def.Verb.ToLowerInvariant()} without a {need}", new Color(1, .6f, .5f)); Sfx.Play("hit", .4f, 1.7f); return; }
         _busy = true; _t = 0; _tick = 0; _from = Player.Instance != null ? Player.Instance.GlobalPosition : GlobalPosition;
         if (Def.Verb == "Chop" || Def.Verb == "Mine") Tick(false);
     }

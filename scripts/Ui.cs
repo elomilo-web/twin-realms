@@ -465,6 +465,7 @@ public partial class Ui : CanvasLayer
             foreach (var kv in d.Mats) if (kv.Value > 0)
             {
                 var m = GatherDb.Mat(kv.Key); var cell = new ItemSlot { IconId = m.Name, Count = kv.Value, Tint = m.Col, CustomMinimumSize = new Vector2(Cell, Cell), TooltipText = $"{m.Name} x{kv.Value}  ({m.Value}g each)" }; grid.AddChild(cell);
+                if (PackHoldCell(cell, kv.Key)) continue;   // furniture and station blocks (or anything, with Hold to place on): click holds it to set down (ItemPlace.cs)
                 if (Cooking.ByFood(kv.Key) is { } food)
                 {   // F-24: cooked food is eaten from the pack (click)
                     string fk = kv.Key; cell.TooltipText += $"\nClick: eat ({Cooking.BuffText(food)})";
@@ -485,13 +486,15 @@ public partial class Ui : CanvasLayer
                 HideTip();
                 // right-click: drop it on the ground in front of you (a friend can take it, or walk away and back to pick it up again)
                 if (rightBtn) { d.Inv.RemoveAt(k); Loot.DropFromPack(it); Game.Notify(); OpenPack(); }
+                else if (PackHoldItem(it)) { }   // Hold to place on: hold it to set it down (ItemPlace.cs)
                 else if (_scrapMode) { d.Inv.RemoveAt(k); Note($"Scrapped {it.Name}: {LootTables.Disassemble(it)}", Dim); OpenPack(); }
                 else Equip(k);
             };
         }
         var hdr = new HBoxContainer(); hdr.AddThemeConstantOverride("separation", 4); right.AddChild(hdr);
         hdr.AddChild(GoldTab("Sort", () => { d.Inv.Sort((a, b) => b.Rar != a.Rar ? b.Rar.CompareTo(a.Rar) : string.Compare(a.Slot, b.Slot, StringComparison.Ordinal)); Sfx.Play("click"); OpenPack(); }));
-        hdr.AddChild(GoldTab("Disassemble", () => { _scrapMode = !_scrapMode; OpenPack(); }, _scrapMode));
+        hdr.AddChild(GoldTab("Disassemble", () => { _scrapMode = !_scrapMode; if (_scrapMode) _holdMode = false; OpenPack(); }, _scrapMode));
+        hdr.AddChild(PackHoldTab());   // hold an item to set it down on the ground (ItemPlace.cs)
         hdr.AddChild(GoldTab("Scrap commons", () =>
         {
             int n = 0; var parts = new Dictionary<string, int>();

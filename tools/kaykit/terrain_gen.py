@@ -11,12 +11,19 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/textures/terrain_kaykit"
 S = 512
 # layer -> (base hex, blotch strength, second hex blended in by the blotches)
-# Bright chibi toy look (2026-12-04): sunny saturated greens, warm sandy paths, light stones. The old "made darker" set is DARK.
+# Richer colours (2026-12-04, "less pastel, deeper, more contrast"): deeper saturated greens, warmer earth paths, mid stones.
+# The first bright-toy set is PASTEL (--pastel), the old "made darker" set is DARK (--dark).
 LAYERS = {
+    "grass": ("4ea83a", 0.12, "62b844"), "meadow": ("72ac3e", 0.12, "90ac46"), "forest": ("37823a", 0.14, "4c7a30"),
+    "gravel": ("9e927e", 0.10, "8c826e"), "path": ("c08a50", 0.10, "a87442"), "rock": ("94908c", 0.10, "84808c"),
+    "sand": ("ecc87a", 0.08, "deb866"), "snow": ("eef4ff", 0.06, "d6e0f4"), "cobble": ("9e968a", 0.10, "8a8278"),
+}
+PASTEL = {
     "grass": ("6cbd48", 0.10, "84cc54"), "meadow": ("8cc252", 0.12, "aac45c"), "forest": ("4f9a3e", 0.12, "64903c"),
     "gravel": ("b4aa98", 0.08, "a49c8a"), "path": ("d0a46c", 0.08, "c0925a"), "rock": ("aaa6a2", 0.08, "9a96a0"),
     "sand": ("f2da9a", 0.06, "e8cc86"), "snow": ("f4f8ff", 0.05, "e2eaf8"), "cobble": ("b4aca2", 0.08, "a29a90"),
 }
+if "--pastel" in __import__("sys").argv: LAYERS = PASTEL
 DARK = {
     "grass": ("4c6638", 0.10, "56703c"), "meadow": ("5a6a3a", 0.12, "6a6444"), "forest": ("3c4a2e", 0.12, "4a4632"),
     "gravel": ("66645e", 0.08, "5a5852"), "path": ("6e5a44", 0.08, "62503c"), "rock": ("64625c", 0.08, "56544e"),

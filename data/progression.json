@@ -29,6 +29,8 @@
     "interval": 90, "intervalPerLevel": 6, "minInterval": 30,
     "packBase": 2, "packPerLevel": 1, "aliveBase": 6, "alivePerLevel": 4,
     "ambushDist": 38, "safeRadius": 70,
+    "_sleepHelp": "Sleeping in your bed at home (the bed beside the home chest by your Oakhaven cottage; Home.cs HomeBed, Threat.Sleep): the threat drops back to sleepLevel (1 = the first level, ambushes still possible but small; 0 = fully calm) and the next ambush waits a full interval at that level. If it is night (after sleepNightFrom or before sleepMorningHour, hours 0-24) the clock skips to sleepMorningHour. sleepHeal 1 = wake with full health, 0 = no heal. In multiplayer only the host's sleep changes the world.",
+    "sleepLevel": 1, "sleepMorningHour": 7, "sleepNightFrom": 19, "sleepHeal": 1,
     "pools": { "0": ["wolf", "bandit", "goblin", "archer", "wolf", "brute", "orcWarrior", "hobgoblin", "giantWasp", "raptor", "slime"], "1": ["skeleton", "hound", "wraith", "skeleton", "revenant", "ninja", "ghost", "darkMage", "lesserDemon", "kitsune"] }
   },
   "dungeon": {

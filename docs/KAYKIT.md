@@ -1,5 +1,25 @@
 # KayKit look: bright chibi toy look (2026-12-04; was "KayKit, made darker", 2026-12-03)
 
+## Richer colours (2026-12-04, later the same day)
+The owner: "color palette should be less pastel and more deeper, more contrast". Still the bright cheerful toy look, but deeper
+saturated colours (less white mixed in), darker shadows (less fill light) and more contrast. Every first bright-toy value is kept
+under a `_pastel*` key (look.json `_pastel` per section, `_pastelGrassTint`; grade.json `_pastelDefault` / `_pastelPacks` /
+`_pastelCreatures`; ui_theme.json `_pastel`; terrain_gen.py `PASTEL` / `--pastel`; block_atlas.py comments on SAT / DEEP / CON).
+
+| What | Old (pastel) -> new |
+|---|---|
+| look.json env | exposure 1.12 -> 1.02, contrast 1.03 -> 1.12, saturation 1.14 -> 1.24, brightness 1.04 -> 1.0, SSAO 0.7/1.1 -> 1.0/1.2, fogDay 0.0006 -> 0.0004, fogHeightDensity 0.0025 -> 0.0018, aerial 0.35 -> 0.25, skyAffect 0.15 -> 0.1, glow 0.6/0.05 -> 0.4/0.02, sunDay 1.75 -> 1.85, ambientDay 0.78 -> 0.55, ambientNight 1.45 -> 1.25, giEnergy 0.7 -> 0.6, volFog 0.0012 -> 0.0008, sunNoon fff0d0 -> fff6e6, sunLow ffcf8c -> ffc070, ambientDayColor a6c6f0 -> 7aa6e8, saturationShadow 0.75 -> 0.85, dungeonAmbient 3.8 -> 3.4 |
+| look.json sky | dayTop 3c8cf0 -> 2270e0, dayHorizon c2e6ff -> 9cd2fa, golden hour / dusk / night deeper (see `_pastel`) |
+| look.json water | shallow 48d0d0 -> 22bcc4, deep 1c6cb0 -> 0e549c, horizon b4e0fa -> 8ccaf2 |
+| look.json toon | bandSoftness 0.85 -> 0.7, rim 0.14 -> 0.1, outlineAlpha 0.4 -> 0.5 |
+| look.json kaykitMonsters | every G_ colour deeper and more saturated |
+| look.json terrain | terrain_kaykit saturation 1.06 -> 1.1, brightness 1.0 -> 0.97; grass_tint (grass blades) a8b088 -> 90b46a |
+| Ground textures | terrain_gen.py: grass 6cbd48 -> 4ea83a, forest 4f9a3e -> 37823a, path d0a46c -> c08a50, rock aaa6a2 -> 94908c ... |
+| KayKit atlases | grade.json default saturation 1.12 -> 1.28, value 1.0 -> 0.94, contrast 1.02 -> 1.1, tintMix 0.04 -> 0.02 (packs in step) |
+| Chibi monsters | new grade.json `creatures` (sat 1.24, value 0.94, contrast 1.08): kaykit.py --grade now writes creatures_kk/kk_bright_palette.png and every <model>_kk_bright_palette.png Godot extracted |
+| Block atlas | block_atlas.py SAT 1.12 -> 1.26, new DEEP 1.12 (midtone gamma) and CON 1.06 |
+| Menus | ui_theme.json deeper wood panels, gold f2c45a -> f5b938, iconSaturation 1.0 -> 1.15 |
+
 ## Bright chibi toy look (2026-12-04)
 Direction (the owner, 2026-12-04): the whole look moves from "KayKit, made darker" to a bright, cheerful toy-diorama look: saturated
 colours, soft toy/plastic-and-felt materials, sunny blue sky, warm sun, soft blue shadows, gentle tilt-shift blur, chibi heroes. Style
