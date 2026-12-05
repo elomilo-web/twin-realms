@@ -116,7 +116,7 @@ public partial class Ui
     void PadTabs(IEnumerable<(System.Action open, bool on)> tabs) { if (_padTabs.Count == 0) _padTabs.AddRange(tabs); }
     public string PadTabState { get { int i = _padTabs.FindIndex(t => t.on); return _padTabs.Count == 0 ? "none" : $"{i + 1}/{_padTabs.Count}"; } }
 
-    static readonly string[] SetTabs = { "audio", "display", "game", "controls", "pad" };
+    static readonly string[] SetTabs = { "audio", "display", "ui", "game", "controls", "pad" };   // "ui" = Interface (sizes, UiSystem.cs)
     void OpenSetTab(string t) { _capture = null; _padCapture = null; if (t == "controls") OpenControls(); else if (t == "pad") OpenPad(); else { _setTab = t; OpenSettings(); } }
 
     /// <summary>Raw pad buttons in menus: B backs out (like Esc), LB / RB step through the settings tabs.</summary>

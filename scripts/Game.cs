@@ -39,6 +39,9 @@ public class Settings
     public float PadSens = 1f, PadDeadzone = .18f, VibStrength = .8f;
     public bool Vibration = true;
     public int PadGlyphs = 0;              // button names: 0 auto (from the connected pad), 1 Xbox, 2 PlayStation
+    // Settings > Interface (UiScale.cs, ranges in data/ui_theme.json "scale"): the whole interface, the windows, the text, and each HUD piece by id
+    public float UiScale = 1f, MenuScale = 1f, TextScale = 1f;
+    public Dictionary<string, float> HudScale = new();
 }
 
 /// <summary>Global game state, saving and cross-system helpers.</summary>
@@ -182,7 +185,7 @@ public static class Game
             if (f != null) Set = JsonSerializer.Deserialize<Settings>(f.GetAsText(), Opt) ?? new Settings();
         }
         catch { Set = new Settings(); }
-        Set.Binds ??= new(); Set.PadBinds ??= new();
+        Set.Binds ??= new(); Set.PadBinds ??= new(); Set.HudScale ??= new();
         if (Set.SetVer < 1) { Set.Outlines = false; Set.SetVer = 1; }   // the outline look was retired (too cartoony)
         if (Set.SetVer < 2) { if (Set.MaxFps == 0) Set.MaxFps = 144; Set.SetVer = 2; }   // older files: the old "no limit" default becomes a cap once
         if (Set.SetVer < 3) { Set.AutoQuality = true; Set.SetVer = 3; }   // the recalibrated presets: everyone starts on Auto once (pick a preset to leave it)
@@ -223,6 +226,7 @@ public static class Game
         Toon.SetOutlines(Set.Outlines);
         Set.Quality = Math.Clamp(Set.Quality, 0, 3); Set.ViewDist = Mathf.Clamp(Set.ViewDist, 300f, 3000f); Set.Grass = Mathf.Clamp(Set.Grass, 0f, 1f);
         World.I?.ApplyQuality(); Flora.ApplyQuality();
+        UiScale.Apply();   // Settings > Interface: the master scale (and the text-size hook)
         if (DisplayServer.GetName() == "headless") return;
         DisplayServer.WindowSetVsyncMode(Set.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
         var want = Set.WindowMode switch { 1 => DisplayServer.WindowMode.Fullscreen, 2 => DisplayServer.WindowMode.ExclusiveFullscreen, _ => DisplayServer.WindowMode.Windowed };

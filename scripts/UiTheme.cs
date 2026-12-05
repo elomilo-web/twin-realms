@@ -47,7 +47,21 @@ public static class UiTheme
                     if (n.Id != "") Nav.Add(n);
                 }
         }
+        if (r.TryGetProperty("scale", out var scl) && scl.ValueKind == System.Text.Json.JsonValueKind.Object)
+        {
+            Vector3 V3(string k, Vector3 d) => scl.TryGetProperty(k, out var a) && a.ValueKind == System.Text.Json.JsonValueKind.Array && a.GetArrayLength() >= 3 ? new Vector3(a[0].GetSingle(), a[1].GetSingle(), a[2].GetSingle()) : d;
+            ScaleMaster = V3("master", ScaleMaster); ScaleMenu = V3("menu", ScaleMenu); ScaleText = V3("text", ScaleText); ScaleHud = V3("hud", ScaleHud);
+            if (scl.TryGetProperty("minScreen", out var ms) && ms.ValueKind == System.Text.Json.JsonValueKind.Array && ms.GetArrayLength() >= 2) ScaleMinScreen = new Vector2(ms[0].GetSingle(), ms[1].GetSingle());
+            if (scl.TryGetProperty("hudParts", out var hp) && hp.ValueKind == System.Text.Json.JsonValueKind.Array)
+                foreach (var t in hp.EnumerateArray()) { var p = new HudPart { Id = JsonUtil.S(t, "id"), Name = JsonUtil.S(t, "n"), Hint = JsonUtil.S(t, "hint") }; if (p.Id != "") HudParts.Add(p); }
+        }
     }
+
+    // ---- Settings > Interface (data/ui_theme.json "scale"): slider ranges [min, max, step] and the HUD pieces with their own size
+    public static Vector3 ScaleMaster = new(.5f, 2f, .05f), ScaleMenu = new(.6f, 1.6f, .05f), ScaleText = new(.8f, 1.6f, .05f), ScaleHud = new(.5f, 2f, .05f);
+    public static Vector2 ScaleMinScreen = new(640, 360);
+    public sealed class HudPart { public string Id = "", Name = "", Hint = ""; }
+    public static readonly System.Collections.Generic.List<HudPart> HudParts = new();
 
     // ---- the shared menu bar (data/ui_theme.json "nav"): one tab per main menu, shown at the top of each of them
     public sealed class NavTab { public string Id = "", Name = "", Key = ""; public readonly System.Collections.Generic.List<string> Panels = new(); }

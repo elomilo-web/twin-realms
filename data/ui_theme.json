@@ -20,6 +20,7 @@
  "openTime": 0.18,
  "iconSaturation": 1.15,
  "iconValue": 1.0,
+ "itemLabels": { "_help": "Item names on menu cells (ItemSlot, recipe cells, build hotbar; scripts/ItemPreview.cs): on = show them (false = names only on hover), minCell = smallest cell (px) that gets a caption, fontSize = caption size (smaller on small cells, never under minFontSize). Item pictures themselves: data/item_preview.json.", "on": true, "minCell": 44, "fontSize": 10, "minFontSize": 8 },
  "nav": {
   "_help": "The shared menu bar at the top of every main menu (scripts/Ui.cs NavBar): click a tab (or press its key) to switch menus without closing; the open one is lit. id = which menu it opens (pack, char, skills, attacks, tree, mods, pets, craft, journal, map); n = label; key = the input action whose key is shown on the tab (\"\" = none); panels = the window names that light this tab (default: the id). uniform true = every main menu has the same size (size, logical px, clamped to the screen) so switching tabs does not jump; false = each keeps its own size. Esc in a sub-window (opened from another window, e.g. Macros from Skills, Settings from the pause menu) goes back to it; in a main menu it closes.",
   "uniform": true,
@@ -36,6 +37,26 @@
    { "id": "craft",   "n": "Crafting",   "key": "",           "panels": ["craft"] },
    { "id": "journal", "n": "Journal",     "key": "ui_journal", "panels": ["journal"] },
    { "id": "map",     "n": "Map",        "key": "ui_map",     "panels": ["map"] }
+  ]
+ },
+ "scale": {
+  "_help": "Settings > Interface (scripts/UiScale.cs, UiSystem.cs). Each slider is [min, max, step]. master = the whole 2D interface (the root window's content scale: menus, HUD, tooltips, chat, map); it is capped so the screen keeps at least minScreen logical px of room (menus then shrink to fit). menu = every window (scales the window root, so the shared nav size grows or shrinks with it, clamped to the screen). text = font sizes in menus, notes and chat. hud = each HUD piece below, scaled around its own corner. hudParts: id (the key Hud.cs / UiChat.cs / FloatText / the nameplates read), n = row name, hint = the hint line.",
+  "master": [0.5, 2.0, 0.05],
+  "menu": [0.6, 1.6, 0.05],
+  "text": [0.8, 1.6, 0.05],
+  "hud": [0.5, 2.0, 0.05],
+  "minScreen": [640, 360],
+  "hudParts": [
+   { "id": "bars",   "n": "Player bars",         "hint": "Your name, health, mana, stamina and food bars, the experience line and the buffs under them (top left)." },
+   { "id": "hotbar", "n": "Hotbar and skills",   "hint": "The skill slots, potions and Soul Cube slot (bottom left), with their names and cooldowns." },
+   { "id": "map",    "n": "Minimap and compass", "hint": "The minimap (bottom right, with your pet) and the compass with the clock, place and gold (top centre)." },
+   { "id": "target", "n": "Target and boss bar", "hint": "The name and health bar of what you aim at (top centre) and the big boss bar (bottom centre)." },
+   { "id": "quest",  "n": "Quest tracker",       "hint": "The quests you follow (top right)." },
+   { "id": "chat",   "n": "Chat",                "hint": "The chat box (bottom left, in a shared world)." },
+   { "id": "notes",  "n": "Notes and banners",   "hint": "The short notes on the left and the big banners (new places, discoveries). Let go of the slider to see one." },
+   { "id": "float",  "n": "Damage numbers",      "hint": "The numbers and words that float up from hits and heals." },
+   { "id": "plates", "n": "Nameplates",          "hint": "Names, level badges and health bars over monsters, other heroes and townsfolk (townsfolk pick it up when they next appear)." },
+   { "id": "cross",  "n": "Crosshair",           "hint": "The aim dot, and the cross in build mode." }
   ]
  },
  "_pastel": { "panel": "#5a3e2aee", "panelHeader": "#7a5434f4", "button": "#6e4a30e8", "buttonHover": "#8e6440f0", "buttonPressed": "#f2c45aff", "accent": "#f2c45a", "accentSoft": "#f2c45a66", "highlight": "#ffd870", "iconSaturation": 1.0 },

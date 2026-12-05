@@ -6,13 +6,33 @@ using Godot;
 
 namespace TwinRealms;
 
-/// <summary>Framed recipe/ingredient cell: dark well, rarity-coloured frame, vector icon or a small coloured block cube, optional count badge.</summary>
+/// <summary>Framed recipe/ingredient cell: dark well, rarity-coloured frame, the thing's rendered picture (Preview key, ItemPreview.cs; until
+/// it is ready the vector icon or a small coloured block cube), optional count badge, optional name caption (Caption; ForceCaption shows it
+/// even on a small cell).</summary>
 public partial class RecipeSlot : Control
 {
     public string Icon = ""; public Color Frame = new(.55f, .46f, .3f); public Color? Cube; public int Tier; public int Badge; public bool Dimmed;
+    public string Preview = "", Caption = ""; public bool ForceCaption;
     public override void _Draw()
     {
-        var r = new Rect2(Vector2.Zero, Size); float a = Dimmed ? .55f : 1f; var F = ThemeDB.FallbackFont;
+        var full = new Rect2(Vector2.Zero, Size); float a = Dimmed ? .55f : 1f; var F = ThemeDB.FallbackFont;
+        bool capOn = Caption != "" && ItemPreview.LabelsOn && (ForceCaption || ItemPreview.LabelFits(full.Size.Y)); int capSize = ItemPreview.LabelSize(full.Size.Y);
+        var r = full;
+        DrawWell(r, a);
+        if (capOn) r = new Rect2(0, 0, full.Size.X, full.Size.Y - capSize - 5);   // the picture and badge sit above the caption
+        string key = Preview != "" ? Preview : ItemPreview.KeyForIcon(Icon);
+        var pt = key != "" ? ItemPreview.Tex(key, this) : null;
+        if (pt != null)
+        {
+            float s = Mathf.Min(r.Size.X, r.Size.Y) - 4; DrawTextureRect(pt, new Rect2(r.GetCenter() - new Vector2(s, s) / 2f, new Vector2(s, s)), false, new Color(1, 1, 1, a));
+        }
+        else DrawIcon(r, a);
+        if (Badge > 1) { var t = "x" + Badge; DrawStringOutline(F, new Vector2(0, r.End.Y - 4), t, HorizontalAlignment.Right, r.Size.X - 4, 12, 3, Colors.Black); DrawString(F, new Vector2(0, r.End.Y - 4), t, HorizontalAlignment.Right, r.Size.X - 4, 12, Colors.White); }
+        if (capOn) ItemPreview.DrawCaption(this, full, Caption, Frame.Lerp(Colors.White, .55f) with { A = a }, capSize);
+    }
+    /// <summary>The dark well, frame and corner accents.</summary>
+    void DrawWell(Rect2 r, float a)
+    {
         DrawRect(r, new Color(.035f, .03f, .03f, .92f));
         for (int i = 0; i < 4; i++) DrawRect(r.Grow(-i * 2f), new Color(0, 0, 0, .22f - i * .05f), false, 2f);
         if (Tier >= 2) for (int i = 0; i < 3; i++) DrawRect(r.Grow(-1 - i * 2), Frame with { A = (.07f + .04f * Tier) * (1f - i * .3f) * a }, false, 2f);
@@ -21,6 +41,10 @@ public partial class RecipeSlot : Control
         float l = Mathf.Min(6, r.Size.Y * .2f); var ca = Frame.Lightened(.2f) with { A = .85f * a };
         foreach (var (p, dx, dy) in new[] { (r.Position, 1, 1), (new Vector2(r.End.X, r.Position.Y), -1, 1), (new Vector2(r.Position.X, r.End.Y), 1, -1), (r.End, -1, -1) })
         { var q = p + new Vector2(dx * .5f, dy * .5f); DrawLine(q, q + new Vector2(dx * l, 0), ca, 1f); DrawLine(q, q + new Vector2(0, dy * l), ca, 1f); }
+    }
+    /// <summary>The vector icon or the coloured block cube (shown until the picture is ready, or when pictures are off).</summary>
+    void DrawIcon(Rect2 r, float a)
+    {
         var c = r.GetCenter();
         if (Cube is Color cc)
         {
@@ -31,7 +55,6 @@ public partial class RecipeSlot : Control
             var ol = new Color(0, 0, 0, .6f * a); DrawPolyline(new[] { p0, p1, p2, p3, p4, p5, p0 }, ol, 1f); DrawLine(m, p5, ol, 1f); DrawLine(m, p1, ol, 1f); DrawLine(m, p3, ol, 1f);
         }
         else if (Icon != "") Icons.Draw(this, Icon, c, r.Size.Y * .6f, a);
-        if (Badge > 1) { var t = "x" + Badge; DrawStringOutline(F, new Vector2(0, r.Size.Y - 4), t, HorizontalAlignment.Right, r.Size.X - 4, 12, 3, Colors.Black); DrawString(F, new Vector2(0, r.Size.Y - 4), t, HorizontalAlignment.Right, r.Size.X - 4, 12, Colors.White); }
     }
 }
 
@@ -39,6 +62,7 @@ public partial class RecipeSlot : Control
 sealed class CraftRec
 {
     public string Group = "", Title = "", Sub = "", Btn = "Craft", Icon = ""; public Color Col = Colors.White; public Dictionary<string, int> Cost = new();
+    public string Preview = "";   // the result's picture key (ItemPreview.cs): "mat:<id>", "pot:hp", "cube:<id>", ItemPreview.ForItem(sample); "" = from Icon
     public Color? Cube; public int Tier, Out = 1; public string? Blocked; public bool Repeat; public Func<bool> Do = () => false; public List<string> Extra = new();
     // A-26 (the crafting grid, UiStations.cs): Hand = also on the 2x2 hand grid; Shape + KeyMap = a shaped recipe (rows of letters, letter -> material id)
     public bool Hand; public string[]? Shape; public Dictionary<char, string>? KeyMap;
@@ -125,8 +149,10 @@ public partial class Ui
     static int Missing(Dictionary<string, int> cost) => cost.Sum(kv => Math.Max(0, kv.Value - Game.D.Mats.GetValueOrDefault(kv.Key)));
     static RecipeSlot IngSlot(string id, float size)
     {
-        if (id.StartsWith("blk_") && Blocks.Exists(id[4..])) return new RecipeSlot { Cube = Blocks.Tint(Blocks.Def(Blocks.Id(id[4..]))), Frame = new Color(.55f, .46f, .3f), CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Ignore };
-        var m = GatherDb.Mat(id); return new RecipeSlot { Icon = m.Name, Frame = m.Col, CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Ignore };
+        // the picture, and the name on the cell itself (the smith's, repair and forge windows show only "have / need" under it)
+        var m = GatherDb.Mat(id);
+        if (id.StartsWith("blk_") && Blocks.Exists(id[4..])) return new RecipeSlot { Cube = Blocks.Tint(Blocks.Def(Blocks.Id(id[4..]))), Frame = new Color(.55f, .46f, .3f), Preview = "mat:" + id, Caption = m.Name, ForceCaption = true, TooltipText = m.Name, CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Pass };
+        return new RecipeSlot { Icon = m.Name, Frame = m.Col, Preview = "mat:" + id, Caption = m.Name, ForceCaption = true, TooltipText = m.Name, CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Pass };
     }
 
     /// <summary>
@@ -242,7 +268,7 @@ public partial class Ui
                 bool trinket = _craftSlot == "trinket"; string ew = GearFx.Get(_craftElem)?.Word ?? _craftElem;
                 recs.Add(new CraftRec
                 {
-                    Title = $"{Items.RarityName(rar)} {ew} {_craftSlot}", Sub = $"Level {d.Level + lb}, element: {ew}", Cost = cost, Col = Items.RarityColor(rar), Tier = rar, Repeat = !trinket,
+                    Title = $"{Items.RarityName(rar)} {ew} {_craftSlot}", Sub = $"Level {d.Level + lb}, element: {ew}", Preview = trinket ? "" : SamplePreview(_craftSlot, rar, _craftElem), Cost = cost, Col = Items.RarityColor(rar), Tier = rar, Repeat = !trinket,
                     Icon = Icons.ForItem(_craftSlot, _craftSlot == "weapon" ? "sword" : ""), Blocked = trinket ? "Trinkets carry no element: pick another slot" : null,
                     Do = () =>
                     {
@@ -264,7 +290,7 @@ public partial class Ui
                         string pc = piece;
                         recs.Add(new CraftRec
                         {
-                            Group = "Forged sets   only made here, never found", Title = $"{s.Name}: {Cap(piece)}", Sub = $"{Cap(s.Elem)} set", Btn = "Forge", Cost = sd.CraftCost, Col = s.Col, Tier = 3, Icon = Icons.ForItem(pc, pc == "weapon" ? "sword" : ""), Extra = ex,
+                            Group = "Forged sets   only made here, never found", Title = $"{s.Name}: {Cap(piece)}", Sub = $"{Cap(s.Elem)} set", Btn = "Forge", Cost = sd.CraftCost, Col = s.Col, Tier = 3, Icon = Icons.ForItem(pc, pc == "weapon" ? "sword" : ""), Extra = ex, Preview = SamplePreview(pc, 3, null, sd.Id, $"{s.Name} {Cap(pc)}"),
                             Do = () => { if (!Room()) return false; if (!CanPay(sd.CraftCost)) { NoMats(); return false; } Pay(sd.CraftCost); Give(LootTables.MakeSetPiece(sd, d.Level + lb, pc)); return true; },
                         });
                     }
@@ -276,7 +302,7 @@ public partial class Ui
                     recs.Add(new CraftRec
                     {
                         Group = "Dungeon sets   forge a random piece", Title = s.Name, Sub = $"A random piece: {string.Join(", ", s.Pieces)}. You must own a piece of the set already (worn, in your pack or in storage). Set pieces drop from floor 10 and deeper of their dungeon.",
-                        Cost = cost, Col = owns ? s.Col : Dim, Tier = owns ? 3 : 0, Icon = "armor", Blocked = owns ? null : "Find a piece of this set first", Extra = ex,
+                        Cost = cost, Col = owns ? s.Col : Dim, Tier = owns ? 3 : 0, Icon = "armor", Preview = SamplePreview("armor", 3, null, sd.Id, $"{s.Name} Armor"), Blocked = owns ? null : "Find a piece of this set first", Extra = ex,
                         Do = () =>
                         {
                             if (!owns) { Note("Find a piece of this set first", new Color(1, .6f, .5f)); return false; }
@@ -296,7 +322,7 @@ public partial class Ui
                     string pot = JsonUtil.S(e, "pot", "hp"); int n = (int)JsonUtil.F(e, "n", 1); var cost = Cost(e); bool hp = pot == "hp";
                     recs.Add(new CraftRec
                     {
-                        Title = $"{n} {(hp ? "health" : "mana")} potions", Sub = $"You carry {(hp ? d.HpPot : d.MpPot)}", Btn = "Brew", Cost = cost, Out = n, Icon = hp ? "hp" : "mp", Col = hp ? new Color("ff8f86") : new Color("8fb8ff"), Tier = 1, Repeat = true,
+                        Title = $"{n} {(hp ? "health" : "mana")} potions", Sub = $"You carry {(hp ? d.HpPot : d.MpPot)}", Btn = "Brew", Cost = cost, Out = n, Icon = hp ? "hp" : "mp", Preview = hp ? "pot:hp" : "pot:mp", Col = hp ? new Color("ff8f86") : new Color("8fb8ff"), Tier = 1, Repeat = true,
                         Do = () =>
                         {
                             if (!CanPay(cost)) { NoMats(); return false; }
@@ -310,7 +336,7 @@ public partial class Ui
                     if (cb.Craft.Count == 0) continue; var cdef = cb; var cost = new Dictionary<string, int>(cb.Craft);
                     recs.Add(new CraftRec
                     {
-                        Group = "Soul Cubes   bind weakened monsters as pets", Title = cdef.Name, Sub = $"x{cdef.Mul:0.#} catch chance (bosses x{cdef.BossMul:0.#}). You carry {Cubes.Count(cdef.Id)}", Btn = "Bind", Cost = cost, Cube = cdef.Col, Tier = 1, Repeat = true, Col = cdef.Col.Lightened(.2f),
+                        Group = "Soul Cubes   bind weakened monsters as pets", Title = cdef.Name, Sub = $"x{cdef.Mul:0.#} catch chance (bosses x{cdef.BossMul:0.#}). You carry {Cubes.Count(cdef.Id)}", Btn = "Bind", Cost = cost, Cube = cdef.Col, Preview = "cube:" + cdef.Id, Tier = 1, Repeat = true, Col = cdef.Col.Lightened(.2f),
                         Do = () => { if (!CanPay(cost)) { NoMats(); return false; } Pay(cost); Cubes.Give(cdef.Id, 1); Sfx.Play("pickup"); return true; },
                     });
                 }
@@ -320,7 +346,7 @@ public partial class Ui
                         string ps = JsonUtil.S(e, "slot", "pet_collar"); int rar = (int)JsonUtil.F(e, "rar", 1); var cost = Cost(e);
                         recs.Add(new CraftRec
                         {
-                            Group = "Pet gear   collars, barding and charms", Title = $"{Items.RarityName(rar)} {PetDb.GearName(ps).ToLower()}", Sub = $"Level {d.Level}. Equip it in the Pets menu", Cost = cost, Col = Items.RarityColor(rar), Tier = rar, Repeat = true, Icon = ps,
+                            Group = "Pet gear   collars, barding and charms", Title = $"{Items.RarityName(rar)} {PetDb.GearName(ps).ToLower()}", Sub = $"Level {d.Level}. Equip it in the Pets menu", Cost = cost, Col = Items.RarityColor(rar), Tier = rar, Repeat = true, Icon = ps, Preview = ItemPreview.ForItem(new Item { Slot = ps, Rar = rar, Name = PetDb.GearName(ps) }),
                             Do = () => { if (!Room()) return false; if (!CanPay(cost)) { NoMats(); return false; } Pay(cost); Give(PetDb.RollGear(d.Level, 0, ps, rar)); return true; },
                         });
                     }
@@ -331,7 +357,7 @@ public partial class Ui
                     var pd = po; var pm = GatherDb.Mat(pd.Mat); var cost = new Dictionary<string, int>(pd.Cost);
                     recs.Add(new CraftRec
                     {
-                        Group = "Alchemy   brewed from herbs and monster parts", Title = pm.Name, Sub = Stations.PotionText(pd) + $". You carry {d.Mats.GetValueOrDefault(pd.Mat)}", Btn = "Brew", Cost = cost, Out = pd.Out, Icon = "hp", Col = pm.Col, Tier = 1, Repeat = true,
+                        Group = "Alchemy   brewed from herbs and monster parts", Title = pm.Name, Sub = Stations.PotionText(pd) + $". You carry {d.Mats.GetValueOrDefault(pd.Mat)}", Btn = "Brew", Cost = cost, Out = pd.Out, Icon = "hp", Preview = "mat:" + pd.Mat, Col = pm.Col, Tier = 1, Repeat = true,
                         Do = () =>
                         {
                             if (!CanPay(cost)) { NoMats(); return false; }
@@ -347,12 +373,22 @@ public partial class Ui
                     int rar = (int)JsonUtil.F(e, "rar", 1), lb = (int)JsonUtil.F(e, "levelBonus", 0); var cost = Cost(e);
                     recs.Add(new CraftRec
                     {
-                        Title = $"{Items.RarityName(rar)} {_craftSlot}", Sub = $"Level {d.Level + lb}", Cost = cost, Col = Items.RarityColor(rar), Tier = rar, Repeat = true, Icon = Icons.ForItem(_craftSlot, _craftSlot == "weapon" ? "sword" : ""),
+                        Title = $"{Items.RarityName(rar)} {_craftSlot}", Sub = $"Level {d.Level + lb}", Cost = cost, Col = Items.RarityColor(rar), Tier = rar, Repeat = true, Icon = Icons.ForItem(_craftSlot, _craftSlot == "weapon" ? "sword" : ""), Preview = SamplePreview(_craftSlot, rar, null),
                         Do = () => { if (!Room()) return false; if (!CanPay(cost)) { NoMats(); return false; } Pay(cost); Give(Items.Roll(d.Level + lb, 0, _craftSlot, rar)); return true; },
                     });
                 }
                 break;
         }
+        // pictures for the rest (ItemPreview.cs): blocks, furniture, the boat and platforms by their pack material's name, tools by their model
+        foreach (var r in recs)
+        {
+            if (r.Preview != "") continue;
+            if (ItemPreview.KeyForIcon(r.Title) is { Length: > 0 } pk) { r.Preview = pk; continue; }
+            foreach (var kind in ToolDb.Kinds) for (int t = 1; t <= ToolDb.Tiers(kind); t++) if (ToolDb.Name(kind, t) == r.Title && ToolDb.Model(kind, t) != "") r.Preview = "tool:" + ToolDb.Model(kind, t);
+        }
         return recs;
     }
+    /// <summary>The picture of a made-to-order piece: a sample item of the slot, rarity, element and set (a sword for weapons).</summary>
+    static string SamplePreview(string slot, int rar, string? elem, string? set = null, string? name = null)
+        => ItemPreview.ForItem(new Item { Slot = slot, Wt = slot == "weapon" ? "sword" : null, Rar = rar, Elem = elem, Set = set, Name = name ?? $"{Items.RarityName(rar)} {(slot == "weapon" ? "Sword" : Cap(slot))}" });
 }

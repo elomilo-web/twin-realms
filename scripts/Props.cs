@@ -192,7 +192,7 @@ public partial class Npc : Node3D, IInteractable
         var rg = new System.Random(Id.GetHashCode());
         if (Avatar.Available) BuildAvatar(rg); else BuildBody(rg);
         var shape = new StaticBody3D { CollisionLayer = 1 }; shape.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = .4f, Height = 1.8f }, Position = new Vector3(0, .9f, 0) }); AddChild(shape);
-        AddChild(new Label3D { Text = NpcName, FontSize = 34, OutlineSize = 8, PixelSize = 0.005f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3(0, 2.25f, 0), Modulate = new Color(1f, .95f, .7f),
+        AddChild(new Label3D { Text = NpcName, FontSize = 34, OutlineSize = 8, PixelSize = 0.005f * UiScale.Hud("plates"), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3(0, 2.25f, 0), Modulate = new Color(1f, .95f, .7f),
             VisibilityRangeEnd = 24f, VisibilityRangeEndMargin = 4f, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self });
         _phase = (float)rg.NextDouble() * 6f;
     }

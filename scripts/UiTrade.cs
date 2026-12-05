@@ -63,6 +63,7 @@ public partial class Ui
         {
             string sk = key; int off = mine.Stacks.GetValueOrDefault(key);
             var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 4); left.AddChild(h);
+            h.AddChild(PreviewIcon.Make(key, 26));   // the stack's picture (trade keys "mat:", "gem:", "pot:", "cube:" are picture keys too, ItemPreview.cs)
             var l = Lbl($"{TradeStacks.Name(key)}  x{have}", 14, off > 0 ? Gold : TradeStacks.Col(key).Lerp(Parch, .5f), h); l.CustomMinimumSize = new Vector2(250, 0); l.ClipText = true;
             string tip = TradeStacks.Tip(key); if (tip != "") { l.MouseFilter = Control.MouseFilterEnum.Stop; l.TooltipText = tip; }
             Lbl(off > 0 ? $"offering {off}" : "", 14, Gold, h).CustomMinimumSize = new Vector2(96, 0);
@@ -97,7 +98,8 @@ public partial class Ui
         }
         foreach (var kv in theirs.Stacks)
         {
-            var l = Lbl($"{kv.Value}x  {TradeStacks.Name(kv.Key)}", 15, TradeStacks.Col(kv.Key).Lerp(Parch, .4f), right);
+            var sh = new HBoxContainer(); sh.AddThemeConstantOverride("separation", 6); right.AddChild(sh); sh.AddChild(PreviewIcon.Make(kv.Key, 26));
+            var l = Lbl($"{kv.Value}x  {TradeStacks.Name(kv.Key)}", 15, TradeStacks.Col(kv.Key).Lerp(Parch, .4f), sh); l.VerticalAlignment = VerticalAlignment.Center;
             string tip = TradeStacks.Tip(kv.Key); if (tip != "") { l.MouseFilter = Control.MouseFilterEnum.Stop; l.TooltipText = tip; }
         }
         foreach (var p in theirs.Pets)

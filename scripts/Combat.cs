@@ -90,7 +90,7 @@ public static class FloatText
             else if (crit) col = new Color(1f, .75f, .2f);               // amber-gold
             else if (plain) col = new Color(.93f, .88f, .75f);           // parchment
         }
-        float px = isNum ? 0.0045f : 0.006f;
+        float px = (isNum ? 0.0045f : 0.006f) * UiScale.Hud("float");   // Settings > Interface: damage numbers size
         var l = new Label3D
         {
             Text = text, Modulate = col, FontSize = (int)(48 * size), OutlineSize = 10, PixelSize = px,

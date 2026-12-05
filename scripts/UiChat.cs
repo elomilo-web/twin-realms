@@ -37,9 +37,10 @@ public partial class ChatBox : CanvasLayer
         _col.OffsetBottom = -Mathf.Max(8, SocialCfg.F("chat.bottom", 150)); _col.OffsetTop = _col.OffsetBottom; _col.GrowVertical = Control.GrowDirection.Begin;
         _col.AddThemeConstantOverride("separation", 3); _root.AddChild(_col);
         StyleBoxFlat Box(float a) => new() { BgColor = new Color(.02f, .04f, .07f, a), ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4, CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
+        _fs = fs; _lines = lines;
         Button Small(string t, Action a)
         {
-            var b = new Button { Text = t, FocusMode = Control.FocusModeEnum.None }; b.AddThemeFontSizeOverride("font_size", 13);
+            var b = new Button { Text = t, FocusMode = Control.FocusModeEnum.None }; b.AddThemeFontSizeOverride("font_size", 13); _small.Add(b);
             b.AddThemeStyleboxOverride("normal", Box(.8f)); b.AddThemeStyleboxOverride("hover", Box(.95f)); b.AddThemeStyleboxOverride("pressed", Box(.95f));
             b.Pressed += a; return b;
         }
@@ -68,6 +69,20 @@ public partial class ChatBox : CanvasLayer
         _menu = new PopupMenu(); _root.AddChild(_menu); _menu.IdPressed += OnMenu;
     }
     public override void _ExitTree() { if (_i == this) _i = null; }
+
+    // ---- Settings > Interface: the box is scaled from its bottom-left corner ("chat" HUD size) and its text follows the text size
+    int _fs = 15, _lines = 9; float _k = -1, _kt = -1; Vector2 _scr; readonly List<Button> _small = new();
+    void Rescale()
+    {
+        float k = UiScale.Hud("chat"), t = UiScale.Text; var scr = GetViewport().GetVisibleRect().Size;
+        if (k == _k && t == _kt && scr == _scr) return;
+        _k = k; _kt = t; _scr = scr;
+        UiScale.FitRoot(_root, scr, k);
+        int fs = Mathf.RoundToInt(_fs * t);
+        _text.AddThemeFontSizeOverride("normal_font_size", fs); _text.CustomMinimumSize = new Vector2(0, _lines * (fs + 6));
+        _edit.AddThemeFontSizeOverride("font_size", fs + 1);
+        foreach (var b in _small) b.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(13 * t));
+    }
 
     /// <summary>Opens the box with this text typed (the Whisper buttons of other windows).</summary>
     public static void OpenWith(string text) => Callable.From(() => { if (_i != null && IsInstanceValid(_i) && Ui.InGame && !Ui.AnyOpen) _i.Open(text); }).CallDeferred();
@@ -155,7 +170,7 @@ public partial class ChatBox : CanvasLayer
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        Net.I?.SocialHelloTick(); Friends.Tick(dt); Trade.Tick(dt);
+        Net.I?.SocialHelloTick(); Friends.Tick(dt); Trade.Tick(dt); Rescale();
         if (_open && (!Ui.InGame || Ui.AnyOpen || CommandBar.IsOpen)) Close();
         if (_open && Input.MouseMode != Input.MouseModeEnum.Visible) Input.MouseMode = Input.MouseModeEnum.Visible;
         if (_open && !_edit.HasFocus() && !_menu.Visible) _edit.GrabFocus();

@@ -167,10 +167,14 @@ public partial class Ui
         {
             var r = cur; bool ok = r.Blocked == null && CanPay(r.Cost) && (onGrid || direct);
             var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 10); mid.AddChild(head);
-            head.AddChild(new RecipeSlot { Icon = r.Icon, Cube = r.Cube, Frame = r.Col, Tier = r.Tier, Badge = r.Out, Dimmed = !ok, CustomMinimumSize = new Vector2(72, 72), MouseFilter = Control.MouseFilterEnum.Ignore });
+            head.AddChild(new RecipeSlot { Icon = r.Icon, Preview = r.Preview, Cube = r.Cube, Frame = r.Col, Tier = r.Tier, Badge = r.Out, Dimmed = !ok, CustomMinimumSize = new Vector2(72, 72), MouseFilter = Control.MouseFilterEnum.Ignore });
             var hv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; hv.AddThemeConstantOverride("separation", 1); head.AddChild(hv);
             Row(hv, r.Title, r.Col.Lightened(.1f), 17); if (r.Sub != "") Row(hv, r.Sub, Dim, 12);
-            foreach (var (id, need) in r.Cost) { int got = d.Mats.GetValueOrDefault(id); Lbl($"{GatherDb.Mat(id).Name}  {got} / {need}", 13, got >= need ? Good : Bad, mid); }
+            foreach (var (id, need) in r.Cost)
+            {   // each ingredient: its picture, its name and have / need
+                int got = d.Mats.GetValueOrDefault(id); var ir = new HBoxContainer(); ir.AddThemeConstantOverride("separation", 6); mid.AddChild(ir);
+                ir.AddChild(PreviewIcon.Make("mat:" + id, 22)); Lbl($"{GatherDb.Mat(id).Name}  {got} / {need}", 13, got >= need ? Good : Bad, ir).VerticalAlignment = VerticalAlignment.Center;
+            }
             if (r.Blocked != null) Row(mid, r.Blocked, new Color(1f, .6f, .5f), 13);
             foreach (var x in r.Extra) Row(mid, x, Dim, 12);
             if (!onGrid && !direct) CraftHint(mid, "Click the recipe in the book to lay it on the grid.", 12);
@@ -202,7 +206,7 @@ public partial class Ui
             pc.AddThemeStyleboxOverride("panel", UiTheme.Box(ok ? new Color(.2f, .16f, .1f, .92f) : new Color(.07f, .06f, .06f, .85f), on ? UiTheme.Highlight : ok ? new Color(.55f, .46f, .3f, .8f) : new Color(.3f, .26f, .22f, .6f), on ? 2 : 1, 6, 4));
             list.AddChild(pc);
             var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); pc.AddChild(h);
-            h.AddChild(new RecipeSlot { Icon = r.Icon, Cube = r.Cube, Frame = r.Col, Tier = r.Tier, Badge = r.Out, Dimmed = !ok, CustomMinimumSize = new Vector2(38, 38), MouseFilter = Control.MouseFilterEnum.Ignore });
+            h.AddChild(new RecipeSlot { Icon = r.Icon, Preview = r.Preview, Cube = r.Cube, Frame = r.Col, Tier = r.Tier, Badge = r.Out, Dimmed = !ok, CustomMinimumSize = new Vector2(38, 38), MouseFilter = Control.MouseFilterEnum.Ignore });
             var tv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; tv.AddThemeConstantOverride("separation", 0); h.AddChild(tv);
             var nl = Lbl(r.Title + (r.Shape != null ? "   (shaped)" : ""), 14, ok ? r.Col.Lightened(.2f) : Dim, tv); nl.ClipText = true; nl.CustomMinimumSize = new Vector2(100, 0); nl.MouseFilter = Control.MouseFilterEnum.Ignore;
             var sum = Lbl(r.Cost.Count == 0 ? "no ingredients" : string.Join(", ", r.Cost.Select(kv => $"{kv.Value} {GatherDb.Mat(kv.Key).Name}")), 11, ok ? new Color(.82f, .74f, .55f) : new Color(.5f, .48f, .46f), tv); sum.ClipText = true; sum.CustomMinimumSize = new Vector2(100, 0); sum.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -320,7 +324,7 @@ public partial class Ui
             {
                 if (d.Gold < price) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; }
                 d.Gold -= price; d.Mats[item] = d.Mats.GetValueOrDefault(item) + 1; Traded(); Sfx.Play("coin"); Game.Notify(); OpenShop(tab);
-            }, d.Gold >= price);
+            }, d.Gold >= price, "mat:" + item);
         }
     }
 }

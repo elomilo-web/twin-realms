@@ -5,7 +5,8 @@ namespace TwinRealms;
 
 /// <summary>
 /// Vector icons drawn in code with CanvasItem primitives: spells, potions, weapon and gear types, materials.
-/// Icons.Draw(canvas, id, centre, size). Unknown ids draw a neutral diamond.
+/// Icons.Draw(canvas, id, centre, size). Unknown ids draw a neutral diamond. Item ids (material names, "gem:", "pv:") show their
+/// rendered picture from ItemPreview once it is ready.
 /// </summary>
 public static class Icons
 {
@@ -33,6 +34,13 @@ public static class Icons
         {   // painted skill icons and the player's own spell icons (SpellIcon.cs)
             if (SpellIcon.Tex(id) is { } tex) { ci.DrawTextureRect(tex, new Rect2(c - new Vector2(size, size) / 2f, new Vector2(size, size)), false, new Color(1, 1, 1, alpha)); return; }
             id = "trinket";
+        }
+        // items (pack materials by name, "gem:<key>", "pv:<preview key>"): the rendered picture (ItemPreview.cs) once it is ready;
+        // until then the vector drawing below ("pv:" ids draw their fallback glyph). Spell, stat and slot glyphs are never pictures.
+        if (ItemPreview.KeyForIcon(id) is { Length: > 0 } pk)
+        {
+            if (ItemPreview.Tex(pk, ci) is { } pt) { float ps = size * ItemPreview.IconScale; ci.DrawTextureRect(pt, new Rect2(c - new Vector2(ps, ps) / 2f, new Vector2(ps, ps)), false, new Color(1, 1, 1, alpha)); return; }
+            if (id.StartsWith("pv:")) id = ItemPreview.Fallback(pk);
         }
         float s = size / 2f; var ol = new Color(0, 0, 0, .7f * alpha);
         Color A(Color k) => Mute(k) with { A = k.A * alpha };

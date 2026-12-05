@@ -153,6 +153,21 @@ public partial class HudCanvas : Control
         Txt(new Vector2(x + iw + 4, y), _gStr, fz, dim);
     }
 
+    // ---- Settings > Interface: each HUD piece is drawn under its own scale (UiScale.Hud(id)) around its own anchor (its screen corner
+    // or centre), so it grows or shrinks in place. Zoom starts it, Unzoom goes back to plain drawing; _zx maps the mouse back.
+    Transform2D _zx = Transform2D.Identity;
+    void Zoom(string id, Vector2 anchor, float maxK = 99f)
+    {
+        float k = Mathf.Min(UiScale.Hud(id), maxK);   // maxK: a wide piece (the boss bar) never grows past the screen
+        _zx = Mathf.Abs(k - 1f) < .001f ? Transform2D.Identity : new Transform2D(0f, new Vector2(k, k), 0f, anchor * (1f - k));
+        DrawSetTransformMatrix(_zx);
+    }
+    void Unzoom() { _zx = Transform2D.Identity; DrawSetTransformMatrix(_zx); }
+    static HudCanvas? _me;
+    public override void _EnterTree() { _me = this; }
+    /// <summary>Redraws the HUD now (the Interface settings change it while the game is paused).</summary>
+    public static void Poke() { if (_me != null && IsInstanceValid(_me)) _me.QueueRedraw(); }
+
     void Txt(Vector2 pos, string s, int size, Color c, HorizontalAlignment al = HorizontalAlignment.Left, float width = -1)
     {
         DrawStringOutline(F, pos, s, al, width, size, 5, new Color(0, 0, 0, .9f)); DrawString(F, pos, s, al, width, size, c);
@@ -181,6 +196,7 @@ public partial class HudCanvas : Control
         // ---- status window, top left: name and level, slanted segmented HP bar (green > yellow > red), MP and stamina, XP line, place
         string realm = World.Realm == 1 ? "SHADOW" : "LIGHT"; float hrs = World.TimeOfDay * 24f;
         float pw = Mathf.Max(300, u * 28), ph = fs(1.2f) + 76, px = pad, py = pad;
+        Zoom("bars", new Vector2(px, py));   // Settings > Interface: the player bars grow from the top-left corner
         Glass(new Rect2(px, py, pw, ph));
         Txt(new Vector2(px + 12, py + fs(1.2f) + 6), d.Name.ToUpper(), fs(1.2f), UiTheme.Title);
         if (Titles.Get(d.Title) is { } title)   // the worn title, in pale gold after the name
@@ -196,9 +212,10 @@ public partial class HudCanvas : Control
         Txt(new Vector2(bx0, by0 + 44), "MP", fs(.75f), UiTheme.Dim);
         HungerBar(new Rect2(bx0 + 40 + bw0 * .62f, by0 + 38, bw0 * .38f - 44, 8), fs(.7f));   // PlayerHunger.cs: the food meter beside MP / stamina
         DrawRect(new Rect2(px + 1, py + ph - 4, pw - 2, 2), new Color(0, 0, 0, .4f)); DrawRect(new Rect2(px + 1, py + ph - 4, (pw - 2) * Mathf.Clamp((float)d.Xp / d.XpNeed(), 0, 1), 2), UiTheme.Highlight);
+        Unzoom();
         // realm, clock, place and gold sit under the compass (the notes column starts just below the status window)
         float cBarH = fs(1.4f) + 16, infoY = pad + cBarH + fs(.85f) + 8;
-        DrawInfoLine(p, sz.X / 2, infoY, fs(.85f), hrs);
+        Zoom("map", new Vector2(sz.X / 2, pad)); DrawInfoLine(p, sz.X / 2, infoY, fs(.85f), hrs); Unzoom();   // with the compass, from the top centre
         if (Game.Set.ShowFps) Txt(new Vector2(sz.X - pad - 200, sz.Y - 4), $"{Engine.GetFramesPerSecond():0} FPS", 11, UiTheme.Dim, HorizontalAlignment.Right, 200);
         if (Arenas.Active) Txt(new Vector2(sz.X / 2 - u * 20, infoY + fs(1.2f) + 4), Arenas.Status, fs(1.15f), UiTheme.Highlight, HorizontalAlignment.Center, u * 40);
         // quest tracker, top right
@@ -215,10 +232,10 @@ public partial class HudCanvas : Control
         if (aq.Count > 0)
         {
             // right-aligned text needs a box: draw from (right edge - width) with that width
-            DrawTracker(aq, sz, u, pad, fs(.95f), fs(1f), dtv);
+            Zoom("quest", new Vector2(sz.X - pad, pad)); DrawTracker(aq, sz, u, pad, fs(.95f), fs(1f), dtv); Unzoom();   // grows from the top-right corner
         }
         // compass
-        DrawCompass(p, p.Rig?.Yaw ?? 0f, sz.X / 2, pad, Mathf.Min(520f, sz.X * .4f), cBarH, fs(1.4f), fs(.8f), dtv);
+        Zoom("map", new Vector2(sz.X / 2, pad)); DrawCompass(p, p.Rig?.Yaw ?? 0f, sz.X / 2, pad, Mathf.Min(520f, sz.X * .4f), cBarH, fs(1.4f), fs(.8f), dtv); Unzoom();
         // target bar
         Enemy? tgt = Targeting.Aim != null && IsInstanceValid(Targeting.Aim) && !Targeting.Aim.Dead ? Targeting.Aim : Enemy.CurrentBoss != null && GodotObject.IsInstanceValid(Enemy.CurrentBoss) && !Enemy.CurrentBoss.Dead && Enemy.CurrentBoss.Active && Enemy.CurrentBoss.GlobalPosition.DistanceTo(p.GlobalPosition) < (Enemy.CurrentBoss.HpBars > 1 ? 120f : 35f) ? Enemy.CurrentBoss : p.Dead ? null : p.AimPoint(40f).enemy;
         bool eldenBoss = tgt != null && !tgt.Dead && tgt.Def.Boss && tgt.HpBars <= 1 && !tgt.Duelist;
@@ -226,7 +243,9 @@ public partial class HudCanvas : Control
         if (eldenBoss) DrawBossBar(tgt!, sz, u, pad, dtv, Mathf.Max(18, fs(1.2f)));
         else if (tgt != null && !tgt.Dead)
         {
-            float tw = u * 24, ty = u * 7.6f + (Arenas.Active ? fs(1.4f) : 0); Txt(new Vector2(sz.X / 2 - tw / 2, ty), $"{tgt.Def.N}  Lv {tgt.Level}", fs(1.2f), tgt.Def.Boss ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, tw);
+            float tw = u * 24, ty = u * 7.6f + (Arenas.Active ? fs(1.4f) : 0) + (UiScale.Hud("map") - 1f) * (infoY + 4 - pad);   // below the compass, however big it is
+            Zoom("target", new Vector2(sz.X / 2, ty - fs(1.2f)));   // grows down from the top centre
+            Txt(new Vector2(sz.X / 2 - tw / 2, ty), $"{tgt.Def.N}  Lv {tgt.Level}", fs(1.2f), tgt.Def.Boss ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, tw);
             float extra = 0;
             if (tgt.HpBars > 1)
             {
@@ -268,10 +287,12 @@ public partial class HudCanvas : Control
             float tx = sz.X / 2 - tw / 2, ic = Mathf.Max(18, u * 1.6f);
             foreach (var s in tgt.Status.List) { StatusChip(new Vector2(tx, ty + 14 + Mathf.Max(7, u * .75f) + extra), ic, s.Def.Col, s.Def.Name[..1], s.T, s.Stacks); tx += ic + 3; }
             if (tgt.IsDummy) Txt(new Vector2(sz.X / 2 - tw / 2, ty + 14 + Mathf.Max(7, u * .75f) + extra + (tgt.Status.List.Count > 0 ? ic + 6 : 0) + fs(1f)), tgt.DummyHudLine, fs(1f), UiTheme.Highlight, HorizontalAlignment.Center, tw);   // training dummy DPS (TrainingDummy.cs)
+            Unzoom();
         }
         if (Net.Active) DrawLobby(sz, u, pad, fs(1f));
         // crosshair: drawn at BlockAim.Reticle, the very screen point the block-aim ray (dig, place, outline, ghost) and the spell aim start from
         var rc = GetGlobalTransformWithCanvas().AffineInverse() * BlockAim.Reticle(GetViewport());
+        Zoom("cross", rc);   // the crosshair grows around its own centre
         if (Player.BuildMode && BlockWorld.Enabled && !p.Dead)
         {
             // build mode: a small cross, gold while a block is under it within reach, grey when nothing is
@@ -281,6 +302,7 @@ public partial class HudCanvas : Control
             DrawCircle(rc, 1.6f, cc);
         }
         else DrawCircle(rc, 3f, new Color(1, 1, 1, .75f));
+        Unzoom();
         // A-10: sneaking shows under the reticle (an eye: open and red once something hunts you)
         if (p.Sneaking && !p.Dead)
         {
@@ -316,6 +338,7 @@ public partial class HudCanvas : Control
         }
         // hotbar bottom-left: 6 skills (keys 1-6, set in the Skills menu, L) + 2 potions
         float ss = Mathf.Max(36, u * 4.4f), hx = pad, hy = sz.Y - pad - ss;
+        Zoom("hotbar", new Vector2(hx, sz.Y - pad));   // grows from the bottom-left corner (the hover test maps the mouse back through _zx)
         if (Durability.Warning(d) is { } durWarn) Txt(new Vector2(hx, hy - fs(1f) * .9f), durWarn.text, fs(1f), durWarn.col);   // A-13: worn gear warning above the hotbar
         // unspent points: shown for a few seconds when new points arrive (level up), not all game; the pause menu always lists them
         int unspent = d.AttrPts + d.SkillPts + d.RankPts;
@@ -343,10 +366,10 @@ public partial class HudCanvas : Control
                 var id = i < d.Bar.Length ? d.Bar[i] : null; var sk = string.IsNullOrEmpty(id) ? null : Skills.Get(id!); icon = sk != null ? Icons.ForSkill(sk) : ""; key = Inputs.KeyOf("spell" + (i + 1));
                 if (sk != null) { var sc = Skills.Compute(id!); cd = p.CdOf(id); cdMax = p.CdMaxOf(id); dim = p.Mp < sc.Mp || p.St < sc.St; cnt = sc.Mp > 0 ? $"{sc.Mp:0}" : $"{sc.St:0}"; full = sk.Name; }
             }
-            else { bool hp = i == 6; icon = hp ? "hp" : "mp"; key = Inputs.KeyOf(hp ? Inputs.PotHp : Inputs.PotMp); cnt = (hp ? d.HpPot : d.MpPot).ToString(); dim = (hp ? d.HpPot : d.MpPot) <= 0; full = hp ? "Health potion" : "Mana potion"; }
+            else { bool hp = i == 6; icon = hp ? "pv:pot:hp" : "pv:pot:mp"; key = Inputs.KeyOf(hp ? Inputs.PotHp : Inputs.PotMp); cnt = (hp ? d.HpPot : d.MpPot).ToString(); dim = (hp ? d.HpPot : d.MpPot) <= 0; full = hp ? "Health potion" : "Mana potion"; }
             // the name above the slot (shortened to the slot's width); hovering with a free cursor shows the full name
-            if (i < 6 && full != "") Txt(new Vector2(r.Position.X - u * .25f, hy - 4), ShortName(full, ss + u * .5f, fs(.78f)), fs(.78f), dim ? UiTheme.Dim : Parch, HorizontalAlignment.Center, ss + u * .5f);
-            if (full != "" && Input.MouseMode == Input.MouseModeEnum.Visible && r.HasPoint(GetLocalMousePosition())) { _tipName = full; _tipAt = r; }
+            if (full != "") Txt(new Vector2(r.Position.X - u * .25f, hy - 4), ShortName(full, ss + u * .5f, fs(.78f)), fs(.78f), dim ? UiTheme.Dim : Parch, HorizontalAlignment.Center, ss + u * .5f);
+            if (full != "" && Input.MouseMode == Input.MouseModeEnum.Visible && r.HasPoint(_zx.AffineInverse() * GetLocalMousePosition())) { _tipName = full; _tipAt = r; }
             // vector icon (scripts/Icons.cs), dimmed when unaffordable; radial cooldown sweep with seconds left
             if (icon != "") Icons.Draw(this, icon, r.GetCenter() + new Vector2(0, -ss * .02f), ss * .68f, dim ? .35f : 1f);
             if (cd > 0)
@@ -373,12 +396,15 @@ public partial class HudCanvas : Control
         }
         // hero statuses and skill buffs: icons with seconds left, just above the hotbar
         float isz = Mathf.Max(22, u * 2.1f);
-        DrawBuffRow(p, new Vector2(px, py + ph + 6), isz);   // buff/debuff row under the player bars
         // a running macro (PlayerMacros.cs), above the hotbar
         if (p.MacroStatus is { Length: > 0 } ms) Txt(new Vector2(hx, hy - isz - 16), "▶ " + ms, fs(1f), UiTheme.Highlight);
+        Unzoom();
+        Zoom("bars", new Vector2(px, py)); DrawBuffRow(p, new Vector2(px, py + ph + 6), isz); Unzoom();   // buff/debuff row under the player bars (sized with them)
         // minimap bottom-right
+        Zoom("map", new Vector2(sz.X - pad, sz.Y - pad));   // grows from the bottom-right corner, the pet frame above it too
         DrawMini(p, new Vector2(sz.X - pad - u * 7, sz.Y - pad - u * 7), u * 7);
         DrawPet(p, sz, u, pad, fs(1f));   // the active pet / mount, above the minimap (HudPet.cs, A-20)
+        Unzoom();
         if (p.Downed)
         {
             Txt(new Vector2(0, sz.Y / 2), "DOWNED", fs(5f), new Color("ff9a6f"), HorizontalAlignment.Center, sz.X);
@@ -537,7 +563,8 @@ public partial class HudCanvas : Control
         GhostStep(ref _gBoss, ref _gBossH, frac, dt);
         _bossFade = Mathf.Min(1f, _bossFade + dt / .6f); float fa = _bossFade * _bossFade * (3 - 2 * _bossFade);
         float bw = sz.X * .6f * (.88f + .12f * fa), bh = 10f, ss = Mathf.Max(36, u * 4.4f);
-        float x0 = sz.X / 2 - bw / 2, by = sz.Y - pad - ss - 110f;   // clear of the hotbar, its buff row and macro line
+        float x0 = sz.X / 2 - bw / 2, by = sz.Y - pad - (ss + 110f) * UiScale.Hud("hotbar");   // clear of the hotbar, its buff row and macro line (however big the hotbar is)
+        Zoom("target", new Vector2(sz.X / 2, by + bh), sz.X * .96f / Mathf.Max(1f, bw));   // Settings > Interface: grows up from its bar
         var gold = new Color(.72f, .58f, .3f, fa); var parch = new Color(.93f, .87f, .7f, fa);
         // name, letter-spaced
         float cx = x0, ny = by - 8f, sp = 3f;
@@ -559,6 +586,7 @@ public partial class HudCanvas : Control
         // status chips under the bar
         float tx = x0, ic = Mathf.Max(18, u * 1.6f);
         foreach (var s in t.Status.List) { StatusChip(new Vector2(tx, by + bh + 8), ic, s.Def.Col, s.Def.Name[..1], s.T, s.Stacks); tx += ic + 3; }
+        Unzoom();
     }
     static int fs18(int nameSz) => Mathf.Max(11, nameSz - 2);
 

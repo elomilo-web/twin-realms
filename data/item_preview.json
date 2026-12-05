@@ -1,0 +1,26 @@
+{
+ "_help": "Item pictures in the menus (scripts/ItemPreview.cs). Every item's real look (weapon and shield models, chibi gear pieces, block cubes, furniture, drop models, or a simple bright mesh for potions, gems, food, ore...) is rendered once into a small picture by an off-screen camera and cached in memory and in user://previews (PNG). Until a picture is ready the old vector icon shows. on = false: vector icons only. size = picture pixels. perFrame = pictures rendered per frame (each is a little GPU read). diskLoadsPerFrame = cached PNGs read per frame. diskCache = keep the PNGs between launches. version: raise it after changing models or the camera so old cached pictures are not reused. memoryCap = pictures kept in memory (least recently used dropped). msaa = 0, 2, 4 or 8. camera yaw / pitch = the 3/4 view in degrees, margin = empty border (fraction of the picture). weaponTurn / bowTurn / shieldTurn = how held things are turned toward the camera (degrees about the picture's x, y, z; z -45 = blade to the upper right). light: dir = where each light shines, in picture space (x right, y up, z toward the viewer), colour, energy; ambient = the soft fill everywhere. iconScale = picture size against the old vector icon size where Icons.Draw shows it. tooltipSize / tooltipMatSize = the big picture on top of an item's tooltip card / of a material's tooltip. glow = how strong the element or rarity glow behind gear is.",
+ "on": true,
+ "size": 112,
+ "perFrame": 2,
+ "diskLoadsPerFrame": 8,
+ "diskCache": true,
+ "version": 1,
+ "memoryCap": 1200,
+ "msaa": 4,
+ "camera": { "yaw": 35, "pitch": 24, "margin": 0.07 },
+ "weaponTurn": [0, -28, -45],
+ "bowTurn": [0, -25, -35],
+ "shieldTurn": [0, -28, 0],
+ "light": {
+  "key": { "dir": [0.45, -0.7, -0.55], "color": "fff3df", "energy": 1.25 },
+  "fill": { "dir": [-0.75, -0.15, -0.45], "color": "d6e4ff", "energy": 0.5 },
+  "rim": { "dir": [-0.25, -0.35, 1.0], "color": "ffffff", "energy": 0.7 },
+  "ambient": "ece6f4",
+  "ambientEnergy": 0.65
+ },
+ "iconScale": 1.2,
+ "tooltipSize": 96,
+ "tooltipMatSize": 72,
+ "glow": 0.2
+}

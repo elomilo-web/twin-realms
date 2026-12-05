@@ -255,6 +255,18 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _badge.Offset = new Vector2(ml * 6.6f + 12f, 0);
     }
 
+    /// <summary>Settings > Interface "Nameplates": name, badge and bar sizes; the name moves up as it grows so it clears the bar.</summary>
+    float _plateK = 1f, _plateY = float.NaN;
+    void PlateSize()
+    {
+        float k = UiScale.Hud("plates"); if (Mathf.Abs(k - _plateK) < .001f) return;
+        if (float.IsNaN(_plateY)) _plateY = _label.Position.Y;
+        _plateK = k; _label.PixelSize = .006f * k; _label.Position = _label.Position with { Y = _plateY + (k - 1f) * .08f };
+        if (_badge != null) { _badge.PixelSize = .006f * k; RefreshBadge(); }
+        if (_barBack?.Mesh is QuadMesh bq) bq.Size = new Vector2(BarW + .04f, BarH + .04f) * k;
+        _barRatio = 2f;   // the fill is rebuilt at the new size on the next check
+    }
+
     void PlateTick(float dt, float distP)
     {
         _plateChk -= dt;
@@ -264,13 +276,14 @@ public partial class Enemy : CharacterBody3D, IDamageable
             bool want = !Dead && !Proxy && (Targeting.Current == this || Hunting || (Def.Boss && distP < 90f) || distP < 12f);
             _plateWant = want ? 1f : 0f;
             if (_badge != null && Game.D.Level != _badgeLvl) RefreshBadge();
+            PlateSize();
             if (_plateWant > 0 && _fillMesh != null && MaxHp > 0)
             {
                 float r = Mathf.Clamp(Hp / MaxHp, 0, 1);
                 if (Mathf.Abs(r - _barRatio) > .002f)
                 {
                     _barRatio = r; float w = Mathf.Max(.001f, r * BarW);
-                    _fillMesh.Size = new Vector2(w, BarH * .7f); _fillMesh.CenterOffset = new Vector3(-(BarW - w) * .5f, 0, 0);
+                    _fillMesh.Size = new Vector2(w, BarH * .7f) * _plateK; _fillMesh.CenterOffset = new Vector3(-(BarW - w) * .5f * _plateK, 0, 0);
                 }
             }
         }

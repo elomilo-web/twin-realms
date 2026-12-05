@@ -4,7 +4,8 @@ using Godot;
 
 namespace TwinRealms;
 
-/// <summary>One inventory cell: rarity frame, vector icon, level or count, hover glow. Raises Hover(on) and Clicked(rightButton).</summary>
+/// <summary>One inventory cell: rarity frame, the item's rendered picture (ItemPreview.cs; the vector icon until it is ready), level or
+/// count, its name caption along the bottom (data/ui_theme.json itemLabels), hover glow. Raises Hover(on) and Clicked(rightButton).</summary>
 public partial class ItemSlot : Control
 {
     public Item? Item; public string Empty = ""; public bool Wide; public string IconId = ""; public int Count; public Color Tint = Colors.White;
@@ -16,6 +17,16 @@ public partial class ItemSlot : Control
     bool _over;
     /// <summary>A material cell's tooltip says what the material is used for (MatUses.cs: "Used in: Cooking, Alchemy, Crafting").</summary>
     public override string _GetTooltip(Vector2 atPosition) => MatUses.Tip(TooltipText, Gem == "" ? IconId : "", Item != null);
+    /// <summary>A material cell's tooltip: its picture (larger, data/item_preview.json tooltipMatSize) over the text.</summary>
+    public override GodotObject _MakeCustomTooltip(string forText)
+    {
+        string key = Item == null && Gem == "" && IconId != "" ? PreviewKey : "";
+        if (key == "" || forText == "") return null!;
+        var v = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 4);
+        var cc = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }; cc.AddChild(PreviewIcon.Make(key, ItemPreview.TipMatSize, IconId, Tint)); v.AddChild(cc);
+        var l = new Label { Text = forText, MouseFilter = MouseFilterEnum.Ignore }; l.AddThemeFontSizeOverride("font_size", 14); l.AddThemeColorOverride("font_color", UiTheme.Text); v.AddChild(l);
+        return v;
+    }
     public override Variant _GetDragData(Vector2 atPosition)
     {
         if (DragGem == "") return default;
@@ -44,15 +55,38 @@ public partial class ItemSlot : Control
         else if (HasFocus() && e.IsActionPressed("ui_accept") && !e.IsEcho()) { Clicked?.Invoke(false); AcceptEvent(); }
     }
 
+    // item pictures and name captions (ItemPreview.cs): Label forces the caption on or off (null = when the cell is tall enough,
+    // data/ui_theme.json itemLabels); Caption replaces the name shown (e.g. "???" for an unknown dish)
+    public bool? Label; public string? Caption;
+    /// <summary>The picture key of what the cell shows ("" = none).</summary>
+    public string PreviewKey => Item != null ? ItemPreview.ForItem(Item) : Gem != "" ? "gem:" + Gem : IconId != "" ? ItemPreview.KeyForIcon(IconId) : "";
+    string NameText => Caption ?? (Item != null ? Item.Name : Gem != "" ? GemDb.Name(Gem) : IconId != "" ? IconId : Empty != "" && !Wide ? char.ToUpper(Empty[0]) + Empty[1..] : "");
+    void Num(Vector2 at, string t, HorizontalAlignment al, float w, int size, Color c) { DrawStringOutline(F, at, t, al, w, size, 3, Colors.Black); DrawString(F, at, t, al, w, size, c); }
+    /// <summary>The item's picture in box (a glow of its element / rarity behind gear); the vector icon until the picture is ready.</summary>
+    void Pic(Rect2 box, string fallback, float vec, Color? glow = null)
+    {
+        var c = box.GetCenter(); float s = Mathf.Min(box.Size.X, box.Size.Y);
+        if (glow is Color g) for (int i = 4; i >= 1; i--) DrawCircle(c, s * (.16f + i * .08f), g with { A = ItemPreview.GlowK * .3f });
+        var t = ItemPreview.Tex(PreviewKey, this);
+        if (t != null) DrawTextureRect(t, new Rect2(c - new Vector2(s, s) / 2f, new Vector2(s, s)), false);
+        else if (Gem != "") GemDb.Draw(this, Gem, c, s * vec);
+        else Icons.Draw(this, fallback, c, s * vec);
+    }
+
     public override void _Draw()
     {
         var r = new Rect2(Vector2.Zero, Size);
+        string nm = NameText; bool cap = !Wide && nm != "" && !Socket && (Label ?? ItemPreview.LabelFits(r.Size.Y)) && ItemPreview.LabelsOn;
+        int capSize = ItemPreview.LabelSize(r.Size.Y); float capH = cap ? capSize + 5 : 0;
+        var body = new Rect2(0, 0, r.Size.X, r.Size.Y - capH);   // the part above the caption
+        Color capCol = UiTheme.Dim;
         if (Item != null)
         {
-            var rc = Item.Color; var fc = Items.RarityColor(Item.Rar); Inset(r, fc, Item.Rar, true);
+            var rc = Item.Color; var fc = Items.RarityColor(Item.Rar); Inset(r, fc, Item.Rar, true); capCol = rc.Lightened(.3f);
             if (Item.Rar >= 3) DrawRect(r.Grow(-2), rc with { A = .07f + .04f * Mathf.Sin(Time.GetTicksMsec() / 300f) }); // epic and legendary shimmer
-            float ic = Mathf.Min(r.Size.Y, 66) * .62f; var c = Wide ? new Vector2(r.Size.Y * .5f + 4, r.Size.Y * .5f) : r.GetCenter() + new Vector2(0, -3);
-            Icons.Draw(this, Icons.ForItem(Item.Slot, Item.Wt ?? ""), c, ic);
+            bool glowy = Item.Rar >= 2 || !string.IsNullOrEmpty(Item.Elem) || !string.IsNullOrEmpty(Item.Glow);
+            var box = Wide ? new Rect2(3, 3, r.Size.Y - 6, r.Size.Y - 6) : body.Grow(-3);
+            Pic(box, Icons.ForItem(Item.Slot, Item.Wt ?? ""), .75f, glowy ? GearFx.ColorOf(Item) : null);
             if (Wide)
             {
                 float tx = r.Size.Y + 6, tw = r.Size.X - tx - 4;
@@ -63,29 +97,25 @@ public partial class ItemSlot : Control
             }
             else
             {
-                DrawStringOutline(F, new Vector2(4, r.Size.Y - 5), $"{Item.Lvl}", HorizontalAlignment.Left, -1, 11, 3, Colors.Black);
-                DrawString(F, new Vector2(4, r.Size.Y - 5), $"{Item.Lvl}", HorizontalAlignment.Left, -1, 11, UiTheme.Dim.Lightened(.3f));
-                if (Item.Up > 0) DrawString(F, new Vector2(0, 14), $"+{Item.Up}", HorizontalAlignment.Right, r.Size.X - 4, 11, UiTheme.Highlight);
+                Num(new Vector2(4, body.End.Y - 4), $"{Item.Lvl}", HorizontalAlignment.Left, -1, 11, UiTheme.Dim.Lightened(.3f));
+                if (Item.Up > 0) Num(new Vector2(0, 14), $"+{Item.Up}", HorizontalAlignment.Right, r.Size.X - 4, 11, UiTheme.Highlight);
             }
-            Durability.DrawBar(this, Item, r);   // A-13: the durability bar (hidden at full; a red slash when worn out)
+            Durability.DrawBar(this, Item, body);   // A-13: the durability bar (hidden at full; a red slash when worn out), above the caption
             // gem sockets: a dot per socket down the right edge, filled in the gem's colour
+            float sy = Wide ? 8 : 20, sstep = Item.Sockets > 0 ? Mathf.Min(8, (body.Size.Y - sy - 4) / Item.Sockets) : 8;
             for (int i = 0; i < Item.Sockets; i++)
             {
-                var p = new Vector2(r.Size.X - 6, (Wide ? 8 : 20) + i * 8); var g = GemDb.At(Item, i);
+                var p = new Vector2(r.Size.X - 6, sy + i * sstep); var g = GemDb.At(Item, i);
                 DrawCircle(p, 3.2f, new Color(0, 0, 0, .85f));
                 if (g != "") DrawCircle(p, 2.4f, GemDb.Col(g)); else DrawArc(p, 2.4f, 0, Mathf.Tau, 10, new Color(.75f, .65f, .45f, .8f), 1f, true);
             }
         }
         else if (Gem != "")
         {
-            var gc = GemDb.Col(Gem); Inset(r, gc, GemDb.Tier(Gem), true);
-            GemDb.Draw(this, Gem, r.GetCenter() + new Vector2(0, -2), r.Size.Y * .7f);
-            if (Count > 1)
-            {
-                DrawStringOutline(F, new Vector2(0, r.Size.Y - 4), $"{Count}", HorizontalAlignment.Right, r.Size.X - 4, 12, 3, Colors.Black);
-                DrawString(F, new Vector2(0, r.Size.Y - 4), $"{Count}", HorizontalAlignment.Right, r.Size.X - 4, 12, Colors.White);
-            }
-            string tn = GemDb.TierNames[GemDb.Tier(Gem)]; if (r.Size.Y >= 50) { DrawStringOutline(F, new Vector2(3, 12), tn[..Math.Min(4, tn.Length)], HorizontalAlignment.Left, -1, 10, 3, Colors.Black); DrawString(F, new Vector2(3, 12), tn[..Math.Min(4, tn.Length)], HorizontalAlignment.Left, -1, 10, UiTheme.Dim.Lightened(.3f)); }
+            var gc = GemDb.Col(Gem); Inset(r, gc, GemDb.Tier(Gem), true); capCol = gc.Lightened(.35f);
+            Pic(body.Grow(-3), "gem:" + Gem, .85f);
+            if (Count > 1) Num(new Vector2(0, body.End.Y - 3), $"{Count}", HorizontalAlignment.Right, r.Size.X - 4, 12, Colors.White);
+            string tn = GemDb.TierNames[GemDb.Tier(Gem)]; if (r.Size.Y >= 50) Num(new Vector2(3, 12), tn[..Math.Min(4, tn.Length)], HorizontalAlignment.Left, -1, 10, UiTheme.Dim.Lightened(.3f));
         }
         else if (Socket)
         {
@@ -96,20 +126,20 @@ public partial class ItemSlot : Control
         }
         else if (IconId != "")
         {
-            Inset(r, Tint, 0, true);
-            Icons.Draw(this, IconId, r.GetCenter() + new Vector2(0, -3), r.Size.Y * .6f);
-            DrawStringOutline(F, new Vector2(0, r.Size.Y - 4), $"{Count}", HorizontalAlignment.Right, r.Size.X - 4, 12, 3, Colors.Black);
-            DrawString(F, new Vector2(0, r.Size.Y - 4), $"{Count}", HorizontalAlignment.Right, r.Size.X - 4, 12, Colors.White);
+            Inset(r, Tint, 0, true); capCol = Tint.Lerp(Colors.White, .55f);
+            Pic(body.Grow(-3), IconId, .75f);
+            Num(new Vector2(0, body.End.Y - 3), $"{Count}", HorizontalAlignment.Right, r.Size.X - 4, 12, Colors.White);
         }
         else
         {
             Inset(r, new Color(.55f, .46f, .3f), 0, false);
             if (Empty != "")
             {
-                Icons.Draw(this, Icons.ForItem(Empty, "sword"), Wide ? new Vector2(r.Size.Y * .5f + 4, r.Size.Y * .5f) : r.GetCenter(), r.Size.Y * .5f, .18f);
+                Icons.Draw(this, Icons.ForItem(Empty, "sword"), Wide ? new Vector2(r.Size.Y * .5f + 4, r.Size.Y * .5f) : body.GetCenter(), Mathf.Min(body.Size.X, body.Size.Y) * .6f, .18f);
                 if (Wide) DrawString(F, new Vector2(r.Size.Y + 6, r.Size.Y * .5f + 5), char.ToUpper(Empty[0]) + Empty[1..], HorizontalAlignment.Left, -1, 13, UiTheme.Dim);
             }
         }
+        if (cap) ItemPreview.DrawCaption(this, r, nm, Item == null && Gem == "" && IconId == "" ? UiTheme.Dim with { A = .7f } : capCol, capSize);
         if (HasFocus())
         {
             var gold = UiTheme.Highlight; DrawRect(r.Grow(1), gold, false, 3f); DrawRect(r.Grow(-2), gold with { A = .5f }, false, 1f); DrawRect(r, gold with { A = .1f });
@@ -153,12 +183,19 @@ public partial class ItemTip : PanelContainer
     }
     void Rule() { _v.AddChild(new ColorRect { Color = UiTheme.Accent with { A = .45f }, CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore }); }
     Label L(string t, int size, Color c) { var l = new Label { Text = t, MouseFilter = MouseFilterEnum.Ignore }; l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", c); _v.AddChild(l); return l; }
+    /// <summary>The big picture at the top of the card (ItemPreview.cs, data/item_preview.json tooltipSize); nothing when pictures are off.</summary>
+    void Pic(string key, string fallback, Color? glow)
+    {
+        if (!ItemPreview.Enabled || key == "") return;
+        var cc = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }; cc.AddChild(PreviewIcon.Make(key, ItemPreview.TipSize, fallback, glow)); _v.AddChild(cc);
+    }
 
     /// <summary>A loose gem: name, tier, what it raises, how many you have, what fusing and breaking it give.</summary>
     public void ShowGem(string key, int have, Rect2 anchor, Vector2 screen)
     {
         foreach (var c in _v.GetChildren()) { _v.RemoveChild(c); c.QueueFree(); }
         var col = GemDb.Col(key); int t = GemDb.Tier(key);
+        Pic("gem:" + key, "gem:" + key, col);
         L(GemDb.Name(key), 17, col.Lightened(.25f));
         L($"{GemDb.TierNames[t]} gem   tier {t + 1} of {GemDb.MaxTier + 1}" + (have > 0 ? $"   x{have}" : ""), 13, col.Lerp(UiTheme.Dim, .45f));
         Rule();
@@ -179,6 +216,7 @@ public partial class ItemTip : PanelContainer
     public void Show(Item it, Item? worn, Rect2 anchor, Vector2 screen)
     {
         foreach (var c in _v.GetChildren()) { _v.RemoveChild(c); c.QueueFree(); }
+        Pic(ItemPreview.ForItem(it), Icons.ForItem(it.Slot, it.Wt ?? ""), it.Rar >= 2 || !string.IsNullOrEmpty(it.Elem) || !string.IsNullOrEmpty(it.Glow) ? GearFx.ColorOf(it) : null);
         L(it.Name, 17, it.Color.Lightened(.15f));
         string kind = it.Slot == "weapon" ? char.ToUpper((it.Wt ?? "weapon")[0]) + (it.Wt ?? "weapon")[1..] + (it.Two ? ", two-handed" : "") : char.ToUpper(it.Slot[0]) + it.Slot[1..];
         L($"{Items.RarityName(it.Rar)} {kind}   Lv {it.Lvl}" + (it.Up > 0 ? $"   +{it.Up}" : ""), 13, it.Color.Lerp(UiTheme.Dim, .45f));

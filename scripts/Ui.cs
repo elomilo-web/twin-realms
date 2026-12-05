@@ -21,7 +21,7 @@ public partial class Ui : CanvasLayer
     static Theme? _theme;
     static Theme MakeTheme()
     {
-        if (_theme != null) return _theme; var t = new Theme();
+        if (_theme != null && _themeText == UiScale.Text) return _theme; _themeText = UiScale.Text; var t = new Theme();   // built again when Settings > Interface > Text size changes
         var B = UiTheme.Box; const int bx = UiTheme.BtnPadX, by = UiTheme.BtnPadY;   // F-41: spacing and font sizes come from UiTheme
         t.SetStylebox("normal", "Button", B(UiTheme.Button, UiTheme.AccentSoft, 1, bx, by, 0)); t.SetStylebox("hover", "Button", B(UiTheme.ButtonHover, UiTheme.Accent, 1, bx, by, 6));
         t.SetStylebox("pressed", "Button", B(UiTheme.ButtonPressed, UiTheme.ButtonPressed, 1, bx, by, 8)); t.SetStylebox("focus", "Button", PadFocusBox()); t.SetStylebox("focus", "CheckButton", PadFocusBox()); t.SetStylebox("focus", "HSlider", PadFocusBox());   // gold outline: only controller navigation gives buttons focus (UiPad.cs)
@@ -33,8 +33,11 @@ public partial class Ui : CanvasLayer
         t.SetStylebox("grabber_highlight", "VScrollBar", B(UiTheme.Accent, UiTheme.Accent, 0, 3, 0, 0)); t.SetStylebox("grabber_pressed", "VScrollBar", B(UiTheme.Accent, UiTheme.Accent, 0, 3, 0, 0));
         t.SetStylebox("slider", "HSlider", B(new Color(0, 0, 0, .4f), UiTheme.AccentSoft, 1, 0, 2, 0)); t.SetStylebox("grabber_area", "HSlider", B(UiTheme.AccentSoft, UiTheme.AccentSoft, 0, 0, 2, 0)); t.SetStylebox("grabber_area_highlight", "HSlider", B(UiTheme.Accent, UiTheme.Accent, 0, 0, 2, 0));
         t.SetColor("font_color", "CheckBox", UiTheme.Text); t.SetColor("font_hover_color", "CheckBox", Colors.White);
-        t.SetFontSize("font_size", "Button", UiTheme.Body); t.SetFontSize("font_size", "Label", UiTheme.Body); _theme = t; return t;
+        t.SetFontSize("font_size", "Button", UiScale.Tx(UiTheme.Body)); t.SetFontSize("font_size", "Label", UiScale.Tx(UiTheme.Body));
+        if (Mathf.Abs(_themeText - 1f) > .001f) t.DefaultFontSize = UiScale.Tx(16);   // every other control (line edits, check buttons, lists): Godot's 16 px times the text size
+        _theme = t; return t;
     }
+    static float _themeText = 1f;
 
     // ---------------------------------------------------------------- static helpers (safe before the UI exists)
     public static void Note(string text, Color? col = null) { Flag.Event("note: " + text); I?.AddNote(text, col ?? Colors.White); }
@@ -68,6 +71,7 @@ public partial class Ui : CanvasLayer
         pc.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(.04f, .035f, .03f, .8f), BorderColor = c, BorderWidthLeft = 3, CornerRadiusTopRight = 6, CornerRadiusBottomRight = 6, ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 3, ContentMarginBottom = 3 });
         var l = Lbl(t, 16, c, pc); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(300, 0);
         while (_notes.GetChildCount() >= 6) { var old = _notes.GetChild(0); _notes.RemoveChild(old); old.QueueFree(); }
+        float nk = UiScale.Hud("notes"); _notes.Scale = new Vector2(nk, nk); _notes.Position = new Vector2(22, 120 + (UiScale.Hud("bars") - 1f) * 110f);   // Settings > Interface: notes size; kept under the player bars however big they are
         _notes.AddChild(pc);
         var tw = pc.CreateTween(); tw.TweenInterval(3.2); tw.TweenProperty(pc, "modulate:a", 0f, 0.8); tw.TweenCallback(Callable.From(pc.QueueFree));
     }
@@ -80,8 +84,12 @@ public partial class Ui : CanvasLayer
             _bannerRules = new Control[2];
             for (int i = 0; i < 2; i++) { var r = new ColorRect { Color = new Color(.8f, .62f, .26f, .8f), MouseFilter = Control.MouseFilterEnum.Ignore }; r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); AddChild(r); _bannerRules[i] = r; }
         }
-        float w = ThemeDB.FallbackFont.GetStringSize(spaced, HorizontalAlignment.Left, -1, 52).X / 2 + 24; float y = 130 + 34;
-        _bannerRules[0].OffsetLeft = -w - 160; _bannerRules[0].OffsetRight = -w; _bannerRules[1].OffsetLeft = w; _bannerRules[1].OffsetRight = w + 160;
+        // Settings > Interface "Notes and banners": sizes and gaps times bk, from the same top line
+        float bk = UiScale.Hud("notes"); int bf = Mathf.RoundToInt(52 * bk);
+        _banner.AddThemeFontSizeOverride("font_size", bf); _banner.AddThemeConstantOverride("outline_size", Mathf.RoundToInt(10 * bk)); _banner.OffsetLeft = -400 * Mathf.Max(1f, bk); _banner.OffsetRight = 400 * Mathf.Max(1f, bk);
+        _bannerSub.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(20 * bk)); _bannerSub.OffsetTop = 130 + 70 * bk; _bannerSub.OffsetLeft = _banner.OffsetLeft; _bannerSub.OffsetRight = _banner.OffsetRight;
+        float w = ThemeDB.FallbackFont.GetStringSize(spaced, HorizontalAlignment.Left, -1, bf).X / 2 + 24 * bk; float y = 130 + 34 * bk;
+        _bannerRules[0].OffsetLeft = -w - 160 * bk; _bannerRules[0].OffsetRight = -w; _bannerRules[1].OffsetLeft = w; _bannerRules[1].OffsetRight = w + 160 * bk;
         foreach (var r in _bannerRules) { r.OffsetTop = y; r.OffsetBottom = y + 1; }
         _bannerTw?.Kill(); // a new banner restarts the fade instead of fighting the old one
         var clear = new Color(1, 1, 1, 0); _banner.Modulate = clear; _bannerSub.Modulate = clear; foreach (var r in _bannerRules) r.Modulate = clear;
@@ -202,6 +210,15 @@ public partial class Ui : CanvasLayer
         return v;
     }
 
+    /// <summary>Settings > Interface > Menu size: scales a window's root (UiScale.FitRoot) and returns its room (the screen / the scale).
+    /// At 100% the root stays a plain full-screen Control and this is just the visible screen size.</summary>
+    Vector2 MenuArea(Control root)
+    {
+        var scr = GetViewport().GetVisibleRect().Size; float k = UiScale.Menu;
+        if (k != 1f || root.Scale != Vector2.One) UiScale.FitRoot(root, scr, k);
+        return scr / k;
+    }
+
     VBoxContainer Frame(string name, string title, Vector2 size, Action rebuild)
     {
         if (name != "pack") _scrapMode = false;   // Disassemble stays on only while you stay in the pack
@@ -217,7 +234,8 @@ public partial class Ui : CanvasLayer
         bool slim = !left && !cine;   // F-41: ordinary windows use the compact UiTheme spacing; the title column and the dialogue box keep their roomy look
         int padX = slim ? UiTheme.PadX : 22, padY = slim ? UiTheme.PadY : 14, gap = slim ? UiTheme.Gap : 8;
         var pc = new TechPanel(); var ps = UiTheme.Box(left ? UiTheme.Panel with { A = 0.72f } : UiTheme.Panel, UiTheme.AccentSoft, 1, padX, padY, UiTheme.GlowSize); pc.AddThemeStyleboxOverride("panel", ps);
-        var vp = GetViewport().GetVisibleRect().Size; // never ask for more than the window has
+        var vp = MenuArea(root); // never ask for more than the window has (Settings > Interface > Menu size: the root is scaled, its room is the screen / scale)
+        if (UiScale.Menu != 1f) { Action fit = () => MenuArea(root); GetViewport().SizeChanged += fit; root.TreeExiting += () => GetViewport().SizeChanged -= fit; }
         if (left)
         {
             pc.CustomMinimumSize = new Vector2(Mathf.Min(create ? 460 : 620, vp.X - 80), 0);
@@ -229,7 +247,7 @@ public partial class Ui : CanvasLayer
         {
             // cinematic dialogue: dark parchment box bottom-centre, world visible above
             ps.BgColor = new Color(.04f, .035f, .03f, .82f);
-            Vector2 CineSize() { var s = GetViewport().GetVisibleRect().Size; return new Vector2(Mathf.Min(900, s.X - 48), Mathf.Min(220, s.Y - 48)); }
+            Vector2 CineSize() { var s = MenuArea(root); return new Vector2(Mathf.Min(900, s.X - 48), Mathf.Min(220, s.Y - 48)); }
             void Place() { var cs = CineSize(); pc.CustomMinimumSize = cs; pc.AnchorLeft = .5f; pc.AnchorRight = .5f; pc.AnchorTop = 1; pc.AnchorBottom = 1; pc.OffsetLeft = -cs.X / 2; pc.OffsetRight = cs.X / 2; pc.OffsetTop = -cs.Y - 36; pc.OffsetBottom = -36; pc.GrowVertical = Control.GrowDirection.Begin; }
             Place(); root.AddChild(pc);
             Action onSz = Place; GetViewport().SizeChanged += onSz; root.TreeExiting += () => GetViewport().SizeChanged -= onSz;
@@ -237,7 +255,7 @@ public partial class Ui : CanvasLayer
         else
         {
             // clamp to the visible viewport minus UiTheme.ScreenMargin each side, centred; re-clamp on resize
-            void Clamp() { var s = GetViewport().GetVisibleRect().Size; const float sm = UiTheme.ScreenMargin * 2; var m = new Vector2(Mathf.Min(size.X, s.X - sm), Mathf.Min(size.Y, s.Y - sm)); pc.CustomMinimumSize = m; pc.AnchorLeft = .5f; pc.AnchorRight = .5f; pc.AnchorTop = .5f; pc.AnchorBottom = .5f; pc.OffsetLeft = -m.X / 2; pc.OffsetRight = m.X / 2; pc.OffsetTop = -m.Y / 2; pc.OffsetBottom = m.Y / 2; }   // centred: offsets are half the size each way
+            void Clamp() { var s = MenuArea(root); const float sm = UiTheme.ScreenMargin * 2; var m = new Vector2(Mathf.Min(size.X, s.X - sm), Mathf.Min(size.Y, s.Y - sm)); pc.CustomMinimumSize = m; pc.AnchorLeft = .5f; pc.AnchorRight = .5f; pc.AnchorTop = .5f; pc.AnchorBottom = .5f; pc.OffsetLeft = -m.X / 2; pc.OffsetRight = m.X / 2; pc.OffsetTop = -m.Y / 2; pc.OffsetBottom = m.Y / 2; }   // centred: offsets are half the size each way
             Clamp(); pc.GrowHorizontal = Control.GrowDirection.Both; pc.GrowVertical = Control.GrowDirection.Both; root.AddChild(pc);
             Action onSz = Clamp; GetViewport().SizeChanged += onSz; root.TreeExiting += () => GetViewport().SizeChanged -= onSz;
             // content wider/taller than the requested size (e.g. the pack's tab row) makes the panel grow one way from stale offsets: re-centre on the real size
@@ -529,9 +547,10 @@ public partial class Ui : CanvasLayer
         var c = ok ? UiTheme.Accent : Muted; b.AddThemeColorOverride("font_color", c); b.AddThemeColorOverride("font_hover_color", ok ? c.Lightened(.25f) : c); b.CustomMinimumSize = new Vector2(88, UiTheme.CtlH); b.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; b.AddThemeFontSizeOverride("font_size", 14);
     }
 
-    void AddRow(Node parent, string text, Color col, string btn, Action a, bool ok = true)
+    /// <param name="pv">an item picture key shown at the start of the row (ItemPreview.cs: "mat:&lt;id&gt;", "pot:hp", "cube:&lt;id&gt;"...); "" = none</param>
+    void AddRow(Node parent, string text, Color col, string btn, Action a, bool ok = true, string pv = "")
     {
-        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); CardBox(parent).AddChild(h); var l = Lbl(text, UiTheme.Body, col, h); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.VerticalAlignment = VerticalAlignment.Center;
+        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); CardBox(parent).AddChild(h); if (pv != "") h.AddChild(PreviewIcon.Make(pv, 34)); var l = Lbl(text, UiTheme.Body, col, h); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.VerticalAlignment = VerticalAlignment.Center;
         var b = Btn(btn, a, true); PriceStyle(b, ok); h.AddChild(b);
     }
 
@@ -887,7 +906,7 @@ public partial class Ui : CanvasLayer
 
 
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 12); v.AddChild(cols);
-        var vp = GetViewport().GetVisibleRect().Size;
+        var vp = GetViewport().GetVisibleRect().Size / UiScale.Menu;
         var tv = new TreeView { CustomMinimumSize = new Vector2(Mathf.Clamp(vp.X - 400, 400, 820), Mathf.Clamp(vp.Y - 170, 240, 600)), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddChild(tv); tvRef = tv;
         tv.Changed = () => { Game.RecalcTree(); Game.Notify(); };
         void Find(string s) { _treeSearch = s; tv.SetSearch(s); found.Text = s.Trim().Length >= 2 ? $"{tv.Matches} found" : ""; }
@@ -932,7 +951,7 @@ public partial class Ui : CanvasLayer
     public void OpenMap()
     {
         // the map is square; size it to the window height left after the title and hint rows
-        var vp = GetViewport().GetVisibleRect().Size; float side = Mathf.Clamp(vp.Y - 150, 240, 680);
+        var vp = GetViewport().GetVisibleRect().Size / UiScale.Menu; float side = Mathf.Clamp(vp.Y - 150, 240, 680);   // (the room a window has at this menu size)
         if (UiTheme.NavOf("map") != null && UiTheme.NavUniform) side = Mathf.Clamp(Mathf.Min(vp.Y - UiTheme.ScreenMargin * 2, UiTheme.NavSize.Y) - 184, 240, 680);   // the shared main-menu size, less the title, the menu bar and the hint rows
         var v = Frame("map", "Map", new Vector2(side + 40, side + 110), OpenMap); var d = Game.D;
         Row(v, Dungeon.Active ? "This floor as far as you have explored it. Scroll to zoom, drag to pan." : "Click a discovered place to fast travel. Scroll to zoom, drag to pan.", Dim, 15);

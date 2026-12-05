@@ -139,6 +139,9 @@ public partial class Ui
                 Header("Interface", list);
                 Choice(list, "Show FPS", "Frames per second in the bottom-right corner.", OffOn, s.ShowFps ? 1 : 0, i => s.ShowFps = i == 1, true);
                 break;
+            case "ui":
+                InterfacePage(list);
+                break;
             case "game":
                 Header("Camera", list);
                 SliderRow(list, "Mouse sensitivity", "How fast the camera turns.", s.Sens, .2f, 3f, .05f, x => $"x{x:0.00}", x => s.Sens = x);
@@ -171,11 +174,12 @@ public partial class Ui
                 break;
         }
         var bot = new HBoxContainer(); bot.AddThemeConstantOverride("separation", 10); v.AddChild(bot);
-        bot.AddChild(Btn("Reset this page", () =>
+        bot.AddChild(Btn(_setTab == "ui" ? "Reset to defaults" : "Reset this page", () =>
         {
             var def = new Settings();
             switch (_setTab)
             {
+                case "ui": s.UiScale = def.UiScale; s.MenuScale = def.MenuScale; s.TextScale = def.TextScale; s.HudScale.Clear(); HudCanvas.Poke(); break;
                 case "display": s.WindowMode = def.WindowMode; s.VSync = def.VSync; s.MaxFps = def.MaxFps; s.RenderScale = def.RenderScale; s.Outlines = def.Outlines; s.ShowFps = def.ShowFps; s.Quality = def.Quality; s.ViewDist = def.ViewDist; s.Grass = def.Grass; break;
                 case "game": s.Sens = def.Sens; s.InvertY = def.InvertY; s.Fov = def.Fov; s.Shake = def.Shake; s.AutoTarget = def.AutoTarget; s.OthersFx = def.OthersFx; s.OthersNumbers = def.OthersNumbers; s.OthersStatus = def.OthersStatus; s.AutoHp = def.AutoHp; s.AutoMp = def.AutoMp; s.AutoPotDelay = def.AutoPotDelay; break;
                 default: s.Master = def.Master; s.Music = def.Music; s.Ambient = def.Ambient; s.Sfx = def.Sfx; s.Steps = def.Steps; s.UiVol = def.UiVol; s.Voice = def.Voice; s.MusicOff = new(); break;
@@ -184,6 +188,48 @@ public partial class Ui
         }, true));
         bot.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
         var back = Btn(InGame ? "Back" : "Done", () => { if (InGame) OpenPause(); else ShowTitle(); }); back.CustomMinimumSize = new Vector2(110, 28); bot.AddChild(back);
+        if (_setTab == "ui" && _panel != null) foreach (var c in _panel.GetChildren()) if (c is TechBackdrop tb) tb.Visible = false;   // the HUD shows clearly behind the Interface page (the preview)
+    }
+
+    // ---------------------------------------------------------------- Settings > Interface (UiScale.cs, data/ui_theme.json "scale")
+    /// <summary>The sizes page: the whole interface, windows, text, then one slider per HUD piece. HUD sliders work live (the window
+    /// fades while you hold one, so the HUD behind shows); the three big ones apply when the slider is let go (or at once on a pad).</summary>
+    void InterfacePage(VBoxContainer list)
+    {
+        var s = Game.Set; s.HudScale ??= new();
+        Header("Whole interface", list);
+        string cap = UiScale.MasterCap < UiTheme.ScaleMaster.Y ? $" On this screen it goes up to {Mathf.FloorToInt(UiScale.MasterCap * 100f)}%, so menus keep room to fit." : "";
+        ScaleRow(list, "Interface scale", "Everything at once: menus, HUD, tooltips, notes, chat, dialogue and the map. Applies when you let go." + cap, s.UiScale, UiTheme.ScaleMaster, x => s.UiScale = x, false);
+        ScaleRow(list, "Menu size", "Every window (pack, character, map, settings...). Windows still shrink to fit the screen. Applies when you let go.", s.MenuScale, UiTheme.ScaleMenu, x => s.MenuScale = x, false);
+        ScaleRow(list, "Text size", "Text in menus, notes and chat. Windows opened after the change use it. Applies when you let go.", s.TextScale, UiTheme.ScaleText, x => s.TextScale = x, false);
+        Header("HUD pieces", list);
+        Row(list, Player.Instance != null ? "Hold a slider to see the HUD behind this window." : "Load a hero to see the HUD while you change these.", Dim, UiTheme.Small);
+        foreach (var hp in UiTheme.HudParts)
+        {
+            string id = hp.Id;
+            ScaleRow(list, hp.Name, hp.Hint, UiScale.Hud(id), UiTheme.ScaleHud, x => s.HudScale[id] = x, true, id);
+        }
+    }
+
+    /// <summary>A size slider (percent). live: applied while dragging; else on release (the window rebuilds at the new size).</summary>
+    void ScaleRow(Node parent, string name, string hint, float val, Vector3 range, Action<float> set, bool live, string part = "")
+    {
+        var h = OptRow(parent, name, hint);
+        var sl = new HSlider { MinValue = range.X, MaxValue = range.Y, Step = range.Z, Value = val, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(180, 20), FocusMode = Control.FocusModeEnum.None };
+        StyleSlider(sl); h.AddChild(sl);
+        static string Pct(float x) => $"{x * 100:0}%";
+        var vl = Lbl(Pct(val), 14, GoldC, h); vl.CustomMinimumSize = new Vector2(60, 0); vl.HorizontalAlignment = HorizontalAlignment.Right; vl.VerticalAlignment = VerticalAlignment.Center;
+        bool drag = false;
+        void Seen(bool through) { if (_panel != null && IsInstanceValid(_panel)) _panel.Modulate = new Color(1, 1, 1, through ? .22f : 1f); }
+        void Commit()
+        {
+            Game.SaveSettings(); UiScale.Apply(); HudCanvas.Poke();
+            if (part == "notes") { Note("A note looks like this."); Banner("Twin Realms", "a banner looks like this"); }
+            if (!live) Callable.From(() => { if (_panelName == "settings" && _setTab == "ui") OpenSettings(); }).CallDeferred();   // the window again at the new size
+        }
+        sl.DragStarted += () => { drag = true; if (live) Seen(true); };
+        sl.DragEnded += _ => { drag = false; Seen(false); Commit(); };
+        sl.ValueChanged += x => { set((float)x); vl.Text = Pct((float)x); if (live) { Game.SaveSettings(); HudCanvas.Poke(); } if (!drag) Commit(); };
     }
 
     static readonly Color GoldC = new(.78f, .62f, .30f);   // (Parch is shared, declared in Ui.cs)
@@ -199,7 +245,7 @@ public partial class Ui
     VBoxContainer SettingsShell(VBoxContainer v, string cur)
     {
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 4); v.AddChild(row);
-        var ids = new[] { ("audio", "Audio"), ("display", "Display"), ("game", "Game"), ("controls", "Controls"), ("pad", "Controller") };
+        var ids = new[] { ("audio", "Audio"), ("display", "Display"), ("ui", "Interface"), ("game", "Game"), ("controls", "Controls"), ("pad", "Controller") };
         var tabs = new (string, string, Action)[ids.Length];
         for (int i = 0; i < ids.Length; i++) { string t = ids[i].Item1; tabs[i] = (t, ids[i].Item2, () => { if (t != cur) OpenSetTab(t); }); }
         Tabs(row, cur, tabs);

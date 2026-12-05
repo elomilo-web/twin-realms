@@ -28,8 +28,8 @@ public partial class Ui
         if (tab == "buy")
         {
             int hpc = Cost(Tune.I("shop.healthPotion", 30)), mpc = Cost(Tune.I("shop.manaPotion", 35)), hc = Cost(Tune.I("shop.horse", 350));
-            AddRow(list, "Health potion  (have " + d.HpPot + ")", Colors.White, $"Buy {hpc}g", () => { if (d.Gold < hpc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= hpc; d.HpPot++; Traded(); Sfx.Play("coin"); OpenShop(tab); }, d.Gold >= hpc);
-            AddRow(list, "Mana potion  (have " + d.MpPot + ")", Colors.White, $"Buy {mpc}g", () => { if (d.Gold < mpc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= mpc; d.MpPot++; Traded(); Sfx.Play("coin"); OpenShop(tab); }, d.Gold >= mpc);
+            AddRow(list, "Health potion  (have " + d.HpPot + ")", Colors.White, $"Buy {hpc}g", () => { if (d.Gold < hpc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= hpc; d.HpPot++; Traded(); Sfx.Play("coin"); OpenShop(tab); }, d.Gold >= hpc, "pot:hp");
+            AddRow(list, "Mana potion  (have " + d.MpPot + ")", Colors.White, $"Buy {mpc}g", () => { if (d.Gold < mpc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= mpc; d.MpPot++; Traded(); Sfx.Play("coin"); OpenShop(tab); }, d.Gold >= mpc, "pot:mp");
             if (!d.Horse) AddRow(list, "Horse (ride with T)", Colors.White, $"Buy {hc}g", () => { if (d.Gold < hc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= hc; d.Horse = true; Traded(); Sfx.Play("coin"); Note("You bought a horse. Press T to ride.", Gold); OpenShop(tab); }, d.Gold >= hc);
             int rodc = Cost((int)JsonUtil.F(FishDb.RodData(), "price", 120));   // the fishing rod (Fishing.cs, data/fishing.json "rod")
             if (d.Rod <= 0) AddRow(list, $"Fishing rod (take out with {Fishing.HowToTakeOut()}, attack casts)", Colors.White, $"Buy {rodc}g", () => { if (d.Gold < rodc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= rodc; d.Rod = 1; Traded(); Sfx.Play("coin"); Note($"You bought a fishing rod. Take it out with {Fishing.HowToTakeOut()}.", Gold); OpenShop(tab); }, d.Gold >= rodc);
@@ -41,7 +41,7 @@ public partial class Ui
             foreach (var cb in PetDb.Cubes)
             {   // Soul Cubes (data/pets.json "cubes"): bind a weakened monster as a pet
                 var cd = cb; int cc = Cost(cd.Cost); AddRow(list, $"{cd.Name}  (have {Cubes.Count(cd.Id)})  x{cd.Mul:0.#} catch", cd.Col.Lightened(.2f), $"Buy {cc}g",
-                    () => { if (d.Gold < cc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= cc; Cubes.Give(cd.Id, 1, false); Traded(); Sfx.Play("coin"); OpenShop(tab); }, d.Gold >= cc);
+                    () => { if (d.Gold < cc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= cc; Cubes.Give(cd.Id, 1, false); Traded(); Sfx.Play("coin"); OpenShop(tab); }, d.Gold >= cc, "cube:" + cd.Id);
             }
             for (int i = 0; i < _stock.Count; i++) { int k = i; var it = _stock[i]; ItemRow(list, it, BuyPrice(it) + "g", () => { int c = BuyPrice(it); if (d.Gold < c) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } if (d.Inv.Count >= 28) { Note("Pack is full", new Color(1, .5f, .5f)); return; } d.Gold -= c; d.Inv.Add(it); _stock.RemoveAt(k); Traded(); Sfx.Play("coin"); OpenShop(tab); }, d.Gold >= BuyPrice(it)); }
             CurioRows(list, tab);   // A-35: a pedlar's curios, now and then a named piece (UiWeaponFinds.cs, data/weapon_finds.json)
@@ -56,7 +56,7 @@ public partial class Ui
             foreach (var kv in new List<KeyValuePair<string, int>>(d.Mats))
             {
                 if (kv.Value <= 0) continue; var m = GatherDb.Mat(kv.Key); string id = kv.Key; int n = kv.Value;
-                AddRow(list, $"{m.Name}  x{n}", m.Col.Lightened(0.25f), $"Sell {Pays(n * m.Value)}g", () => { d.Gold += Pays(n * m.Value); d.Mats.Remove(id); Traded(); Sfx.Play("coin"); Game.Notify(); OpenShop(tab); });
+                AddRow(list, $"{m.Name}  x{n}", m.Col.Lightened(0.25f), $"Sell {Pays(n * m.Value)}g", () => { d.Gold += Pays(n * m.Value); d.Mats.Remove(id); Traded(); Sfx.Play("coin"); Game.Notify(); OpenShop(tab); }, true, "mat:" + id);
             }
             list.AddChild(Btn("Sell all Common", () => { int g = 0; d.Inv.RemoveAll(it => { if (it.Rar == 0) { g += Pays(it.Value); GemDb.ReturnAll(d, it); return true; } return false; }); d.Gold += g; if (g > 0) { Traded(); Sfx.Play("coin"); } OpenShop(tab); }, true));
             for (int i = 0; i < d.Inv.Count; i++) { int k = i; var it = d.Inv[i]; ItemRow(list, it, "Sell " + Pays(it.Value) + "g", () => { d.Gold += Pays(it.Value); GemDb.ReturnAll(d, it); d.Inv.RemoveAt(k); Traded(); Sfx.Play("coin"); OpenShop(tab); }); }

@@ -108,7 +108,7 @@ public partial class Ui
         var d = Game.D;
         if (it != null)
         {
-            var cell = new ItemSlot { Item = it, CustomMinimumSize = new Vector2(46, 46), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }; h.AddChild(cell);
+            var cell = new ItemSlot { Item = it, CustomMinimumSize = new Vector2(46, 46), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Label = false }; h.AddChild(cell);   // (its name is in the text beside it)
             cell.Hover += on => ShowTip(on ? it : null, cell, d.Eq.GetValueOrDefault(it.Slot));
         }
         else

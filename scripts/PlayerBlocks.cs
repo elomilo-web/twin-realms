@@ -586,14 +586,17 @@ public partial class BuildHotbar : Control
             string k = i < keys.Count ? keys[i] : "";
             if (k != "" && Blocks.Exists(k))
             {
-                var d = Blocks.Def(Blocks.Id(k)); Icon(r.Grow(-r.Size.X * .17f), d);
+                var d = Blocks.Def(Blocks.Id(k));
+                if (ItemPreview.Tex("mat:" + Blocks.Item(k), this) is { } pt) DrawTextureRect(pt, r.Grow(-r.Size.X * .08f), false); else Icon(r.Grow(-r.Size.X * .17f), d);   // its rendered picture (ItemPreview.cs) once ready
                 int n = Game.D.Mats.GetValueOrDefault(Blocks.Item(k));
                 Txt(font, new Vector2(r.Position.X, r.End.Y - 4), n.ToString(), fs, Colors.White, HorizontalAlignment.Right, r.Size.X - 5);
+                if (ItemPreview.LabelsOn) { int nf = Mathf.Max(9, fs - 2); Txt(font, new Vector2(r.Position.X - gap * .5f, r.End.Y + nf + 1), ShortName(d.Name, r.Size.X + gap, nf, font), nf, on ? Gold : UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, r.Size.X + gap); }   // its short name under the slot
             }
             else if (BuildLibrary.IsBarKey(k))
             {   // a blueprint: its top-down picture and "BP"
                 if (BuildLibrary.BarIcon(k) is { } tex) DrawTextureRect(tex, r.Grow(-r.Size.X * .16f), false);
                 Txt(font, new Vector2(r.Position.X, r.End.Y - 4), "BP", Mathf.Max(10, fs - 1), Gold, HorizontalAlignment.Right, r.Size.X - 5);
+                if (ItemPreview.LabelsOn && BuildLibrary.FromBar(k) is { } bpd) { int nf = Mathf.Max(9, fs - 2); Txt(font, new Vector2(r.Position.X - gap * .5f, r.End.Y + nf + 1), ShortName(bpd.Name, r.Size.X + gap, nf, font), nf, on ? Gold : UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, r.Size.X + gap); }
             }
             Txt(font, r.Position + new Vector2(5, fs + 2), (i + 1).ToString(), Mathf.Max(10, fs - 2), on ? Gold : UiTheme.Dim, HorizontalAlignment.Left, -1);
         }
@@ -610,6 +613,13 @@ public partial class BuildHotbar : Control
         ToolHud.Draw(this, p, font, fs, x0, y0, s);   // the tool in hand, the belt, what the aimed block or tree needs (PlayerTools.cs)
     }
 
+    /// <summary>A name shortened with an ellipsis to fit w pixels.</summary>
+    static string ShortName(string s, float w, int size, Font f)
+    {
+        if (f.GetStringSize(s, HorizontalAlignment.Left, -1, size).X <= w) return s;
+        while (s.Length > 1 && f.GetStringSize(s + "…", HorizontalAlignment.Left, -1, size).X > w) s = s[..^1];
+        return s.TrimEnd() + "…";
+    }
     void Txt(Font f, Vector2 at, string t, int size, Color c, HorizontalAlignment al, float width)
     {
         DrawStringOutline(f, at, t, al, width, size, 5, new Color(0, 0, 0, c.A * .9f));

@@ -93,7 +93,7 @@ public partial class Ui
             if (only && (pay == null || !fire)) continue;
             var card = CardBox(grid); card.CustomMinimumSize = new Vector2(450, 0); var cv = new VBoxContainer(); cv.AddThemeConstantOverride("separation", 3); card.AddChild(cv);
             var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); cv.AddChild(top);
-            top.AddChild(new ItemSlot { IconId = r.Name, Tint = r.Col, CustomMinimumSize = new Vector2(40, 40), Count = d.Mats.GetValueOrDefault(r.Food) });
+            top.AddChild(new ItemSlot { IconId = r.Name, Tint = r.Col, CustomMinimumSize = new Vector2(40, 40), Count = d.Mats.GetValueOrDefault(r.Food), Label = false });   // (its name is beside it)
             var tv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; top.AddChild(tv);
             Lbl(known ? r.Name : "Unknown dish", 16, known ? r.Col.Lightened(.35f) : Dim, tv);
             var ef = Lbl(known ? Cooking.BuffText(r) : "Cook it once to learn what it does", 12, known ? new Color(.7f, .9f, .7f) : Dim, tv); ef.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -101,7 +101,9 @@ public partial class Ui
             foreach (var (k, n) in r.Cost)
             {
                 int have = k == "fish_*" ? d.Mats.Where(kv => kv.Key.StartsWith("fish_")).Sum(kv => kv.Value) : d.Mats.GetValueOrDefault(k);
-                Lbl($"{(k == "fish_*" ? "any fish" : GatherDb.Mat(k).Name)} {have}/{n}", 13, have >= n ? new Color(.6f, 1f, .6f) : Muted, ing);
+                var ih = new HBoxContainer(); ih.AddThemeConstantOverride("separation", 4); ing.AddChild(ih);   // the ingredient's picture, name and have / need
+                if (k != "fish_*") ih.AddChild(PreviewIcon.Make("mat:" + k, 22));
+                Lbl($"{(k == "fish_*" ? "any fish" : GatherDb.Mat(k).Name)} {have}/{n}", 13, have >= n ? new Color(.6f, 1f, .6f) : Muted, ih).VerticalAlignment = VerticalAlignment.Center;
             }
             var br = new HBoxContainer(); br.AddThemeConstantOverride("separation", 8); cv.AddChild(br);
             var rr = r; int bp = Cost(r.Price);
@@ -142,7 +144,7 @@ public partial class Ui
             {
                 bool kn = Cooking.Knows(d, r.Id); var card = CardBox(v); var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 10); card.AddChild(h);
                 int have = d.Mats.GetValueOrDefault(r.Food);
-                h.AddChild(new ItemSlot { IconId = r.Name, Tint = r.Col, CustomMinimumSize = new Vector2(44, 44), Count = have });
+                h.AddChild(new ItemSlot { IconId = r.Name, Tint = r.Col, CustomMinimumSize = new Vector2(44, 44), Count = have, Label = false });   // (its name is beside it)
                 var tv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; tv.AddThemeConstantOverride("separation", 1); h.AddChild(tv);
                 Lbl(kn ? r.Name : "???  " + (r.Kind == "discover" ? "an unknown dish" : r.Name), 16, kn ? r.Col.Lightened(.35f) : Dim, tv);
                 Lbl("Ingredients: " + Cooking.CostText(r), 12, Parch, tv);
@@ -194,12 +196,12 @@ public partial class Ui
     void LifeShopRows(VBoxContainer list, string tab)
     {
         var d = Game.D; int lpc = Cost((int)LifeSkills.T("lockpickPrice", 25));   // Cost: by standing with the shopkeeper (F-28, UiShop.cs)
-        AddRow(list, $"Lockpicks x2  (have {d.Mats.GetValueOrDefault(Lockpick.Item)})", Colors.White, $"Buy {lpc}g", () => { if (d.Gold < lpc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= lpc; d.Mats[Lockpick.Item] = d.Mats.GetValueOrDefault(Lockpick.Item) + 2; Traded(); Sfx.Play("coin"); Game.Notify(); OpenShop(tab); }, d.Gold >= lpc);
+        AddRow(list, $"Lockpicks x2  (have {d.Mats.GetValueOrDefault(Lockpick.Item)})", Colors.White, $"Buy {lpc}g", () => { if (d.Gold < lpc) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= lpc; d.Mats[Lockpick.Item] = d.Mats.GetValueOrDefault(Lockpick.Item) + 2; Traded(); Sfx.Play("coin"); Game.Notify(); OpenShop(tab); }, d.Gold >= lpc, "mat:" + Lockpick.Item);
         Cooking.Ensure(d);
         foreach (var r in Cooking.All.Values.Where(r => r.Kind == "book" && !Cooking.Knows(d, r.Id)))
         {
             var rr = r; int bp = Cost(r.Price);
-            AddRow(list, $"Recipe book: {r.Name}  ({Cooking.CostText(r)})", r.Col.Lightened(.3f), $"Buy {bp}g", () => { if (d.Gold < bp) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= bp; Cooking.Learn(d, rr.Id); Traded(); Sfx.Play("coin"); Note($"New recipe: {rr.Name} (Cooking book)", UiTheme.Highlight); Game.Notify(); OpenShop(tab); }, d.Gold >= bp);
+            AddRow(list, $"Recipe book: {r.Name}  ({Cooking.CostText(r)})", r.Col.Lightened(.3f), $"Buy {bp}g", () => { if (d.Gold < bp) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; } d.Gold -= bp; Cooking.Learn(d, rr.Id); Traded(); Sfx.Play("coin"); Note($"New recipe: {rr.Name} (Cooking book)", UiTheme.Highlight); Game.Notify(); OpenShop(tab); }, d.Gold >= bp, "mat:" + rr.Food);
         }
     }
 
