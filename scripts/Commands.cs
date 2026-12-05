@@ -199,13 +199,14 @@ public static class Commands
         });
         AdminCommands.RegisterAll();
         DevMenu.RegisterCommands();   // /dev and /tune: the dev menu (scripts/dev/DevMenu.cs)
+        LabPick.RegisterCommands();   // /lab: pick & edit in the world, asset gallery (scripts/dev/LabPick.cs, AssetGallery.cs)
     }
 }
 
 /// <summary>Added by Main for every game window: the command bar (/ or ~, scripts/CommandBar.cs) and F9 = "/stats dump" to the log.</summary>
 public partial class CommandKey : Node
 {
-    public override void _Ready() { Admin.Load(); AddChild(new CommandBar { Name = "CommandBar" }); }
+    public override void _Ready() { Admin.Load(); AddChild(new CommandBar { Name = "CommandBar" }); AddChild(new LabKeys { Name = "LabKeys" }); }
     public override void _Input(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } k || k.Keycode != Key.F9 || !Ui.InGame || CommandBar.IsOpen) return;

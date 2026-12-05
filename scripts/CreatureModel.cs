@@ -75,6 +75,8 @@ public partial class CreatureModel : Node3D
 
     static JsonElement _root; static bool _loaded;
     static readonly Dictionary<string, Blueprint?> _bps = new();
+    /// <summary>World Lab: read data/creatures.json again (bodies made after this use the new numbers).</summary>
+    public static void Reset() { _loaded = false; _root = default; _bps.Clear(); }
     static void Load()
     {
         if (_loaded) return; _loaded = true;

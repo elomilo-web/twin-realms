@@ -199,6 +199,14 @@ public partial class Npc : Node3D, IInteractable
 
     // ---- villager as a character model: outfit and idle by role (data/avatar.json "npcs"), body and colours from the id
     Avatar? _av;
+    /// <summary>World Lab: the villager's character model made again from data/avatar.json (same id, so the same look picks).</summary>
+    public bool RebuildAvatar()
+    {
+        if (_av == null || !IsInstanceValid(_av) || Down || !Avatar.Available) return false;
+        var old = _av; _av = null; RemoveChild(old); old.QueueFree();
+        BuildAvatar(new System.Random(Id.GetHashCode()));
+        return true;
+    }
     void BuildAvatar(System.Random rg)
     {
         string role = Outfit != "" && Avatar.Npc(Outfit) != null ? Outfit : NpcName.StartsWith("Guard") ? "guard" : Role;

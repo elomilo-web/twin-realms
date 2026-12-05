@@ -147,6 +147,8 @@ void fragment(){
 }";
     static readonly Dictionary<Mesh, Mesh> _windy = new();
     static readonly Dictionary<Material, ShaderMaterial> _leafMats = new();
+    /// <summary>Dev (World Lab pick): the source mesh a swaying copy was made from (itself when it is not one).</summary>
+    public static Mesh WindySource(Mesh m) { foreach (var (s, w) in _windy) if (w == m) return s; return m; }
 
     /// <summary>A copy of a tree mesh whose leaf surfaces use the swaying leaf shader (trunks untouched). Cached per source mesh.</summary>
     public static Mesh Windy(Mesh src)
@@ -193,6 +195,17 @@ void fragment(){
                 string tint = JsonUtil.S(tc, "grass_tint"); if (tint != "") m.SetShaderParameter("ground_tint", Color.FromHtml(tint));
             }
         Materials.Add(m); return m;
+    }
+
+    /// <summary>Dev menu / World Lab: the grass roots take look.json terrain.grass_tile / grass_tint again (no rebuild).</summary>
+    public static void ApplyGroundLook(Dictionary<string, Variant> terrain)
+    {
+        foreach (var l in Layers)
+        {
+            if (!l.Grass || l.Mat is not ShaderMaterial m) continue;
+            if (terrain.TryGetValue("grass_tile", out var t)) m.SetShaderParameter("ground_tile", t);
+            if (terrain.TryGetValue("grass_tint", out var c)) m.SetShaderParameter("ground_tint", c);
+        }
     }
 
     /// <summary>A clump of curved, tapered blades (segments bend more toward the tip). UV.y = 0 root .. 1 tip, UV.x = a per-blade random.</summary>

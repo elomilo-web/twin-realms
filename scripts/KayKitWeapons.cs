@@ -47,6 +47,48 @@ public static class KayKitWeapons
             foreach (var s in ss.EnumerateObject()) if (s.Value.ValueKind == JsonValueKind.String) _shields[s.Name] = s.Value.GetString() ?? "";
         if (k.TryGetProperty("shieldWords", out var sw) && sw.ValueKind == JsonValueKind.Object)
             foreach (var s in sw.EnumerateObject()) if (s.Value.ValueKind == JsonValueKind.String) _shieldWords.Add((s.Name, s.Value.GetString() ?? ""));
+        // fit: kit model -> { scale, x, y, z (metres), rx, ry, rz (degrees) }, turned and scaled about the hand (World Lab pick & edit); none = as before
+        if (k.TryGetProperty("fit", out var fs) && fs.ValueKind == JsonValueKind.Object)
+            foreach (var f in fs.EnumerateObject())
+                if (f.Value.ValueKind == JsonValueKind.Object)
+                    _fit[f.Name] = (JsonUtil.F(f.Value, "scale", 1f), new Vector3(JsonUtil.F(f.Value, "x"), JsonUtil.F(f.Value, "y"), JsonUtil.F(f.Value, "z")), new Vector3(JsonUtil.F(f.Value, "rx"), JsonUtil.F(f.Value, "ry"), JsonUtil.F(f.Value, "rz")));
+    }
+    static readonly Dictionary<string, (float scale, Vector3 off, Vector3 rot)> _fit = new();
+
+    /// <summary>Dev (World Lab): data/weapons.json "kaykit" is read again on the next use.</summary>
+    public static void Reload() { _loaded = false; _models.Clear(); _weapons.Clear(); _shields.Clear(); _shieldWords.Clear(); _fit.Clear(); }
+    /// <summary>Every mapped kit weapon model with its KayKit model (the asset gallery).</summary>
+    public static IEnumerable<(string kit, string kk)> Mapped() { Load(); foreach (var (n, w) in _weapons) if (w.kk != "") yield return (n, w.kk); }
+    /// <summary>Every KayKit shield model in use (res:// paths, the asset gallery).</summary>
+    public static IEnumerable<string> ShieldModels()
+    {
+        Load(); var seen = new HashSet<string>();
+        foreach (var kk in System.Linq.Enumerable.Concat(_shields.Values, System.Linq.Enumerable.Select(_shieldWords, s => s.kk)))
+        {
+            if (kk == "" || !seen.Add(kk)) continue;
+            var path = "res://assets/models/env/" + (kk.Contains('/') ? kk : _folder + "/" + kk) + ".gltf";
+            if (ResourceLoader.Exists(path)) yield return path;
+        }
+    }
+
+    /// <summary>
+    /// The mesh transform inside a Make root for a kit model: the KayKit model laid out like the kit model, then the "fit" (scale and turn
+    /// about the hand, then the offset). Null when it is not mapped.
+    /// </summary>
+    public static Transform3D? MeshXf(string kitName)
+    {
+        Load();
+        if (!_weapons.TryGetValue(kitName, out var w) || w.kk == "" || Kit.Get(w.kk.Contains('/') ? w.kk : _folder + "/" + w.kk) is not { } p) return null;
+        var (guard, rot) = _models.TryGetValue(w.kk, out var m) ? m : (0f, Vector3.Zero);
+        var basis = Basis.FromEuler(rot * (Mathf.Pi / 180f)).Scaled(Vector3.One * w.scale);
+        var xf = new Transform3D(basis, basis * new Vector3(0, -guard, 0)) * p.Xf;
+        if (_fit.TryGetValue(kitName, out var f))
+        {
+            var grip = new Vector3(0, -guard * w.scale, 0);   // the hand closes here (Make's kkHand): scale and turn about it
+            var fb = Basis.FromEuler(f.rot * (Mathf.Pi / 180f)).Scaled(Vector3.One * Mathf.Max(.01f, f.scale));
+            xf = new Transform3D(fb, grip - fb * grip + f.off) * xf;
+        }
+        return xf;
     }
 
     /// <summary>The KayKit model a kit weapon model is drawn with ("" = its own).</summary>
@@ -62,11 +104,11 @@ public static class KayKitWeapons
         Load();
         if (!_use || !_weapons.TryGetValue(kitName, out var w) || w.kk == "") return null;
         var p = Kit.Get(w.kk.Contains('/') ? w.kk : _folder + "/" + w.kk); if (p == null) return null;   // "kk_made/x": a model from another env folder
-        var (guard, rot) = _models.TryGetValue(w.kk, out var m) ? m : (0f, Vector3.Zero);
-        var basis = Basis.FromEuler(rot * (Mathf.Pi / 180f)).Scaled(Vector3.One * w.scale);
+        var (guard, _) = _models.TryGetValue(w.kk, out var m) ? m : (0f, Vector3.Zero);
         var root = new Node3D { Name = "KK_" + w.kk };
-        root.AddChild(new MeshInstance3D { Name = w.kk, Mesh = p.Mesh, Transform = new Transform3D(basis, basis * new Vector3(0, -guard, 0)) * p.Xf });
+        root.AddChild(new MeshInstance3D { Name = w.kk, Mesh = p.Mesh, Transform = MeshXf(kitName) ?? p.Xf });
         if (guard > 0) root.SetMeta("kkHand", guard * w.scale);
+        root.SetMeta("kkKit", kitName);   // World Lab pick & edit: which weapons.json kaykit entry this is (LabInspector re-fits it live)
         return root;
     }
 

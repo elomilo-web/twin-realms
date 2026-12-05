@@ -376,7 +376,23 @@ public static class Lands
                 if (p.Value.ValueKind == JsonValueKind.Number) m.SetShaderParameter(p.Name, p.Value.GetSingle());
                 else if (p.Value.ValueKind == JsonValueKind.String) m.SetShaderParameter(p.Name, Color.FromHtml(p.Value.GetString()!));
             }
-        World.RealmShaders.Add(m); return m;
+        World.RealmShaders.Add(m); _terrMats.Add((m, look)); return m;
+    }
+    static readonly List<(ShaderMaterial m, JsonElement? look)> _terrMats = new();
+    /// <summary>Dev menu / World Lab: look.json "terrain" values (all) on every land's ground, then that land's own look again.</summary>
+    public static void ReapplyLook(Dictionary<string, Variant> all)
+    {
+        _terrMats.RemoveAll(t => !GodotObject.IsInstanceValid(t.m));
+        foreach (var (m, look) in _terrMats)
+        {
+            foreach (var kv in all) m.SetShaderParameter(kv.Key, kv.Value);
+            if (look is { } lk)
+                foreach (var p in lk.EnumerateObject())
+                {
+                    if (p.Value.ValueKind == JsonValueKind.Number) m.SetShaderParameter(p.Name, p.Value.GetSingle());
+                    else if (p.Value.ValueKind == JsonValueKind.String) { try { m.SetShaderParameter(p.Name, Color.FromHtml(p.Value.GetString()!)); } catch { } }
+                }
+        }
     }
 
     // ---------------------------------------------------------------- lakes and rivers

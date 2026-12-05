@@ -18,6 +18,9 @@ public partial class Avatar : Node3D
     // ------------------------------------------------------------------ data
     static JsonDocument? _doc;
     static JsonElement Cfg { get { _doc ??= JsonUtil.Load("res://data/avatar.json"); return _doc.RootElement; } }
+    /// <summary>World Lab: read data/avatar.json again (avatars built after this use it; the old document is left to the collector, not disposed,
+    /// since elements of it may still be in use).</summary>
+    public static void ResetCfg() { _doc = null; _kkTop.Clear(); }
     static string S(JsonElement e, string k, string d = "") => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? d : d;
     static List<string> L(JsonElement e, string k) { var l = new List<string>(); if (e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Array) foreach (var x in v.EnumerateArray()) l.Add(x.GetString() ?? ""); return l; }
     const string OutfitDir = "res://assets/models/outfit/", HairDir = "res://assets/models/hair/", WeaponDir = "res://assets/models/weapons/";

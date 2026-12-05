@@ -87,6 +87,8 @@ public static class EnemyDb
         return _defs!.TryGetValue(type, out var d) ? d : new EnemyDef();
     }
 
+    /// <summary>Dev menu / World Lab: read data/enemies.json again on the next use (new spawns and remade bodies use it).</summary>
+    public static void Reset() => _defs = null;
     static void Load()
     {
         if (_defs != null) return;

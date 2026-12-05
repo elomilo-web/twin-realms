@@ -19,6 +19,8 @@ public static class Kit
     static JsonDocument? _cfg;
     public static JsonElement Cfg => (_cfg ??= JsonUtil.Load("res://data/env.json")).RootElement;
     static bool? _ok;
+    /// <summary>World Lab: read data/env.json again (counts, scales, variety; the cached models and materials stay).</summary>
+    public static void ResetCfg() { _cfg = null; }
     /// <summary>True when the kit files are present and data/env.json does not disable them.</summary>
     public static bool Available => _ok ??= ResourceLoader.Exists(Dir + "village/Wall_Plaster_Straight.gltf") && !(Cfg.TryGetProperty("enabled", out var e) && e.ValueKind == JsonValueKind.False);
 
@@ -55,6 +57,9 @@ public static class Kit
             // env.json "folderScale": a whole kit folder at another scale (the KayKit dungeon pack is built about twice game size)
             if (p != null && Cfg.TryGetProperty("folderScale", out var fs) && fs.TryGetProperty(Folder(name), out var fv) && fv.ValueKind == JsonValueKind.Number)
                 p.Xf = new Transform3D(Basis.Identity.Scaled(Vector3.One * fv.GetSingle()), Vector3.Zero) * p.Xf;
+            // env.json "modelScale": one model drawn bigger or smaller everywhere it is used (World Lab pick & edit, scripts/dev/LabInspector.cs)
+            if (p != null && ModelScale(name) is var ms && Mathf.Abs(ms - 1f) > .0001f)
+                p.Xf = new Transform3D(Basis.Identity.Scaled(Vector3.One * ms), Vector3.Zero) * p.Xf;
             if (p != null && Net.Dedicated)
             {
                 // online server: it never draws, so keep only a box of the model's size (same bounds, colliders and placement);
@@ -70,6 +75,28 @@ public static class Kit
         }
         if (p == null) GD.PushWarning("[KIT] missing model " + path);
         _cache[name] = p; return p;
+    }
+
+    /// <summary>env.json "modelScale": { model name: scale } (1 = as made).</summary>
+    public static float ModelScale(string name) => Cfg.TryGetProperty("modelScale", out var ms) && ms.ValueKind == JsonValueKind.Object && ms.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : 1f;
+    /// <summary>Dev (World Lab pick): the model a mesh was loaded as (the file before a remap name); "" = not a kit model.</summary>
+    public static string NameOf(Mesh m)
+    {
+        string best = "";
+        foreach (var (k, p) in _cache)
+        {
+            if (p == null || p.Mesh != m) continue;
+            if (!(Cfg.TryGetProperty("remap", out var rm) && rm.ValueKind == JsonValueKind.Object && rm.TryGetProperty(k, out _))) return k;
+            if (best == "") best = k;
+        }
+        return best;
+    }
+    /// <summary>Dev (World Lab pick): every cached piece drawn with this model's mesh grows by ratio (placement transform and bounds) for new placements.</summary>
+    public static void LabRescale(string name, float ratio)
+    {
+        if (!_cache.TryGetValue(name, out var p0) || p0 == null || ratio <= 0) return;
+        var s = new Transform3D(Basis.Identity.Scaled(Vector3.One * ratio), Vector3.Zero);
+        foreach (var p in _cache.Values) if (p != null && p.Mesh == p0.Mesh) { p.Xf = s * p.Xf; p.Box = s * p.Box; }
     }
 
     /// <summary>A plain box mesh with exactly these bounds (stands in for a model on the online server).</summary>

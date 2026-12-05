@@ -57,6 +57,7 @@ public partial class Main : Node3D
             DevCapture.StartGame = () => { Ui.I?.Close(); Game.NewGame("warrior", "Capture"); Game.D.PosX = 0; Game.D.PosZ = 9; BeginStaged(); };
         }
         if (AnimeTool.Wanted()) { Game.SavePath = "user://test_save.json"; Game.NewGame("warrior", "Anime"); Game.D.Time = .42f; Begin(); AddChild(new AnimeTool { Name = "AnimeTool" }); return; }   // white animation studio (scripts/dev/AnimeTool.cs)
+        if (WorldLab.Wanted()) { WorldLab.Boot(); BeginStaged(); AddChild(new WorldLab { Name = "WorldLab" }); return; }   // live world tuning (scripts/dev/WorldLab.cs): last hero, never saved
         if (Showcase.Wanted()) { Game.NewGame("warrior", "Showcase"); Begin(); AddChild(new Showcase { Name = "Showcase" }); return; }   // a few pretty pictures
         if (FitBot.Wanted()) { AddChild(new FitBot { Name = "FitBot" }); return; }   // gear fit studio: no world, no title
         if (Shots.Wanted()) { Game.NewGame("warrior", "Shots"); Begin(); AddChild(new Shots { Name = "Shots" }); return; }

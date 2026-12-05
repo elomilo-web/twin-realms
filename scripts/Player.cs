@@ -119,6 +119,23 @@ public partial class Player : CharacterBody3D, IDamageable
         for (int i = 0; i < 4; i++) _horse.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.18f, 0.9f, 0.18f) }, MaterialOverride = hm, Position = new Vector3(i % 2 == 0 ? 0.25f : -0.25f, 0.45f, i < 2 ? -0.8f : 0.8f) });
     }
 
+    /// <summary>
+    /// World Lab (scripts/dev/WorldLab.cs): the drawn hero made again from data/avatar.json (KayKit model, chibi proportions, height) with
+    /// the same gear. The invisible HeroRig, the camera and the body stay. False when there is no character model.
+    /// </summary>
+    public bool RebuildAvatar()
+    {
+        if (!Avatar.Available || _av == null || !IsInstanceValid(_av)) return false;
+        var old = _av; _av = null; _feet = null;
+        old.GetParent()?.RemoveChild(old); old.QueueFree();
+        var ap = Races.Look(Game.D); _av = new Avatar { Name = "Avatar", Scale = new Vector3(1 / ap.Bulk, 1 / ap.Height, 1 / ap.Bulk) };
+        _rig.AddChild(_av); _av.Build(ap, Game.D.Name); _av.OwnHeadLayer = true; HideRig();
+        _feet = FootPlant.Attach(_av, GetRid());
+        if (_feet != null) _feet.Stepped = at => { float sp = new Vector2(Velocity.X, Velocity.Z).Length(); if (sp > .6f && IsOnFloor() && !Mounted) { Sfx.Step(at, this, sp); Rig?.StepBob(); } };
+        _gearSig = ""; RefreshWeapon();
+        return true;
+    }
+
     string _gearSig = "", _atkClass = "";
     /// <summary>Rebuilds the visible gear when anything equipped changes (weapon, shield, armor, helmet, gloves, boots, trinket).</summary>
     void RefreshWeapon()

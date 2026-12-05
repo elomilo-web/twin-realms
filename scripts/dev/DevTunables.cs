@@ -26,11 +26,16 @@ public sealed class Tunable
     public string Category = "", Group = "";
     /// <summary>Tune.F path that is not in data/tuning.json: its value is the default written in the code.</summary>
     public bool CodeOnly; public float? CodeDefault;
-    /// <summary>"live" (next read uses it), "reload" (applies when the menu reloads that system, done automatically), "restart".</summary>
+    /// <summary>"live" (next read uses it), "reload" (applies when the menu reloads that system, done automatically), "world" (the World Lab
+    /// rebuilds part <see cref="Part"/> of the running world, scripts/dev/WorldLab.cs), "restart".</summary>
     public string Live = "restart";
+    /// <summary>For Live "world": the world part to rebuild ("blocks", "terrain", "vegetation", "flora", "hero", "npcs", "monsters").</summary>
+    public string Part = "";
     public string Key => (File == "" ? "game" : File) + ":" + Path;
     /// <summary>The path below the group's own prefix (what a row shows).</summary>
     public string Rel = "";
+    /// <summary>Plain-language name ("Fog Height Density"), the parents inside the group ("Variety"), and the group's title ("Light, Colour & Fog").</summary>
+    public string Name = "", Context = "", GroupTitle = "";
 }
 
 /// <summary>
@@ -61,7 +66,7 @@ public static class DevTunables
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            Suppressed = !args.Contains("--dev-tuning") && args.Any(a => a.StartsWith("--") && a != "--no-update" && a != "--log-casts");
+            Suppressed = !args.Contains("--dev-tuning") && !args.Contains("--worldlab") && args.Any(a => a.StartsWith("--") && a != "--no-update" && a != "--log-casts");
         }
         catch { }
         Load();
@@ -235,25 +240,29 @@ public static class DevTunables
     public static string Show(object v) => v switch { double d => d.ToString("0.######", CultureInfo.InvariantCulture), bool b => b ? "true" : "false", _ => v.ToString() ?? "" };
 
     // ---------------------------------------------------------------- discovery
-    // data files: which menu category they belong to ("file:section" wins over "file"). Files not listed land in "Other data".
+    // data files: which menu category they belong to ("file:section" wins over "file"). Files not listed land in "Advanced / Other".
+    public const string CLook = "Look & Light", CSky = "Sky & Weather", CWorld = "World & Terrain", CBlocks = "Blocks", CPlants = "Plants & Trees", CBody = "Hero Body (chibi)",
+        CMove = "Hero Movement", CCombat = "Combat", CMon = "Monsters", CAnimals = "Animals & Pets", CItems = "Items & Economy", CGather = "Gathering & Crafting",
+        CProg = "Progression & Skills", CCam = "Camera", CSound = "Sound & Music", COnline = "Online", CFx = "Effects", CUi = "Interface",
+        COther = "Advanced / Other", CContent = "Advanced / Content data";
     static readonly Dictionary<string, string> FileCat = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["look.json"] = "Look & Lighting", ["look.json:weather"] = "Weather", ["ui_theme.json"] = "Interface",
-        ["feel.json"] = "Combat", ["feel.json:camera"] = "Camera", ["feel.json:move"] = "Movement", ["feel.json:walk"] = "Animation",
-        ["attacks.json"] = "Combat", ["durability.json"] = "Economy & Items",
-        ["ambient.json"] = "Audio", ["music.json"] = "Audio", ["instruments.json"] = "Audio",
-        ["blocks.json"] = "World & Blocks", ["world.json"] = "World & Blocks", ["build.json"] = "World & Blocks", ["buildlib.json"] = "World & Blocks",
-        ["flora.json"] = "World & Blocks", ["env.json"] = "World & Blocks", ["towns.json"] = "World & Blocks", ["breakables.json"] = "World & Blocks", ["blockdrops.json"] = "World & Blocks",
-        ["gather.json"] = "Gathering & Crafting", ["life.json"] = "Gathering & Crafting", ["cooking.json"] = "Gathering & Crafting", ["fishing.json"] = "Gathering & Crafting",
-        ["farm.json"] = "Gathering & Crafting", ["stations.json"] = "Gathering & Crafting", ["gems.json"] = "Gathering & Crafting",
-        ["auction.json"] = "Economy & Items", ["valor.json"] = "Economy & Items", ["tavern.json"] = "Economy & Items", ["loot.json"] = "Economy & Items",
-        ["avatar.json"] = "Avatar & Animation", ["creator.json"] = "Avatar & Animation", ["fit.json"] = "Avatar & Animation", ["forms.json"] = "Avatar & Animation",
-        ["enemies.json"] = "Monsters", ["creatures.json"] = "Monsters", ["wildlife.json"] = "Monsters", ["dungeons.json"] = "Monsters",
-        ["progression.json"] = "Progression", ["stats.json"] = "Progression", ["status.json"] = "Progression", ["modtree.json"] = "Progression",
-        ["online.json"] = "Online & Social", ["social.json"] = "Online & Social",
-        ["gear_fx.json"] = "Effects", ["spellfx.json"] = "Effects", ["effekseer.json"] = "Effects",
+        ["look.json"] = CLook, ["look.json:sky"] = CSky, ["look.json:weather"] = CSky, ["look.json:terrain"] = CWorld, ["look.json:kaykitMonsters"] = CMon, ["ui_theme.json"] = CUi,
+        ["feel.json"] = CCombat, ["feel.json:camera"] = CCam, ["feel.json:move"] = CMove, ["feel.json:walk"] = CMove, ["feel.json:footIK"] = CMove,
+        ["attacks.json"] = CCombat, ["durability.json"] = CItems,
+        ["ambient.json"] = CSound, ["music.json"] = CSound, ["instruments.json"] = CSound,
+        ["blocks.json"] = CBlocks, ["build.json"] = CBlocks, ["buildlib.json"] = CBlocks, ["breakables.json"] = CBlocks, ["blockdrops.json"] = CBlocks,
+        ["world.json"] = CWorld, ["towns.json"] = CWorld, ["env.json"] = CWorld,
+        ["flora.json"] = CPlants, ["env.json:trees"] = CPlants, ["env.json:bushes"] = CPlants, ["env.json:rocks"] = CPlants, ["env.json:flowers"] = CPlants,
+        ["gather.json"] = CGather, ["life.json"] = CGather, ["cooking.json"] = CGather, ["fishing.json"] = CGather, ["farm.json"] = CGather, ["stations.json"] = CGather, ["gems.json"] = CGather,
+        ["auction.json"] = CItems, ["valor.json"] = CItems, ["tavern.json"] = CItems, ["loot.json"] = CItems,
+        ["avatar.json"] = CBody, ["avatar.json:enemies"] = CMon, ["creator.json"] = CBody, ["fit.json"] = CBody, ["forms.json"] = CBody,
+        ["enemies.json"] = CMon, ["dungeons.json"] = CMon, ["creatures.json"] = CAnimals, ["wildlife.json"] = CAnimals,
+        ["progression.json"] = CProg, ["stats.json"] = CProg, ["status.json"] = CProg, ["modtree.json"] = CProg,
+        ["online.json"] = COnline, ["social.json"] = COnline,
+        ["gear_fx.json"] = CFx, ["spellfx.json"] = CFx, ["effekseer.json"] = CFx,
     };
-    /// <summary>Big content tables (lists of things, not tuning): only under "Content data", read when that box is ticked.</summary>
+    /// <summary>Big content tables (lists of things, not tuning): only under "Advanced / Content data", read when that box is ticked.</summary>
     static readonly HashSet<string> ContentFiles = new(StringComparer.OrdinalIgnoreCase)
     { "weapons.json", "items.json", "quests.json", "spellcards.json", "skills.json", "pets.json", "uniques.json", "kit.json", "classes.json", "races.json",
       "lands.json", "zones.json", "sites.json", "wayside.json", "weapon_finds.json" };
@@ -263,35 +272,128 @@ public static class DevTunables
     // tuning.json "game" top-level keys -> category; keys not listed are guessed from their name
     static readonly Dictionary<string, string> GameCat = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["hitbox"] = "Combat", ["poise"] = "Combat", ["roll"] = "Combat", ["backstep"] = "Combat", ["parry"] = "Combat", ["backstab"] = "Combat", ["guard"] = "Combat",
-        ["perfectDodge"] = "Combat", ["attack"] = "Combat", ["melee"] = "Combat", ["feel"] = "Combat",
-        ["rm"] = "Animation", ["life"] = "Animation", ["death"] = "Animation",
-        ["move"] = "Movement", ["lock"] = "Movement", ["stamina"] = "Movement", ["fastTravel"] = "Movement",
-        ["player"] = "Player stats", ["enemyAtk"] = "Monsters", ["monsters"] = "Monsters",
-        ["world"] = "World & Blocks", ["time"] = "World & Blocks", ["items"] = "Economy & Items", ["shop"] = "Economy & Items",
-        ["arena"] = "Arena & Duel", ["duel"] = "Arena & Duel",
+        ["hitbox"] = CCombat, ["poise"] = CCombat, ["parry"] = CCombat, ["backstab"] = CCombat, ["guard"] = CCombat,
+        ["perfectDodge"] = CCombat, ["attack"] = CCombat, ["melee"] = CCombat, ["feel"] = CCombat, ["arena"] = CCombat, ["duel"] = CCombat,
+        ["rm"] = CMove, ["life"] = CMove, ["death"] = CMove, ["roll"] = CMove, ["backstep"] = CMove,
+        ["move"] = CMove, ["lock"] = CMove, ["stamina"] = CMove, ["fastTravel"] = CMove,
+        ["player"] = CProg, ["enemyAtk"] = CMon, ["monsters"] = CMon, ["pets"] = CAnimals,
+        ["world"] = CWorld, ["time"] = CSky, ["items"] = CItems, ["shop"] = CItems, ["blocks"] = CBlocks, ["camera"] = CCam, ["online"] = COnline,
     };
     static string GuessCat(string key)
     {
         string k = key.ToLowerInvariant();
-        if (k.Contains("cam")) return "Camera"; if (k.Contains("block") || k.Contains("dig") || k.Contains("world") || k.Contains("chunk")) return "World & Blocks";
-        if (k.Contains("look") || k.Contains("light") || k.Contains("sky") || k.Contains("fog")) return "Look & Lighting";
-        if (k.Contains("weather") || k.Contains("rain")) return "Weather"; if (k.Contains("sound") || k.Contains("music") || k.Contains("audio")) return "Audio";
-        if (k.Contains("anim") || k.Contains("pose")) return "Animation"; if (k.Contains("enemy") || k.Contains("monster") || k.Contains("creature")) return "Monsters";
-        if (k.Contains("net") || k.Contains("online")) return "Online & Social";
-        return "Other (code)";
+        if (k.Contains("cam")) return CCam; if (k.Contains("block") || k.Contains("dig") || k.Contains("chunk")) return CBlocks; if (k.Contains("world") || k.Contains("terrain")) return CWorld;
+        if (k.Contains("look") || k.Contains("light") || k.Contains("fog")) return CLook;
+        if (k.Contains("weather") || k.Contains("rain") || k.Contains("sky")) return CSky; if (k.Contains("sound") || k.Contains("music") || k.Contains("audio")) return CSound;
+        if (k.Contains("anim") || k.Contains("pose")) return CMove; if (k.Contains("enemy") || k.Contains("monster")) return CMon; if (k.Contains("pet") || k.Contains("creature")) return CAnimals;
+        if (k.Contains("net") || k.Contains("online")) return COnline;
+        return COther;
     }
     /// <summary>The order of the categories in the menu's tree.</summary>
-    public static readonly string[] CatOrder = { "Combat", "Movement", "Camera", "Player stats", "Monsters", "Animation", "Avatar & Animation", "World & Blocks", "Look & Lighting",
-        "Weather", "Effects", "Audio", "Economy & Items", "Gathering & Crafting", "Progression", "Arena & Duel", "Online & Social", "Interface", "Other (code)", "Other data", "Content data" };
+    public static readonly string[] CatOrder = { CLook, CSky, CWorld, CBlocks, CPlants, CBody, CMove, CCombat, CMon, CAnimals, CItems, CGather, CProg, CCam, CSound, COnline, CFx, CUi, COther, CContent };
+    /// <summary>One line per category, shown when it is picked.</summary>
+    public static readonly Dictionary<string, string> CatHelp = new()
+    {
+        [CLook] = "Brightness, colour, exposure, sunlight, shadows, fog, depth blur and water colours. Changes show at once.",
+        [CSky] = "Sky colours by time of day, clouds, weather chances and how long a day lasts.",
+        [CWorld] = "The shape and look of the land: ground textures and tints, mountains, roads, towns. Shape changes rebuild the terrain.",
+        [CBlocks] = "The 0.5 m block world around the hero: block colours and looks, surface layers, ores, how far blocks reach, digging.",
+        [CPlants] = "Trees, bushes, rocks, flowers and grass: how many, how big, how far you see them.",
+        [CBody] = "The hero's and villagers' bodies: KayKit model, chibi head / torso / leg proportions, height, gait.",
+        [CMove] = "Running, sprinting, stamina, rolling, acceleration and how the body moves.",
+        [CCombat] = "Hit stop, impact, combos, hit boxes, poise, parry, guarding, attacks and the arena.",
+        [CMon] = "Monster stats, sizes, how far they notice you, their look, and dungeons.",
+        [CAnimals] = "Wild animals' bodies (creatures.json), herds and pets.",
+        [CItems] = "Item numbers, shops, loot, durability, auction and valor.",
+        [CGather] = "Gathering, life skills, cooking, fishing, farming, crafting stations and gems.",
+        [CProg] = "Hero stats per level, status effects and the stat caps.",
+        [CCam] = "Camera shoulder offset and lock-on turning (distance and field of view are in Settings).",
+        [CSound] = "Ambient sound, music and instruments.",
+        [COnline] = "Online server and social numbers (chat, friends, parties, trades).",
+        [CFx] = "Spell and gear effects.",
+        [CUi] = "Interface colours and sizes.",
+        [COther] = "Everything else the game can tune, found automatically.",
+        [CContent] = "The big content tables (weapons, items, skills, lands ...). Tick 'Content data' to list them.",
+    };
+    /// <summary>Plain titles of data file sections ("file:section").</summary>
+    static readonly Dictionary<string, string> SecTitle = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["look.json:env"] = "Light, Colour & Fog", ["look.json:sky"] = "Sky Colours", ["look.json:water"] = "Water Colours", ["look.json:terrain"] = "Ground Textures & Tints",
+        ["look.json:weather"] = "Weather", ["look.json:kaykitMonsters"] = "Monster Look (toy colours)", ["look.json:toon"] = "Toon Shading & Outlines", ["look.json:genshin"] = "Character Shader (Genshin)",
+        ["avatar.json:kaykit"] = "Chibi Body (KayKit model)", ["avatar.json:enemies"] = "Monsters Drawn as Characters", ["avatar.json:npcs"] = "Villager Outfits",
+        ["env.json:trees"] = "Trees", ["env.json:bushes"] = "Bushes", ["env.json:rocks"] = "Rocks", ["env.json:flowers"] = "Flowers",
+        ["flora.json:grass"] = "Grass", ["flora.json:grassTall"] = "Tall Grass", ["flora.json:fern"] = "Ferns", ["flora.json:bush"] = "Small Bushes", ["flora.json:stone"] = "Pebbles",
+        ["blocks.json:world"] = "Block World", ["blocks.json:kaykit"] = "Block Look (KayKit)", ["blocks.json:surface"] = "Surface Layers", ["blocks.json:blocks"] = "Block Types",
+        ["world.json:mountains"] = "Mountains", ["world.json:roads"] = "Roads", ["world.json:zones"] = "Flattened Areas", ["world.json:pois"] = "Places",
+        ["feel.json:move"] = "Run & Sprint", ["feel.json:walk"] = "Walk Animation", ["feel.json:camera"] = "Camera", ["feel.json:hitstop"] = "Hit Stop", ["feel.json:impact"] = "Impact",
+        ["enemies.json:enemies"] = "Monster Stats & Sizes", ["creatures.json:creatures"] = "Animal Bodies",
+    };
 
-    /// <summary>Which data file edits take effect without a restart (see Reload). Everything in tuning.json "game" is read by Tune.F, mostly at use.</summary>
+    /// <summary>Which data file edits take effect without a restart (see Reload). Everything in tuning.json "game" is read by Tune.F, mostly at use.
+    /// The World Lab's parts (WorldLab.PartOf) are laid over this in Discover.</summary>
     static string LiveOf(string file, string section) => file switch
     {
         "feel.json" => "reload",
-        "look.json" => section is "env" or "sky" or "water" ? "reload" : "restart",
+        "look.json" => section is "env" or "sky" or "water" or "terrain" ? "reload" : "restart",
         "attacks.json" or "valor.json" or "auction.json" or "social.json" or "dungeons.json" or "enemies.json" => "reload",
         _ => "restart",
+    };
+
+    // ---------------------------------------------------------------- plain names
+    static readonly Dictionary<string, string> Abbrev = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["mp"] = "Mana", ["hp"] = "Health", ["st"] = "Stamina", ["dmg"] = "Damage", ["mul"] = "Multiplier", ["ssao"] = "Ambient Occlusion", ["ssil"] = "Indirect Light",
+        ["dof"] = "Depth Blur", ["gi"] = "Bounce Light", ["fov"] = "Field of View", ["cd"] = "Cooldown", ["spd"] = "Speed", ["atk"] = "Attack", ["xp"] = "XP",
+        ["lvl"] = "Level", ["rm"] = "Root Motion", ["kb"] = "Knockback", ["dist"] = "Distance", ["vol"] = "Volume", ["sfx"] = "Sound Effects", ["npc"] = "NPC", ["npcs"] = "NPCs",
+        ["ui"] = "UI", ["aoe"] = "Area", ["mr"] = "Magic Resist", ["res"] = "Resistance", ["hdr"] = "HDR", ["col"] = "Colour", ["cols"] = "Colours", ["color"] = "Colour",
+        ["colors"] = "Colours", ["rot"] = "Rotation", ["pos"] = "Position", ["amt"] = "Amount", ["vis"] = "Visible", ["h"] = "Height", ["r"] = "Radius", ["w"] = "Width",
+        ["n"] = "Name", ["str"] = "Strength", ["dex"] = "Dexterity", ["vit"] = "Vitality", ["mag"] = "Magic", ["agi"] = "Agility", ["wis"] = "Wisdom", ["lck"] = "Luck",
+        ["pct"] = "Percent", ["sec"] = "Seconds", ["secs"] = "Seconds", ["tex"] = "Texture", ["nrm"] = "Normal Map", ["ao"] = "Ambient Occlusion", ["kaykit"] = "KayKit",
+        ["vox"] = "Block Square", ["i"] = "Invincible", ["fx"] = "Effects", ["ik"] = "IK", ["kk"] = "KayKit", ["ms"] = "ms", ["db"] = "dB", ["hz"] = "Hz", ["aniso"] = "Anisotropy",
+        ["min"] = "Min", ["max"] = "Max", ["per"] = "Per", ["pvp"] = "PvP", ["id"] = "ID", ["ssr"] = "Reflections", ["lod"] = "Detail Level", ["exp"] = "Exponent",
+    };
+    static readonly Regex SplitRx = new(@"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])|[_\-\s]+", RegexOptions.Compiled);
+    /// <summary>"fogHeightDensity" -> "Fog Height Density", "ssaoIntensity" -> "Ambient Occlusion Intensity", "grass_tint" -> "Grass Tint".</summary>
+    public static string Friendly(string key)
+    {
+        if (key == "") return "";
+        var words = SplitRx.Split(key).Where(w => w != "").Select(w => Abbrev.TryGetValue(w, out var a) ? a : char.ToUpperInvariant(w[0]) + w[1..]);
+        return string.Join(" ", words);
+    }
+    /// <summary>A path below a group as (name, parents): "variety.width.0" -> ("Width 1", "Variety").</summary>
+    static (string name, string ctx) NameOf(string rel)
+    {
+        var parts = rel.Split('.'); int last = parts.Length - 1; string idx = "";
+        while (last > 0 && int.TryParse(parts[last], out int n)) { idx = " " + (n + 1) + idx; last--; }
+        string name = (int.TryParse(parts[last], out int n0) ? "#" + (n0 + 1) : Friendly(parts[last])) + idx;
+        var ctx = string.Join(" › ", parts.Take(last).Select(p => int.TryParse(p, out int k) ? "#" + (k + 1) : Friendly(p)));
+        return (name, ctx);
+    }
+
+    /// <summary>
+    /// "Start here": the most useful knobs across the game (key, plain name; "" = the automatic name). Only keys that exist are shown.
+    /// </summary>
+    public static readonly (string key, string name)[] Favourites =
+    {
+        ("look.json:env.brightness", "Brightness"), ("look.json:env.exposure", "Exposure"), ("look.json:env.saturation", "Colour Saturation"), ("look.json:env.contrast", "Contrast"),
+        ("look.json:env.sunNoon", "Sun Colour (noon)"), ("look.json:env.sunLow", "Sun Colour (morning / evening)"), ("look.json:env.sunDay", "Sun Strength"),
+        ("look.json:env.ambientDayColor", "Shadow Fill Colour (day)"), ("look.json:env.ambientDay", "Shadow Fill Strength (day)"), ("look.json:env.sunSoftness", "Soft Shadow Edges"),
+        ("look.json:env.ssaoIntensity", "Contact Shadows (ambient occlusion)"), ("look.json:env.glowIntensity", "Glow / Bloom"),
+        ("look.json:env.dofAmount", "Tilt-Shift Blur Strength"), ("look.json:env.dofFarStart", "Tilt-Shift Blur Starts (m behind hero)"),
+        ("look.json:env.fogDay", "Fog Thickness (day)"), ("look.json:env.fogHeightDensity", "Low Ground Fog"),
+        ("look.json:sky.dayTop", "Sky Colour (top)"), ("look.json:sky.dayHorizon", "Sky Colour (horizon)"), ("look.json:sky.cloudCover", "Cloud Cover"),
+        ("look.json:weather.clear", "Chance of Clear Weather"), ("look.json:weather.overcast", "Chance of Overcast"),
+        ("game:time.dayPace", "Day Length (seconds of daylight pace)"), ("game:time.nightPace", "Night Length (seconds of night pace)"),
+        ("look.json:terrain.terrain_kaykit.saturation", "Ground Saturation"), ("look.json:terrain.terrain_kaykit.brightness", "Ground Brightness"), ("look.json:terrain.grass_tile", "Ground Texture Size (m)"),
+        ("look.json:water.shallow", "Water Colour (shallow)"), ("look.json:water.deep", "Water Colour (deep)"),
+        ("blocks.json:world.size", "Block Size (m)"), ("blocks.json:world.radius", "Block World Reach (chunks)"),
+        ("env.json:trees.oakShare", "Leafy Trees vs Pines"), ("env.json:trees.variety.giantShare", "Share of Giant Trees"), ("env.json:trees.visEnd", "Tree Draw Distance (m)"),
+        ("env.json:bushes.count", "Number of Bushes"), ("flora.json:grass.per", "Grass Density"), ("flora.json:grass.range", "Grass Draw Distance (m)"), ("flora.json:grass.sway", "Grass Sway in the Wind"),
+        ("avatar.json:kaykit.chibi.head", "Chibi Head Size"), ("avatar.json:kaykit.chibi.torso", "Chibi Torso Length"), ("avatar.json:kaykit.chibi.legs", "Chibi Leg Length"), ("avatar.json:kaykit.height", "Body Height (m)"),
+        ("feel.json:move.run", "Run Speed"), ("feel.json:move.sprint", "Sprint Speed"), ("game:move.accel", "Acceleration"), ("game:roll.dist", "Roll Distance"),
+        ("feel.json:camera.shoulder", "Camera Shoulder Offset"), ("feel.json:camera.shoulderUp", "Camera Height Offset"),
+        ("enemies.json:enemies.slime.h", "Slime Size (m)"), ("enemies.json:enemies.wolf.h", "Wolf Size (m)"), ("enemies.json:enemies.bear.h", "Bear Size (m)"), ("enemies.json:enemies.fox.h", "Fox Size (m)"),
+        ("enemies.json:enemies.wolf.aggro", "Wolf Notice Range (m)"), ("look.json:kaykitMonsters.roughness", "Monster Surface Roughness"),
     };
 
     static List<Tunable>? _cache; static bool _cacheContent;
@@ -343,7 +445,7 @@ public static class DevTunables
             foreach (var (sec, node) in ro)
             {
                 if (sec.StartsWith("_") || node == null) continue;
-                string cat = isContent ? "Content data" : FileCat.TryGetValue(fn + ":" + sec, out var c1) ? c1 : FileCat.TryGetValue(fn, out var c2) ? c2 : "Other data";
+                string cat = isContent ? CContent : FileCat.TryGetValue(fn + ":" + sec, out var c1) ? c1 : FileCat.TryGetValue(fn, out var c2) ? c2 : COther;
                 string live = LiveOf(fn, sec), file = fn;
                 bool leaf = node is JsonValue;
                 try { Walk(node, sec, leaf ? fileHelp : "", "", 0, list, t => { t.File = file; t.Category = cat; t.Group = leaf ? file : file + " > " + sec; t.Live = live; }, numOnly: false, fileHelp: fileHelp); }
@@ -351,7 +453,21 @@ public static class DevTunables
                 if (list.Count - before > 6000) break;   // a runaway table: enough
             }
         }
-        foreach (var t in list) if (t.Rel == "") t.Rel = t.Path.Contains('.') && t.Group != "tuning: (top)" && !t.Group.EndsWith(".json") ? t.Path[(t.Path.IndexOf('.') + 1)..] : t.Path;
+        foreach (var t in list)
+        {
+            if (t.Rel == "") t.Rel = t.Path.Contains('.') && t.Group != "tuning: (top)" && !t.Group.EndsWith(".json") ? t.Path[(t.Path.IndexOf('.') + 1)..] : t.Path;
+            (t.Name, t.Context) = NameOf(t.Rel);
+            string sec = t.Path.Split('.')[0];
+            t.GroupTitle = t.File == "" ? (t.Group == "tuning: (top)" ? "General" : Friendly(sec))
+                : t.Group.EndsWith(".json") ? Friendly(t.File[..^5]) + " (general)"
+                : SecTitle.TryGetValue(t.File + ":" + sec, out var st) ? st : Friendly(sec);
+            // the World Lab rebuilds these parts of the running world (scripts/dev/WorldLab.cs)
+            if (t.File != "" && WorldLab.PartOf(t.File, t.Path) is { } part)
+            {
+                if (part == "restart") t.Live = "restart";
+                else { t.Live = "world"; t.Part = part; }
+            }
+        }
         _cache = list; _cacheContent = content;
         return list;
     }
@@ -462,14 +578,16 @@ public static class DevTunables
             case "look.json":
                 ok = ClearStatic("World", "LookF") & ClearStatic("World", "LookC");
                 if (!ok || !CallStatic("World", "LoadLook")) return "";
-                ReapplyEnv(); return "sky, light, fog and water re-applied";
+                ReapplyEnv();
+                try { if (World.I is { } wl && GodotObject.IsInstanceValid(wl)) wl.ApplyTerrainLook(); } catch (Exception e) { GD.PushError("dev menu: terrain look: " + e.Message); }
+                return "sky, light, fog, water and ground look re-applied";
             case "attacks.json":
                 SetStatic("Attacks", "_doc", null); ClearStatic("Attacks", "_styles"); ClearStatic("Attacks", "_mods"); ClearStatic("Attacks", "_modOrder"); return "attacks re-read";
             case "valor.json": return SetStatic("Valor", "_doc", null) ? "valor re-read" : "";
             case "auction.json": return SetStatic("Auction", "_loaded", false) ? "auction re-read" : "";
             case "social.json": return SetStatic("SocialCfg", "_loaded", false) ? "social re-read" : "";
             case "dungeons.json": return SetStatic("Dungeon", "_doc", null) ? "dungeon numbers re-read" : "";
-            case "enemies.json": return SetStatic("EnemyDb", "_defs", null) ? "monster stats re-read (new spawns)" : "";
+            case "enemies.json": EnemyDb.Reset(); return "monster stats re-read (new spawns)";
         }
         return "";
     }

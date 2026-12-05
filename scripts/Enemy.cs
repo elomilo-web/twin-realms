@@ -22,7 +22,9 @@ public partial class Enemy : CharacterBody3D, IDamageable
     float _evadeT;                             // leashed and running home: ignores damage for a moment (zones.json rules.evadeTime)
     string ShownName => Prefix + Def.N;
     /// <summary>Overworld notice range: enemies.json aggro x zones.json rules.aggroMul (bosses, wildlife, dungeons and arenas keep theirs).</summary>
-    float AggroR => Overworld && !Def.Boss && !Ambusher && Def.Look == "" ? Def.Aggro * Zones.AggroMul : Def.Aggro;
+    float AggroR => Calm ? 0f : Overworld && !Def.Boss && !Ambusher && Def.Look == "" ? Def.Aggro * Zones.AggroMul : Def.Aggro;
+    /// <summary>World Lab (scripts/dev/WorldLab.cs): monsters never notice or chase anyone while this is on.</summary>
+    public static bool Calm;
     bool OwLeash => Overworld && !Def.Boss && !Ambusher && !NoLeash;
     int _areaLvl = -1;                         // overworld: the level the area gave this monster (it follows the heroes from there)
     float _xpMul = 1f, _lootBonus; OmniLight3D? _aura;
@@ -119,40 +121,10 @@ public partial class Enemy : CharacterBody3D, IDamageable
         CollisionLayer = PetBody ? 0u : 2u; CollisionMask = PetBody ? 0u : 1u | 2u;
         _scale = Def.Scale <= 0 ? 1f : Def.Scale;
         float r = Def.R, s = _scale;
-        bool quad = Def.Kind == "quad", dragon = Def.Kind == "dragon", wraith = Def.Kind == "wraith";
+        bool quad = Def.Kind == "quad", dragon = Def.Kind == "dragon";
         float h = Def.Model != "" ? Mathf.Max(.6f, (Def.H > 0 ? Def.H : 1.6f) * s) : quad ? HeightM() : dragon ? 5f : 1.8f * s;
         if (!PetBody) AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = Mathf.Min(r, h / 2 - 0.01f), Height = h }, Position = new Vector3(0, h / 2, 0) });
-
-        Color col = Def.Color != 0x888888 ? JsonUtil.Hex(Def.Color) : DefaultColor(Type);
-        if (Realm_() == 1 && Def.Color == 0x888888) col = col.Lerp(new Color(0.5f, 0.35f, 0.75f), 0.4f);
-        _body = new Node3D { Name = "Body" }; AddChild(_body);
-        var main = Mat(col); var dark = Mat(col.Darkened(0.5f)); var glow = Mat(wraith || Def.Emissive ? new Color(0.7f, 0.4f, 1f) : new Color(1f, 0.3f, 0.2f), 2f);
-        if (Proxy) { }   // a duel stand-in has no body of its own: the remote hero is drawn instead
-        else if (Duelist && Avatar.Available) BuildDuelist();   // the Shadow Duel boss wears the hero (EnemyDuelist.cs)
-        else if (Scarletta && Avatar.Available) BuildScarletta();   // the raid boss of the Rotting Hollow (EnemyScarletta.cs)
-        else if (IsShade && Avatar.Available) BuildShade();          // a black mirror of a party member (EnemyShade.cs)
-        else if (Def.Proc != "" && BuildCreature()) { }     // a procedural animal body (data/creatures.json, EnemyCreature.cs)
-        else if (Def.Model != "" && BuildModel(col)) { }   // an animated monster model (data/enemies.json "model")
-        else if (quad) BuildQuad(r, main, dark, glow, col);
-        else if (dragon)
-        {
-            Add(new CapsuleMesh { Radius = 1.6f, Height = 5.5f }, main, new Vector3(0, 2.2f, 0.4f), new Vector3(Mathf.Pi / 2, 0, 0));
-            Add(new CapsuleMesh { Radius = 0.7f, Height = 3.2f }, main, new Vector3(0, 3.6f, -2.7f), new Vector3(-0.9f, 0, 0));
-            Add(new BoxMesh { Size = new Vector3(1.1f, 0.9f, 1.8f) }, main, new Vector3(0, 4.7f, -3.9f));
-            Add(new BoxMesh { Size = new Vector3(0.25f, 0.25f, 0.2f) }, glow, new Vector3(0.4f, 4.9f, -4.8f)); Add(new BoxMesh { Size = new Vector3(0.25f, 0.25f, 0.2f) }, glow, new Vector3(-0.4f, 4.9f, -4.8f));
-            Add(new BoxMesh { Size = new Vector3(6f, 0.12f, 3f) }, dark, new Vector3(4f, 3.4f, 0.6f), new Vector3(0, 0, 0.5f)); Add(new BoxMesh { Size = new Vector3(6f, 0.12f, 3f) }, dark, new Vector3(-4f, 3.4f, 0.6f), new Vector3(0, 0, -0.5f));
-            Add(new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.7f, Height = 5f }, main, new Vector3(0, 1.4f, 4.6f), new Vector3(Mathf.Pi / 2.3f, 0, 0));
-        }
-        else if (wraith)
-        {
-            var ghost = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.35f, 0.85f, 0.65f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, EmissionEnabled = true, Emission = new Color(0.4f, 0.2f, 0.8f), EmissionEnergyMultiplier = 0.8f };
-            Add(new CylinderMesh { TopRadius = r * 0.7f, BottomRadius = 0.05f, Height = 2.1f }, ghost, new Vector3(0, 1.2f, 0));
-            Add(new SphereMesh { Radius = r * 0.6f, Height = r * 1.2f }, ghost, new Vector3(0, 2.3f, 0));
-            Add(new BoxMesh { Size = new Vector3(0.12f, 0.1f, 0.1f) }, glow, new Vector3(0.15f, 2.35f, -r * 0.5f)); Add(new BoxMesh { Size = new Vector3(0.12f, 0.1f, 0.1f) }, glow, new Vector3(-0.15f, 2.35f, -r * 0.5f));
-        }
-        else if (Avatar.Available && Avatar.Foe(Type) is { } fc) BuildAvatar(fc, s);
-        else BuildHumanoid(r, s, col, main, dark, glow);
-        BakeParts(); if (_mdl == null) CharRim.Apply(_body); AddLook(_mdl != null ? _mdl.FindChild("Skeleton3D", true, false) as Skeleton3D : _av?.Skel);
+        BuildShape();
         float labelY = _mdl != null ? HeightM() + .1f : quad ? r * 2.6f : dragon ? 6.2f : 2.2f * s;
         _label = new Label3D
         {
@@ -185,6 +157,66 @@ public partial class Enemy : CharacterBody3D, IDamageable
             _fallAxis = Vector3.Right; _dustDone = true; _body.Visible = false;
         }
     }
+
+    /// <summary>The drawn body (model, procedural animal, character model or built shapes) under a new "Body" node.</summary>
+    void BuildShape()
+    {
+        float r = Def.R, s = _scale;
+        bool quad = Def.Kind == "quad", dragon = Def.Kind == "dragon", wraith = Def.Kind == "wraith";
+        Color col = Def.Color != 0x888888 ? JsonUtil.Hex(Def.Color) : DefaultColor(Type);
+        if (Realm_() == 1 && Def.Color == 0x888888) col = col.Lerp(new Color(0.5f, 0.35f, 0.75f), 0.4f);
+        _body = new Node3D { Name = "Body" }; AddChild(_body);
+        var main = Mat(col); var dark = Mat(col.Darkened(0.5f)); var glow = Mat(wraith || Def.Emissive ? new Color(0.7f, 0.4f, 1f) : new Color(1f, 0.3f, 0.2f), 2f);
+        if (Proxy) { }   // a duel stand-in has no body of its own: the remote hero is drawn instead
+        else if (Duelist && Avatar.Available) BuildDuelist();   // the Shadow Duel boss wears the hero (EnemyDuelist.cs)
+        else if (Scarletta && Avatar.Available) BuildScarletta();   // the raid boss of the Rotting Hollow (EnemyScarletta.cs)
+        else if (IsShade && Avatar.Available) BuildShade();          // a black mirror of a party member (EnemyShade.cs)
+        else if (Def.Proc != "" && BuildCreature()) { }     // a procedural animal body (data/creatures.json, EnemyCreature.cs)
+        else if (Def.Model != "" && BuildModel(col)) { }   // an animated monster model (data/enemies.json "model")
+        else if (quad) BuildQuad(r, main, dark, glow, col);
+        else if (dragon)
+        {
+            Add(new CapsuleMesh { Radius = 1.6f, Height = 5.5f }, main, new Vector3(0, 2.2f, 0.4f), new Vector3(Mathf.Pi / 2, 0, 0));
+            Add(new CapsuleMesh { Radius = 0.7f, Height = 3.2f }, main, new Vector3(0, 3.6f, -2.7f), new Vector3(-0.9f, 0, 0));
+            Add(new BoxMesh { Size = new Vector3(1.1f, 0.9f, 1.8f) }, main, new Vector3(0, 4.7f, -3.9f));
+            Add(new BoxMesh { Size = new Vector3(0.25f, 0.25f, 0.2f) }, glow, new Vector3(0.4f, 4.9f, -4.8f)); Add(new BoxMesh { Size = new Vector3(0.25f, 0.25f, 0.2f) }, glow, new Vector3(-0.4f, 4.9f, -4.8f));
+            Add(new BoxMesh { Size = new Vector3(6f, 0.12f, 3f) }, dark, new Vector3(4f, 3.4f, 0.6f), new Vector3(0, 0, 0.5f)); Add(new BoxMesh { Size = new Vector3(6f, 0.12f, 3f) }, dark, new Vector3(-4f, 3.4f, 0.6f), new Vector3(0, 0, -0.5f));
+            Add(new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.7f, Height = 5f }, main, new Vector3(0, 1.4f, 4.6f), new Vector3(Mathf.Pi / 2.3f, 0, 0));
+        }
+        else if (wraith)
+        {
+            var ghost = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.35f, 0.85f, 0.65f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, EmissionEnabled = true, Emission = new Color(0.4f, 0.2f, 0.8f), EmissionEnergyMultiplier = 0.8f };
+            Add(new CylinderMesh { TopRadius = r * 0.7f, BottomRadius = 0.05f, Height = 2.1f }, ghost, new Vector3(0, 1.2f, 0));
+            Add(new SphereMesh { Radius = r * 0.6f, Height = r * 1.2f }, ghost, new Vector3(0, 2.3f, 0));
+            Add(new BoxMesh { Size = new Vector3(0.12f, 0.1f, 0.1f) }, glow, new Vector3(0.15f, 2.35f, -r * 0.5f)); Add(new BoxMesh { Size = new Vector3(0.12f, 0.1f, 0.1f) }, glow, new Vector3(-0.15f, 2.35f, -r * 0.5f));
+        }
+        else if (Avatar.Available && Avatar.Foe(Type) is { } fc) BuildAvatar(fc, s);
+        else BuildHumanoid(r, s, col, main, dark, glow);
+        BakeParts(); if (_mdl == null) CharRim.Apply(_body); AddLook(_mdl != null ? _mdl.FindChild("Skeleton3D", true, false) as Skeleton3D : _av?.Skel);
+    }
+
+    /// <summary>
+    /// World Lab (scripts/dev/WorldLab.cs): draws this monster again from the current data (enemies.json model, h, size, tint; look.json
+    /// kaykitMonsters; creatures.json; avatar.json enemies). The collision capsule, name plate, stats and AI state stay as they are.
+    /// The bosses with their own brains (duelist, Scarletta, shades), stand-ins and pet bodies are left alone. False = not remade.
+    /// </summary>
+    public bool RemakeBody()
+    {
+        if (Proxy || Duelist || Scarletta || IsShade || PetBody || !IsInsideTree() || _body == null || !IsInstanceValid(_body)) return false;
+        if (DefOverride == null && (Mods == null || Mods.Count == 0))
+        {
+            var fresh = EnemyDb.Get(Type); float reach = Def.Reach;
+            if (!ReferenceEquals(fresh, Def)) { Def = fresh; if (Def.Reach <= 0) Def.Reach = reach; }
+            _scale = Def.Scale <= 0 ? 1f : Def.Scale;
+        }
+        bool vis = _body.Visible; var old = _body; RemoveChild(old); old.QueueFree();
+        _mats.Clear(); _baseCols.Clear(); _legs.Clear(); _parts.Clear();
+        _mdl = null; _mdlAp = null; _av = null; _cm = null; _aCur = "";
+        BuildShape(); _body.Visible = vis;
+        return true;
+    }
+    /// <summary>World Lab calm: a hunting monster stops and walks home.</summary>
+    public void Pacify() { if (!Dead && (_state == State.Chase || _state == State.Wind || _state == State.Recover || _state == State.Breath || _state == State.Strike)) _state = State.Return; }
 
     // ---- nameplate: name + small level badge + thin hp bar; shown only for the target, hunters, bosses and anything close
     Label3D? _badge; MeshInstance3D? _barBack, _barFill; QuadMesh? _fillMesh; StandardMaterial3D? _backMat, _fillMat;
@@ -535,7 +567,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public void Stun(float t) { ClearTele(); if (Dead) return; if (Duelist) { DuelParried(t); return; } _hitSerial++; if (Puppet) { if (DuelPeer == 0) Net.I?.SendEnemyStun(this, t); return; } _stun = Mathf.Max(_stun, t); if (_state != State.Sleep) _state = State.Stagger; }
     public void Ignite(float t, float dps) => Status.Add("burn", t / 3f, 1, dps);
     public void Slow(float t) => Status.Add("chill", t / 3f, 0, 0);
-    public void Wake() { if (Def.Flee && !Dead) { _state = State.Flee; return; } if (_evadeT > 0 && _state == State.Return) return; if (_state == State.Sleep || _state == State.Idle || _state == State.Return) { if (Overworld && !Puppet && Hp >= MaxHp - .5f) Rescale(false); _state = State.Chase; if (_state == State.Chase && Def.Kind == "dragon") Sfx.Play("roar"); } }
+    public void Wake() { if (Calm) return; if (Def.Flee && !Dead) { _state = State.Flee; return; } if (_evadeT > 0 && _state == State.Return) return; if (_state == State.Sleep || _state == State.Idle || _state == State.Return) { if (Overworld && !Puppet && Hp >= MaxHp - .5f) Rescale(false); _state = State.Chase; if (_state == State.Chase && Def.Kind == "dragon") Sfx.Play("roar"); } }
 
     // ------------------------------------------------------------------ defenses and statuses
     public readonly StatusSet Status = new();
@@ -1043,7 +1075,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// <summary>Broke out of a cube: wakes up angry and hits harder (once).</summary>
     public void Enrage()
     {
-        if (Dead) return; Wake(); if (_state == State.Idle || _state == State.Sleep) _state = State.Chase;
+        if (Dead || Calm) return; Wake(); if (_state == State.Idle || _state == State.Sleep) _state = State.Chase;
         if (!_enraged) { _enraged = true; Damage *= PetDb.R("enrageDamage", 1.2f); }
         FloatText.Spawn(this, GlobalPosition + new Vector3(0, HeightM() + .6f, 0), "Enraged!", new Color(1f, .4f, .3f), .9f);
     }
@@ -1057,6 +1089,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (Realm_() == 1) ap.Skin = ap.Skin.Lerp(new Color(.55f, .45f, .7f), .5f);   // Shadow-realm foes are tinted like the realm
         // s = the type's size from enemies.json, k = an extra factor from avatar.json
         // KayKit model by type (data/avatar.json kaykit.enemies); Shadow-realm foes get the realm's violet over it
+        if (Def.Size > 0) k *= Def.Size;   // enemies.json "size" (World Lab pick & edit) also sizes a character-model foe
         _av = new Avatar { Name = "Avatar", Scale = Vector3.One * k * s, KayRole = "foe:" + Type, KayTint = Realm_() == 1 ? new Color(.8f, .72f, .95f) : null }; _body.AddChild(_av); _av.Build(ap, Type + GetInstanceId());
         var tint = Avatar.Str(fc, "tint") != "" ? Color.FromHtml(Avatar.Str(fc, "tint")) : (Color?)null;
         string wt = Avatar.Str(fc, "weapon", "sword");

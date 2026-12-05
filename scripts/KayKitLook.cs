@@ -14,6 +14,8 @@ public static class KayKitLook
 {
     static JsonElement? _cfg;
     static readonly Dictionary<string, StandardMaterial3D?> _mats = new();
+    /// <summary>World Lab: read look.json kaykitMonsters again (models made after this use the new colours).</summary>
+    public static void Reset() { _cfg = null; _mats.Clear(); }
 
     static JsonElement Cfg
     {

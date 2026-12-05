@@ -104,7 +104,7 @@ public partial class CommandBar : CanvasLayer
         if (e is not InputEventKey { Pressed: true } k) return;
         if (!_open)
         {
-            if (k.Echo || !Ui.InGame || Ui.AnyOpen || DevMenu.IsOpen || GetTree().Paused || Player.Instance == null || TypingElsewhere(GetViewport())) return;
+            if (k.Echo || !Ui.InGame || Ui.AnyOpen || DevMenu.Blocking || GetTree().Paused || Player.Instance == null || TypingElsewhere(GetViewport())) return;
             bool slash = k.Keycode == Key.Slash || k.Unicode == '/' || k.Keycode == Key.KpDivide, tilde = k.Keycode == Key.Quoteleft || k.Keycode == Key.Asciitilde || k.Unicode == '~' || k.Unicode == '`';
             if (!slash && !tilde) return;
             GetViewport().SetInputAsHandled(); Open("/");

@@ -2,6 +2,7 @@
 #   powershell -File tools/run.ps1 bot       -> builds, runs the self-test bot, prints FAIL lines and the total
 #   powershell -File tools/run.ps1 bot scaling,dungeons -> only the bot steps whose names contain these words
 #   powershell -File tools/run.ps1 showcase  -> builds, takes ~10 showcase pictures of the game into screenshots/showcase/
+#   powershell -File tools/run.ps1 worldlab  -> the World Lab: the game straight into the overworld, dev menu docked, world tuned live (docs/DEVMENU.md)
 #   powershell -File tools/run.ps1 animetool -> the white animation studio (scripts/dev/AnimeTool.cs), interactive
 #   powershell -File tools/run.ps1 animetool-shots [light5,roll] -> films every move into bot_out/animetool/ (sheets + report.txt)
 #   powershell -File tools/run.ps1 quit      -> builds, plays a hero, quits to the title and plays again (QUIT_OK / QUIT_FAIL)
@@ -45,6 +46,11 @@ if ($mode -eq "bot") {
   "SHOTS: $n screenshots in screenshots/ (log: shots_log.txt)"
   $err = Get-Content shots_log.txt | Select-String "ERROR|SCRIPT ERROR|Unhandled|Exception|\[SPELLFX\]|\[KIT\]|\[WEAPONS\]|\[GENSHIN\]"
   if ($err) { "ENGINE ERRORS FOUND"; $err | Select-Object -First 30 }
+} elseif ($mode -eq "worldlab") {
+  # World Lab (scripts/dev/WorldLab.cs): last hero (never saved) at Oakhaven, admin, monsters calm, dev menu docked on "Start here", auto rebuild
+  & $godot --path . -- --worldlab 2>&1 | ForEach-Object { "$_" } | Out-File -Encoding utf8 worldlab_log.txt
+  $err = Get-Content worldlab_log.txt | Select-String "SCRIPT ERROR|Unhandled|Exception|\[LAB\].*failed"
+  if ($err) { "ENGINE ERRORS FOUND"; $err | Select-Object -First 20 }
 } elseif ($mode -eq "animetool") {
   # AnimeTool (scripts/dev/AnimeTool.cs): the white animation studio with the real hero, interactive
   & $godot --path . -- --animetool 2>&1 | ForEach-Object { "$_" } | Out-File -Encoding utf8 animetool_log.txt

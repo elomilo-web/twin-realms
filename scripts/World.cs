@@ -18,6 +18,8 @@ public partial class World : Node3D
     public static float RealmT;              // 0..1 visual blend
     public static bool Shifting => Mathf.Abs(RealmT - Realm) > 0.001f;
     public static float TimeOfDay = 0.33f, Clock, Night, ShiftCd;
+    /// <summary>World Lab: the clock stands still (the time of day is set by hand).</summary>
+    public static bool FreezeTime;
     public static float[] HG = new float[(N + 1) * (N + 1)];
     public static List<Poi> Pois = new();
     public static List<Zone> Zones = new();
@@ -283,28 +285,88 @@ public partial class World : Node3D
             if (ResourceLoader.Exists(col)) _terrMat.SetShaderParameter(layer + "_col", GD.Load<Texture2D>(col));
             if (ResourceLoader.Exists(nrm)) _terrMat.SetShaderParameter(layer + "_nrm", GD.Load<Texture2D>(nrm));
         }
-        // data/look.json "terrain": tile sizes and colour grading of the ground textures
-        using (var ld = JsonUtil.Load("res://data/look.json"))
-            if (ld.RootElement.TryGetProperty("terrain", out var tc))
-                foreach (var p in tc.EnumerateObject())
-                {
-                    if (p.Name.StartsWith("_")) continue;
-                    if (p.Value.ValueKind == JsonValueKind.Number) _terrMat.SetShaderParameter(p.Name, p.Value.GetSingle());
-                    else if (p.Value.ValueKind == JsonValueKind.String) _terrMat.SetShaderParameter(p.Name, Color.FromHtml(p.Value.GetString()!));
-                }
-        // the chosen texture set can bring its own tints and grading: look.json "terrain"."<set name>" { ... } is laid over the values above
-        using (var ld2 = JsonUtil.Load("res://data/look.json"))
-            if (ld2.RootElement.TryGetProperty("terrain", out var tc2) && tc2.TryGetProperty(terrSet, out var ov) && ov.ValueKind == JsonValueKind.Object)
-                foreach (var p in ov.EnumerateObject())
-                {
-                    if (p.Name.StartsWith("_")) continue;
-                    if (p.Value.ValueKind == JsonValueKind.Number) _terrMat.SetShaderParameter(p.Name, p.Value.GetSingle());
-                    else if (p.Value.ValueKind == JsonValueKind.String) _terrMat.SetShaderParameter(p.Name, Color.FromHtml(p.Value.GetString()!));
-                }
+        TerrainLook(_terrMat, out _, out _);
         var body = new StaticBody3D { Name = "Terrain", CollisionLayer = 1 };
         body.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = _terrMat });
         TileCollision(body, verts, N, -Half, -Half, Cell, 32);
         Over.AddChild(body);
+    }
+
+    /// <summary>
+    /// data/look.json "terrain": tile sizes and colour grading of the ground textures, then the chosen texture set's own block
+    /// ("terrain"."&lt;_set&gt;") laid over them. rootOnly = the values before the set's block (the grass blades match those).
+    /// </summary>
+    static void TerrainLook(ShaderMaterial m, out Dictionary<string, Variant> all, out Dictionary<string, Variant> rootOnly)
+    {
+        rootOnly = new(); all = new();
+        using var ld = JsonUtil.Load("res://data/look.json");
+        if (!ld.RootElement.TryGetProperty("terrain", out var tc)) return;
+        string terrSet = JsonUtil.S(tc, "_set", "terrain");
+        if (!ResourceLoader.Exists($"res://assets/textures/{terrSet}/grass_col.jpg")) terrSet = "terrain";
+        static void Read(JsonElement o, Dictionary<string, Variant> into)
+        {
+            foreach (var p in o.EnumerateObject())
+            {
+                if (p.Name.StartsWith("_")) continue;
+                if (p.Value.ValueKind == JsonValueKind.Number) into[p.Name] = p.Value.GetSingle();
+                else if (p.Value.ValueKind == JsonValueKind.String) { try { into[p.Name] = Color.FromHtml(p.Value.GetString()!); } catch { } }
+            }
+        }
+        Read(tc, rootOnly); foreach (var kv in rootOnly) all[kv.Key] = kv.Value;
+        if (tc.TryGetProperty(terrSet, out var ov) && ov.ValueKind == JsonValueKind.Object) Read(ov, all);
+        foreach (var kv in all) m.SetShaderParameter(kv.Key, kv.Value);
+    }
+    /// <summary>Dev menu / World Lab: look.json "terrain" again on the home ground, the other lands' ground (with their own look) and the grass roots.</summary>
+    public void ApplyTerrainLook()
+    {
+        if (_terrMat == null || Net.Dedicated) return;
+        TerrainLook(_terrMat, out var all, out var root);
+        Lands.ReapplyLook(all);
+        Flora.ApplyGroundLook(root);
+    }
+
+    // =================================================================== World Lab rebuilds (scripts/dev/WorldLab.cs; main thread, blocks not being made)
+    /// <summary>The home island's shape from data/world.json again (mountains, roads, flattened zones): a new height grid, swapped in whole.</summary>
+    static void ReloadShape()
+    {
+        using var doc = JsonUtil.Load("res://data/world.json"); var r = doc.RootElement;
+        var mts = new List<(float x, float z, float r, float h)>(); var roads = new List<Vector2[]>(); var zones = new List<Zone>();
+        if (r.TryGetProperty("mountains", out var ms)) foreach (var m in ms.EnumerateArray()) mts.Add((JsonUtil.F(m, "x"), JsonUtil.F(m, "z"), JsonUtil.F(m, "r"), JsonUtil.F(m, "h")));
+        if (r.TryGetProperty("roads", out var rs)) foreach (var rd in rs.EnumerateArray()) { var l = new List<Vector2>(); foreach (var pt in rd.EnumerateArray()) l.Add(new Vector2(pt[0].GetSingle(), pt[1].GetSingle())); roads.Add(l.ToArray()); }
+        if (r.TryGetProperty("zones", out var zs)) foreach (var z in zs.EnumerateArray()) zones.Add(new Zone { Id = JsonUtil.S(z, "id"), X = JsonUtil.F(z, "x"), Z = JsonUtil.F(z, "z"), R = JsonUtil.F(z, "r"), B = JsonUtil.F(z, "b"), H = JsonUtil.F(z, "h") });
+        _mts = mts; Roads = roads; Zones = zones;
+        var hg = new float[(N + 1) * (N + 1)];
+        for (int iz = 0; iz <= N; iz++) for (int ix = 0; ix <= N; ix++) hg[iz * (N + 1) + ix] = HeightFn(-Half + ix * Cell, -Half + iz * Cell);
+        HG = hg;
+    }
+    /// <summary>World Lab: the home island's far terrain again (shape from world.json, look from look.json), with new collision tiles under the block square's cut.</summary>
+    public void RebuildTerrain()
+    {
+        if (Net.Dedicated) return;
+        ReloadShape();
+        if (Over.GetNodeOrNull<Node>("Terrain") is { } old)
+        {
+            var shapes = new HashSet<CollisionShape3D>(); foreach (var c in old.GetChildren()) if (c is CollisionShape3D cs) shapes.Add(cs);
+            BlockWorld.GroundTiles.RemoveAll(t => shapes.Contains(t.s));
+            Over.RemoveChild(old); old.QueueFree();
+        }
+        BuildTerrain(); BlockWorld.ReapplyCut();
+        _lastRealmT = -1f;   // realm tint on the new material at the next frame
+    }
+    /// <summary>World Lab: the home island's trees, rocks, bushes and flowers again (data/env.json; also after the terrain moved).</summary>
+    public void RebuildVegetation()
+    {
+        if (Net.Dedicated) return;
+        if (_veg != null && IsInstanceValid(_veg)) { Over.RemoveChild(_veg); _veg.QueueFree(); }
+        _veg = null; Kit.ResetCfg();
+        BuildVegetation(); ApplyQuality();
+    }
+    /// <summary>World Lab: the streamed ground cover again (data/flora.json): new layers and materials, chunks made again around the camera.</summary>
+    public void RebuildFlora()
+    {
+        if (Net.Dedicated) return;
+        if (Over.GetNodeOrNull<Node>("Flora") is { } old) { Over.RemoveChild(old); old.QueueFree(); }
+        Flora.Build(Over); ApplyQuality(); _lastRealmT = -1f;
     }
 
     /// <summary>
@@ -544,7 +606,8 @@ void fragment(){
         var rg = Mul32(20261107u);
         float R(float a, float b) => a + rg() * (b - a);
         var pines = new List<Transform3D>(); var oaks = new List<Transform3D>(); var rocks = new List<Transform3D>(); var rockKit = new List<Transform3D>(); var flowers = new List<(Transform3D, Color)>();
-        var col = new StaticBody3D { Name = "TreeColliders", CollisionLayer = 1 }; Over.AddChild(col);
+        _veg = new Node3D { Name = "Vegetation" }; Over.AddChild(_veg);   // one holder, so the World Lab can rebuild it
+        var col = new StaticBody3D { Name = "TreeColliders", CollisionLayer = 1 }; _veg.AddChild(col);
         int tries = 0;
         while ((pines.Count + oaks.Count) < 1100 && tries++ < 9000)
         {
@@ -595,15 +658,16 @@ void fragment(){
         // flowers with per-instance colour
         var fm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 5, Rings = 3 }, InstanceCount = flowers.Count };
         for (int i = 0; i < flowers.Count; i++) { fm.SetInstanceTransform(i, flowers[i].Item1); fm.SetInstanceColor(i, flowers[i].Item2); }
-        Over.AddChild(new MultiMeshInstance3D { Multimesh = fm, MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true } });
+        _veg.AddChild(new MultiMeshInstance3D { Multimesh = fm, MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true } });
     }
+    Node3D? _veg;
 
     void Multi(Mesh mesh, Material mat, List<Transform3D> list, Func<int, Color>? tint = null)
     {
         if (list.Count == 0) return;
         var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = tint != null, Mesh = mesh, InstanceCount = list.Count };
         for (int i = 0; i < list.Count; i++) { mm.SetInstanceTransform(i, list[i]); if (tint != null) mm.SetInstanceColor(i, tint(i)); }
-        Over.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
+        (_veg ?? Over).AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
     }
 
     /// <summary>Kit models (data/env.json) in the same spots the procedural trees, rocks and flowers would use, plus bushes and ferns.</summary>
@@ -622,7 +686,7 @@ void fragment(){
                 var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * models[v].Scale), Vector3.Zero) * p.Xf;
                 var mine = new List<Transform3D>(); var cols = new List<Color>();
                 for (int i = v; i < list.Count; i += models.Count) { mine.Add(list[i] * local); cols.Add(tint?.Invoke(i) ?? Colors.White); }
-                Chunked(Flora.Windy(p.Mesh), mine, tint != null ? cols : null, vis);
+                Chunked(Flora.Windy(p.Mesh), mine, tint != null ? cols : null, vis, _veg);
             }
         }
         // leafy trees in the lowlands, pines higher up (same spots; chosen by a hash, so the seed sequence is untouched)
@@ -667,7 +731,7 @@ void fragment(){
     }
 
     /// <summary>A MultiMesh split into 64 m patches, so off-screen and far patches are skipped.</summary>
-    public void Chunked(Mesh mesh, List<Transform3D> list, List<Color>? cols, float visEnd)
+    public void Chunked(Mesh mesh, List<Transform3D> list, List<Color>? cols, float visEnd, Node3D? parent = null)
     {
         const float C = 64f;
         var groups = new Dictionary<(int, int), List<int>>();
@@ -683,7 +747,7 @@ void fragment(){
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = cols != null, Mesh = mesh, InstanceCount = idx.Count };
             for (int j = 0; j < idx.Count; j++) { var t = list[idx[j]]; t.Origin -= centre; mm.SetInstanceTransform(j, t); if (cols != null) mm.SetInstanceColor(j, cols[idx[j]]); }
             var mmi = new MultiMeshInstance3D { Multimesh = mm, Position = centre, VisibilityRangeEnd = visEnd, VisibilityRangeEndMargin = 12f };
-            Over.AddChild(mmi); Scenery.Add((mmi, visEnd));
+            (parent ?? Over).AddChild(mmi); Scenery.Add((mmi, visEnd));
         }
     }
 
@@ -726,7 +790,7 @@ void fragment(){
         if (!_built) return;   // still being built behind the loading screen
         float dt = (float)delta;
         Clock += dt; ShiftCd = Mathf.Max(0, ShiftCd - dt);
-        if (!Dungeon.Active) TimeOfDay = (TimeOfDay + dt / DayPace(TimeOfDay)) % 1f;
+        if (!Dungeon.Active && !FreezeTime) TimeOfDay = (TimeOfDay + dt / DayPace(TimeOfDay)) % 1f;
         float target = Realm; if (Mathf.Abs(RealmT - target) > 0.0005f) { RealmT = Mathf.MoveToward(RealmT, target, dt * 1.2f); Sfx.I?.SetRealmMix(RealmT); }
         else RealmT = target;
         UpdateVisuals(dt, false);

@@ -58,8 +58,12 @@ public partial class Avatar
         else if (KayRole.StartsWith("foe:")) { section = "enemies"; keys.Add(KayRole[4..]); }
         else { if (ap.Female && k.TryGetProperty("byClassFemale", out var bf) && bf.TryGetProperty(ap.Class, out var fv)) return KayValue(fv, hash); keys.Add(ap.Class); }
         keys.Add("default");
+        // World Lab: kaykit.npcTint { NPC id / role: "rrggbb" } colours a villager without changing its model entry
+        Color? npcTint = null;
+        if (section == "npcs" && k.TryGetProperty("npcTint", out var nt) && nt.ValueKind == JsonValueKind.Object)
+            foreach (var key in keys) if (key != "" && S(nt, key) is { Length: > 0 } th) { try { npcTint = Color.FromHtml(th); } catch { } break; }
         if (k.TryGetProperty(section, out var map) && map.ValueKind == JsonValueKind.Object)
-            foreach (var key in keys) if (key != "" && map.TryGetProperty(key, out var v)) { var r = KayValue(v, hash); if (r.model != "") return r; }
+            foreach (var key in keys) if (key != "" && map.TryGetProperty(key, out var v)) { var r = KayValue(v, hash); if (r.model != "") return npcTint is { } ntc ? (r.model, (r.tint ?? Colors.White) * ntc) : r; }
         return (S(k, "default"), null);
     }
 
@@ -99,13 +103,8 @@ public partial class Avatar
         Body = GD.Load<PackedScene>(path).Instantiate<Node3D>(); Body.Name = "Body"; AddChild(Body);
         Body.Rotation = new Vector3(0, Mathf.Pi, 0);   // glTF faces +Z, the game faces -Z
         _sk = (Skeleton3D)Body.FindChild("Skeleton3D", true, false)!;
-        var (cH, cT, cL) = KayChibi();
-        _kkScale = KF("height", 1.7f) / ChibiTop(_sk, KayTop(model, Body), cH, cT, cL);
-        Body.Scale = new Vector3(ap.Bulk, ap.Height, ap.Bulk) * _kkScale;   // race height and the creator's height / build sliders still apply
         if (_sk.FindBone("Head") >= 0) _sk.AddChild(new HeadLook { Name = "HeadLook", Av = this });
-        if (_sk.FindBone("Head") >= 0 && (Mathf.Abs(cH - 1f) > .005f || Mathf.Abs(cL - 1f) > .005f))
-            _sk.AddChild(new BodyShape { Name = "BodyShape", Head = cH, Legs = cL });   // bright chibi toy look: bigger head, shorter legs (after the animation)
-        if (Mathf.Abs(cT - 1f) > .005f) _sk.AddChild(new KayTorso { Name = "KayTorso", Torso = cT });
+        KayShape(ap);
         Color? mul = tint; if (KayTint is { } kt) mul = (mul ?? Colors.White) * kt;
         foreach (var c in _sk.GetChildren())
         {
@@ -119,6 +118,39 @@ public partial class Avatar
                     if (mi.GetActiveMaterial(s) is BaseMaterial3D b) { var d = (BaseMaterial3D)b.Duplicate(); d.AlbedoColor *= m; mi.SetSurfaceOverrideMaterial(s, d); }
         }
         return true;
+    }
+
+    /// <summary>The chibi proportions and the drawn height of a KayKit body (BuildKay, and again live from the World Lab: KayReshape).</summary>
+    void KayShape(Appearance ap)
+    {
+        var (cH, cT, cL) = KayChibi(); var (cA, cHa, cF) = ChibiLimbs();
+        _kkScale = KF("height", 1.7f) / ChibiTop(_sk, KayTop(KayModel, Body), cH, cT, cL);
+        Body.Scale = new Vector3(ap.Bulk, ap.Height, ap.Bulk) * _kkScale;   // race height and the creator's height / build sliders still apply
+        if (_sk.FindBone("Head") >= 0 && (Mathf.Abs(cH - 1f) > .005f || Mathf.Abs(cL - 1f) > .005f))
+            _sk.AddChild(new BodyShape { Name = "BodyShape", Head = cH, Legs = cL });   // bright chibi toy look: bigger head, shorter legs (after the animation)
+        if (Mathf.Abs(cT - 1f) > .005f) _sk.AddChild(new KayTorso { Name = "KayTorso", Torso = cT });
+        if (Mathf.Abs(cA - 1f) > .005f || Mathf.Abs(cHa - 1f) > .005f || Mathf.Abs(cF - 1f) > .005f) _sk.AddChild(new KayLimbs { Name = "KayLimbs", Arms = cA, Hands = cHa, Feet = cF });
+    }
+
+    /// <summary>
+    /// Dev (World Lab pick & edit): lays the KayKit proportions (kaykit.chibi, kaykit.height) and the held-item size (kaykit.weaponScale)
+    /// over this body again, live. Call ResetCfg first so an edit is read.
+    /// </summary>
+    public void KayReshape()
+    {
+        if (!IsKay || _sk == null || !IsInstanceValid(_sk) || Body == null || !IsInstanceValid(Body)) return;
+        foreach (var c in _sk.GetChildren()) if (c is BodyShape or KayTorso or KayLimbs) { _sk.RemoveChild(c); c.QueueFree(); }
+        KayShape(Look);
+        foreach (var slot in new[] { "weapon", "shield", "tool", "held" })
+            foreach (var n in SlotNodes(slot)) if (n is Node3D h && IsInstanceValid(h)) h.Scale = Vector3.One * (KF("weaponScale", 1f) / _kkScale);
+    }
+
+    /// <summary>World Lab: kaykit.chibi arms (upper arm and everything below), hands, feet; 1 = as made.</summary>
+    static (float arms, float hands, float feet) ChibiLimbs()
+    {
+        if (KayCfg is not { } c || !c.TryGetProperty("chibi", out var ch) || ch.ValueKind != JsonValueKind.Object) return (1f, 1f, 1f);
+        if (ch.TryGetProperty("use", out var u) && u.ValueKind == JsonValueKind.False) return (1f, 1f, 1f);
+        return (Mathf.Clamp(JsonUtil.F(ch, "arms", 1f), .4f, 2f), Mathf.Clamp(JsonUtil.F(ch, "hands", 1f), .4f, 2.5f), Mathf.Clamp(JsonUtil.F(ch, "feet", 1f), .4f, 2.5f));
     }
 
     /// <summary>
@@ -158,6 +190,27 @@ public partial class Avatar
         bool wings = cp != null && (cp.Wings || Rule("cape", cp.Name) is { } cr && S(cr, "proc") == "wings");
         foreach (var mi in _kkCape) if (IsInstanceValid(mi)) mi.Visible = !wings && (mode == "always" || cp != null);
         if (wings) { AddWings(new Color(1f, .8f, .32f), new Color(1f, .93f, .6f)); foreach (var n in SlotNodes("cape")) if (n is Node3D n3) GearFx.Apply(n3, cp!, false); RestoreFeathers(); }
+    }
+}
+
+/// <summary>
+/// World Lab body parts (data/avatar.json kaykit.chibi arms / hands / feet): scales the upper arms (the whole arm grows), the hands and
+/// the feet of a KayKit body after the animation. The clips never key bone scale, so these are free.
+/// </summary>
+public partial class KayLimbs : SkeletonModifier3D
+{
+    public float Arms = 1f, Hands = 1f, Feet = 1f;
+    readonly List<(int bone, float s)> _bones = new(); bool _init;
+    public override void _ProcessModificationWithDelta(double delta)
+    {
+        var sk = GetSkeleton(); if (sk == null) return;
+        if (!_init)
+        {
+            _init = true;
+            void A(string n, float s) { int i = sk.FindBone(n); if (i >= 0 && Mathf.Abs(s - 1f) > .005f) _bones.Add((i, s)); }
+            A("upperarm_l", Arms); A("upperarm_r", Arms); A("hand_l", Hands); A("hand_r", Hands); A("foot_l", Feet); A("foot_r", Feet);
+        }
+        foreach (var (bone, s) in _bones) sk.SetBonePoseScale(bone, Vector3.One * s);
     }
 }
 

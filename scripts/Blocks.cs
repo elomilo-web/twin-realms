@@ -461,4 +461,24 @@ public static class Blocks
     }
     /// <summary>Forget cached materials (a new world: the water material belongs to the old one).</summary>
     public static void ResetLooks() { _water = null; }
+
+    /// <summary>
+    /// World Lab (scripts/dev/WorldLab.cs): forget data/blocks.json and every face material made from it, and read it again with the dev menu
+    /// edits. The block grid (world.size, chunk, minY, maxY) keeps its current values: the structures, saved block changes and chunk keys
+    /// depend on it, so a grid change still needs a restart. The caller makes sure no chunk is being made or meshed on a worker thread.
+    /// </summary>
+    public static void Reload()
+    {
+        float size = Size, inv = Inv; int per = Per, chunk = Chunk, minY = MinY, maxY = MaxY;
+        lock (_kkLock)
+        {
+            _doc = null; Defs.Clear(); _ids.Clear(); _mats.Clear();
+            _kk = null; _kkRead = false; _foot = null; _accent = null; HasLights = false;
+        }
+        var stale = new List<string>(); foreach (var k in _tileAvg.Keys) if (!k.StartsWith("|")) stale.Add(k);
+        foreach (var k in stale) _tileAvg.Remove(k);
+        _water = null;
+        Load();
+        Size = size; Inv = inv; Per = per; Chunk = chunk; MinY = minY; MaxY = maxY;
+    }
 }

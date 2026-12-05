@@ -115,8 +115,11 @@ public static class Game
         Online = false; OnlineEmail = ""; SavePath = _offlinePath != "" ? _offlinePath : "user://save.json"; _file = null; Slot = File().Last;
     }
 
+    /// <summary>World Lab (--worldlab): the hero is read from the save file but never written back, so lab changes never touch the real save.</summary>
+    public static bool NoSave;
     static void WriteFile(SaveFile file)
     {
+        if (NoSave) return;
         if (Online) { Net.I?.UploadSave(JsonSerializer.Serialize(file, Opt)); return; }
         // write to a temporary file first, then swap it in, so a crash mid-write never loses all three heroes
         string tmp = SavePath + ".tmp";

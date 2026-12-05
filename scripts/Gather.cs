@@ -4,7 +4,7 @@ using Godot;
 namespace TwinRealms;
 
 public class MatDef { public string Id = "", Name = ""; public int Value; public Color Col = Colors.White; public bool Scrap; }   // Scrap: from disassembly, used in crafting
-public class NodeDef { public string Id = "", Shape = "herb", Verb = "Gather", Mat = ""; public int A0 = 1, A1 = 1, Count, Realm = -1; public string Where = "meadow"; public float MinH, MaxH = 99, Respawn = 180, Time = .6f; public System.Text.Json.JsonElement Kk; }
+public class NodeDef { public string Id = "", Shape = "herb", Verb = "Gather", Mat = ""; public int A0 = 1, A1 = 1, Count, Realm = -1; public string Where = "meadow"; public float Scale = 1f, MinH, MaxH = 99, Respawn = 180, Time = .6f; public System.Text.Json.JsonElement Kk; }
 
 /// <summary>Materials and gatherable node types from data/gather.json, and the scattering of nodes over the island.</summary>
 public static class GatherDb
@@ -40,6 +40,7 @@ public static class GatherDb
                 Kk = e.TryGetProperty("kk", out var kkn) && kkn.ValueKind == System.Text.Json.JsonValueKind.Object ? kkn.Clone() : default };
             d.Time = JsonUtil.F(e, "time", r.TryGetProperty("verbTimes", out var vt) && vt.TryGetProperty(d.Verb, out var vv) ? vv.GetSingle() : .6f);
             if (e.TryGetProperty("amount", out var a)) { d.A0 = a[0].GetInt32(); d.A1 = a[1].GetInt32(); }
+            d.Scale = Mathf.Max(.05f, JsonUtil.F(e, "scale", 1f));   // drawn size (World Lab pick & edit); 1 = as made
             Nodes.Add(d);
         }
     }
@@ -216,6 +217,7 @@ public partial class Gatherable : Node3D, IInteractable
         }
         KkLook(bas);
         Bake(); UpdateRealm(true);
+        if (Mathf.Abs(Def.Scale - 1f) > .001f) Scale = Vector3.One * Def.Scale;   // gather.json nodes.<id>.scale
     }
 
     /// <summary>KayKit look: the node's "kk" base and/or yield models replace the made-up shapes of that part (colliders, glow and timing stay).</summary>

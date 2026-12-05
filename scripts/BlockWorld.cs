@@ -56,7 +56,12 @@ public partial class BlockWorld : Node3D
     {
         I = this; Name = "BlockWorld"; Blocks.Load(); Blocks.ResetLooks(); GroundTiles.RemoveAll(t => !IsInstanceValid(t.s));
         _radius = Blocks.Radius; _perFrame = (int)Blocks.F("world.meshPerFrame", 2);
-        // every face material, made once on the main thread (the mesher on worker threads only looks them up)
+        MakeSlots();
+        StatusReady();
+    }
+    /// <summary>Every face material, made once on the main thread (the mesher on worker threads only looks them up).</summary>
+    void MakeSlots()
+    {
         _slots = new Material?[Blocks.Defs.Count * 4];   // id * 3 + face, then one accent slot per block (KayKit lip band / ore flecks, Blocks.AccentSlot)
         foreach (var d in Blocks.Defs)
         {
@@ -66,7 +71,6 @@ public partial class BlockWorld : Node3D
             _slots[Blocks.AccentSlot(d.Id)] = Blocks.AccentMaterial(d);
         }
         Blocks.RefreshTints();
-        StatusReady();
     }
     public override void _ExitTree() { if (I == this) I = null; SetCut(null); }
 
@@ -140,7 +144,30 @@ public partial class BlockWorld : Node3D
             d.Stead.Crops.Clear(); d.Stead.Forges.Clear();
         }
         GD.Print($"[BLOCKS] save was on {was} m blocks, the world is now {Blocks.Size} m: dropped {n} areas of block changes (placed blocks reset); {items} chest items moved to the home storage");
-    }    /// <summary>Tests: forget the loaded overworld and make it again from the hero's saved changes.</summary>
+    }    /// <summary>True while a chunk is being made or meshed on a worker thread (the World Lab waits for that before it reloads blocks.json).</summary>
+    public bool Busy
+    {
+        get { var a = Area; if (a == null) return false; foreach (var c in a.Chunks.Values) if (c.State == 1 || c.State == 3) return true; return false; }
+    }
+    /// <summary>True while the hero is in a dungeon floor's block area (not the overworld).</summary>
+    public bool InDungeonArea => Area != null && Area != _over;
+    /// <summary>
+    /// World Lab: re-reads data/blocks.json, makes every face material again and drops the overworld's chunks; they are made again around
+    /// the hero over the next frames, with the hero's own changes (placed and dug blocks) laid over them as before (kept in Game.D first).
+    /// Not in a dungeon. Call only when <see cref="Busy"/> is false.
+    /// </summary>
+    public bool RebuildAll()
+    {
+        if (InDungeonArea || _foreign) return false;
+        Store(Game.D); DropArea(); _over = null; Area = null; _center = (int.MinValue, 0);
+        Blocks.Reload(); Blocks.ResetLooks(); TuftMat = null;
+        _radius = Blocks.Radius; _perFrame = (int)Blocks.F("world.meshPerFrame", 2);
+        MakeSlots();
+        return true;
+    }
+    /// <summary>World Lab: the cut-out square laid again over the ground tiles (a rebuilt terrain brings new collision tiles, all switched on).</summary>
+    public static void ReapplyCut() => SetCut(Cut);
+    /// <summary>Tests: forget the loaded overworld and make it again from the hero's saved changes.</summary>
     public void ReloadOverworld() { bool cur = Area == _over; if (cur) DropArea(); _over = null; if (cur) { Area = Overworld(); _center = (int.MinValue, 0); } }
 
     // ---------------------------------------------------------------- streaming
