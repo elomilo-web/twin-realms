@@ -146,7 +146,7 @@ public partial class Enemy : ILivestock
         _flyCd -= dt; if (_flyAtk > 0) _flyAtk -= dt;
         Vector3 want;
         if (_state == State.Stagger) { _stun -= dt; if (_stun <= 0) _state = Def.Flee ? State.Flee : State.Chase; }
-        if (_state == State.Sleep || _state == State.Return) { _state = State.Idle; if (Hp < MaxHp) Hp = MaxHp; }
+        if (_state == State.Sleep || _state == State.Return) { _state = State.Idle; if (LeashHeals && Hp < MaxHp) Hp = MaxHp; }   // (2026-12-05: no heal for leashing, EnemyAi.cs)
         switch (_state)
         {
             case State.Flee:

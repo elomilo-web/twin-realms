@@ -54,10 +54,12 @@ public class PlayerStats
     // in mining mode ("" = the best pickaxe, "hand", "pickaxe:3", "axe:2", "wpn" = the equipped weapon, "item:<name>" = a weapon in the pack);
     // trees chopped down (TreeChop.cs) by tree id -> unix time felled (they grow back). Older saves load with none.
     public List<string> Tools = new(); public string HeldTool = ""; public Dictionary<string, long> Chopped = new();
+    public int ToolsVer;   // 2026-12-05 tools became pack items (Tools.cs ToolDb.Ensure, data/tools.json): 0 = the old owned tiers above are turned into items once
     public int Rod = 0;                                 // fishing rod owned (Fishing.cs, F-23): 0 none, 1 rod; older saves load without one
     public Dictionary<string, int> Life = new();        // life skill XP by id ("fishing"; LifeSkills.cs, F-23/F-24); older saves load with none
     public List<string> Recipes = new();                // cooking recipes learned (data/cooking.json; Cooking.cs, F-24); older saves load with the starting ones
     public List<string> BuildBar = new();                 // build-mode hotbar: up to 9 block keys (PlayerBlocks.cs), filled from the blocks owned
+    public Dictionary<string, int> BoxMats = new();       // the Builder's Box storage (BuilderBox.cs): blocks and furniture by pack material id. Older saves load with none.
     // pickup filter (Pack > Pickup filter): items below PickRar or of a slot in PickSkip are left on the ground (PickScrap: disassembled instead). Set pieces are always picked up.
     public int PickRar = 0; public List<string> PickSkip = new(); public bool PickScrap = false;
     public List<string> Titles = new(); public string Title = "";   // earned titles and the one worn (scripts/Titles.cs); older saves load with none
@@ -90,6 +92,7 @@ public class PlayerStats
     // Story quests (Story.cs, data/story.json, focus F-31): state per quest, and world flags set by their choices (also "npc:<id>:gone|schedule|line"). Older saves load with none.
     public Dictionary<string, StoryState> Story = new();
     public Dictionary<string, string> Flags = new();
+    public List<string> ShadowPortals = new();   // 2026-12-05 (ShadowPortal.cs): lit Shadow Portals and their links ("x,y,z,w,h,axis,shadow|lx,ly,lz"). Older saves load with none.
     public Dictionary<string, int> Bounty = new();   // gold on the hero's head per town (Crime.cs, F-32); falls by the hour. Older saves load with none.
     public Dictionary<string, long> Broken = new();  // A-36 (Breakables.cs): broken crates, barrels, pots and opened chests by prop id -> unix time broken (they come back after their respawn time). Older saves load with none.
     public List<string> Instruments = new(); public string Instrument = "";   // instruments owned (data/instruments.json ids) and the one taken out with the instrument key (Instruments.cs, F-40). Older saves load with none.

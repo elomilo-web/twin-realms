@@ -30,6 +30,17 @@ public sealed class PlDef
     public float WallYaw, FireSize = 1f; public bool Solid, Hand; public Vector3? Fire; public Color Col = new(.6f, .45f, .3f);
     public (Color col, float range, float energy, Vector3 at)? Light;
     public readonly List<Part> Parts = new(); public readonly List<Box> Boxes = new(); public readonly Dictionary<string, int> Cost = new();
+    /// <summary>The footprint (2026-12-05): X = across, Y = deep (blocks; small things: quarter blocks), Z = tall (blocks); 0 = free.
+    /// Fit "stretch" fills it exactly, else a uniform scale fits the model inside. Scale: an extra multiplier. Small: the 4 x 4 sub-grid.</summary>
+    public Vector3 Fp; public bool Small; public string Fit = ""; public float Scale = 1f;
+    public bool HasFp => Fp.X > 0 || Fp.Y > 0 || Fp.Z > 0;
+    /// <summary>The grid cell this thing snaps to: a block, or a quarter block for small things.</summary>
+    public float Unit => Small ? Blocks.Size / 4f : Blocks.Size;
+    /// <summary>The footprint in metres in the model's space: x across, y tall, z deep (0 = free).</summary>
+    public Vector3 FootM => new(Fp.X * Unit, Fp.Z * Blocks.Size, Fp.Y * Unit);
+    public int CellsX => Math.Max(1, Mathf.CeilToInt(Fp.X - .01f));
+    public int CellsZ => Math.Max(1, Mathf.CeilToInt(Fp.Y - .01f));
+    public int CellsH => Math.Max(1, Mathf.CeilToInt(Fp.Z - .01f));
 }
 
 /// <summary>
@@ -61,6 +72,10 @@ public static class PlacedItems
                 Solid = e.TryGetProperty("solid", out var so) && so.ValueKind == JsonValueKind.True, Hand = e.TryGetProperty("hand", out var ha) && ha.ValueKind == JsonValueKind.True,
             };
             if (Color.HtmlIsValid(JsonUtil.S(e, "color"))) d.Col = Color.FromHtml(JsonUtil.S(e, "color"));
+            if (e.TryGetProperty("fp", out var fpe) && fpe.ValueKind == JsonValueKind.Array && fpe.GetArrayLength() >= 2)
+                d.Fp = new Vector3(fpe[0].GetSingle(), fpe[1].GetSingle(), fpe.GetArrayLength() >= 3 ? fpe[2].GetSingle() : 0f);
+            d.Small = e.TryGetProperty("small", out var sm) && sm.ValueKind == JsonValueKind.True;
+            d.Fit = JsonUtil.S(e, "fit"); d.Scale = JsonUtil.F(e, "scale", 1f);
             if (V3(e, "fire") is { } fv) d.Fire = fv;
             if (e.TryGetProperty("light", out var li) && li.ValueKind == JsonValueKind.Object)
                 d.Light = (Color.HtmlIsValid(JsonUtil.S(li, "color")) ? Color.FromHtml(JsonUtil.S(li, "color")) : new Color(1f, .7f, .4f), JsonUtil.F(li, "range", 6), JsonUtil.F(li, "energy", 1), V3(li, "at") ?? new Vector3(0, .5f, 0));
@@ -175,12 +190,25 @@ public static class PlacedItems
             if (n.R.Wall || n.Age < 5f || n.GlobalPosition.DistanceSquaredTo(hero) > 50f * 50f) continue;
             var at = n.GlobalPosition; byte under = BlockWorld.At(at + Vector3.Down * .08f);
             if (under != 0) continue;   // a block (or not loaded: 255) still holds it up
+            if (RestsOnPlaced(n, at)) continue;   // a candle on a table, a mug on a crate
             var q = PhysicsRayQueryParameters3D.Create(at + Vector3.Up * .25f, at + Vector3.Down * 30f, 1u | 2u); q.Exclude = new Godot.Collections.Array<Rid> { n.GetRid() };
             if (Player.Instance is { } pl) q.Exclude.Add(pl.GetRid());
             var hit = n.GetWorld3D().DirectSpaceState.IntersectRay(q); if (hit.Count == 0) continue;
             float y = ((Vector3)hit["position"]).Y; if (y > at.Y - .06f) continue;
             n.GlobalPosition = new Vector3(at.X, y, at.Z); n.R.Y = y;
         }
+    }
+
+    /// <summary>Whether a placed thing stands on the top of another one (a candle on a table: that one holds it up, body or not).</summary>
+    static bool RestsOnPlaced(PlacedNode n, Vector3 at)
+    {
+        foreach (var o in _live.Values)
+        {
+            if (o == n || !GodotObject.IsInstanceValid(o) || o.Gone) continue;
+            var b = o.WorldBox; if (Mathf.Abs(b.End.Y - at.Y) > .06f) continue;
+            if (at.X >= b.Position.X - .01f && at.X <= b.End.X + .01f && at.Z >= b.Position.Z - .01f && at.Z <= b.End.Z + .01f) return true;
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------- focus, hits, Interact
@@ -191,7 +219,7 @@ public static class PlacedItems
         if (BlockAim.Ray(p.GetViewport()) is { } ray)
             foreach (var n in Live)
             {
-                var box = n.WorldBox.Grow(.08f);
+                var box = n.WorldBox.Grow(n.Def?.Small == true ? .02f : .08f);   // small things sit close together: aim at the one under the reticle
                 if (RayBox(ray.o, ray.d, box) is not float tb) continue; var h = ray.o + ray.d * tb;
                 if (h.DistanceTo(eye) > reach + .3f || (h - eye).Dot(ray.d) < -1f) continue;
                 float t = (h - ray.o).Length(); if (t < bt) { bt = t; best = n; }
@@ -204,7 +232,7 @@ public static class PlacedItems
         Focus = best;
     }
     /// <summary>Where a ray (origin, unit direction) enters a box: the distance along it, or null (slab test).</summary>
-    static float? RayBox(Vector3 o, Vector3 d, Aabb b)
+    internal static float? RayBox(Vector3 o, Vector3 d, Aabb b)
     {
         float t0 = 0, t1 = float.MaxValue; var lo = b.Position; var hi = b.End;
         for (int i = 0; i < 3; i++)
@@ -229,6 +257,7 @@ public static class PlacedItems
         foreach (var n in Live.ToList())
         {
             if (_swingHit.Contains(n)) continue; int need = n.Def?.Hits ?? (int)F("itemHits", 1); if (need <= 0) continue;
+            if (n.Def?.Small == true && Focus != n) continue;   // a swing knocks loose only the small thing aimed at, not the whole table top
             var d = n.GlobalPosition - hp; float dy = d.Y; d.Y = 0; float r = Mathf.Max(n.Local.Size.X, n.Local.Size.Z) * .5f;
             if (d.Length() - r > reach || dy < -1.6f || dy > 1.8f) continue;
             if (d.Length() > .3f && d.Normalized().Dot(f) < cone) continue;
@@ -260,7 +289,7 @@ public static class PlacedItems
     {
         var d = n.Def; string name = NameOf(n.R);
         if (d == null || d.Station == "") return "Pick up " + name;
-        string use = d.Station switch { "table" or "smith" or "alchemy" or "forge" or "jeweler" => "Use the " + d.Name, "cook" => "Cook", "chest" => "Open the " + d.Name, "stash" => "Open home storage", "party" => "Open the party chest", "bed" => "Sleep", _ => "Use" };
+        string use = d.Station switch { "table" or "smith" or "alchemy" or "forge" or "jeweler" => "Use the " + d.Name, "cook" => "Cook", "chest" => "Open the " + d.Name, "stash" => "Open home storage", "party" => "Open the party chest", "builder" => "Open the Builder's Box", "bed" => "Sleep", _ => "Use" };
         return $"{use}   (hold: pick it up)";
     }
     /// <summary>A tap of Interact on a station, chest or bed.</summary>
@@ -274,6 +303,7 @@ public static class PlacedItems
                 if (!mine) { Ui.Note($"{r.Owner}'s forge: only they can use it", new Color(1f, .6f, .5f)); return; }
                 Ui.I?.OpenForge(ChestKey(r)); break;
             case "cook": Ui.I?.OpenCooking(); break;
+            case "builder": Sfx.Play("chest_open", .8f); Ui.I?.OpenBuilderBox(); break;
             case "chest":
                 if (!mine) { Sfx.Play("lock", .6f, .7f); Ui.Note($"{r.Owner}'s chest: only they can open it", new Color(1f, .6f, .5f)); return; }
                 Sfx.Play("chest_open", .8f); Ui.I?.OpenChest(ChestKey(r), d.Name, d.Capacity); break;
@@ -412,7 +442,7 @@ public static class PlacedItems
     public static Node3D Look(PlacedSave r, bool ghost, out Aabb local)
     {
         Load(); var root = new Node3D { Name = "Look" }; var inner = new Node3D { Name = "Inner" }; root.AddChild(inner);
-        var d = r.Kind == "pl" ? Def(r.Pl) : null;
+        var d = r.Kind == "pl" ? Def(r.Pl) : null; var k = Vector3.One;
         if (d != null)
         {
             foreach (var p in d.Parts) AddModel(inner, p.M, p.At, p.Yaw, p.Tilt, p.H, p.S);
@@ -420,19 +450,85 @@ public static class PlacedItems
                 inner.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = b.Size }, Position = b.At + Vector3.Up * b.Size.Y * .5f, MaterialOverride = new StandardMaterial3D { AlbedoColor = b.Col, Roughness = .95f }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             if (inner.GetChildCount() == 0) AddCrate(inner, .6f);
             if (Mathf.Abs(d.WallYaw) > .01f) inner.RotationDegrees = new Vector3(0, d.WallYaw, 0);
+            // 2026-12-05: measured and scaled to its footprint in blocks (fp), so every model matches the block grid and the hero
+            if (Bounds(inner, inner.Transform) is { } raw) { k = FitK(d, raw.Size); inner.Scale = k; }
         }
         else if (r.Kind == "item" && r.Item != null) ItemLook(inner, r.Item);
         else MatLook(inner, r.Mat);
         // origin: bottom centre (floor) or back centre middle (wall)
-        var bb = Bounds(inner, Transform3D.Identity) ?? new Aabb(new Vector3(-.2f, 0, -.2f), new Vector3(.4f, .4f, .4f)); var c = bb.GetCenter();
+        var bb = Bounds(inner, inner.Transform) ?? new Aabb(new Vector3(-.2f, 0, -.2f), new Vector3(.4f, .4f, .4f)); var c = bb.GetCenter();
         var off = r.Wall ? new Vector3(-c.X, -c.Y, -bb.Position.Z) : new Vector3(-c.X, -bb.Position.Y, -c.Z);
         inner.Position += off; local = new Aabb(bb.Position + off, bb.Size);
         if (!ghost && d != null)
         {
-            if (d.Fire is { } fp) root.AddChild(new Torch { Position = fp, Size = d.FireSize, Light = d.Light == null, Range = 8f, Energy = 1.2f });
-            if (d.Light is { } li) root.AddChild(new OmniLight3D { LightColor = li.col, OmniRange = li.range, LightEnergy = li.energy, Position = li.at, ShadowEnabled = false, DistanceFadeEnabled = true, DistanceFadeBegin = 50f, DistanceFadeLength = 12f });
+            float ks = (k.X + k.Y + k.Z) / 3f;   // flames and lights move and grow with the fit
+            if (d.Fire is { } fp) root.AddChild(new Torch { Position = fp * k, Size = d.FireSize * ks, Light = d.Light == null, Range = 8f, Energy = 1.2f });
+            if (d.Light is { } li) root.AddChild(new OmniLight3D { LightColor = li.col, OmniRange = li.range, LightEnergy = li.energy, Position = li.at * k, ShadowEnabled = false, DistanceFadeEnabled = true, DistanceFadeBegin = 50f, DistanceFadeLength = 12f });
         }
         return root;
+    }
+    /// <summary>
+    /// The scale that fits a model of this authored size into its footprint (data/placeables.json fp): uniform, the largest that fits inside
+    /// w x d x h (free sides ignored); "stretch" fills w and d exactly (and h when given, else keeps the height). Times the item's "scale".
+    /// </summary>
+    public static Vector3 FitK(PlDef d, Vector3 size)
+    {
+        if (!d.HasFp) return Vector3.One * d.Scale;
+        var t = d.FootM;
+        float rx = t.X > 0 && size.X > .001f ? t.X / size.X : 0, ry = t.Y > 0 && size.Y > .001f ? t.Y / size.Y : 0, rz = t.Z > 0 && size.Z > .001f ? t.Z / size.Z : 0;
+        if (d.Fit == "stretch")
+        {
+            float u = rx > 0 && rz > 0 ? Mathf.Min(rx, rz) : rx > 0 ? rx : rz > 0 ? rz : 1f;
+            return new Vector3(rx > 0 ? rx : u, ry > 0 ? ry : 1f, rz > 0 ? rz : u) * d.Scale;
+        }
+        float k = float.MaxValue; foreach (var x in new[] { rx, ry, rz }) if (x > 0) k = Mathf.Min(k, x);
+        return Vector3.One * (k == float.MaxValue ? 1f : k) * d.Scale;
+    }
+    /// <summary>
+    /// The space a record takes (its own space, origin as Look): the footprint cells for placeables with fp (w x d blocks, as tall as the
+    /// model; wall things: w x h on the wall), else the model's bounds. Placing checks overlaps with it; blocks may not go into it.
+    /// </summary>
+    public static Aabb FootOf(PlacedSave r, Aabb local)
+    {
+        var d = r.Kind == "pl" ? Def(r.Pl) : null;
+        if (d == null || !d.HasFp) return local;
+        var f = d.FootM; float w = f.X > 0 ? f.X : local.Size.X;
+        if (r.Wall)
+        {
+            float hh = f.Y > 0 ? Mathf.Max(f.Y, local.Size.Y) : local.Size.Y;
+            return new Aabb(new Vector3(-w / 2, -hh / 2, 0), new Vector3(w, hh, Mathf.Max(.05f, local.Size.Z)));
+        }
+        float dd = f.Z > 0 ? f.Z : local.Size.Z;
+        return new Aabb(new Vector3(-w / 2, 0, -dd / 2), new Vector3(w, Mathf.Max(.03f, local.Size.Y), dd));
+    }
+    /// <summary>Flat things (rugs, carpets) lie under the rest: they only clash with each other.</summary>
+    public static bool IsFlat(Aabb foot) => foot.Size.Y < .06f;
+
+    /// <summary>Why a block may not go into cell b (null = it may): something set down takes that space (not rugs).</summary>
+    public static string? InCell(Vector3I b)
+    {
+        var cell = new Aabb(new Vector3(b.X, b.Y, b.Z) * Blocks.Size, Vector3.One * Blocks.Size).Grow(-.02f);
+        foreach (var n in Live) { var f = n.WorldFoot; if (!IsFlat(f) && f.Intersects(cell)) return (n.Def?.Name ?? NameOf(n.R)) + " is in the way"; }
+        return null;
+    }
+    /// <summary>Whether a solid block (not a fluid) is anywhere inside this world box (every cell it touches; loaded cells only).</summary>
+    public static bool BlockIn(Aabb box)
+    {
+        if (!BlockWorld.Enabled || BlockWorld.I?.Area == null) return false;
+        int x0 = Blocks.Cell(box.Position.X), x1 = Blocks.Cell(box.End.X), y0 = Blocks.Cell(box.Position.Y), y1 = Blocks.Cell(box.End.Y), z0 = Blocks.Cell(box.Position.Z), z1 = Blocks.Cell(box.End.Z);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 4000) return false;
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++)
+        {
+            byte b = BlockWorld.At(Blocks.Centre(x, y, z)); if (b != 0 && b != 255 && !Blocks.Def(b).IsFluid) return true;
+        }
+        return false;
+    }
+    /// <summary>The placed thing under the camera ray within dist metres of the ray origin (and its distance), or null.</summary>
+    public static (PlacedNode n, float t)? RayPick(Vector3 o, Vector3 d, float dist)
+    {
+        PlacedNode? best = null; float bt = dist;
+        foreach (var n in Live) if (RayBox(o, d, n.WorldBox.Grow(n.Def?.Small == true ? .015f : .03f)) is float t && t < bt) { bt = t; best = n; }
+        return best == null ? null : (best, bt);
     }
     /// <summary>An env model scaled to h metres tall (or by s), its bottom centre at `at`, turned yaw degrees (and tilted).</summary>
     public static bool AddModel(Node3D parent, string model, Vector3 at, float yawDeg, Vector2 tiltDeg, float h, float s, float? longest = null)
@@ -536,11 +632,14 @@ public partial class PlacedNode : StaticBody3D, IInteractable
     public void Interact() => PlacedItems.Press(this);
     /// <summary>The bounds in the world (for aiming at it and for overlaps).</summary>
     public Aabb WorldBox => GlobalTransform * Local;
+    /// <summary>The space it takes on the block grid (PlacedItems.FootOf): its footprint cells, as tall as the model.</summary>
+    public Aabb Foot;
+    public Aabb WorldFoot => GlobalTransform * Foot;
 
     public override void _Ready()
     {
         AddToGroup("interact"); AddToGroup("placed");
-        _look = PlacedItems.Look(R, false, out Local); AddChild(_look);
+        _look = PlacedItems.Look(R, false, out Local); AddChild(_look); Foot = PlacedItems.FootOf(R, Local);
         bool solid = Def?.Solid ?? false;
         CollisionLayer = solid ? 2u : 0u; CollisionMask = 0;
         if (solid) AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(Mathf.Max(.1f, Local.Size.X), Mathf.Max(.1f, Local.Size.Y), Mathf.Max(.1f, Local.Size.Z)) }, Position = Local.GetCenter() });

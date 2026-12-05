@@ -117,7 +117,7 @@ public partial class World : Node3D
     public static float GroundAt(float x, float z)
     {
         float fx = (x + Half) / Cell, fz = (z + Half) / Cell;
-        if (fx < 0 || fz < 0 || fx >= N || fz >= N) return Lands.GroundAt(x, z);   // the other lands (data/lands.json), or -9 over open sea
+        if (fx < 0 || fz < 0 || fx >= N || fz >= N) return ShadowGen.Inside(x, z) ? ShadowGen.GroundAt(x, z) : Lands.GroundAt(x, z);   // the Shadow Realm (ShadowGen.cs), the other lands (data/lands.json), or -9 over open sea
         int ix = (int)fx, iz = (int)fz; float u = fx - ix, v = fz - iz; int i0 = iz * (N + 1) + ix;
         float h0 = HG[i0], h1 = HG[i0 + 1], h2 = HG[i0 + N + 1], h3 = HG[i0 + N + 2];
         return u + v <= 1 ? h0 + u * (h1 - h0) + v * (h2 - h0) : h3 + (1 - u) * (h2 - h3) + (1 - v) * (h1 - h3);
@@ -141,7 +141,7 @@ public partial class World : Node3D
     public static float StandAt(float x, float z)
     {
         float h = GroundAt(x, z);
-        if (Net.Dedicated || h > (Blocks.MaxY - 3) * Blocks.Size || h < (Blocks.MinY + 3) * Blocks.Size || Mathf.Abs(x) > Lands.Extent || Mathf.Abs(z) > Lands.Extent) return h;
+        if (Net.Dedicated || h > (Blocks.MaxY - 3) * Blocks.Size || h < (Blocks.MinY + 3) * Blocks.Size || (Mathf.Abs(x) > Lands.Extent || Mathf.Abs(z) > Lands.Extent) && !ShadowGen.Inside(x, z)) return h;
         int bx = Blocks.Cell(x), bz = Blocks.Cell(z);
         float top = Blocks.M(Mathf.FloorToInt(GroundAt((bx + .5f) * Blocks.Size, (bz + .5f) * Blocks.Size) * Blocks.Inv + .5f));   // OverworldGen.Column (block rows, in metres)
         if (BlockWorld.StandTop(x, z, top + Blocks.Size * .5f) is float t) top = t;
@@ -584,7 +584,8 @@ void fragment(){
         void Wall(Vector3 pos, Vector3 size) { b.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size }, Position = pos + Vector3.Up * 300f }); }
         Wall(new Vector3(0, 0, -e), new Vector3(2 * e, h, t)); Wall(new Vector3(0, 0, e), new Vector3(2 * e, h, t));
         Wall(new Vector3(-e, 0, 0), new Vector3(t, h, 2 * e)); Wall(new Vector3(e, 0, 0), new Vector3(t, h, 2 * e));
-        b.AddChild(new CollisionShape3D { Shape = new WorldBoundaryShape3D { Plane = new Plane(Vector3.Up, -13f) } });
+        // the catch floor sits under the block world's bedrock (2026-12-05: it was at -13 m, an invisible floor that stopped every hero and monster digging or falling deeper)
+        Blocks.Load(); b.AddChild(new CollisionShape3D { Shape = new WorldBoundaryShape3D { Plane = new Plane(Vector3.Up, Mathf.Min(-13f, Blocks.MinY * Blocks.Size - .5f)) } });
         Over.AddChild(b);
     }
 
@@ -804,6 +805,7 @@ void fragment(){
     // =================================================================== realm
     public static void TryShiftRealm()
     {
+        if (!ShadowRealm.FreeShift) { ShadowRealm.NoShift(); return; }   // 2026-12-05: the Shadow is a place now, reached by a Shadow Portal (ShadowPortal.cs)
         if (Dungeon.Active || Arenas.Active) { Ui.Note("The Rift is sealed here", new Color(0.8f, 0.7f, 1f)); return; }
         if (Shifting) return;
         if (ShiftCd > 0) { Ui.Note("The rift is recovering (" + Mathf.CeilToInt(ShiftCd) + "s)", new Color(0.8f, 0.7f, 1f)); return; }

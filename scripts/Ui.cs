@@ -35,6 +35,7 @@ public partial class Ui : CanvasLayer
         t.SetColor("font_color", "CheckBox", UiTheme.Text); t.SetColor("font_hover_color", "CheckBox", Colors.White);
         t.SetFontSize("font_size", "Button", UiScale.Tx(UiTheme.Body)); t.SetFontSize("font_size", "Label", UiScale.Tx(UiTheme.Body));
         if (Mathf.Abs(_themeText - 1f) > .001f) t.DefaultFontSize = UiScale.Tx(16);   // every other control (line edits, check buttons, lists): Godot's 16 px times the text size
+        UiTheme.Dress(t);   // depth: raised toy buttons, inset text boxes and tracks (data/ui_theme.json "depth")
         _theme = t; return t;
     }
     static float _themeText = 1f;
@@ -616,6 +617,7 @@ public partial class Ui : CanvasLayer
             {
                 var m = GatherDb.Mat(kv.Key); var cell = new ItemSlot { IconId = m.Name, Count = kv.Value, Tint = m.Col, CustomMinimumSize = new Vector2(Cell, Cell), TooltipText = $"{m.Name} x{kv.Value}  ({m.Value}g each)" }; grid.AddChild(cell);
                 if (PackHoldCell(cell, kv.Key)) continue;   // furniture and station blocks (or anything, with Hold to place on): click holds it to set down (ItemPlace.cs)
+                if (SkillRunes.IsRune(kv.Key)) RunePackCell(cell, kv.Key);   // Skill / Attack Runes: what they do; click opens where they go (UiMods.cs)
                 if (Cooking.ByFood(kv.Key) is { } food)
                 {   // F-24: cooked food is eaten from the pack (click)
                     string fk = kv.Key; cell.TooltipText += $"\nClick: eat ({Cooking.BuffText(food)})";
@@ -648,7 +650,7 @@ public partial class Ui : CanvasLayer
         hdr.AddChild(GoldTab("Scrap commons", () =>
         {
             int n = 0; var parts = new Dictionary<string, int>();
-            foreach (var it in d.Inv.FindAll(x => x.Rar == 0 && x.Set == null && !x.Unique)) { GemDb.ReturnAll(d, it); foreach (var (id, c) in LootTables.Scraps(it)) { d.Mats[id] = d.Mats.GetValueOrDefault(id) + c; parts[id] = parts.GetValueOrDefault(id) + c; } d.Inv.Remove(it); n++; }
+            foreach (var it in d.Inv.FindAll(x => x.Rar == 0 && x.Set == null && !x.Unique && x.Tool == null)) { GemDb.ReturnAll(d, it); foreach (var (id, c) in LootTables.Scraps(it)) { d.Mats[id] = d.Mats.GetValueOrDefault(id) + c; parts[id] = parts.GetValueOrDefault(id) + c; } d.Inv.Remove(it); n++; }
             if (n > 0) { Note($"Scrapped {n} common items: " + string.Join(", ", parts.Select(kv => $"+{kv.Value} {GatherDb.Mat(kv.Key).Name}")), Dim); Sfx.Play("hit"); }
             Game.Notify(); OpenPack();
         }));
@@ -702,6 +704,7 @@ public partial class Ui : CanvasLayer
     {
         var d = Game.D; var it = d.Inv[idx]; var slot = it.Slot;
         if (PetDb.IsGear(slot)) { OpenPets(null, "gear"); return; }   // pet gear goes on a pet (Pets menu > Gear)
+        if (it.Tool != null) { ToolDb.Hold(d, it); OpenPack(); return; }   // a tool stays in the pack: it is held in mining mode (Tools.cs)
         if (DualWield.TryEquipOff(d, idx)) { Sfx.Play("click"); Game.Notify(); OpenPack(); return; }   // A-12: Shift+click a one-handed weapon = off hand (DualWield.cs)
         if (slot == "shield" && d.Weapon?.Two == true) { Note("Your weapon needs both hands", new Color(1, .6f, .5f)); return; }
         var old = d.Eq.GetValueOrDefault(slot); d.Inv.RemoveAt(idx); d.Eq[slot] = it; if (old != null) d.Inv.Add(old);
@@ -759,7 +762,7 @@ public partial class Ui : CanvasLayer
         Lbl($"Gold   {d.Gold}", 15, gold, left); Lbl($"Valor   {d.Valor}", 15, UiTheme.Text, left); Lbl($"Kills   {d.Kills}", 13, Dim, left);
         // shortcuts to the other build windows, in the space under the summary
         left.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
-        foreach (var (label, open) in new (string, Action)[] { ($"Skills ({Inputs.KeyOf(Inputs.SkillsUi)})", OpenSkills), ($"Skill tree ({Inputs.KeyOf(Inputs.Tree)})", OpenTree), ($"Modifiers ({Inputs.KeyOf(Inputs.ModsUi)})", OpenMods) })
+        foreach (var (label, open) in new (string, Action)[] { ($"Skills ({Inputs.KeyOf(Inputs.SkillsUi)})", OpenSkills), ($"Skill tree ({Inputs.KeyOf(Inputs.Tree)})", OpenTree), ($"Skill runes ({Inputs.KeyOf(Inputs.ModsUi)})", OpenMods) })
         { var sb = Btn(label, open, true); sb.CustomMinimumSize = new Vector2(0, UiTheme.CtlH); left.AddChild(sb); }
 
         // ---- right: derived stats (built first so the attribute previews can reach their delta labels)
@@ -920,6 +923,7 @@ public partial class Ui : CanvasLayer
             if (n.Desc != "") lines.Add((n.Desc, Colors.White, 13));
             foreach (var kv in n.Mods) lines.Add((TreeDb.StatText(kv.Key, kv.Value), new Color(.75f, .92f, 1f), 14));
             TreeAdvLines(n, lines);   // A-15: gate / capstone headings and what a locked advanced path needs (UiTreeAdv.cs)
+            if (TreeView.PathSkillLine(n) is { } psl) lines.Add((psl, new Color(1f, .85f, .5f), 12));   // class skills this path opens (UiTree.cs, data/skill_paths.json)
             bool myStart = n.Id == TreeDb.StartFor(d.Class);
             if (n.Type == "start") lines.Add((myStart ? "You start here" : $"{Classes.Get(n.Arm).Name} start. Costs a point and gives no bonus: it lets a hybrid build on through it.", UiTheme.Dim, 12));
             if (myStart) { }

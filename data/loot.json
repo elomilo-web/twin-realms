@@ -41,6 +41,20 @@
         { "name": "Magmaforged Greatsword", "slot": "weapon", "wt": "greatsword", "rar": 4, "statMul": 1.35, "elem": "fire", "minDepth": 9 }
       ],
       "set": "colossus"
+    },
+    "shadow": {
+      "_help": "2026-12-05: not a dungeon: item drops from kills in the Shadow Realm zone (data/shadow.json loot.depth = the floor they count as).",
+      "slots": { "weapon": 24, "armor": 14, "shield": 6, "head": 12, "hands": 10, "feet": 10, "cape": 12, "trinket": 12 },
+      "elements": { "": 30, "shadow": 50, "fire": 12, "storm": 8 },
+      "uniqueChance": 0.02, "uniquePerDepth": 0.003,
+      "uniques": [
+        { "name": "Duskwatch Warden's Visor", "slot": "head", "rar": 3, "statMul": 1.35, "elem": "shadow", "minDepth": 2 },
+        { "name": "Ashfall Cloak", "slot": "cape", "rar": 3, "statMul": 1.4, "elem": "fire", "minDepth": 4 },
+        { "name": "Voidhound Fang", "slot": "weapon", "wt": "dagger", "rar": 3, "statMul": 1.35, "elem": "shadow", "minDepth": 5 },
+        { "name": "Crystal of the Umbral Sky", "slot": "trinket", "rar": 4, "statMul": 1.3, "elem": "shadow", "minDepth": 8 },
+        { "name": "Throneshard Greatsword", "slot": "weapon", "wt": "greatsword", "rar": 4, "statMul": 1.35, "elem": "shadow", "minDepth": 10 }
+      ],
+      "set": "umbral"
     }
   },
   "sets": {
@@ -109,6 +123,19 @@
         "3": { "fireP": 25, "burnChance": 20 },
         "4": { "spellP": 25, "skillP": 20 },
         "5": { "allP": 25, "hpP": 20, "thorns": 25 }
+      }
+    },
+    "umbral": {
+      "_help": "2026-12-05: the Shadow Realm's gear set: drops from the realm's monsters (data/loot.json dungeons.shadow; elites and the Umbral Lord more often).",
+      "name": "Umbral Vestments", "prefix": "Umbral", "color": "#c070ff", "elem": "shadow",
+      "pieces": ["weapon", "head", "armor", "hands", "feet"],
+      "minDepth": 10, "chance": 0.006, "eliteChance": 0.03, "bossChance": 0.4, "perDepth": 0.0,
+      "statMul": 1.25,
+      "bonuses": {
+        "2": { "res_shadow": 25, "hpP": 10 },
+        "3": { "shadowP": 25, "crit": 5 },
+        "4": { "leech": 3, "move": 8 },
+        "5": { "allP": 25, "evade": 8 }
       }
     }
   },

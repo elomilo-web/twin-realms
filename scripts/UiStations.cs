@@ -121,6 +121,7 @@ public partial class Ui
         if (station != "hand") top.AddChild(Btn("Hand crafting", () => OpenStation("hand"), true));
         top.AddChild(Btn("Pack", OpenPack, true));
         if (station == "smith") SmithBenchRow(v);   // repair, the weapon designer and the smith's bench, on a row of their own so they are never squeezed out
+        if (station == "rune") RuneBenchRow(v);   // the Inscribe bench: runes into tools, weapons and armour (UiRuneTable.cs)
         if (intro != "") Row(v, intro, Dim, 13);
         if (tb == "gear" || tb == "elem")
         {
@@ -236,6 +237,7 @@ public partial class Ui
     {
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); v.AddChild(row);
         var cw = Btn("Create weapon", OpenForgeDesigner, true); cw.AddThemeColorOverride("font_color", UiTheme.Highlight); cw.TooltipText = "Draw your own weapon on a grid, choose its materials and add shapes, then forge it"; row.AddChild(cw);
+        var ft = Btn("Forge tools", OpenToolForge, true); ft.AddThemeColorOverride("font_color", UiTheme.Highlight); ft.TooltipText = "Pickaxes, axes, shovels and hoes from copper to adamant (Tools.cs)"; row.AddChild(ft);
         int n = Damaged().Count; bool bad = Game.D.Eq.Values.Any(x => Durability.Broken(x));
         var rp = Btn(n > 0 ? $"Repair gear ({n} damaged)" : "Repair gear", OpenRepair, true); rp.TooltipText = "Repair worn and carried weapons and armour";
         if (n > 0) rp.AddThemeColorOverride("font_color", bad ? Bad : new Color(1f, .8f, .45f)); row.AddChild(rp);

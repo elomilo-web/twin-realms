@@ -177,11 +177,12 @@ public partial class Ui
         PadRow(grid, "Move", "Left stick", null, false, false);
         foreach (var (id, name) in Inputs.Rebindable)
         {
-            if (Inputs.IsMove(id)) continue; string a = id, code = Inputs.PadCode(id);
+            if (Inputs.IsMove(id) || Inputs.IsBuildOnly(id)) continue; string a = id, code = Inputs.PadCode(id);   // (build-only actions: the Build mode section)
             bool waiting = _padCapture == a, clash = !waiting && code != "" && used.GetValueOrDefault(code) > 1;
             string label = id == Inputs.Sprint ? name + " (toggle; or hold Roll)" : id == Inputs.Lock ? "Lock on / off" : name;
             PadRow(grid, label, waiting ? "press a button..." : Inputs.PadName(code, true), () => { _padCapture = a; _padMsg = ""; OpenPad(); }, waiting, clash, Game.Set.PadBinds.ContainsKey(a));
         }
+        BuildPadRows(list);   // 2026-12-05: the build-mode layer (UiControls.cs)
         var bot = new HBoxContainer(); bot.AddThemeConstantOverride("separation", 10); v.AddChild(bot);
         bot.AddChild(Btn("Reset controller defaults", () =>
         {

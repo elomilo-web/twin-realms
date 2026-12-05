@@ -20,7 +20,7 @@ public partial class ItemPreview : Node
 {
     // ---------------------------------------------------------------- settings
     static bool _cfg, _on = true, _disk = true; static int _px = 112, _perFrame = 2, _diskPerFrame = 8, _ver = 1, _memCap = 1200, _msaa = 4;
-    static float _yaw = 35, _pitch = 24, _margin = .07f, _ambE = .65f; static Color _amb = new(.92f, .9f, .96f);
+    static float _yaw = 35, _pitch = 24, _margin = .07f, _ambE = .65f, _refitCentre = .03f, _refitFill = .88f; static int _refits = 2; static Color _amb = new(.92f, .9f, .96f);
     static Vector3 _wTurn = new(0, -28, -45), _bTurn = new(0, -25, -35), _sTurn = new(0, -28, 0);
     static readonly List<(Vector3 dir, Color col, float e)> _lights = new();
     public static float IconScale = 1.2f, TipSize = 96, TipMatSize = 72, GlowK = .2f;
@@ -34,6 +34,7 @@ public partial class ItemPreview : Node
         _px = Math.Clamp((int)JsonUtil.F(r, "size", _px), 32, 512); _perFrame = Math.Clamp((int)JsonUtil.F(r, "perFrame", _perFrame), 1, 8); _diskPerFrame = Math.Clamp((int)JsonUtil.F(r, "diskLoadsPerFrame", _diskPerFrame), 1, 64);
         _ver = (int)JsonUtil.F(r, "version", _ver); _memCap = Math.Max(64, (int)JsonUtil.F(r, "memoryCap", _memCap)); _msaa = (int)JsonUtil.F(r, "msaa", _msaa);
         if (r.TryGetProperty("camera", out var c)) { _yaw = JsonUtil.F(c, "yaw", _yaw); _pitch = JsonUtil.F(c, "pitch", _pitch); _margin = JsonUtil.F(c, "margin", _margin); }
+        if (r.TryGetProperty("refit", out var rf) && rf.ValueKind == JsonValueKind.Object) { _refits = Math.Clamp((int)JsonUtil.F(rf, "passes", _refits), 0, 4); _refitCentre = JsonUtil.F(rf, "centre", _refitCentre); _refitFill = JsonUtil.F(rf, "fill", _refitFill); }
         _wTurn = V(r, "weaponTurn", _wTurn); _bTurn = V(r, "bowTurn", _bTurn); _sTurn = V(r, "shieldTurn", _sTurn);
         if (r.TryGetProperty("light", out var l) && l.ValueKind == JsonValueKind.Object)
         {
@@ -180,7 +181,7 @@ public partial class ItemPreview : Node
     }
 
     // ---------------------------------------------------------------- rendering
-    sealed class Worker { public SubViewport Vp = null!; public Camera3D Cam = null!; public Node3D Stage = null!; public string Key = ""; public int Wait; public bool Busy; }
+    sealed class Worker { public SubViewport Vp = null!; public Camera3D Cam = null!; public Node3D Stage = null!; public string Key = ""; public int Wait, Pass; public bool Busy; }
     readonly List<Worker> _workers = new();
     static Basis CamBasis => Basis.FromEuler(new Vector3(Mathf.DegToRad(-_pitch), Mathf.DegToRad(_yaw), 0));
     static Basis Turn(Vector3 deg) => CamBasis * Basis.FromEuler(deg * (Mathf.Pi / 180f));
@@ -248,20 +249,80 @@ public partial class ItemPreview : Node
         if (model == null) { Store(key, null); return false; }
         w.Stage.AddChild(model);
         if (!Frame(w, model)) { w.Stage.RemoveChild(model); model.QueueFree(); Store(key, null); return false; }
-        w.Key = key; w.Busy = true; w.Wait = 0; w.Vp.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        w.Key = key; w.Busy = true; w.Wait = 0; w.Pass = 0; w.Vp.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         return true;
     }
 
     void Finish(Worker w)
     {
-        w.Busy = false; string key = w.Key; w.Key = "";
+        w.Busy = false; string key = w.Key;
         Image? img = null;
         try { img = w.Vp.GetTexture().GetImage(); } catch (Exception e) { GD.PushWarning("[PREVIEW] read: " + e.Message); }
+        // the picture's real bounds: skinned gear (a helmet carries the head bone's offset) or anything else off-centre / too small /
+        // cut at the edge is framed again from what was drawn, and rendered once more
+        if (img != null && !img.IsEmpty() && w.Pass < _refits && Refit(w, img)) { w.Pass++; w.Busy = true; w.Wait = 0; w.Vp.RenderTargetUpdateMode = SubViewport.UpdateMode.Once; return; }
+        w.Key = "";
         foreach (var c in w.Stage.GetChildren()) { w.Stage.RemoveChild(c); c.QueueFree(); }
         if (img == null || img.IsEmpty() || img.GetUsedRect().Size.X <= 0) { Store(key, null); return; }
         if (img.GetFormat() != Image.Format.Rgba8) img.Convert(Image.Format.Rgba8);
         if (_disk) img.SavePng(DiskPath(key));
         Store(key, ImageTexture.CreateFromImage(img));
+    }
+
+    /// <summary>
+    /// Frames the camera again from a rendered picture's used (non-transparent) rect: centres it and sizes it to the margin. False = the
+    /// picture is already centred and full enough (refit.centre / refit.fill in data/item_preview.json).
+    /// </summary>
+    static bool Refit(Worker w, Image img)
+    {
+        var u = img.GetUsedRect(); int px = img.GetWidth(), py = img.GetHeight();
+        if (u.Size.X <= 0 || u.Size.Y <= 0 || px <= 0) return false;
+        float want = 1f / (1f + 2f * _margin);   // the share of the picture the model should fill
+        bool edge = u.Position.X <= 0 || u.Position.Y <= 0 || u.End.X >= px || u.End.Y >= py;
+        var c = new Vector2(u.Position.X + u.Size.X / 2f - px / 2f, u.Position.Y + u.Size.Y / 2f - py / 2f);   // pixels, y down
+        float span = Mathf.Max(u.Size.X, u.Size.Y) / (float)px;
+        if (!edge && c.Length() / px <= _refitCentre && span >= want * _refitFill) return false;
+        float upp = w.Cam.Size / py; var b = w.Cam.Basis;
+        w.Cam.Position += b.X * (c.X * upp) - b.Y * (c.Y * upp);
+        w.Cam.Size *= edge ? 1.4f : Mathf.Clamp(span / want, .25f, 1.5f);
+        return true;
+    }
+
+    /// <summary>
+    /// A skinned mesh (chibi gear: one mesh skinned to the hero skeleton) is drawn where its bones put it, not where its raw vertices
+    /// are (a helmet's head bone lifts it well above them): adds its vertices posed by the skeleton, in stage space. False = not skinned.
+    /// </summary>
+    static bool Skinned(MeshInstance3D mi, Node3D stage, Action<Vector3> add)
+    {
+        if (mi.Skin == null || mi.Skeleton.IsEmpty || mi.GetNodeOrNull(mi.Skeleton) is not Skeleton3D sk) return false;
+        var skin = mi.Skin; int nb = skin.GetBindCount(); if (nb == 0) return false;
+        var toStage = stage.GlobalTransform.AffineInverse() * sk.GlobalTransform;
+        var bx = new Transform3D[nb];
+        for (int i = 0; i < nb; i++)
+        {
+            int bone = skin.GetBindBone(i); if (bone < 0) bone = sk.FindBone(skin.GetBindName(i));
+            bx[i] = toStage * (bone >= 0 ? sk.GetBoneGlobalPose(bone) : Transform3D.Identity) * skin.GetBindPose(i);
+        }
+        bool any = false;
+        for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+        {
+            var a = mi.Mesh.SurfaceGetArrays(s);
+            var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); if (v.Length == 0 || v.Length > 60000) continue;
+            var bo = a[(int)Mesh.ArrayType.Bones].AsInt32Array(); var wt = a[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+            int per = bo.Length / v.Length; if (per <= 0 || wt.Length < bo.Length) return false;
+            for (int k = 0; k < v.Length; k++)
+            {
+                var p = Vector3.Zero; float tw = 0;
+                for (int j = 0; j < per; j++)
+                {
+                    float wj = wt[k * per + j]; int b = bo[k * per + j];
+                    if (wj <= 0 || b < 0 || b >= nb) continue;
+                    p += (bx[b] * v[k]) * wj; tw += wj;
+                }
+                if (tw > 0) { add(p / tw); any = true; }
+            }
+        }
+        return any;
     }
 
     /// <summary>Points the camera at the model: its vertices in camera space give the tightest square, plus the margin. False = nothing to see.</summary>
@@ -277,7 +338,7 @@ public partial class ItemPreview : Node
                 if (ch is not Node3D c) continue;
                 if (!c.Visible) continue;
                 var ct = t * c.Transform;
-                if (c is MeshInstance3D mi && mi.Mesh != null)
+                if (c is MeshInstance3D mi && mi.Mesh != null && !Skinned(mi, w.Stage, Add))   // skinned gear: where the skeleton really puts it
                 {
                     var faces = mi.Mesh.GetFaces();
                     if (faces.Length > 0 && faces.Length < 120000) foreach (var v in faces) Add(ct * v);
@@ -347,6 +408,7 @@ public partial class ItemPreview : Node
         if (it.Slot == "cape" && it.Wings && WingPair(it) is { } wg) { root.AddChild(wg); return root; }
         if (it.Slot is "armor" or "head" or "hands" or "feet" or "cape" && GearPiece(it) is { } gp) { root.AddChild(gp); return root; }
         if (it.Slot == "trinket") return Amulet(GearFx.ColorOf(it));
+        if (it.Tool != null && ToolDb.BuildModel(it) is { } tm) { var hold = new Node3D { Basis = Turn(_wTurn) }; root.AddChild(hold); tm.RotationDegrees = new Vector3(90, 0, 0); hold.AddChild(tm); return root; }   // a tool item: its tier's model and tint, the rune glow (Tools.cs)
         if (it.Slot == "pet_collar") return Collar();
         if (it.Slot == "pet_charm") { var r = Amulet(Items.RarityColor(it.Rar).Lerp(new Color(.6f, .9f, 1f), .5f)); return r; }
         root.Free();
@@ -420,6 +482,8 @@ public partial class ItemPreview : Node
     static Node3D? BuildMat(string id)
     {
         GatherDb.Load(); var m = GatherDb.Mat(id);
+        if (id.StartsWith(SkillRunes.Prefix)) return SkillRunes.Stone(id);   // Skill and Attack Runes: a carved rune stone tinted by its family (SkillRunes.cs)
+        if (id.StartsWith(Inscriptions.Prefix)) return Inscriptions.RuneStone(id);   // inscription runes "irune_*": a slate tablet with a glowing glyph, studs for its level (Inscriptions.cs)
         // furniture and station blocks: their placed model
         if (PlacedItems.ForItem(id) is { } pd && (pd.Parts.Count > 0 || pd.Boxes.Count > 0)) return PlacedItems.Look(new PlacedSave { Kind = "pl", Pl = pd.Id }, true, out _);
         // a material's KayKit drop model (gather.json kk / dropModels): the nugget, bar, plank... that pops out in the world

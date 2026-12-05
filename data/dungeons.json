@@ -1,7 +1,16 @@
 {
     "kaykit":  true,
     "_kaykitHelp":  "KayKit look (scripts/DungeonKit.cs, docs/KAYKIT.md): false = the old procedural look everywhere; a theme without a kaykit section also keeps it. Visual only (colliders, rooms and spawns are unchanged). Per theme: floors / floorSmall / walls = weighted [model, weight] lists (smallChance = share of cells laid as four small tiles; floorSpan = cells per floor tile; floorY = tile height, pack metres); wallUpper = rows above the first; wallRows = stretch the walls into this many rows (else stacked 4-pack-metre rows, clipped by the vault); wallInset = how far wall faces stand into the room (pack metres); pillar + cornerScale = corner pillars; roomPillar(+Scale) / brazier = the old room pillars and brazier blocks; door|doorDrop|doorScale = doorway arch where a 1-cell corridor meets a room (doorDrop = node-name suffix left out: the closed door leaf), scaled so the opening spans the corridor; torch/torchY/flame = mounted torch, height and flame point (pack metres); wallDeco = [model, height, wall|face] on some wall faces; props.kind = groups of [model, scale] that stand in for the old clutter kinds (kinds not listed keep their old look); roomDeco = groups against the walls, roomDecoCount per room; chunkCells = draw chunk size. Pack metres scale with the cell: 1 in dungeons (4 m cells), 2 in a raid lair (8 m).",
-    "light":  { "_help": "Dungeon lighting (Dungeon.cs). torchRange/torchEnergy = wall sconce lights; litTorches = max sconces that cast light per floor; roomFill/roomFillRange = soft shadowless warm light at each room centre (0 = off). The ambient fill, fog and SSAO values live in data/look.json env (dungeonAmbient, dungeonAmbientColor, dungeonFogDensity, dungeonFogColor, dungeonVolDensity, dungeonSsao).", "torchRange": 10, "torchEnergy": 2.6, "litTorches": 34, "roomFill": 1.1, "roomFillRange": 11 },
+    "light":  { "_help": "Dungeon lighting (Dungeon.cs). torchRange/torchEnergy = wall sconce lights; litTorches = max sconces that cast light per floor; roomFill/roomFillRange = soft shadowless warm light at each room centre (0 = off). The ambient fill, fog and SSAO values live in data/look.json env (dungeonAmbient, dungeonAmbientColor, dungeonFogDensity, dungeonFogColor, dungeonVolDensity, dungeonSsao).", "torchRange": 10, "torchEnergy": 2.6, "litTorches": 34, "roomFill": 1.1, "roomFillRange": 11, "hangingLights": 6, "hangingRange": 12, "hangingEnergy": 2.2 },
+    "layout":  { "_help": "Ordinary dungeon floors (scripts/DungeonShape.cs; raid lairs keep their own halls). Heights in metres (0.5 m blocks). Main rooms take a shape (shapes: weights of rect, L, cross, circle) and a level: each room is levelUp / levelDown likely one level (levelStep m) above / below the one before, kept within levelMin..levelMax; corridors become stairs between levels. wideCorridor = share of two-cell corridors; loopsMin..loopsMax extra corridors between rooms at most loopDist cells apart (and at most a level apart). sideRoomsMin..Max small side rooms (a few monsters, a chest at sideChest), secretChance = a secret room behind a mossy wall to dig through (its chest secretBonus), alcovesMin..Max dead-end alcoves off corridors (a chest at alcoveChest, alcoveBonus). features: weights per main room (ledge = a raised balcony of ledgeRise m along one wall with a stair; pit = pitDepth m deep with steps; chasm = chasmDepth m across the room, a railed bridge in the middle, a stair out at the west end; dais = daisRise m platform in the middle; channel = a water channel). vaults: weights of extra ceiling height in m (stepped toward the middle); the boss room at least bossVault. headroom = least clearance anywhere. statueChance = a pair of block statues by the walls of a room. chainsFrom / chainsMore = vault height (m) for 2 / 4 hanging chains, cageChance = a burning brazier on a chain. If a room cannot be reached and left, the floor drops its features, then its levels.",
+                   "levelStep": 2.5, "levelMin": -1, "levelMax": 2, "levelUp": 0.32, "levelDown": 0.26,
+                   "shapes": { "rect": 3, "L": 2, "cross": 1.5, "circle": 1.5 },
+                   "wideCorridor": 0.3, "loopsMin": 1, "loopsMax": 2, "loopDist": 20,
+                   "sideRoomsMin": 1, "sideRoomsMax": 3, "sideChest": 0.8, "secretChance": 0.5, "secretBonus": 3, "alcovesMin": 2, "alcovesMax": 4, "alcoveChest": 0.6, "alcoveBonus": 1.5,
+                   "features": { "none": 2, "ledge": 1.3, "pit": 1, "chasm": 1, "dais": 0.7, "channel": 1 },
+                   "ledgeRise": 2.5, "pitDepth": 2.5, "chasmDepth": 5, "daisRise": 1,
+                   "vaults": { "0": 3, "2": 3, "4": 2, "6": 1 }, "bossVault": 4, "headroom": 2.5,
+                   "statueChance": 0.55, "chainsFrom": 2, "chainsMore": 4, "cageChance": 0.4 },
     "themes":  {
                    "scarletta":  {
                                   "_help":  "Raid lair (scripts/DungeonLair.cs): Scarletta's Rotting Hollow, entered from the shrine on Lumen Aerie. No monster rooms: one great chamber of giant mushrooms and oozing slime, and the boss.",
@@ -45,7 +54,9 @@
                    "ylva":  {"_help": "Raid lair (scripts/DungeonRaid.cs, data/raids.json ylva): The Rotten Heartwood, entered from its shrine near hollowroot in the elder land. The raid lair layout of the Rotting Hollow in wood dress; the halls hold myconid, giantSpider, giantWasp, bear.", "name": "The Rotten Heartwood", "mobs": ["myconid", "giantSpider", "giantWasp", "bear"], "boss": "ylva", "wall": 3812896, "floor": 2761236, "torch": 9097312, "flame": 14221200, "moss": "4a7a3a", "arches": false, "ceilTex": "rock", "wallTex": "rock", "floorTile": 4, "embers": false, "beams": false, "wallTile": 4, "floorTex": "rock", "props": ["bones", "rubble"], "kaykit": {"floors": [["kk_dungeon/floor_dirt_large", 6], ["kk_dungeon/floor_dirt_large_rocky", 2]], "floorSpan": 2, "walls": [["kk_dungeon/wall", 6], ["kk_dungeon/wall_cracked", 3], ["kk_dungeon/wall_broken", 2]], "wallUpper": "kk_dungeon/wall", "wallRows": 3, "pillar": "kk_dungeon/pillar", "cornerScale": 0.7, "roomPillar": "kk_dungeon/pillar", "roomPillarScale": 0.45, "brazier": "kk_dungeon/column", "door": "kk_dungeon/wall_doorway", "doorDrop": "_door", "doorScale": 2, "torch": "kk_dungeon/torch_mounted", "torchY": 1.4, "flame": [0, 0.6, 0.32], "wallDeco": [["kk_dungeon/banner_thin_green", 0, "wall"], ["kk_dungeon/sword_shield_broken", 1.4, "face"]], "props": {"bones": [[["kk_dungeon/sword_shield_broken", 0.8]], [["kk_dungeon/coin", 1.2], ["kk_dungeon/trunk_small_A", 1]]], "rubble": [[["kk_dungeon/rubble_half", 0.5]], [["kk_dungeon/rubble_large", 0.4]]]}, "roomDeco": [], "chunkCells": 12}},
                    "barrow":  {
                                   "name":  "Hollow Barrow",
-                                  "blocks":  { "_help": "block world: floor, walls and ceiling blocks (data/blocks.json); lava = lava pools in room corners", "floor": "cobblestone", "wall": "stone", "ceiling": "dark_stone" },
+                                  "blocks":  { "_help": "block world: floor, walls and ceiling blocks (data/blocks.json); lava = lava pools in room corners. Shaped floors (data/dungeons.json layout): seal = the secret room's wall, bridge = chasm bridge deck, rail = bridge and ledge rails, statue / statueHead = block statues, rubble = rubble heaps, chasm = water, lava or empty below a chasm", "floor": "cobblestone", "wall": "stone", "ceiling": "dark_stone",
+                                               "seal": "mossy_bricks", "bridge": "stone_bricks", "rail": "fence_dark", "statue": "stone_bricks", "statueHead": "rune_stone", "rubble": "cobblestone", "chasm": "water" },
+                                  "moods":  [ "#ffc78c", "#9fc4ff", "#ffc78c", "#b8f0d8", "#ffb070" ],
                                   "mobs":  [
                                                "skeleton",
                                                "skeleton",
@@ -98,7 +109,8 @@
                               },
                    "warrens":  {
                                    "name":  "Goblin Warrens",
-                                   "blocks":  { "floor": "dirt", "wall": "stone", "ceiling": "dirt" },
+                                   "blocks":  { "floor": "dirt", "wall": "stone", "ceiling": "dirt", "seal": "mossy_bricks", "bridge": "planks", "rail": "fence", "statue": "log", "statueHead": "cloth_red", "rubble": "dirt", "chasm": "water" },
+                                   "moods":  [ "#ffb36b", "#ffd08a", "#c8f09a", "#ff9a5c" ],
                                    "mobs":  [
                                                 "goblin",
                                                 "goblin",
@@ -154,7 +166,8 @@
                                },
                    "depths":  {
                                   "name":  "Ashen Depths",
-                                  "blocks":  { "floor": "dark_stone", "wall": "dark_stone", "ceiling": "obsidian", "lava": true },
+                                  "blocks":  { "floor": "dark_stone", "wall": "dark_stone", "ceiling": "obsidian", "lava": true, "seal": "brick", "bridge": "stone_bricks", "rail": "fence_dark", "statue": "obsidian", "statueHead": "rune_stone", "rubble": "dark_stone", "chasm": "lava" },
+                                  "moods":  [ "#ff9a5c", "#ff7a4a", "#d49cff", "#ffc78c" ],
                                   "mobs":  [
                                                "revenant",
                                                "skeleton",

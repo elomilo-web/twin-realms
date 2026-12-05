@@ -91,8 +91,9 @@ public static class LootTables
     {
         Load();
         if (GD.Randf() < PetDb.R("gearDropChance", .02f)) return PetDb.RollGear(level, bonus);   // pet gear (data/pets.json "gear"), at a low weight
-        if (!Dungeon.Active || !_dun.TryGetValue(Dungeon.Key, out var t)) return Items.Roll(level, bonus);
-        int depth = Dungeon.Depth; bonus += DepthBonus(depth);
+        string dk = Dungeon.Active ? Dungeon.Key : ShadowRealm.LootKey;   // 2026-12-05: the Shadow Realm zone has a table too (dungeons.shadow)
+        if (dk == "" || !_dun.TryGetValue(dk, out var t)) return Items.Roll(level, bonus);
+        int depth = Dungeon.Active ? Dungeon.Depth : ShadowRealm.LootDepth; bonus += DepthBonus(depth);
         // a named unique of this dungeon
         var pool = t.Uniques.FindAll(u => u.MinDepth <= depth);
         if (pool.Count > 0 && GD.Randf() < t.UChance + t.UPerDepth * depth) return MakeUnique(pool[(int)(GD.Randi() % (uint)pool.Count)], level);
@@ -127,8 +128,9 @@ public static class LootTables
     /// <summary>Deep dungeon floors only: a chance that a kill drops a piece of this dungeon's set (better for upgraded monsters and bosses).</summary>
     public static void TrySetDrop(Vector3 pos, int level, bool elite, bool boss)
     {
-        if (!Dungeon.Active) return; var s = SetForDungeon(Dungeon.Key); if (s == null || Dungeon.Depth < s.MinDepth) return;
-        float c = (boss ? s.Boss : elite ? s.Elite : s.Chance) * (1 + s.PerDepth * (Dungeon.Depth - s.MinDepth));
+        string dk = Dungeon.Active ? Dungeon.Key : ShadowRealm.InZone(pos) ? "shadow" : ""; int depth = Dungeon.Active ? Dungeon.Depth : ShadowRealm.LootDepth;   // 2026-12-05: + the Shadow Realm's set
+        if (dk == "") return; var s = SetForDungeon(dk); if (s == null || depth < s.MinDepth) return;
+        float c = (boss ? s.Boss : elite ? s.Elite : s.Chance) * (1 + s.PerDepth * (depth - s.MinDepth));
         if (GD.Randf() >= c) return;
         var it = MakeSetPiece(s, level); Loot.Drop(pos + Vector3.Up * .3f, item: it);
         Ui.Note($"A set piece dropped: {it.Name}", s.Col); Sfx.Play("level");

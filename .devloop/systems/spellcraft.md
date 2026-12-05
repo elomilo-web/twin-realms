@@ -23,3 +23,6 @@ data/spellcards.json, data/spellfx.json, data/skills.json (forged spells become 
 - Drag cards into section slots instead of click-only.
 - Test-cast dummy button in the menu.
 - Card synergy hints (carrier compatibility highlight) when picking the second section.
+
+## Skill Runes (2026-12-05)
+- Crafted spells keep their CardMods; they also get rune slots like any skill (skills.json sockets.atRank). Runes are carved at the Rune Table (station "rune", tab "srunes", UiMods.SkillRuneRecipes), not the Skill Crafting Table.

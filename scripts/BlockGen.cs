@@ -37,7 +37,7 @@ public sealed class OverworldGen : IBlockGen
     /// <summary>Rows of bedrock at the bottom (world.bedrock): BlockArea refuses every change to them.</summary>
     public int BedrockRows => _bed;
 
-    public bool InBounds(int cx, int cz) { float e = _extent + 16, cm = Blocks.Chunk * Blocks.Size; return Math.Abs(cx * cm) < e && Math.Abs(cz * cm) < e; }
+    public bool InBounds(int cx, int cz) { float e = _extent + 16, cm = Blocks.Chunk * Blocks.Size; return Math.Abs(cx * cm) < e && Math.Abs(cz * cm) < e || ShadowGen.OwnsChunk(cx, cz); }   // + the Shadow Realm (ShadowGen.cs)
     public bool Protected(int x, int y, int z) => false;
     public bool KeepClear(int x, int y, int z) => false;
 
@@ -92,6 +92,7 @@ public sealed class OverworldGen : IBlockGen
 
     public void Fill(BlockChunk c)
     {
+        if (ShadowGen.OwnsChunk(c.Cx, c.Cz)) { ShadowGen.Fill(c, _bed); return; }   // 2026-12-05: the Shadow Realm's own land (ShadowGen.cs)
         int S = c.S; byte bed = Blocks.Bedrock, waterId = Blocks.Water;
         var cols = new CaveGen.Col[S * S];
         for (int lz = 0; lz < S; lz++)

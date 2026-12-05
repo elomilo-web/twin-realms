@@ -141,7 +141,7 @@ public partial class Player : CharacterBody3D, IDamageable
     void RefreshWeapon()
     {
         var d = Game.D; var sig = d.WType();
-        foreach (var s in PlayerStats.Slots) { var it = d.Eq.GetValueOrDefault(s); sig += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow + it.Size + it.Wt + (it.Forge == null ? "" : "#" + it.Forge.GetHashCode())); }   // (A-11 size, A-12 off-hand weapon, forged designs)
+        foreach (var s in PlayerStats.Slots) { var it = d.Eq.GetValueOrDefault(s); sig += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow + it.Size + it.Wt + (it.Forge == null ? "" : "#" + it.Forge.GetHashCode()) + (it.Ins == null ? "" : "r" + string.Join(",", it.Ins))); }   // (A-11 size, A-12 off-hand weapon, forged designs, inscription runes)
         if (sig == _gearSig) return; _gearSig = sig; _offSwing = false;
         // the weapon class's basic attack goes on the attack button automatically (data/attacks.json)
         string wt = d.WType();
@@ -580,13 +580,7 @@ public partial class Player : CharacterBody3D, IDamageable
     bool _useNear;
     void ScanInteract()
     {
-        Prompt = ""; IInteractable? best = null; float bd = 3.4f;
-        foreach (var n in GetTree().GetNodesInGroup("interact"))
-        {
-            if (n is not Node3D n3 || n is not IInteractable it || !n3.IsVisibleInTree() || !it.CanInteract) continue;
-            float d = n3.GlobalPosition.DistanceTo(GlobalPosition);
-            if (d < bd) { bd = d; best = it; }
-        }
+        Prompt = ""; var best = InteractFocus.Pick(this);   // in range AND looked at / faced, lit while picked (InteractFocus.cs, data/interact.json)
         _useNear = best != null;   // something claimed Interact (a gather node leaves Prompt empty): the fishing rod keeps off it
         if (best != null)
         {
@@ -634,6 +628,7 @@ public partial class Player : CharacterBody3D, IDamageable
         var v = Velocity; v.X = _walkV.X; v.Z = _walkV.Z;   // steer the walking velocity only; pushes are added for the move below
         var swingStep = Vector3.Zero;   // the swing carrying the body this frame (SwingStep): a push, never kept in _walkV
         if (!IsOnFloor()) v.Y -= _gravity * dt;
+        if (!IsOnFloor() && TS["featherFall"] > 0 && !Flying) v.Y = Mathf.Max(v.Y, -Inscriptions.FallCap(TS["featherFall"]));   // the Feather Fall rune on worn armour: a slow fall (Inscriptions.cs)
         BlockMove(dt, ref v);   // the block world: swimming, lava, ice (PlayerBlocks.cs)
         if (_liftT > 0)   // an updraft (Lands.Updraft): rise to its top, then hover there so the player can step off onto the sky island
         {
@@ -696,7 +691,7 @@ public partial class Player : CharacterBody3D, IDamageable
         ItemPlace.Tick(this, dt, captured);   // holding something to set down, and the placed things around (ItemPlace.cs, PlacedItems.cs)
         if (captured && !ItemPlace.Busy && Input.IsActionJustPressed(Inputs.Realm)) World.TryShiftRealm();   // (while holding, the realm key turns the held thing)
         if (captured && Input.IsActionJustPressed(Inputs.Sneak)) ToggleSneak();   // F-25 (PlayerLife.cs)
-        if (captured) ScanInteract(); else Prompt = "";
+        if (captured) ScanInteract(); else { Prompt = ""; InteractFocus.Clear(); }
         BoatPlaceScan(captured);   // a boat in the pack: Interact on open water sets it there (PlayerSwim.cs)
         if (captured && Input.IsActionJustPressed(Inputs.Lock)) { if (Inputs.UsingPad && Targeting.Current != null) Targeting.Clear(); else Targeting.Toggle(Targeting.Current != null); }   // pad: R3 toggles, a right-stick flick switches
         if (captured && Input.IsActionJustPressed(Inputs.Unlock)) Targeting.Clear();

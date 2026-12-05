@@ -33,3 +33,8 @@ data/classes.json, data/races.json, data/modtree.json, data/progression.json, da
 - Cooking: cooking.json has 35 recipes (new: corn, cabbage, onion, melon, bloodroot, frostmint, milk, egg, antler dishes) and a "hunger" value per dish.
 - Alchemy: 9 new potions in stations.json (vigor, clarity, bark, feather, storm/venom/shade/dawn wards, hawk) using bloodroot, frostmint, hide, feather, the cores, antler, copper and silver ore.
 - Farming XP also for fertilizing and milking (farm.json xp).
+
+## Class skills and Skill Runes (2026-12-05)
+- Class skills: data/skill_paths.json (ClassSkills.cs). Every hotbar skill sits in a class and a tree path (arm); tiers open at 0/5/10/20 points held in that path (base arm nodes + its advanced path's nodes). Tier 0 is open to the class, others need 1 point (crossOpen). "general" list = universal skills (heal, blink, the dual-wield set); crafted spells and forms count as general. Skills.Unlock checks ClassSkills.LockWhy; known skills are never removed; class starter skills (classes.json skills) are still granted free.
+- Skills menu groups by class (own class first, then General, then the rest) and tier; locked tiles say "+N path"; tree node cards say which skills the path opens next (TreeView.PathSkillLine).
+- Modifier tree is gone: skill and attack modifiers are now Skill/Attack Rune items (see skills_vfx.md). Points no longer buy modifiers.

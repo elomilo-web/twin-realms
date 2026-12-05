@@ -24,8 +24,8 @@
    "req": "wolves",
    "kind": "kill",
    "need": 6,
-   "goal": "Cross into the Shadow (R) at the Whispering Stones and slay 6 creatures",
-   "offer": "The old stones northwest of here hum at night. My grandmother called them the Rift: a door to the Shadow realm. Something is leaking through. Stand among the stones, press R to cross over, and cut down what lives there.",
+   "goal": "Build and light a Shadow Portal, cross into the Shadow Realm and slay 6 creatures",
+   "offer": "The old stones northwest of here hum at night. My grandmother called them the Rift: a door to the Shadow realm. The door has closed, but a new one can be built: a frame of Shadow Frame stone, lit with a Shadow Igniter. Cross over and cut down what lives there.",
    "done": "So the Shadow is real, and it is hungry. You have bought us time.",
    "rw": {
     "xp": 240,
@@ -175,7 +175,7 @@
    ],
    "lines": [
     "The Shadow is not evil, child. It is only hungry. Remember that when you cross over.",
-    "Press R at the standing stones, and the world turns. I have seen it twice in my life."
+    "Shadow stone in a tall frame, a spark from an igniter, and the world opens. I have seen it twice in my life."
    ]
   },
   {

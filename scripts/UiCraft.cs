@@ -313,6 +313,10 @@ public partial class Ui
                 }
                 break;
             }
+            case "srunes":   // Skill and Attack Runes (UiMods.cs SkillRuneRecipes, data/runes_skill.json); the Rune Table's tab
+                intro = SkillRuneRecipes(recs); break;
+            case "irunes":   // inscription runes (UiRuneTable.cs, data/runes_inscribe.json); the Rune Table's tab, inscribed with its Inscribe bench
+                intro = "Carve inscription runes, then press Inscribe runes to set them into a tool, weapon or armour piece."; InscribeRuneRows(recs); break;
             case "gems":   // UiGems.cs: fuse, break, cut (F-10)
                 intro = "Fuse 3 gems of the same kind and tier into 1 of the next tier, break gems into Gem Dust, or cut new gems from dust. Socket gems in the pack's Gems tab.";
                 GemRecipes(recs); break;

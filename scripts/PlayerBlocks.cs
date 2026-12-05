@@ -122,6 +122,7 @@ public partial class Player
         byte id = a.Get(t.b.X, t.b.Y, t.b.Z); bool door = BlockUse.IsDoor(id), chest = BlockUse.IsChest(id);
         if (PlatformBlockUse(a, t.b, id) is { } platUsed) return platUsed;   // build platforms (BuildPlatform.cs): the platform menu
         if (SteadBlockUse(a, t.b, t.n, id) is { } steadUsed) return steadUsed;   // A-24..A-27 (Stead.cs): crops, tilling, gates, stations, home and party chests
+        if (ShadowPortal.BlockUse(this, a, t.b, id) is { } portalUsed) return portalUsed;   // 2026-12-05 (ShadowPortal.cs): light a Shadow Portal frame
         if (!door && !chest) return false;
         var c = BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z); bool locked = BlockUse.Locked(a, c), may = BlockUse.MayOpen(a, c, BlockUse.Me, BlockUse.Admin);
         bool canLock = BuildMode && BlockUse.MayLock(a, c, BlockUse.Me, BlockUse.Admin);
@@ -155,18 +156,26 @@ public partial class Player
         if (captured && Input.IsActionJustPressed(Inputs.BuildMode))
         {
             BuildMode = !BuildMode;
-            Ui.Note(BuildMode ? $"Mining mode ({Held.Name}): hold attack to dig or chop, heavy attack to place, 1-9 / wheel choose the block, Q / Alt+wheel / Alt+1-9 switch the tool" : "Mining mode off", UiTheme.Highlight);
+            Ui.Note(BuildMode ? (Inputs.UsingPad
+                ? $"Build mode ({Held.Name}): {Inputs.KeyOf(Inputs.Attack)} dig, {Inputs.KeyOf(Inputs.Heavy)} place, {Inputs.KeyOf(Inputs.BuildCycle)} / D-pad choose, {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box"
+                : $"Build mode ({Held.Name}): hold attack to dig or chop, heavy attack to place, 1-9 / wheel choose, {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box, Q / Alt+wheel / Alt+1-9 switch the tool") : "Build mode off", UiTheme.Highlight);
         }
         bool on = BuildMode && BlockWorld.Enabled && BlockWorld.I?.Area != null;
-        _av?.ShowTool(on && !Mounted ? ToolDb.HeldModel(Held) : null);   // what is held (PlayerTools.cs): a tool, bare hands, a weapon from the pack; the worn weapon = null
+        // what is in the hand (2026-12-05): the chosen hotbar block or furniture (HeldLook.cs); the tool while digging or with an empty slot
+        if (captured && on && Input.IsActionPressed(Inputs.Attack)) _digShowT = .6f; else _digShowT = Mathf.Max(0, _digShowT - dt);
+        string heldKey = on && _digShowT <= 0 ? HeldLook.Key(Bar[Math.Clamp(_barSel, 0, 8)]) : "";
+        _av?.ShowTool(on && !Mounted ? (heldKey != "" ? HeldLook.Tool(heldKey) : ToolDb.HeldModel(Held)) : null);   // what is held (PlayerTools.cs): a tool, bare hands, a weapon from the pack; the worn weapon = null
         _swingT = Mathf.Max(0, _swingT - dt);
         FpTool.Tick(this, _av, on, _swingT > 0 ? 1f - _swingT / SwingTime : 0f, dt);   // 2026-12-05: first person: a small tool in the lower right instead of the hand's full-size one
         if (on) { BarInput(captured, dt); ToolBeltInput(captured, dt); }
         SteadTick(dt, captured);   // A-24 / A-25 / A-28 (Stead.cs): crops grow, the ranch runs, the design tools
         BlockHud(); bool lockUsed = BlockUseInput(captured);
-        if (!on) { HideBlockFx(); _digT = 0; _swingCd = 0; _bTarget = null; SwingPose(false); return; }
+        if (!on) { HideBlockFx(); _digT = 0; _swingCd = 0; _bTarget = null; SwingPose(false); ItemPlace.BarRelease(); return; }
+        // furniture / a station on the chosen slot: ItemPlace shows its ghost and Heavy sets it down (build mode stays on, Attack still digs)
+        string slotRaw = Bar[Math.Clamp(_barSel, 0, 8)], plMat = BuilderBox.PlOf(slotRaw) != null ? BuilderBox.MatOf(slotRaw) : "";
+        if (plMat != "") ItemPlace.BarHold(plMat); else ItemPlace.BarRelease();
         if (DesignInput(dt, captured)) { _digT = 0; _swingCd = 0; SwingPose(false); return; }   // A-28 (BuildLibrary.cs): placing a saved design replaces dig / place
-        if (captured && !lockUsed && Input.IsActionJustPressed(Inputs.BlockRotate)) { _rot = (byte)((_rot + 1) % 3); Ui.Note("Placing along " + (_rot == 0 ? "up" : _rot == 1 ? "east-west" : "north-south"), Ui.Dim); }
+        if (captured && !lockUsed && plMat == "" && Input.IsActionJustPressed(Inputs.BlockRotate)) { _rot = (byte)((_rot + 1) % 3); Ui.Note("Placing along " + (_rot == 0 ? "up" : _rot == 1 ? "east-west" : "north-south"), Ui.Dim); }
         _placeCd = Mathf.Max(0, _placeCd - dt); _placeRep -= dt;
         // A-01: one aim answer for everything below (the one the last drawn frame showed: BlockAimFrame); tests force a cell instead
         if (ForcedTarget is { } ft) { _bTarget = ft; _bHit = Blocks.W(new Vector3(ft.b.X + .5f, ft.b.Y + .5f, ft.b.Z + .5f) + new Vector3(ft.n.X, ft.n.Y, ft.n.Z) * .5f); }
@@ -175,6 +184,7 @@ public partial class Player
         bool act = captured || ForcedTarget != null;
         bool dig = act && Input.IsActionPressed(Inputs.Attack);
         if (TreeInput(dt, dig)) { SwingPose(_swingT > 0); return; }   // the crosshair on a tree trunk: chop it (PlayerTools.cs, TreeChop.cs)
+        if (PlacedDig(dt, dig, plMat != "")) { SwingPose(_swingT > 0); return; }   // 2026-12-05: the crosshair on furniture: dig knocks it loose (one small thing at a time)
         SwingPose(_swingT > 0 && _bTarget != null);
         if (_bTarget is not { } t)
         {
@@ -217,13 +227,13 @@ public partial class Player
             else
             {
                 _digT += dt; DigSwing(dt, t.b);
-                if (_digT >= need && !float.IsInfinity(till)) { Farm.Till(a, t.b); _digT = 0; _barRefresh = 0; }   // tilled with the hoe
+                if (_digT >= need && !float.IsInfinity(till)) { Farm.Till(a, t.b); ToolDb.Use(held, "till"); _digT = 0; _barRefresh = 0; }   // tilled with the hoe (it wears: Tools.cs)
                 else if (_digT >= need)
                 {
                     byte dm = a.GetMeta(t.b.X, t.b.Y, t.b.Z);
                     var doorCells = def.Shape == "door" ? BlockUse.DoorCells(a, t.b.X, t.b.Y, t.b.Z) : null;
                     var doorAnchor = def.Shape == "door" ? BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z) : t.b;
-                    bool dug = BlockFx.Dig(t.b.X, t.b.Y, t.b.Z);
+                    bool dug = ToolDb.Dig(this, held, t.b, def);   // BlockFx.Dig + the held tool's wear and runes: Silk Touch, Fortune, Vein Miner (Tools.cs)
                     if (dug) MinedBlock(t.b, def);   // F-24: mining / woodcutting XP and perks
                     if (dug) Stead.Dug(t.b, def, dm);   // A-24 / A-26: a crop gives its seed back, a forge what it held
                     if (dug && doorCells != null)   // the rest of the door goes too (no second drop)
@@ -238,15 +248,15 @@ public partial class Player
         }
         else { _digT = 0; _swingCd = 0; if (_crack != null) _crack.Visible = false; }
         // place: heavy attack (held: again every .2 s, like Minecraft)
+        if (plMat != "") { if (_ghost != null && IsInstanceValid(_ghost)) _ghost.Visible = false; return; }   // furniture: ItemPlace places it
         var at = t.b + t.n;
         string shape = _sel == "" ? "" : Blocks.Def(Blocks.Id(_sel)).Shape;
-        string? why = _sel == "" ? (Owned().Any() ? "Nothing in this slot" : "No blocks in your pack") : BlockFx.CanPlace(at.X, at.Y, at.Z);
+        string? why = _sel == "" ? (Owned().Any() ? "Nothing in this slot" : "No blocks in your pack") : BuilderBox.Have(Blocks.Item(_sel)) <= 0 ? "None left in your pack" + (BuilderBox.AccessCached ? " or the Builder's Box" : "") : BlockFx.CanPlace(at.X, at.Y, at.Z) ?? PlacedItems.InCell(at);
         byte pm = PlaceMeta(shape, t.n);
         if (why == null && shape == "door") foreach (var (dc, _) in BlockUse.NewDoorCells(at, pm)) if (dc != at) why ??= BlockFx.CanPlace(dc.X, dc.Y, dc.Z);   // a door is Per wide and 2 m tall
         why ??= Stead.PlaceRule(_sel, at.X, at.Y, at.Z);   // A-24: seeds only on farmland
         ShowGhost(at, why == null, shape, pm);
         bool press = act && Input.IsActionJustPressed(Inputs.Heavy), hold = act && Input.IsActionPressed(Inputs.Heavy);
-        if (press && _sel != "" && PlacedItems.ForItem(Blocks.Item(_sel)) != null && ItemPlace.Hold(Blocks.Item(_sel))) return;   // a station / chest / furniture in the slot: set it down as a model (ItemPlace.cs)
         if ((press || (hold && _placeRep <= 0)) && _placeCd <= 0)
         {
             _placeCd = Blocks.F("world.placeCooldown", .18f); _placeRep = press ? .3f : .2f;
@@ -270,11 +280,43 @@ public partial class Player
                     BlockUse.Placed(a, at.X, at.Y, at.Z, BlockUse.Me);   // doors and chests: you own them (and may lock them)
                     NotePlaced(at);   // digging your own block back gives no mining XP (F-25 anti-spam)
                     Stead.Placed(at, bid);   // A-24: a planted crop starts to grow
-                    var m = Game.D.Mats; string k = Blocks.Item(_sel); m[k] = m.GetValueOrDefault(k) - 1; if (m[k] <= 0) m.Remove(k); Game.Notify();
+                    BuilderBox.Take(Blocks.Item(_sel), 1); Game.Notify();   // from the pack, else the Builder's Box (BuilderBox.cs)
                     BlockFx.PlacePuff(at.X, at.Y, at.Z, bid); _swingT = .28f; _swingSerial++; FaceBlockAim(); _barRefresh = 0;
                 }
             }
         }
+    }
+
+    float _digShowT, _plDigT; PlacedNode? _plDig;
+    /// <summary>
+    /// 2026-12-05: furniture and small things under the reticle (nearer than the aimed block, PlacedItems.RayPick) are framed by their
+    /// footprint; holding dig on one knocks it loose after a short while (longer for sturdier things, data/placeables.json hits) and it goes
+    /// back to the pack, one small thing at a time. True = the aim is on furniture (no block outline, no block placing behind it).
+    /// </summary>
+    bool PlacedDig(float dt, bool dig, bool furnitureSlot)
+    {
+        if (BlockAim.Ray(GetViewport()) is not { } ray) { _plDig = null; return false; }
+        float reach = Blocks.F("world.reach", 6f), lim = (BlockEye - ray.o).Length() + reach;
+        if (_bTarget != null) lim = Mathf.Min(lim, (_bHit - ray.o).Length() + .02f);
+        if (PlacedItems.RayPick(ray.o, ray.d, lim) is not { } pk) { _plDig = null; _plDigT = 0; return false; }
+        var n = pk.n;
+        if (furnitureSlot && !dig) { _plDig = null; _plDigT = 0; return false; }   // holding furniture: ItemPlace aims at its top
+        if (_ghost != null && IsInstanceValid(_ghost)) _ghost.Visible = false; if (_crack != null && IsInstanceValid(_crack)) _crack.Visible = false;
+        if (_outline == null || !IsInstanceValid(_outline)) { _outline = new BlockFrame(.006f) { Name = "BlockOutline", TopLevel = true }; AddChild(_outline); }
+        var wf = n.WorldBox; _outline.Visible = true; _outline.Set(wf.GetCenter(), wf.Size, OutlineCore);
+        if (n != _plDig) { _plDig = n; _plDigT = 0; }
+        if (!dig) { _plDigT = 0; _swingCd = 0; return true; }
+        _bHit = ray.o + ray.d * pk.t; FaceBlockAim();
+        int hits = n.Def?.Hits ?? (int)PlacedItems.F("itemHits", 1);
+        if (hits <= 0) { if (_plDigT == 0) Ui.Note($"The {PlacedItems.NameOf(n.R)} does not come loose by hitting: hold {Inputs.KeyOf(Inputs.Use)} to pick it up", Ui.Dim); _plDigT = .001f; DigSwing(dt, null); return true; }
+        _plDigT += dt; DigSwing(dt, null);
+        if (_plDigT >= Mathf.Max(.2f, hits * Tune.F("build.furnitureDig", .22f)))
+        {
+            _plDigT = 0; n.Wobble();
+            if (PlacedItems.CannotTake(n.R) is { } why) Ui.Note(why, new Color(1f, .6f, .5f)); else PlacedItems.Take(n);
+            _barRefresh = 0;
+        }
+        return true;
     }
 
     /// <summary>One pickaxe blow every SwingTime while digging: the chop clip (BuildSwing), then chips and a knock at the moment it lands.</summary>
@@ -318,13 +360,14 @@ public partial class Player
         if (!BuildMode || ForcedTarget != null) return;
         if (_aim is not { } t) { HideBlockFx(); return; }
         if (_bTarget is { } was && was.b == t.b && was.n == t.n) return;   // same block and face: the physics frame keeps it drawn
+        if (_plDig != null && IsInstanceValid(_plDig)) return;   // framing furniture under the reticle (PlacedDig)
         ShowOutline(t.b, a.Get(t.b.X, t.b.Y, t.b.Z));
         if (_crack != null && IsInstanceValid(_crack)) _crack.Visible = false;
         if (_ghost != null && IsInstanceValid(_ghost) && _ghost.Visible)
         {
             if (BlockFx.NoEdit() != null) { _ghost.Visible = false; return; }
             var at = t.b + t.n; string shape = _sel == "" ? "" : Blocks.Def(Blocks.Id(_sel)).Shape;
-            bool ok = _sel != "" && BlockFx.CanPlace(at.X, at.Y, at.Z) == null && (shape != "door" || BlockUse.NewDoorCells(at, PlaceMeta(shape, t.n)).All(dc => BlockFx.CanPlace(dc.c.X, dc.c.Y, dc.c.Z) == null));
+            bool ok = _sel != "" && BlockFx.CanPlace(at.X, at.Y, at.Z) == null && PlacedItems.InCell(at) == null && (shape != "door" || BlockUse.NewDoorCells(at, PlaceMeta(shape, t.n)).All(dc => BlockFx.CanPlace(dc.c.X, dc.c.Y, dc.c.Z) == null));
             ShowGhost(at, ok, shape, PlaceMeta(shape, t.n));
         }
     }
@@ -370,7 +413,8 @@ public partial class Player
             return b;
         }
     }
-    /// <summary>Slots whose block ran out empty; blocks owned but not on the bar fill the first empty slots (in build.order).</summary>
+    /// <summary>Slots whose block ran out empty; blocks owned but not on the bar fill the first empty slots (in build.order). Slots set by
+    /// hand (2026-12-05: "*block" and "pl:furniture", from the Builder's Box or the pack) stay even at 0, shown dim.</summary>
     void RefreshBar()
     {
         var b = Bar;
@@ -378,12 +422,25 @@ public partial class Player
         {
             if (b[i] == "") continue;
             if (BuildLibrary.IsBarKey(b[i])) { if (!BuildLibrary.BarExists(b[i])) b[i] = ""; continue; }   // a blueprint stays until its file is gone
-            if (!Blocks.Exists(b[i]) || Game.D.Mats.GetValueOrDefault(Blocks.Item(b[i])) <= 0) b[i] = "";
+            if (b[i].StartsWith("*") || BuilderBox.IsPlKey(b[i])) { if (BuilderBox.MatOf(b[i]) == "") b[i] = ""; continue; }   // pinned by hand
+            if (!Blocks.Exists(b[i]) || BuilderBox.Have(Blocks.Item(b[i])) <= 0) b[i] = "";
         }
-        foreach (var k in Owned()) { if (b.Contains(k)) continue; int e = b.IndexOf(""); if (e < 0) break; b[e] = k; }
+        foreach (var k in Owned()) { if (b.Contains(k) || b.Contains("*" + k)) continue; int e = b.IndexOf(""); if (e < 0) break; b[e] = k; }
     }
-    /// <summary>The block a hotbar entry places ("" for an empty slot or a blueprint: a blueprint is placed through BuildLibrary.Placing).</summary>
-    static string SelOf(string k) => BuildLibrary.IsBarKey(k) ? "" : k;
+    /// <summary>The block a hotbar entry places ("" for an empty slot, a blueprint (BuildLibrary.Placing) or furniture (ItemPlace.BarHold)).</summary>
+    static string SelOf(string k) => BuildLibrary.IsBarKey(k) || BuilderBox.IsPlKey(k) ? "" : BuilderBox.Unpin(k);
+    /// <summary>The Builder's Box and the pack (BuilderBox.Assign): puts a block ("*key") or furniture ("pl:mat") on slot (0-8; -1 = the chosen
+    /// one, or the slot that already has it); "" clears the slot. Returns the slot (1-9) or 0.</summary>
+    public int BarAssign(string key, int slot = -1)
+    {
+        var b = Bar;
+        if (key == "") { if (slot >= 0 && slot < 9) b[slot] = ""; _barRaw = null; return 0; }
+        string bare = BuilderBox.Unpin(key);
+        int have = Array.FindIndex(b.ToArray(), x => BuilderBox.Unpin(x) == bare);
+        if (slot < 0) slot = have >= 0 ? have : Math.Clamp(_barSel, 0, 8);
+        if (have >= 0 && have != slot) b[have] = "";   // one slot per thing: it moves
+        b[slot] = key; _barRaw = null; _barShown = ""; return slot + 1;
+    }
     void SelectSlot(int i) { _barRepick = _barSel == Math.Clamp(i, 0, 8); _barSel = Math.Clamp(i, 0, 8); _sel = SelOf(Bar[_barSel]); }
     // the hotbar entry chosen last frame (null = none yet / build mode left), the design a blueprint slot took out, a re-press of the same slot
     string? _barRaw; Design? _barDesign; bool _barRepick;
@@ -429,12 +486,14 @@ public partial class Player
             for (int i = 0; i < 9; i++)
             {
                 bool down = Input.IsPhysicalKeyPressed(Key.Key1 + i);
-                string sp = "spell" + (i + 1);
-                if ((down && !_numDown[i]) || (i < 6 && InputMap.HasAction(sp) && Input.IsActionJustPressed(sp))) { if (AltHeld) SelectTool(i); else SelectSlot(i); }   // Alt + 1-9: the tool belt (PlayerTools.cs)
+                if (down && !_numDown[i]) { if (AltHeld) SelectTool(i); else SelectSlot(i); }   // Alt + 1-9: the tool belt (PlayerTools.cs)
                 _numDown[i] = down;
             }
-            if (InputMap.HasAction("ui_left") && Input.IsActionJustPressed("ui_left")) CycleBlock(-1);   // D-pad
-            if (InputMap.HasAction("ui_right") && Input.IsActionJustPressed("ui_right")) CycleBlock(1);
+            // 2026-12-05: the build actions (controller build layer, Inputs.BuildLayer: LB / D-pad left-right; keyboard: the wheel, or bind them)
+            if (Input.IsActionJustPressed(Inputs.BuildPrev)) CycleSlot(-1);
+            if (Input.IsActionJustPressed(Inputs.BuildNext) || Input.IsActionJustPressed(Inputs.BuildCycle)) CycleSlot(1);
+            if (Input.IsActionJustPressed(Inputs.BuildPick)) PickAimed();
+            if (Input.IsActionJustPressed(Inputs.BuildBox)) { Sfx.Play("chest_open", .6f); Ui.I?.OpenBuilderBox(); }
         }
         string raw = Bar[Math.Clamp(_barSel, 0, 8)]; _sel = SelOf(raw);
         BarBlueprint(raw);
@@ -452,11 +511,33 @@ public partial class Player
         for (int n = 0; n < 9; n++) { i = ((i + dir) % 9 + 9) % 9; if (b[i] != "") break; }
         _barSel = i; _sel = SelOf(b[i]);
     }
+    /// <summary>The pad's slot buttons: every slot in turn, empty ones too (so a hand-set slot can be reached and the bar reads like a row).</summary>
+    void CycleSlot(int dir)
+    {
+        if (AltHeld) { CycleTool(dir); return; }
+        SelectSlot(((_barSel + dir) % 9 + 9) % 9); _barRepick = false;
+    }
+    /// <summary>Pick block: the aimed block or furniture goes to the chosen slot (or the slot that has it is chosen). Only what you own.</summary>
+    void PickAimed()
+    {
+        string mat = "";
+        if (_plDig != null && IsInstanceValid(_plDig) && _plDig.R.Kind == "pl") mat = _plDig.R.Mat != "" ? _plDig.R.Mat : PlacedItems.Def(_plDig.R.Pl)?.Item ?? "";
+        else if (_bTarget is { } t && BlockWorld.I?.Area is { } a && a.Get(t.b.X, t.b.Y, t.b.Z) is var id && id != 0 && id != 255)
+        {
+            var d = Blocks.Def(id); string drop = Blocks.DropItem(d.Drops is { Length: > 0 } dr && !dr.Contains(' ') && !dr.Contains(',') ? dr : d.Key);
+            mat = Blocks.Exists(d.Key) && BuilderBox.Have(Blocks.Item(d.Key)) > 0 ? Blocks.Item(d.Key) : drop;
+        }
+        if (mat == "" || !BuilderBox.IsBuildMat(mat)) { Sfx.UiError(); return; }
+        int at = Array.FindIndex(Bar.ToArray(), x => BuilderBox.MatOf(x) == mat);
+        if (at >= 0) { SelectSlot(at); Sfx.Play("click"); return; }
+        if (BuilderBox.Have(mat) <= 0) { Ui.Note($"No {GatherDb.Mat(mat).Name} in your pack" + (BuilderBox.AccessCached ? " or the Builder's Box" : ""), new Color(1, .6f, .5f)); Sfx.UiError(); return; }
+        BarAssign(BuilderBox.KeyFor(mat), Math.Clamp(_barSel, 0, 8)); Sfx.Play("click");
+    }
     static IEnumerable<string> Owned()
     {
         var order = new List<string>(); if (Blocks.Node("build.order") is { } o) foreach (var x in o.EnumerateArray()) order.Add(x.GetString() ?? "");
         foreach (var d in Blocks.Defs) if (d.Id != 0 && !d.IsFluid && !order.Contains(d.Key)) order.Add(d.Key);
-        foreach (var k in order) if (Game.D.Mats.GetValueOrDefault(Blocks.Item(k)) > 0) yield return k;
+        foreach (var k in order) if (BuilderBox.Have(Blocks.Item(k)) > 0) yield return k;
     }
     internal IReadOnlyList<string> HotbarKeys => Bar;
     internal int HotbarSel => _barSel;
@@ -583,14 +664,21 @@ public partial class BuildHotbar : Control
                 foreach (var (c, dx, dy) in new[] { (r.Position, 1f, 1f), (new Vector2(r.End.X, r.Position.Y), -1f, 1f), (new Vector2(r.Position.X, r.End.Y), 1f, -1f), (r.End, -1f, -1f) })
                 { DrawLine(c, c + new Vector2(dx * L, 0), Gold.Lightened(.2f), 3f); DrawLine(c, c + new Vector2(0, dy * L), Gold.Lightened(.2f), 3f); }
             }
-            string k = i < keys.Count ? keys[i] : "";
+            string k = i < keys.Count ? BuilderBox.Unpin(keys[i]) : "";   // ("*" = set by hand: stays at 0)
             if (k != "" && Blocks.Exists(k))
             {
-                var d = Blocks.Def(Blocks.Id(k));
-                if (ItemPreview.Tex("mat:" + Blocks.Item(k), this) is { } pt) DrawTextureRect(pt, r.Grow(-r.Size.X * .08f), false); else Icon(r.Grow(-r.Size.X * .17f), d);   // its rendered picture (ItemPreview.cs) once ready
-                int n = Game.D.Mats.GetValueOrDefault(Blocks.Item(k));
-                Txt(font, new Vector2(r.Position.X, r.End.Y - 4), n.ToString(), fs, Colors.White, HorizontalAlignment.Right, r.Size.X - 5);
+                var d = Blocks.Def(Blocks.Id(k)); int n = BuilderBox.Have(Blocks.Item(k));   // the pack plus the Builder's Box when it is in reach
+                var mod = n > 0 ? Colors.White : new Color(1, 1, 1, .4f);
+                if (ItemPreview.Tex("mat:" + Blocks.Item(k), this) is { } pt) DrawTextureRect(pt, r.Grow(-r.Size.X * .08f), false, mod); else Icon(r.Grow(-r.Size.X * .17f), d);   // its rendered picture (ItemPreview.cs) once ready
+                Txt(font, new Vector2(r.Position.X, r.End.Y - 4), n.ToString(), fs, n > 0 ? Colors.White : new Color(1f, .55f, .45f), HorizontalAlignment.Right, r.Size.X - 5);
                 if (ItemPreview.LabelsOn) { int nf = Mathf.Max(9, fs - 2); Txt(font, new Vector2(r.Position.X - gap * .5f, r.End.Y + nf + 1), ShortName(d.Name, r.Size.X + gap, nf, font), nf, on ? Gold : UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, r.Size.X + gap); }   // its short name under the slot
+            }
+            else if (BuilderBox.IsPlKey(k))
+            {   // furniture (2026-12-05): its rendered picture, count, name
+                string mat = k[3..]; int n = BuilderBox.Have(mat); var mod = n > 0 ? Colors.White : new Color(1, 1, 1, .4f);
+                if (ItemPreview.Tex("mat:" + mat, this) is { } pt) DrawTextureRect(pt, r.Grow(-r.Size.X * .08f), false, mod); else DrawRect(r.Grow(-r.Size.X * .3f), GatherDb.Mat(mat).Col * mod);
+                Txt(font, new Vector2(r.Position.X, r.End.Y - 4), n.ToString(), fs, n > 0 ? Colors.White : new Color(1f, .55f, .45f), HorizontalAlignment.Right, r.Size.X - 5);
+                if (ItemPreview.LabelsOn) { int nf = Mathf.Max(9, fs - 2); Txt(font, new Vector2(r.Position.X - gap * .5f, r.End.Y + nf + 1), ShortName(BuilderBox.NameOf(k), r.Size.X + gap, nf, font), nf, on ? Gold : UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, r.Size.X + gap); }
             }
             else if (BuildLibrary.IsBarKey(k))
             {   // a blueprint: its top-down picture and "BP"
@@ -603,14 +691,55 @@ public partial class BuildHotbar : Control
         // the chosen block's name, fading out; the keys and the pickaxe above
         string sk = sel < keys.Count ? keys[sel] : "";
         float nameY = y0 - s * .32f;
-        if (p.HotbarNameT > 0 && sk != "" && Blocks.Exists(sk))
-            Txt(font, new Vector2(0, nameY), Blocks.Def(Blocks.Id(sk)).Name, fs + 4, Gold with { A = Mathf.Clamp(p.HotbarNameT, 0, 1) }, HorizontalAlignment.Center, sz.X);
-        else if (p.HotbarNameT > 0 && BuildLibrary.IsBarKey(sk) && BuildLibrary.FromBar(sk) is { } bd)
-            Txt(font, new Vector2(0, nameY), "Blueprint: " + bd.Name, fs + 4, Gold with { A = Mathf.Clamp(p.HotbarNameT, 0, 1) }, HorizontalAlignment.Center, sz.X);
-        string hint = $"hold {Inputs.KeyOf(Inputs.Attack)} dig / chop   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   1-9 / wheel block   ·   {Inputs.KeyOf(Inputs.Unlock)} / Alt+wheel tool   ·   {Inputs.KeyOf(Inputs.BlockRotate)} rotate   ·   {Inputs.KeyOf(Inputs.View)} first / third person   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave";
+        if (p.HotbarNameT > 0 && sk != "" && BuilderBox.NameOf(sk) is { Length: > 0 } skName)
+            Txt(font, new Vector2(0, nameY), skName, fs + 4, Gold with { A = Mathf.Clamp(p.HotbarNameT, 0, 1) }, HorizontalAlignment.Center, sz.X);
+        // furniture on the chosen slot: why it cannot go where it is aimed (red), else how it is placed
+        if (ItemPlace.BarHolding)
+        {
+            string fw = ItemPlace.BarWhy ?? "", fh = fw != "" ? fw : (BuilderBox.PlOf(sk)?.Small == true ? $"{Inputs.KeyOf(Inputs.Heavy)} set it down   ·   {(Inputs.UsingPad ? Inputs.KeyOf(Inputs.NudgeF) + " / " + Inputs.KeyOf(Inputs.NudgeL) + "..." : "arrow keys")} nudge a quarter block" : $"{Inputs.KeyOf(Inputs.Heavy)} set it down   ·   {Inputs.KeyOf(Inputs.BlockRotate)} turn   ·   hold {Inputs.KeyOf(Inputs.Sprint)} free");
+            Txt(font, new Vector2(0, nameY + fs * 1.25f), fh, fs, fw != "" ? new Color(1f, .62f, .5f) : UiTheme.Highlight, HorizontalAlignment.Center, sz.X);
+        }
+        string hint = Inputs.UsingPad
+            ? $"{Inputs.KeyOf(Inputs.Attack)} dig   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   {Inputs.KeyOf(Inputs.BuildCycle)} / {Inputs.KeyOf(Inputs.BuildPrev)} {Inputs.KeyOf(Inputs.BuildNext)} slot   ·   {Inputs.KeyOf(Inputs.BlockRotate)} turn   ·   {Inputs.KeyOf(Inputs.BuildPick)} pick   ·   {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box   ·   {Inputs.KeyOf(Inputs.View)} camera   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave"
+            : $"hold {Inputs.KeyOf(Inputs.Attack)} dig / chop   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   1-9 / wheel slot   ·   {Inputs.KeyOf(Inputs.BuildPick)} pick   ·   {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box   ·   {Inputs.KeyOf(Inputs.Unlock)} / Alt+wheel tool   ·   {Inputs.KeyOf(Inputs.BlockRotate)} rotate   ·   {Inputs.KeyOf(Inputs.View)} first / third person   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave";
         if (keys.All(x => x == "")) hint = "No blocks in your pack: dig some   ·   " + hint;
-        Txt(font, new Vector2(0, nameY - fs * 1.9f), hint, fs, UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, sz.X);
+        if (Inputs.UsingPad) PadStrip(font, fs, nameY - fs * 2.3f, sz.X);   // the controller's build buttons as glyphs
+        else Txt(font, new Vector2(0, nameY - fs * 1.9f), hint, fs, UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, sz.X);
         ToolHud.Draw(this, p, font, fs, x0, y0, s);   // the tool in hand, the belt, what the aimed block or tree needs (PlayerTools.cs)
+    }
+
+    /// <summary>
+    /// 2026-12-05: with a controller, the build layer's buttons (Inputs.BuildLayer, rebindable in Settings > Controller) as a strip of
+    /// button glyphs and words, centred above the hotbar: dig, place, slot, turn, pick, box, nudge (small things), camera, leave.
+    /// </summary>
+    void PadStrip(Font font, int fs, float y, float width)
+    {
+        bool small = ItemPlace.BarHolding && P != null && BuilderBox.PlOf(P.HotbarSel < P.HotbarKeys.Count ? P.HotbarKeys[P.HotbarSel] : "")?.Small == true;
+        var items = new List<(string[] acts, string word)>
+        {
+            (new[] { Inputs.Attack }, "dig"), (new[] { Inputs.Heavy }, "place"), (new[] { Inputs.BuildCycle, Inputs.BuildPrev, Inputs.BuildNext }, "slot"),
+            (new[] { Inputs.BlockRotate }, "turn"), (new[] { Inputs.BuildPick }, "pick"), (new[] { Inputs.BuildBox }, "box"),
+        };
+        if (small) items.Add((new[] { Inputs.NudgeF, Inputs.NudgeL }, "nudge"));
+        items.Add((new[] { Inputs.View }, "camera")); items.Add((new[] { Inputs.BuildMode }, "leave"));
+        float gh = fs * 1.35f, gapW = fs * 1.1f, total = 0;
+        var parts = new List<(List<(string name, float w)> glyphs, string word, float ww)>();
+        foreach (var (acts, word) in items)
+        {
+            var gl = new List<(string name, float w)>();
+            foreach (var a in acts) { string code = Inputs.PadCodeNow(a); if (code == "") continue; string nm = Inputs.PadName(code); gl.Add((nm, PadGlyphs.Width(nm, gh))); }
+            if (gl.Count == 0) continue;
+            float ww = font.GetStringSize(word, HorizontalAlignment.Left, -1, fs).X;
+            parts.Add((gl, word, ww)); total += gl.Sum(g => g.w + 3) + 4 + ww + gapW;
+        }
+        if (parts.Count == 0) return;
+        total -= gapW; float x = (width - total) / 2f;
+        DrawRect(new Rect2(x - 10, y - gh * .5f - 4, total + 20, gh + 8), new Color(.03f, .025f, .03f, .55f));
+        foreach (var (gl, word, ww) in parts)
+        {
+            foreach (var (nm, w) in gl) { PadGlyphs.Draw(this, new Rect2(x, y - gh * .5f, w, gh), nm, Inputs.PadStyle); x += w + 3; }
+            x += 4; Txt(font, new Vector2(x, y + fs * .38f), word, fs, UiTheme.Dim.Lightened(.35f), HorizontalAlignment.Left, -1); x += ww + gapW;
+        }
     }
 
     /// <summary>A name shortened with an ellipsis to fit w pixels.</summary>

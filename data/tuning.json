@@ -91,6 +91,10 @@
       "potionChance": 0.07, "bossPotionChance": 0.6,
       "respawn": 260, "bossRespawn": 600
     },
+    "leash": {
+      "_help": "2026-12-05 the owner: mobs too far away run back, in dungeons too, and never heal for it. A dungeon room monster gives up (evades blows for zones.json rules.evadeTime s, ignores heroes for giveUpCalm s) when it is dungeon m from where it stood or the hero is dungeonHeroMul x its notice range away, or after zones.json giveUpDungeon s of chasing without reaching anyone; it walks back round the walls to its room. Monsters keep their health when they go home (overworld too; zones.json returnRegen no longer heals). bossHeal 1 = bosses still heal walking home (their reset), 0 = they keep wounds too.",
+      "dungeon": 26, "dungeonHeroMul": 2.5, "bossHeal": 1
+    },
     "world": {
       "_help": "Area level = 1 + distance from Oakhaven / metresPerAreaLevel (+ shadowAreaBonus in the Shadow realm), at most maxAreaLevel. Overworld monsters are at least this level (they also follow your level: files > progression.json > overworld). lightCamps / shadowCamps: monster camps placed on the island when the world is built.",
       "metresPerAreaLevel": 38, "shadowAreaBonus": 1, "maxAreaLevel": 12,
@@ -143,8 +147,11 @@
       "party": { "xpPool": 0.9, "dropMul": 1.15, "dungeonOffset": 3, "statMul": 1.5, "minPlayers": 2 },
       "threat": {
         "minutesPerLevel": 8, "max": 10, "hpP": 8, "dmgP": 5, "respawnP": 7,
-        "interval": 300, "intervalPerLevel": 10, "minInterval": 200, "intervalJitter": 0.3,
-        "firstDelay": 240, "afterTeleport": 120, "afterClear": 90, "retry": 30, "teleportJump": 30,
+        "_ambushHelp": "2026-12-05 the owner: ambushes too often. When the timer (interval - intervalPerLevel x threat, at least minInterval, s) runs out an ambush comes only with chance; a miss waits chanceSkip x another interval. The clock is held at least afterFight s while you fight and afterBuild s while in build/mining mode; no ambush within townMargin m of a town. Ambushers melt away after despawnIdle s without a blow, or when every hero is despawnFar m off (after despawnGrace s); fightNear = a hunting ambusher this close counts as fighting.",
+        "interval": 720, "intervalPerLevel": 20, "minInterval": 480, "intervalJitter": 0.3,
+        "firstDelay": 600, "afterTeleport": 240, "afterClear": 420, "retry": 45, "teleportJump": 30,
+        "chance": 0.45, "chanceSkip": 0.5, "afterFight": 120, "afterBuild": 180, "townMargin": 40,
+        "despawnIdle": 90, "despawnFar": 50, "despawnGrace": 12, "fightNear": 6,
         "packBase": 2, "packPerThreat": 0.4, "packLevelsPerMob": 10, "packPerHero": 2, "packRandom": 1, "packMax": 10,
         "leaderFrom": 5, "leaderPrefix": "Warband",
         "waveSize": 3, "waveDelayMin": 2, "waveDelayMax": 4, "viewCone": 70, "despawnDist": 70,

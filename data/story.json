@@ -6,9 +6,52 @@
     "tides": { "name": "The Drowned Bells", "desc": "The Mire. Bells ring where there are no bells, and the Drowned King's court does not sleep." },
     "sands": { "name": "The Vizier's Game", "desc": "The Sunscorch. Tablets, smugglers and a city watch that sees more than the Vizier would like." },
     "frost": { "name": "The Long Night", "desc": "Frostmere. Wintermere Keep must be fed and its people kept safe before the dark season closes the passes." },
-    "roots": { "name": "The Withering Root", "desc": "The Elderwood. Something sours the great roots, and scholars and druids disagree about the cure." }
+    "roots": { "name": "The Withering Root", "desc": "The Elderwood. Something sours the great roots, and scholars and druids disagree about the cure." },
+    "shade": { "name": "Beyond the Portal", "desc": "The Shadow Realm. A frame of shadow stone, a spark, and a door opens on a land of ash and violet fire. Duskwatch holds; the Umbral Lord waits." }
   },
   "quests": [
+    { "id": "shade_way", "name": "The Way Through", "arc": "shade", "giver": "maren", "motive": "Maren knows the Rift no longer opens on its own. Someone must build the door.",
+      "summary": "Elder Maren says the Shadow can only be reached through a Shadow Portal now.",
+      "offer": "The Rift has closed, {name}. The Shadow no longer bleeds through on its own. But an old way remains: a frame of shadow stone, at least four wide and five tall, lit with a Shadow Igniter. Build it. Cross. Find the watch-post on the other side.",
+      "stages": {
+        "craft": { "text": "Craft a Shadow Igniter (Crafting > Blocks) and Shadow Frame blocks.", "objectives": [ { "type": "have", "mat": "shadow_igniter", "n": 1, "text": "Craft a Shadow Igniter" } ], "then": "cross" },
+        "cross": { "text": "Build a Shadow Portal frame, light it, cross, and find Warden Vesna at Duskwatch.", "objectives": [ { "type": "reach", "npc": "sh_vesna", "poi": "sh_vesna", "text": "Find Duskwatch in the Shadow Realm" } ],
+          "talks": [ { "npc": "sh_vesna", "ask": "Maren of Oakhaven sent me", "say": "Maren. Still alive, then. Good. You came through a portal of your own? Then you can go home the same way. Remember where it stands.", "choices": [ { "text": "What is this place?", "do": { "rep": { "sh_vesna": 8 } }, "reply": "The other side of everything. Duskwatch is the only light here. Stay near it until you know the land.", "goto": "done" } ] } ] } },
+      "rewards": { "xp": 400, "gold": 120 } },
+
+    { "id": "shade_hounds", "name": "Void at the Gates", "arc": "shade", "giver": "sh_vesna", "motive": "Vesna's wall is low and her watch is small.", "requires": { "quest": { "shade_way": "done" } },
+      "summary": "Void hounds prowl round Duskwatch's wall.",
+      "offer": "The void hounds come at the wall every night. Eight of them dead and the watch sleeps for once. They run in packs out on the ash.",
+      "stages": { "hunt": { "text": "Kill 8 Void Hounds in the Shadow Realm.", "objectives": [ { "type": "kill", "enemy": "voidHound", "n": 8, "text": "Kill Void Hounds" } ],
+        "talks": [ { "npc": "sh_vesna", "ask": "The hounds are thinned", "say": "I heard. Or rather, I did not hear them, which is the point.", "choices": [ { "text": "Glad to help.", "do": { "rep": { "sh_vesna": 12 }, "mat": { "shadowcore": 2 } }, "reply": "Take these cores. Shadow stone eats them; you will want more frames.", "goto": "done" } ] } ] } },
+      "rewards": { "xp": 900, "gold": 220 } },
+
+    { "id": "shade_shards", "name": "Shards for the Ashmonger", "arc": "", "giver": "sh_quill", "motive": "Quill buys what glows.", "requires": { "quest": { "shade_way": "done" } },
+      "summary": "Quill the Ashmonger wants shadow shards.",
+      "offer": "Those crystals that grow everywhere here? Break one, you get a shard. Ten shards and I make it worth your while. Twelve, and I'm generous.",
+      "stages": { "haul": { "text": "Bring Quill 10 Shadow Shards (break shadow crystals, or take them from the realm's monsters).", "objectives": [ { "type": "have", "mat": "shadowshard", "n": 10 } ],
+        "talks": [ { "npc": "sh_quill", "ask": "Shards, as promised", "say": "Ooh, they hum. Lovely.", "choices": [ { "text": "Gold, please. (260 gold)", "do": { "mat": { "shadowshard": -10 }, "gold": 260, "rep": { "sh_quill": 8 } }, "reply": "Pleasure.", "goto": "done" },
+                     { "text": "Something better than gold?", "if": { "rep": { "sh_quill": 5 } }, "do": { "mat": { "shadowshard": -10, "shadow_igniter": 2 }, "item": 2, "rep": { "sh_quill": 10 } }, "reply": "A piece of kit and two igniters. Don't light anything you can't put out.", "goto": "done:kit" } ] } ] } },
+      "endings": { "kit": "Quill paid you in gear and Shadow Igniters." },
+      "rewards": { "xp": 500 } },
+
+    { "id": "shade_scholar", "name": "The Lost Scholar", "arc": "shade", "giver": "sh_vesna", "motive": "A scholar walked out of the wall a month ago. Vesna counts her people.", "requires": { "quest": { "shade_way": "done" } },
+      "summary": "A scholar named Aldric is lost somewhere south-east of Duskwatch.",
+      "offer": "A scholar, Aldric, came through the Rift before it closed. He walked off south-east to study the crystals and did not come back. Find him. Alive, ideally.",
+      "stages": {
+        "find": { "text": "Find Aldric the Lost, south-east of Duskwatch.", "objectives": [ { "type": "reach", "npc": "sh_aldric", "poi": "sh_aldric", "text": "Find Aldric's camp" } ],
+          "talks": [ { "npc": "sh_aldric", "ask": "Vesna sent me", "say": "Rescued! Almost. I cannot leave without a ward against the hounds. Five shadow shards would make one.", "choices": [ { "text": "I'll bring them.", "reply": "Splendid. Do hurry. The crystals and I have run out of things to say.", "goto": "ward" } ] } ] },
+        "ward": { "text": "Bring Aldric 5 Shadow Shards for his ward.", "objectives": [ { "type": "have", "mat": "shadowshard", "n": 5 } ],
+          "talks": [ { "npc": "sh_aldric", "ask": "Shards for your ward", "say": "Yes, yes. There. I shall walk to Duskwatch in perfect safety. Probably. Take my notes on the Throne; I will not be going near it.", "choices": [ { "text": "Safe walking, Aldric.", "do": { "mat": { "shadowshard": -5 }, "rep": { "sh_aldric": 20, "sh_vesna": 10 }, "flag": "shade_scholar_saved", "npc": { "sh_aldric": { "line": "Back in Duskwatch, thanks to you. The crystals were dreadful company." } } }, "reply": "And you. Mind the lava. It minds no one.", "goto": "done" } ] } ] } },
+      "rewards": { "xp": 1100, "gold": 180 } },
+
+    { "id": "shade_throne", "name": "The Umbral Throne", "arc": "shade", "giver": "sh_vesna", "motive": "While the Umbral Lord sits his throne, the Shadow keeps coming.", "requires": { "quest": { "shade_hounds": "done", "shade_scholar": "done" } },
+      "summary": "The Umbral Lord holds a throne of ash far to the south-east.",
+      "offer": "Aldric's notes put the Umbral Lord on his throne south-east of here, past the spires. Everything that comes at our wall comes from him. End him, {name}.",
+      "stages": { "slay": { "text": "Defeat the Umbral Lord at the Umbral Throne.", "objectives": [ { "type": "kill", "enemy": "umbralLord", "n": 1, "text": "Defeat the Umbral Lord" } ],
+        "talks": [ { "npc": "sh_vesna", "ask": "The Umbral Lord is dead", "say": "...Then the wall can rest. For a while. Duskwatch owes you, crosser.", "choices": [ { "text": "Keep the light burning.", "do": { "rep": { "sh_vesna": 25 }, "item": 3, "flag": "shade_lord_slain" }, "reply": "Always.", "goto": "done" } ] } ] } },
+      "rewards": { "xp": 2600, "gold": 600 } },
+
     { "id": "rift_omens", "name": "Omens in the Stones", "arc": "rift", "giver": "maren", "motive": "Maren has felt the Rift stir before, and buried friends after it.",
       "summary": "Elder Maren wants to know why the Standing Stones hum at night.",
       "offer": "The stones sang again last night, {name}. Old Ossian keeps watch up there, when he remembers to. Go and ask him what he has seen. I would go myself, but these legs know better.",

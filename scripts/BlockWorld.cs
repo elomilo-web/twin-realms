@@ -105,6 +105,7 @@ public partial class BlockWorld : Node3D
     void DropArea()
     {
         if (Area == null) return;
+        LandFalling();   // falling sand in the air lands now (FallingBlock.cs)
         foreach (var c in Area.Chunks.Values) FreeNodes(c);
         Area.Chunks.Clear(); _dirty.Clear(); ClearLights(); ClearStatus(); FluidReset();
         SetCut(null); _cut = -1;
@@ -160,7 +161,7 @@ public partial class BlockWorld : Node3D
     {
         if (InDungeonArea || _foreign) return false;
         Store(Game.D); DropArea(); _over = null; Area = null; _center = (int.MinValue, 0);
-        Blocks.Reload(); Blocks.ResetLooks(); TuftMat = null;
+        Blocks.Reload(); Blocks.ResetLooks(); TuftMat = null; _gravN = -1; _fallMesh.Clear();
         _radius = Blocks.Radius; _perFrame = (int)Blocks.F("world.meshPerFrame", 2);
         MakeSlots();
         return true;
@@ -224,7 +225,7 @@ public partial class BlockWorld : Node3D
         if (Blocks.HasLights) LightTick(a, p.GlobalPosition, (float)delta);
         MineSites.Tick(a, (float)delta, overworld);   // 2026-12-05: monster spawners near a hero (host / single player)
         _tick -= (float)delta;
-        if (_tick <= 0) { _tick = Blocks.F("world.tick", .25f); if (!Net.IsClient) { FluidTick(a); FireTick(a, Blocks.F("world.tick", .25f)); } StatusTick(Blocks.F("world.tick", .25f)); FlushNet(a); }
+        if (_tick <= 0) { _tick = Blocks.F("world.tick", .25f); if (!Net.IsClient) { FluidTick(a); FireTick(a, Blocks.F("world.tick", .25f)); } else GravityTick(a); StatusTick(Blocks.F("world.tick", .25f)); FlushNet(a); }
         StatusFx();
     }
     static bool NeighboursMade(BlockArea a, BlockChunk c)

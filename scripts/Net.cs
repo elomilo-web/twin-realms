@@ -292,7 +292,7 @@ public partial class Net : Node
     void R_World(float time, int realm)
     {
         if (Mathf.Abs(Mathf.Wrap(time - World.TimeOfDay, -.5f, .5f)) > .01f) World.TimeOfDay = time;
-        if (realm != World.Realm && !Dungeon.Active && !Arenas.Active) World.ApplyShift(realm);
+        if (ShadowRealm.FreeShift && realm != World.Realm && !Dungeon.Active && !Arenas.Active) World.ApplyShift(realm);   // 2026-12-05: otherwise each hero's realm is the place they stand in (ShadowRealm.cs)
         Realm = realm;
     }
 
@@ -302,12 +302,12 @@ public partial class Net : Node
     [Rpc(MultiplayerApi.RpcMode.AnyPeer)] void R_ShiftReq() { if (_server) HostShift(); }
     void HostShift()
     {
-        if (World.ShiftCd > 0) return;
+        if (World.ShiftCd > 0 || !ShadowRealm.FreeShift) return;
         Realm = World.Realm ^ 1; if (!Dungeon.Active && !Arenas.Active) World.ApplyShift(Realm);
         Broadcast(MethodName.R_Realm, Realm); Count("shifts");
     }
     [Rpc(MultiplayerApi.RpcMode.Authority)]
-    void R_Realm(int realm) { Realm = realm; if (!Dungeon.Active && !Arenas.Active) World.ApplyShift(realm); }
+    void R_Realm(int realm) { Realm = realm; if (ShadowRealm.FreeShift && !Dungeon.Active && !Arenas.Active) World.ApplyShift(realm); }
 
     // ================================================================== enemies
     /// <summary>How far from a friend the host sends enemy updates: past the 150 m a friend draws monsters, so nothing they see goes stale.</summary>

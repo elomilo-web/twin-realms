@@ -85,6 +85,7 @@ public partial class ItemSlot : Control
             var rc = Item.Color; var fc = Items.RarityColor(Item.Rar); Inset(r, fc, Item.Rar, true); capCol = rc.Lightened(.3f);
             if (Item.Rar >= 3) DrawRect(r.Grow(-2), rc with { A = .07f + .04f * Mathf.Sin(Time.GetTicksMsec() / 300f) }); // epic and legendary shimmer
             bool glowy = Item.Rar >= 2 || !string.IsNullOrEmpty(Item.Elem) || !string.IsNullOrEmpty(Item.Glow);
+            if (Item.Ins != null) { glowy = true; DrawRect(r.Grow(-1.5f), GearFx.ColorOf(Item) with { A = .75f }, false, 2f); }   // inscribed: a frame and a glow in its rune's colour (Inscriptions.cs)
             var box = Wide ? new Rect2(3, 3, r.Size.Y - 6, r.Size.Y - 6) : body.Grow(-3);
             Pic(box, Icons.ForItem(Item.Slot, Item.Wt ?? ""), .75f, glowy ? GearFx.ColorOf(Item) : null);
             if (Wide)
@@ -154,6 +155,7 @@ public partial class ItemSlot : Control
         float k = filled ? 1f : .55f;
         DrawRect(r, new Color(.035f, .03f, .03f, filled ? .92f : .8f));
         for (int i = 0; i < 4; i++) DrawRect(r.Grow(-i * 2f), new Color(0, 0, 0, .22f - i * .05f), false, 2f); // inner vignette
+        UiTheme.DrawWell(this, r);   // depth: an inset well (shadow along the top and left, a light bottom edge)
         if (filled && tier >= 2) for (int i = 0; i < 3; i++) DrawRect(r.Grow(-1 - i * 2), rc with { A = (.07f + .04f * tier) * (1f - i * .3f) }, false, 2f); // soft glow
         var fr = filled ? new Color(rc.R * .5f + .3f * rc.R, rc.G * .8f, rc.B * .8f).Lerp(rc, .6f) with { A = .75f } : rc with { A = .35f };
         if (filled && tier == 0) fr = new Color(.5f, .48f, .45f, .7f);
@@ -216,7 +218,7 @@ public partial class ItemTip : PanelContainer
     public void Show(Item it, Item? worn, Rect2 anchor, Vector2 screen)
     {
         foreach (var c in _v.GetChildren()) { _v.RemoveChild(c); c.QueueFree(); }
-        Pic(ItemPreview.ForItem(it), Icons.ForItem(it.Slot, it.Wt ?? ""), it.Rar >= 2 || !string.IsNullOrEmpty(it.Elem) || !string.IsNullOrEmpty(it.Glow) ? GearFx.ColorOf(it) : null);
+        Pic(ItemPreview.ForItem(it), Icons.ForItem(it.Slot, it.Wt ?? ""), it.Rar >= 2 || !string.IsNullOrEmpty(it.Elem) || !string.IsNullOrEmpty(it.Glow) || it.Ins != null ? GearFx.ColorOf(it) : null);
         L(it.Name, 17, it.Color.Lightened(.15f));
         string kind = it.Slot == "weapon" ? char.ToUpper((it.Wt ?? "weapon")[0]) + (it.Wt ?? "weapon")[1..] + (it.Two ? ", two-handed" : "") : char.ToUpper(it.Slot[0]) + it.Slot[1..];
         L($"{Items.RarityName(it.Rar)} {kind}   Lv {it.Lvl}" + (it.Up > 0 ? $"   +{it.Up}" : ""), 13, it.Color.Lerp(UiTheme.Dim, .45f));
@@ -240,6 +242,7 @@ public partial class ItemTip : PanelContainer
             }
         }
         foreach (var (tx, ts, tc) in Durability.TipLines(it)) L(tx, ts, tc);   // A-11 size, A-12 off-hand hint, A-13 durability
+        foreach (var (tx, ts, tc) in Inscriptions.TipLines(it)) L(tx, ts, tc);   // a tool's tier and harvest level (Tools.cs), rune slots and inscriptions (Inscriptions.cs)
         if (it.Mods != null || it.Wings || it.Unique || LootTables.SetOf(it.Set) != null) Rule();
         if (it.Mods != null) foreach (var kv in it.Mods) L(TreeDb.StatText(kv.Key, kv.Value), 13, new Color(.75f, .92f, 1f));
         if (it.Wings) L($"Flight: press {Inputs.KeyOf(Inputs.Jump)} in the air to fly. Hold it to climb, {Inputs.KeyOf(Inputs.Roll)} to dive. Drains stamina; 3x running speed.", 12, new Color("ffd27a"));

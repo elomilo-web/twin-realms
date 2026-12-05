@@ -65,6 +65,7 @@ public static class Durability
     public static float Max(Item it)
     {
         Load(); if (!_slotMul.TryGetValue(it.Slot, out var m) || m <= 0) return 0;
+        if (it.Tool != null) return MathF.Max(1, MathF.Round(ToolDb.BaseDur(it) * m * (1 + _perUp * Math.Max(0, it.Up))));   // tools: data/tools.json tier pool (Tools.cs)
         return MathF.Max(1, MathF.Round((At(_byRar, it.Rar) + _perLevel * Math.Max(1, it.Lvl)) * m * (1 + _perUp * Math.Max(0, it.Up))));
     }
     public static float Cur(Item it) { float mx = Max(it); return it.Dur < 0 ? mx : MathF.Min(it.Dur, mx); }
@@ -79,10 +80,11 @@ public static class Durability
     public static void Wear(Item? it, float points)
     {
         if (it == null || points <= 0 || !Has(it) || Broken(it)) return;
+        if (Inscriptions.SkipWear(it)) return;   // the Unbreaking rune (Inscriptions.cs)
         float mx = Max(it), was = Cur(it), now = MathF.Max(0, was - points * WearMul); it.Dur = now;
         if (now <= 0)
         {
-            Ui.Note($"{it.Name} is worn out: it gives no stats until Dorrin repairs it", new Color(1f, .45f, .35f)); Sfx.Play("block", .8f, .7f);
+            Ui.Note(it.Tool != null ? $"{it.Name} is worn out: it works like bare hands until a smith repairs it" : $"{it.Name} is worn out: it gives no stats until Dorrin repairs it", new Color(1f, .45f, .35f)); Sfx.Play("block", .8f, .7f);
             Game.Notify();   // its stats leave the pipeline now
         }
         else if (was / mx > _low && now / mx <= _low) Ui.Note($"{it.Name} is badly worn ({Mathf.RoundToInt(now / mx * 100)}%): have the smith repair it", new Color(1f, .75f, .4f));
@@ -142,7 +144,7 @@ public static class Durability
     }
 
     // ---------------------------------------------------------------- repair (smith)
-    public static string BarFor(Item it) { Load(); return At(_tierBar, it.Rar); }
+    public static string BarFor(Item it) { Load(); if (it.Tool != null && ToolDb.RepairBar(it) is { Length: > 0 } tb) return tb; return At(_tierBar, it.Rar); }
     /// <summary>A smelted metal bar (never part of the smith's ten-for-one material trade).</summary>
     public static bool IsBar(string id) { Load(); return Array.IndexOf(_tierBar, id) >= 0 || Smelts.Exists(s => s.Out == id); }
     /// <summary>Gold and materials to bring this item back to full: bars of its tier's metal, other ingredients by slot / weapon type and tier.</summary>

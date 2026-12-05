@@ -64,15 +64,15 @@ public partial class Player
         FaceBlockAim();
         _swingCd -= dt;
         if (_swingCd <= 0) { _swingCd = SwingTime; _swingT = SwingTime; _swingSerial++; _swingHit = SwingTime * .45f; }
-        if (_swingHit > 0) { _swingHit -= dt; if (_swingHit <= 0) TreeChop.Hit(th.t, ToolDb.ChopPower(Held), GlobalPosition, th.at - r.d * .05f); }
+        if (_swingHit > 0) { _swingHit -= dt; if (_swingHit <= 0) { var hh = Held; TreeChop.Hit(th.t, ToolDb.ChopPower(hh), GlobalPosition, th.at - r.d * .05f); ToolDb.Use(hh, "chop"); } }   // each blow wears the held tool (Tools.cs)
         return true;
     }
 
     /// <summary>A hoe in hand on soil that can be tilled: the dig tills it instead (seconds, infinity = not this block).</summary>
     float TillTime(BlockArea a, Vector3I b)
     {
-        var h = Held; if (h.Kind != "hoe" || !Farm.CanTill(a, b)) return float.PositiveInfinity;
-        return Blocks.F("dig.tillTime", .8f) / Mathf.Max(.1f, ToolDb.Speed("hoe", h.Tier));
+        var h = Held; if (h.Kind != "hoe" || ToolDb.Worn(h) || !Farm.CanTill(a, b)) return float.PositiveInfinity;
+        return Blocks.F("dig.tillTime", .8f) / Mathf.Max(.1f, ToolDb.SpeedOf(h));   // the hoe's tier x its Efficiency rune (Tools.cs)
     }
 }
 
@@ -106,7 +106,7 @@ public static class ToolHud
     static string Short(HeldTool t) => t.Key == "hand" ? "Bare hands" : t.Key == "wpn" ? t.Name + " (worn)" : t.Name;
     static string HeldLine(HeldTool h)
     {
-        if (h.IsTool) return $"{h.Name}   ·   tier {h.Tier}/{ToolDb.Tiers(h.Kind)}   ·   speed x{ToolDb.Speed(h.Kind, h.Tier):0.#}, breaks hardness {ToolDb.MaxHard(h.Kind, h.Tier):0.#}";
+        if (h.IsTool) return ToolDb.HeldLine(h);   // tier, speed (runes included), durability (Tools.cs)
         if (h.IsWeapon)
         {
             var uses = ToolDb.Kinds.Select(k => (k, s: ToolDb.WeaponSpeed(h.Wt, k))).Where(x => x.s > 0).Select(x => $"{ToolDb.KindName(x.k).ToLowerInvariant()} x{x.s:0.#}").ToList();
@@ -132,48 +132,4 @@ public static class ToolHud
     }
 }
 
-public partial class Ui
-{
-    /// <summary>Crafting > Blocks, group Tools: the next tiers of every tool kind whose tier before is owned (data/blocks.json dig.*s.tiers costs).</summary>
-    static void ToolCraftRows(List<CraftRec> recs, PlayerStats d)
-    {
-        foreach (var kind in ToolDb.Kinds)
-            for (int ti = 2; ti <= ToolDb.Tiers(kind); ti++)
-            {
-                if (!ToolDb.Unlocked(d, kind, ti) || ToolDb.Tier(kind, ti) is not { } tj || !tj.TryGetProperty("costs", out var alts) || alts.ValueKind != JsonValueKind.Array) continue;
-                string k = kind; int tier = ti; string nm = ToolDb.Name(kind, ti);
-                foreach (var alt in alts.EnumerateArray())
-                {
-                    var cost = new Dictionary<string, int>(); foreach (var c in alt.EnumerateObject()) cost[Blocks.DropItem(c.Name)] = c.Value.GetInt32();
-                    recs.Add(new CraftRec
-                    {
-                        Group = "Tools   held in mining mode (Q / Alt+wheel switch): the right tool digs faster and breaks harder blocks", Title = nm,
-                        Sub = $"{ToolDb.KindName(kind)}, tier {ti}: works x{ToolDb.Speed(kind, ti):0.#}, breaks hardness up to {ToolDb.MaxHard(kind, ti):0.#}",
-                        Cost = cost, Col = UiTheme.Highlight, Btn = "Forge", Icon = Icons.ForItem("weapon", kind == "shovel" ? "spade" : kind == "hoe" ? "scythe" : "axe"),
-                        Do = () =>
-                        {
-                            if (ToolDb.Owns(d, k, tier)) return false; if (!CanPay(cost)) { Note("Not enough materials", new Color(1, .5f, .5f)); return false; }
-                            Pay(cost); ToolDb.Give(d, k, tier); d.HeldTool = k + ":" + tier; Note($"Forged a {nm}: it is in your hand in mining mode", UiTheme.Highlight); Sfx.Play("level"); Game.Notify(); return true;
-                        },
-                    });
-                }
-            }
-    }
-
-    /// <summary>The shop's Buy tab: tool tiers with a price whose tier before is owned.</summary>
-    void ToolShopRows(Node list, string tab)
-    {
-        var d = Game.D;
-        foreach (var kind in ToolDb.Kinds)
-            for (int ti = 2; ti <= ToolDb.Tiers(kind); ti++)
-            {
-                int price = ToolDb.Price(kind, ti); if (price <= 0 || !ToolDb.Unlocked(d, kind, ti)) continue;
-                int c = Cost(price); string k = kind; int tier = ti; string nm = ToolDb.Name(kind, ti);
-                AddRow(list, $"{nm}  (x{ToolDb.Speed(kind, ti):0.#}, hardness {ToolDb.MaxHard(kind, ti):0.#}; mining mode)", Colors.White, $"Buy {c}g", () =>
-                {
-                    if (d.Gold < c) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; }
-                    d.Gold -= c; ToolDb.Give(d, k, tier); d.HeldTool = k + ":" + tier; Traded(); Sfx.Play("coin"); Note($"You bought a {nm}.", Gold); Game.Notify(); OpenShop(tab);
-                }, d.Gold >= c);
-            }
-    }
-}
+// (2026-12-05: the tool recipes, the shop's tools and the smith's Forge tools window moved to Tools.cs: tools are pack items now)

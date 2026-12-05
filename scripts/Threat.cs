@@ -20,6 +20,12 @@ public static class Threat
     static float _packPerThreat = .4f, _packLvPerMob = 10, _packPerHero = 2, _packRandom = 1, _viewCone = 70, _waveMin = 2, _waveMax = 4, _despawn = 70;
     static int _max = 10, _packBase = 2, _packMax = 10, _leaderFrom = 5, _waveSize = 3, _aliveBase = 6, _alivePer = 4;
     static string _leaderPrefix = "Warband";
+    // 2026-12-05 the owner: "ambushes are still too often; clean up the ambush mobs after a while". A roll when the timer runs out (chance),
+    // no ambush during or soon after a fight, while building or mining, or in a town; ambushers melt away after despawnIdle s without
+    // a blow either way, or once every hero is despawnFar m off (after despawnGrace s), with a puff, on every machine (Net.AmbushGone).
+    static float _chance = .45f, _chanceSkip = .5f, _afterFight = 120, _afterBuild = 180, _townMargin = 40, _despawnIdle = 90, _despawnFar = 50, _despawnGrace = 12, _fightNear = 6;
+    sealed class Watch { public float Age, Idle, Hp = -1; }
+    static readonly Dictionary<Enemy, Watch> _watch = new();
     static readonly Dictionary<int, string[]> _pools = new();
     static float _t, _spawnT = 240f; static int _shown;
     static readonly List<Enemy> _live = new();
@@ -46,6 +52,8 @@ public static class Threat
         _viewCone = JsonUtil.F(t, "viewCone", _viewCone); _despawn = JsonUtil.F(t, "despawnDist", _despawn);
         _aliveBase = (int)JsonUtil.F(t, "aliveBase", _aliveBase); _alivePer = (int)JsonUtil.F(t, "alivePerLevel", _alivePer);
         _dist = JsonUtil.F(t, "ambushDist", _dist); _safe = JsonUtil.F(t, "safeRadius", _safe);
+        _chance = JsonUtil.F(t, "chance", _chance); _chanceSkip = JsonUtil.F(t, "chanceSkip", _chanceSkip); _afterFight = JsonUtil.F(t, "afterFight", _afterFight); _afterBuild = JsonUtil.F(t, "afterBuild", _afterBuild);
+        _townMargin = JsonUtil.F(t, "townMargin", _townMargin); _despawnIdle = JsonUtil.F(t, "despawnIdle", _despawnIdle); _despawnFar = JsonUtil.F(t, "despawnFar", _despawn); _despawnGrace = JsonUtil.F(t, "despawnGrace", _despawnGrace); _fightNear = JsonUtil.F(t, "fightNear", _fightNear);
         _sleepLv = (int)JsonUtil.F(t, "sleepLevel", _sleepLv); _morning = JsonUtil.F(t, "sleepMorningHour", _morning); _nightFrom = JsonUtil.F(t, "sleepNightFrom", _nightFrom); _sleepHeal = JsonUtil.F(t, "sleepHeal", _sleepHeal);
         if (t.TryGetProperty("pools", out var p)) foreach (var o in p.EnumerateObject()) { var l = new List<string>(); foreach (var x in o.Value.EnumerateArray()) l.Add(x.GetString() ?? "wolf"); _pools[int.Parse(o.Name)] = l.ToArray(); }
     }
@@ -56,7 +64,7 @@ public static class Threat
     /// <summary>A new session (scene start): calm again, and the first ambush at least firstDelay away.</summary>
     public static void Reset()
     {
-        Load(); _t = 0; _spawnT = _first; _shown = 0; _live.Clear(); _hadLive = false; _hasLast = false;
+        Load(); _t = 0; _spawnT = _first; _shown = 0; _live.Clear(); _watch.Clear(); _hadLive = false; _hasLast = false;
         foreach (var (e, _, _) in _pending) if (GodotObject.IsInstanceValid(e) && !e.IsInsideTree()) e.Free();
         _pending.Clear();
     }
@@ -96,33 +104,80 @@ public static class Threat
         _t += dt;
         int lv = Level;
         if (lv > _shown) { _shown = lv; Ui.Note($"The land grows restless (threat {lv}): monsters are stronger and roam in greater numbers", new Color(1f, .55f, .4f)); }
-        _live.RemoveAll(e => !GodotObject.IsInstanceValid(e) || e.Dead);
+        _live.RemoveAll(e => { bool gone = !GodotObject.IsInstanceValid(e) || e.Dead; if (gone) _watch.Remove(e); return gone; });
         foreach (var k in World.NetExtra.Where(kv => !GodotObject.IsInstanceValid(kv.Value)).Select(kv => kv.Key).ToList()) World.NetExtra.Remove(k);   // gone ambushers
         WaveTick(dt);
-        // ambushers that gave up the hunt (EnemyAi.cs GiveUpTick) melt away once no hero is near
+        // clean-up: an ambusher melts away after despawnIdle s with no blow landed on it and no hero in reach, or once every hero is
+        // despawnFar m off (after despawnGrace s on the field); a puff of smoke, and gone on every machine
         for (int i = _live.Count - 1; i >= 0; i--)
         {
-            var e = _live[i];
-            if (e.IsInsideTree() && e.Unaware && NearestHero(e.GlobalPosition) > _despawn) { if (Net.IsHost) World.NetExtra.Remove(e.NetIdx); e.QueueFree(); _live.RemoveAt(i); }
+            var e = _live[i]; if (!e.IsInsideTree()) continue;
+            if (!_watch.TryGetValue(e, out var w)) _watch[e] = w = new Watch();
+            float near = NearestHero(e.GlobalPosition); w.Age += dt;
+            bool fighting = (w.Hp >= 0 && e.Hp < w.Hp - .01f) || (e.Hunting && near < _fightNear);
+            w.Hp = e.Hp; w.Idle = fighting ? 0 : w.Idle + dt;
+            if ((w.Age > _despawnGrace && near > _despawnFar) || w.Idle > _despawnIdle) { Vanish(e); _live.RemoveAt(i); _watch.Remove(e); }
         }
         // the last pack is gone: a breather before the next one
         bool busy = _live.Count + _pending.Count > 0;
         if (_hadLive && !busy) _spawnT = Mathf.Max(_spawnT, _afterClear);
         _hadLive = busy;
+        // never right after a fight, or while building or mining: the clock is held back
+        if (p.InCombat) _spawnT = Mathf.Max(_spawnT, _afterFight);
+        if (Player.BuildMode) _spawnT = Mathf.Max(_spawnT, _afterBuild);
         _spawnT -= dt; if (_spawnT > 0 && !ForceNext) return;
         bool force = ForceNext; ForceNext = false; if (force) lv = Mathf.Max(1, lv);
         if (!force && (lv <= 0 || Bot.Wanted() || Observer.Wanted() || Shots.Wanted() || MpBot.Wanted() != null)) { _spawnT = Interval(lv); return; }   // the test bots need a calm world
+        // the timer ran out: only a chance of an ambush; otherwise wait part of another interval
+        if (!force && GD.Randf() > _chance) { _spawnT = Interval(lv) * Mathf.Clamp(_chanceSkip, .1f, 1f); return; }
         // who gets ambushed: any hero out in the world, away from Oakhaven (ours, or in a hosted world any player's)
         var spots = new List<(Vector3 at, long peer)>();
         if (hosting) { foreach (var h in Net.WorldHeroes()) spots.Add((h.GlobalPosition, h is RemoteHero rh ? rh.Peer : Net.MyId)); }
         else if (!p.Dead) spots.Add((p.GlobalPosition, Net.MyId));
-        spots.RemoveAll(s => new Vector2(s.at.X, s.at.Z).Length() < _safe && !force);   // Oakhaven stays safe
+        spots.RemoveAll(s => !force && (new Vector2(s.at.X, s.at.Z).Length() < _safe || InTown(s.at) || Fighting(s.at)));   // Oakhaven, towns and heroes in a fight stay safe
         // one pack at a time (alone), or under the alive cap (hosting): otherwise try again shortly
         if (!force && (spots.Count == 0 || (spots.Count <= 1 && busy) || _live.Count + _pending.Count >= (_aliveBase + _alivePer * lv) * Mathf.Max(1, spots.Count))) { _spawnT = _retry; return; }
         if (spots.Count == 0) { _spawnT = _retry; return; }
         _spawnT = Interval(lv);
         var (at, peer) = spots[(int)(GD.Randi() % (uint)spots.Count)];
         Ambush(lv, at, peer);
+    }
+
+    /// <summary>In or near a settlement (data/lands places of kind city, village, castle or stilts, plus townMargin m): no ambush there.</summary>
+    static bool InTown(Vector3 at)
+    {
+        foreach (var L in Lands.All) foreach (var pl in L.Places)
+            if (pl.Kind is "city" or "village" or "castle" or "stilts" && new Vector2(at.X - pl.X, at.Z - pl.Z).Length() < pl.R + _townMargin) return true;
+        return false;
+    }
+    /// <summary>A monster is hunting someone within 25 m of this spot (a friend's fight, seen from the host).</summary>
+    static bool Fighting(Vector3 at)
+    {
+        if (World.I == null) return false;
+        foreach (var n in World.I.GetTree().GetNodesInGroup("enemies")) if (n is Enemy e && !e.Dead && e.Hunting && !e.Ambusher && e.GlobalPosition.DistanceSquaredTo(at) < 625f) return true;
+        return false;
+    }
+
+    /// <summary>The clean-up: a puff of smoke, the body shrinks away, and (hosting) every friend's copy goes too.</summary>
+    static void Vanish(Enemy e)
+    {
+        if (Net.IsHost && e.NetIdx >= 0) { World.NetExtra.Remove(e.NetIdx); Net.I!.AmbushGone(e.NetIdx); }
+        Fade(e);
+    }
+    /// <summary>Smoke puff and a quick shrink, then freed (also used for a friend's copy, NetAmbush.cs).</summary>
+    public static void Fade(Enemy e)
+    {
+        if (!GodotObject.IsInstanceValid(e)) return;
+        if (!e.IsInsideTree()) { e.QueueFree(); return; }
+        var at = e.GlobalPosition; float h = e.HeightM();
+        Fx.Dust(at, 1.3f, .7f); Fx.Burst(at + Vector3.Up * h * .5f, new Color(.6f, .6f, .66f), 18, 2.4f, .8f, .22f, 1.5f);
+        e.ProcessMode = Node.ProcessModeEnum.Disabled; e.CollisionLayer = 0;
+        foreach (var c in e.GetChildren()) if (c is Label3D l) l.Visible = false;
+        var body = e.GetNodeOrNull<Node3D>("Body");
+        var tw = e.GetTree().CreateTween();
+        if (body != null) tw.TweenProperty(body, "scale", Vector3.One * .05f, .4f).SetEase(Tween.EaseType.In);
+        else tw.TweenInterval(.4f);
+        tw.TweenCallback(Callable.From(() => { if (GodotObject.IsInstanceValid(e)) e.QueueFree(); }));
     }
 
     static float NearestHero(Vector3 at)

@@ -51,7 +51,7 @@ public static class BlockFx
         if (TownZones.Blocks(x, z) || OnlineRules.DenyDig(a, x, y, z) != null) return false;   // F-18 protected town zone, F-44 no mining on the online server
         if (BlockUse.Protects(a, x, y, z) && !BlockUse.MayOpen(a, BlockUse.Anchor(a, x, y, z), BlockUse.Me, BlockUse.Admin)) return false;   // a locked door or chest: only its owner digs it out
         w.Change(x, y, z, 0);
-        string item = Blocks.DropItem(def.Drops);
+        string item = ToolDb.SilkItem(def) ?? Blocks.DropItem(def.Drops);   // a Silk Touch tool keeps the block whole (Tools.cs, Inscriptions.cs)
         if (item != "" && GD.Randf() < def.DropChance) GatherDb.Give(item, 1, Blocks.Centre(x, y, z));   // one item per block, whatever the block size
         MineSites.Dug(def, x, y, z);   // 2026-12-05: a gem ore drops a real gem, a monster spawner stops and drops loot
         var col = Blocks.Tint(def); var g = new Gradient(); g.SetColor(0, col); g.SetColor(1, new Color(col, 0));

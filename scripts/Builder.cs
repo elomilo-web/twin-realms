@@ -38,6 +38,7 @@ public static class Builder
         Structures.Finish(over);   // F-19: every block structure is stamped; the far meshes build and the block world may start
         Breakables.Finish(over);   // A-36: the breakable props stream in near the hero from here
         TrainingDummies.Build(over);   // training dummies in Oakhaven, and placed dummies made real targets (TrainingDummy.cs, data/training.json)
+        ShadowRealm.Build(over);   // 2026-12-05: the Shadow Realm zone's far land, ground collision, realm tick and portals (ShadowRealm.cs, ShadowPortal.cs)
     }
 
     // ---------------------------------------------------------------- F-19 block structures (scripts/StructGen.cs)
@@ -814,11 +815,11 @@ void fragment(){
             var rg = World.Rng(Zones.Seed(zn.Id)); float Rr(float a, float b) => a + rg() * (b - a);
             bool OnLand(float x, float z)
             {
-                if (Zones.At(x, z) != zn || World.GroundAt(x, z) < 1.8f || !Ok(x, z)) return false;
+                if (Zones.At(x, z) != zn || World.GroundAt(x, z) < 1.8f || !Ok(x, z) || !ShadowGen.CampOk(x, z)) return false;
                 bool home = Mathf.Abs(x) < World.Half - 20 && Mathf.Abs(z) < World.Half - 20;
                 return zn.Home ? home && World.FreeSpot(x, z, 6) : !home;
             }
-            for (int realm = 0; realm < (zn.Home ? 2 : 1); realm++)
+            for (int realm = 0; realm < (zn.Home && ShadowRealm.HomeShadowPacks ? 2 : 1); realm++)   // 2026-12-05: the Shadow's packs live in the Shadow Realm zone now (ShadowRealm.cs)
             {
                 var pool = realm == 0 ? zn.Packs : zn.ShadowPacks; int want = realm == 0 ? zn.Density : zn.ShadowDensity;
                 if (pool.Length == 0) continue;

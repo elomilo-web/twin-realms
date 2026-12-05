@@ -35,6 +35,7 @@ public partial class Ui
             int nd = Damaged().Count; var rp = Btn(nd > 0 ? $"Repair gear ({nd} damaged)" : "Repair gear", OpenRepair, true);
             if (nd > 0) rp.AddThemeColorOverride("font_color", d.Eq.Values.Any(x => Durability.Broken(x)) ? Bad : new Color(1f, .8f, .45f)); top.AddChild(rp);
             var cw = Btn("Create weapon", OpenForgeDesigner, true); cw.AddThemeColorOverride("font_color", UiTheme.Highlight); top.AddChild(cw);
+            var ft = Btn("Forge tools", OpenToolForge, true); ft.AddThemeColorOverride("font_color", UiTheme.Highlight); ft.TooltipText = "Pickaxes, axes, shovels and hoes, wood to adamant (Tools.cs)"; top.AddChild(ft);
         }
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 18); v.AddChild(cols);
 

@@ -10,7 +10,7 @@
   "packAlert": 12,
   "leaderLevels": [1, 2], "leaderHp": 1.6, "leaderDmg": 1.2, "leaderReward": 2.0, "leaderItemChance": 0.25,
   "respawn": [90, 180], "respawnClear": 60,
-  "packSpacing": 30, "maxActive": 120, "maxEnemies": 900,
+  "packSpacing": 30, "maxActive": 120, "maxEnemies": 1000,
   "shadowAdd": 3
  },
 
@@ -44,6 +44,10 @@
   "ghosts":      { "name": "Drowned souls",    "leader": "ghost",       "prefix": "Wailing",      "members": [["ghost", 2, 3], ["wraith", 0, 1]], "spread": 6 },
   "oniWarband":  { "name": "Oni warband",      "leader": "oni",         "prefix": "Warlord",      "members": [["hobgoblin", 2, 3], ["orcWarrior", 1, 1]], "camp": true, "spread": 6 },
   "flameSkulls": { "name": "Burning skulls",   "leader": "lesserDemon", "prefix": "Ashen",        "members": [["flameSkull", 3, 4]], "spread": 6 },
+  "voidhounds":  { "name": "Void pack",        "leader": "voidHound",   "prefix": "Alpha",        "members": [["voidHound", 3, 4]], "spread": 6 },
+  "ashfiends":   { "name": "Ash fiends",       "leader": "ashWraith",   "prefix": "Elder",        "members": [["umbralSkull", 2, 3], ["ashWraith", 0, 1]], "spread": 6 },
+  "ashgolems":   { "name": "Ash colossi",      "leader": "ashGolem",    "prefix": "Ancient",      "members": [["ashGolem", 0, 1], ["voidHound", 1, 2]], "spread": 7 },
+  "shadowcult":  { "name": "Umbral cult",      "leader": "darkMage",    "prefix": "Umbral",       "members": [["revenant", 1, 1], ["wraith", 1, 2], ["lesserDemon", 0, 1]], "camp": true, "spread": 6 },
   "broodmother": { "name": "Spider brood",     "leader": "giantSpider", "prefix": "Broodmother",  "members": [["giantSpider", 2, 3], ["giantWasp", 0, 1]], "spread": 6 }
  },
 
@@ -75,6 +79,10 @@
   { "id": "frostreach",  "name": "Frostspire Reach",      "land": "frost", "x": 0,     "z": -950,  "r": 540, "minLvl": 22, "maxLvl": 30, "xpMul": 1.7, "goldMul": 1.8, "lootBonus": 1.5, "itemChance": 0.07, "density": 7, "packs": ["yetis", "frostWolves", "golems"] },
 
   { "id": "elderheart",  "name": "Heart of the Elderwood","land": "elder", "x": 1000,  "z": -1000, "r": 180, "minLvl": 50, "maxLvl": 55, "xpMul": 2.6, "goldMul": 3.0, "lootBonus": 3.0, "itemChance": 0.14, "density": 4, "packs": ["broodmother", "ninjas", "spirits"], "boss": "mushroomKing", "bossLvl": 2 },
-  { "id": "elderwood",   "name": "Elderwood Vale",        "land": "elder", "x": 1000,  "z": -1000, "r": 470, "minLvl": 42, "maxLvl": 50, "xpMul": 2.3, "goldMul": 2.6, "lootBonus": 2.5, "itemChance": 0.12, "density": 9, "packs": ["broodmother", "myconids", "ninjas", "spirits"] }
+  { "id": "elderwood",   "name": "Elderwood Vale",        "land": "elder", "x": 1000,  "z": -1000, "r": 470, "minLvl": 42, "maxLvl": 50, "xpMul": 2.3, "goldMul": 2.6, "lootBonus": 2.5, "itemChance": 0.12, "density": 9, "packs": ["broodmother", "myconids", "ninjas", "spirits"] },
+
+  { "id": "umbral_outpost", "name": "Duskwatch",           "land": "shadow", "x": 9000,  "z": 0,     "r": 45,  "minLvl": 20, "maxLvl": 20, "xpMul": 1.0, "goldMul": 1.0, "lootBonus": 0,   "itemChance": 0,    "density": 0, "packs": [] },
+  { "id": "umbral_throne",  "name": "The Umbral Throne",   "land": "shadow", "x": 9300,  "z": -230,  "r": 55,  "minLvl": 29, "maxLvl": 32, "xpMul": 2.0, "goldMul": 2.2, "lootBonus": 2.0, "itemChance": 0.1,  "density": 2, "packs": ["shadowcult", "ashgolems"], "boss": "umbralLord", "bossLvl": 2 },
+  { "id": "umbral_reach",   "name": "The Shadow Realm",    "land": "shadow", "x": 9000,  "z": 0,     "r": 500, "minLvl": 20, "maxLvl": 29, "xpMul": 1.7, "goldMul": 1.8, "lootBonus": 1.5, "itemChance": 0.07, "density": 24, "packs": ["voidhounds", "ashfiends", "ashgolems", "shadowcult", "voidhounds", "wraiths", "demons"] }
  ]
 }

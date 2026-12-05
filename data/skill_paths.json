@@ -1,0 +1,27 @@
+{
+ "_help": "Class skills (scripts/ClassSkills.cs, Skills menu L). Every hotbar skill belongs to a class (data/classes.json) and to a path of the skill tree (an 'arm' in data/skilltree.json, usually the class's own). 'tiers' = skill tree points the hero must hold in that path for each tier (points = taken base-tree nodes of the arm + taken advanced-tree nodes of its advanced path; the free class start does not count). Tier 0 is open to heroes of that class, and to anyone else after 1 point in the path (crossOpen). Skills listed under 'general' are universal: only their level requirement (skills.json req) applies. A skill in neither list (crafted spells, forms, new skills) is general too. Learning still costs skill points (skills.json cost); skills a hero already knows are kept whatever the path. classes.<class>.path = the tree arm (default: the class id); classes.<class>.skills = one list of skill ids per tier.",
+ "tiers": [0, 5, 10, 20],
+ "crossOpen": 1,
+ "general": ["heal", "blink", "twinstrike", "flurry", "crossslash", "whirlingblades", "riposte", "bladeguard", "twinbolt", "elementalcross", "fireandfrost", "spellweave"],
+ "generalName": "General and dual wield",
+ "classes": {
+  "warrior":      { "skills": [["cleave", "shieldbash"], ["taunt", "warcry"], ["groundslam"], ["executioner"]] },
+  "berserker":    { "skills": [["whirlwind", "leap"], ["bloodrite"], ["cometdive"], ["earthquake"]] },
+  "samurai":      { "skills": [["iaido", "crescentslash"], ["windscythe", "kiai"], ["thousandcuts"], ["phantomrush"]] },
+  "lancer":       { "skills": [["lunge"], ["chainhook"], ["moonglaive"], ["thunderstep"]] },
+  "monk":         { "skills": [["palmstrike", "cyclonekick"], ["chiwave", "innerpeace"], ["cranekick", "ironbody"], []] },
+  "rogue":        { "skills": [["volley"], ["rain", "beartrap"], ["ricochet"], ["bladeorbit"]] },
+  "assassin":     { "skills": [["shadowstep", "poisonblade", "fan"], ["runemine"], ["deathmark"], []] },
+  "warlock":      { "skills": [["shadowbolt", "hex"], ["brand"], ["voidray"], ["singularity"]] },
+  "necromancer":  { "skills": [["drain"], ["soulsiphon"], ["bloodpact"], []] },
+  "chronomancer": { "skills": [["chronobolt", "rewind"], ["accelerate", "stasis"], ["temporalrift", "chronofield"], ["chronoblessing"]] },
+  "mage":         { "skills": [["fire", "nova", "zap"], ["icelance", "frostchakram"], ["firewall", "icewall", "emberhalo"], ["meteor"]] },
+  "shaman":       { "skills": [["stormtotem", "lavaburst"], ["earthshock", "healingspring"], ["windfury", "arcsentry"], ["maelstrom"]] },
+  "druid":        { "skills": [["thornvolley", "entangle"], ["bramble", "thorntotem"], ["renewal"], []] },
+  "bard":         { "skills": [["sonicriff", "discord", "balladheroes"], ["lullaby", "mendingverse"], ["swiftwind"], ["elementward"]] },
+  "cleric":       { "skills": [["smite", "consecrate"], ["resurrect", "purify"], ["sunlance"], ["starfall"]] },
+  "paladin":      { "skills": [[], ["hymnvalor"], ["aegischorus"], ["unbreakable"]] },
+  "spellblade":   { "skills": [["arcanestrike"], ["arcanesurge"], ["mirrorward"], []] },
+  "warden":       { "skills": [[], ["stoneskin"], [], []] }
+ }
+}

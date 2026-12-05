@@ -60,7 +60,8 @@ public partial class Pet : CharacterBody3D, IDamageable
         if (_pending is { } pd) { var pv = pd; pv.t -= dt; _pending = pv; if (pv.t <= 0) { _pending = null; Land(pv.e, pv.sk); } }
 
         var hero = p.GlobalPosition; var me = GlobalPosition; float dHero = new Vector2(hero.X - me.X, hero.Z - me.Z).Length();
-        if (!S.Stay && (dHero > PetDb.R("teleport", 40) || me.Y < hero.Y - 25)) { Teleport(Behind(p)); return; }
+        // (2026-12-05: also when the hero has dug far down under it; underground the spot behind the hero may be rock, then the hero's own spot)
+        if (!S.Stay && (dHero > PetDb.R("teleport", 40) || me.Y < hero.Y - 25 || (me.Y > hero.Y + 25 && p.IsOnFloor()))) { var to = Behind(p); Teleport(BlockWorld.Open(to, 1f) ? to : hero + Vector3.Up * .3f); return; }
 
         _think -= dt;
         if (_think <= 0) { _think = .25f; Think(p); }

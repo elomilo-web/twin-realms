@@ -31,6 +31,8 @@ public partial class BlockWorld
         if (send && old != id && old != 255 && old != 0 && Blocks.Def(old).Shape is "door" or "chest" && (id == 0 || Blocks.Def(id).Shape != Blocks.Def(old).Shape)) BlockUse.Gone(a, x, y, z, old, oldMeta);
         long k = BlockArea.BKey(x, y, z); _burning.Remove(k); _frozen.Remove(k);
         Wake(x, y, z);
+        if (send) GravityWake(x, y, z);   // online: our own edits drop the gravity blocks they loosen (FallingBlock.cs)
+        else if (Net.IsClient && id == 0 && old != 0 && old != 255) GhostFall(a, x, y, z, old);   // a friend's sand fell: draw it falling here too
         if (send && Net.Active) _out.Add((x, y, z, id, meta));
         return true;
     }
@@ -58,6 +60,7 @@ public partial class BlockWorld
     bool FluidStep(BlockArea a, int x, int y, int z)
     {
         byte id = a.Get(x, y, z); if (id == 255 || id == 0) return true;
+        if (Gravity(id)) return FallStep(a, x, y, z, id);   // sand, gravel: fall when nothing holds them up (FallingBlock.cs)
         var d = Blocks.Def(id); if (!d.IsFluid) return true;
         int slow = Math.Max(1, (int)Blocks.F($"fluids.{d.Fluid}.slow", 1)); if (_fluidTicks % slow != 0) return false;
         int spread = (int)Blocks.F($"fluids.{d.Fluid}.spread", 7);
@@ -90,6 +93,7 @@ public partial class BlockWorld
         // fall first
         byte below = a.Get(x, y - 1, z);
         if (below == 255) return true;
+        if (id == Blocks.Lava && below == Blocks.Water) { Change(x, y - 1, z, Blocks.Id(JsonUtil.S(Blocks.Root.GetProperty("fluids").GetProperty("lavaMeetsWater"), "flow", "stone"))); return true; }   // 2026-12-05: lava pouring onto water hardens it
         if (below == 0 && !a.Gen.KeepClear(x, y - 1, z)) { Change(x, y - 1, z, id, Falling); return true; }
         if (below == id && (a.GetMeta(x, y - 1, z) & 15) != 0) return true;   // flowing water below keeps falling into itself
         if (below == 0) return true;

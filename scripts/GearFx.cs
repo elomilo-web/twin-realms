@@ -40,7 +40,7 @@ public static class GearFx
     /// <summary>Rolls an element for a new item of this rarity (or none).</summary>
     public static string? Roll(int rar) { Load(); return GD.Randf() < _chance[Mathf.Clamp(rar, 0, 4)] ? _order[(int)(GD.Randi() % (uint)_order.Count)] : null; }
     /// <summary>The glow colour: the smith's choice, else the element's, else the rarity's.</summary>
-    public static Color ColorOf(Item it) => !string.IsNullOrEmpty(it.Glow) && Color.HtmlIsValid(it.Glow) ? Color.FromHtml(it.Glow) : Get(it.Elem)?.Col ?? Items.RarityColor(it.Rar);
+    public static Color ColorOf(Item it) => !string.IsNullOrEmpty(it.Glow) && Color.HtmlIsValid(it.Glow) ? Color.FromHtml(it.Glow) : Inscriptions.ColorOf(it) ?? Get(it.Elem)?.Col ?? Items.RarityColor(it.Rar);   // (2026-12-05: an inscribed item glows in its strongest rune's colour)
 
     /// <summary>Applies the glow to every mesh under root. weapon = full strength plus light and sparks (length = blade length along +Z, from 'from').</summary>
     public static void Apply(Node3D root, Item? it, bool weapon, float from = 0f, float length = 0f)
@@ -63,6 +63,11 @@ public static class GearFx
             if (weapon && it.Rar >= 4) t.Light = Mathf.Max(t.Light, .25f + .05f * slots);
         }
         bool custom = !string.IsNullOrEmpty(it.Glow); if (custom) t.Edge = Mathf.Max(t.Edge, .25f);   // a chosen colour always shows a little
+        if (it.Ins is { Count: > 0 } ins)
+        {   // inscription runes (Inscriptions.cs): a breathing rim in the rune's colour, sparks on weapons and tools with two or more
+            t.Edge = Mathf.Max(t.Edge, .3f + .08f * ins.Count); t.Pulse = Mathf.Max(t.Pulse, .3f);
+            if (weapon) { t.Emit += .1f * ins.Count; if (ins.Count >= 2) t.Sparks = Mathf.Max(t.Sparks, 3 + 2 * ins.Count); }
+        }
         float edge = t.Edge * (weapon ? 1f : _armorScale); if (elem) edge = Mathf.Max(edge, weapon ? .35f : .15f);
         // the accent is a thin rim on top of the real material, never a coat of paint: capped so the steel, leather and cloth stay visible
         edge = Mathf.Min(edge, weapon ? EdgeCapWeapon : EdgeCapArmor);

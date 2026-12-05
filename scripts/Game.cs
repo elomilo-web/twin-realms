@@ -158,6 +158,7 @@ public static class Game
             if (D.TreeVer < TreeDb.Version) { D.SkillPts += D.Tree.Count + Progression.TreeRetro(D.TreeVer, D.Level); D.Tree.Clear(); D.TreeVer = TreeDb.Version; TreeRefunded = true; }   // the tree was rebuilt: refund every point (base and advanced nodes share D.Tree); A-15: plus the points the new per-level rate would have given
             D.Tree.RemoveAll(id => TreeDb.Get(id) == null);   // (an id no layout has: dropped, never a crash)
             BlockWorld.CheckGrid(D);   // block changes saved on another block size are dropped (half-size blocks, 2026-12-04)
+            ToolDb.Ensure(D);   // 2026-12-05: the owned tool tiers of before become pack items once (Tools.cs)
             Skills.GrantStarting(D); RecalcTree(); return true;
         }
         catch (Exception e) { GD.PushError("load failed: " + e.Message); return false; }
@@ -171,6 +172,7 @@ public static class Game
         Attr(c.Attr); Attr(r.Attr); D.SkillPts += r.Pts;
         foreach (var kv in Classes.StartGear(c)) D.Eq[kv.Key] = kv.Value;   // weapon, shield and the class gear set (F-34)
         Skills.GrantStarting(D); TreeDb.Load(); D.TreeVer = TreeDb.Version; Blocks.Load(); D.BlockGrid = Blocks.Size;
+        ToolDb.Ensure(D);   // the wooden pickaxe, axe, shovel and hoe in the pack (Tools.cs, data/tools.json start)
         PlayTime = 0; RecalcTree();
     }
 

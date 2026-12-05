@@ -16,7 +16,7 @@ namespace TwinRealms;
 public static class FpTool
 {
     static Node3D? _root, _model, _arm; static ulong _src, _cam, _av; static float _reT, _t;
-    static Vector2 _sway; static float _lastYaw, _lastPitch; static bool _hidden;
+    static Vector2 _sway; static float _lastYaw, _lastPitch; static bool _hidden, _look;
     static readonly StringName Meta = "fpToolLayers";
 
     // tunables (data/blocks.json fpTool), read when a model is made
@@ -83,7 +83,11 @@ public static class FpTool
             }
             Walk(copy, Transform3D.Identity);
             float longest = any ? Mathf.Max(box.Size.X, Mathf.Max(box.Size.Y, box.Size.Z)) : 1f;
-            copy.Scale = Vector3.One * (_len / Mathf.Max(.001f, longest));
+            // 2026-12-05: a held block or furniture (HeldLook.cs) shows at its own small size and turn, centred on the pivot
+            _look = copy.FindChildren("HeldLook", "", true, false).Count > 0 || copy.HasMeta("heldLook");
+            float len = _look ? HeldLook.FpLen : _len;
+            copy.Scale = Vector3.One * (len / Mathf.Max(.001f, longest));
+            if (_look && any) copy.Position = -box.GetCenter() * copy.Scale.X;
         }
         if (_armOn)
         {
@@ -113,7 +117,8 @@ public static class FpTool
         // the blow: down and in, quick out and a softer return
         float k = Mathf.Clamp(swing, 0, 1), s = k <= 0 ? 0 : k < .35f ? Mathf.Sin(k / .35f * Mathf.Pi * .5f) : Mathf.Cos((k - .35f) / .65f * Mathf.Pi * .5f);
         var pos = _pos + new Vector3(bx + _sway.X * _swayK - s * _swIn, by - _sway.Y * _swayK * .5f - s * _swDip, s * -_swIn * .5f);
-        var rot = new Vector3(Mathf.DegToRad(_rot.X - s * _swDeg), Mathf.DegToRad(_rot.Y + s * _swDeg * .25f), Mathf.DegToRad(_rot.Z));
+        var r0 = _look ? HeldLook.FpBlockRot : _rot;
+        var rot = new Vector3(Mathf.DegToRad(r0.X - s * _swDeg), Mathf.DegToRad(r0.Y + s * _swDeg * .25f), Mathf.DegToRad(r0.Z));
         _root!.Transform = new Transform3D(Basis.Identity, pos);
         if (_root.GetChildOrNull<Node3D>(0) is { } pivot) pivot.Transform = new Transform3D(Basis.FromEuler(rot), Vector3.Zero);
     }

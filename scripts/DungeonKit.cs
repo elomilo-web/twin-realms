@@ -135,6 +135,7 @@ public static class DungeonKit
         for (int z = 0; z < gh; z++) for (int x = 0; x < gw; x++)
         {
             if (!Fl(x, z) || used[z * gw + x] || Lava(x, z)) continue;
+            if (!Dungeon.TileFlat(x, z, out float ty)) continue;   // stairs, ledge ends, pits' steps, chasms, water: the blocks show (DungeonShape.cs)
             if (span > 1 && x % span == 0 && z % span == 0)
             {
                 bool all = true;
@@ -149,8 +150,8 @@ public static class DungeonKit
             used[z * gw + x] = true;
             if (small > 0 && _r.NextDouble() < small && _th.TryGetProperty("floorSmall", out _))
                 foreach (var (qx, qz) in new[] { (.25f, .25f), (.75f, .25f), (.25f, .75f), (.75f, .75f) })
-                    Put(Pick("floorSmall", "kk_dungeon/floor_tile_small"), new Vector3((x + qx) * tile, fy, (z + qz) * tile), Turn(), Vector3.One, false);
-            else Put(Pick("floors", "kk_dungeon/floor_tile_large"), new Vector3((x + .5f) * tile, fy, (z + .5f) * tile), Turn(), Vector3.One, false);
+                    Put(Pick("floorSmall", "kk_dungeon/floor_tile_small"), new Vector3((x + qx) * tile, fy + ty, (z + qz) * tile), Turn(), Vector3.One, false);
+            else Put(Pick("floors", "kk_dungeon/floor_tile_large"), new Vector3((x + .5f) * tile, fy + ty, (z + .5f) * tile), Turn(), Vector3.One, false);
         }
 
         // ---- doorways: a single-cell corridor opening in a room's side gets an arch (its closed door left out)
@@ -165,12 +166,13 @@ public static class DungeonKit
                 foreach (var (cx, cz, nx, nz) in sides)
                 {
                     int tx = -nz, tz = nx;   // along the side
-                    if (!Fl(cx, cz) || Fl(cx + tx, cz + tz) || Fl(cx - tx, cz - tz)) continue;
+                    if (!Fl(cx, cz) || Fl(cx + tx, cz + tz) || Fl(cx - tx, cz - tz) || !Fl(cx + nx, cz + nz)) continue;   // (a shaped room's cut corner: no arch into the rock)
                     var n = new Vector3(nx, 0, nz); float yaw = Yaw(n);
-                    var bc = new Vector3((cx + .5f + nx * .5f) * tile, 0, (cz + .5f + nz * .5f) * tile);
+                    var (dLo, dTop) = Dungeon.EdgeSpan(cx + nx, cz + nz, nx, nz);   // the room's floor and ceiling at the opening
+                    var bc = new Vector3((cx + .5f + nx * .5f) * tile, dLo, (cz + .5f + nz * .5f) * tile);
                     var at = bc + n * (Inset + .05f * _k - Half);
                     Put(door + "|" + Str("doorDrop", "_door"), at, yaw, new Vector3(ds, ds, 1f));
-                    for (float y = 4f * _k * ds; y < wallH; y += rowH) Put(upper, at + Vector3.Up * y, yaw, new Vector3(ds, ys, 1f));   // a tall vault: wall over the arch
+                    for (float y = 4f * _k * ds; y < dTop - dLo; y += rowH) Put(upper, at + Vector3.Up * y, yaw, new Vector3(ds, ys, 1f));   // a tall vault: wall over the arch
                     _noDeco.Add((cx + tx, cz + tz, nx, nz)); _noDeco.Add((cx - tx, cz - tz, nx, nz));
                     var v = bc / tile;
                     doorEdges.Add((Mathf.RoundToInt(v.X + tx * .5f), Mathf.RoundToInt(v.Z + tz * .5f))); doorEdges.Add((Mathf.RoundToInt(v.X - tx * .5f), Mathf.RoundToInt(v.Z - tz * .5f)));
@@ -178,7 +180,7 @@ public static class DungeonKit
             }
 
         // ---- walls: one piece per wall face (stacked rows up to the vault), a pillar wherever a straight run ends
-        var corners = new HashSet<(int, int)>();
+        var corners = new Dictionary<(int, int), (float lo, float top)>();
         for (int z = 0; z < gh; z++) for (int x = 0; x < gw; x++)
         {
             if (Fl(x, z)) continue;
@@ -186,24 +188,30 @@ public static class DungeonKit
             {
                 if (!Fl(x + dx, z + dz)) continue;
                 var n = new Vector3(dx, 0, dz); float yaw = Yaw(n);
-                var bc = new Vector3((x + .5f + dx * .5f) * tile, 0, (z + .5f + dz * .5f) * tile);
+                var (lo, top) = Dungeon.EdgeSpan(x + dx, z + dz, dx, dz);   // shaped floors: from the floor in front up to its ceiling (flat floors: 0 to the wall height)
+                int rws = Math.Max(1, Mathf.CeilToInt((top - lo) / rowH - .01f));
+                var bc = new Vector3((x + .5f + dx * .5f) * tile, lo, (z + .5f + dz * .5f) * tile);
                 var at = bc + n * (Inset - Half);
                 bool plain = _noDeco.Contains((x, z, dx, dz));
-                for (int row = 0; row < rows; row++)
+                for (int row = 0; row < rws; row++)
                     Put(row == 0 && !plain ? Pick("walls", upper) : upper, at + Vector3.Up * (row * rowH), yaw, new Vector3(1f, ys, 1f));
                 foreach (int sg in new[] { 1, -1 })
                 {
                     int tx = -dz * sg, tz = dx * sg;
                     if (!Fl(x + tx, z + tz) && Fl(x + tx + dx, z + tz + dz)) continue;   // the run goes on straight
                     var v = bc / tile; var key = (Mathf.RoundToInt(v.X + tx * .5f), Mathf.RoundToInt(v.Z + tz * .5f));
-                    if (!doorEdges.Contains(key)) corners.Add(key);
+                    if (doorEdges.Contains(key)) continue;
+                    corners[key] = corners.TryGetValue(key, out var c0) ? (Mathf.Min(c0.lo, lo), Mathf.Max(c0.top, top)) : (lo, top);
                 }
             }
         }
         string pillar = Str("pillar", ""); float cs = Num("cornerScale", .7f);
         if (pillar != "")
-            foreach (var (vx, vz) in corners)
-                for (int row = 0; row < rows; row++) Put(pillar, new Vector3(vx * tile, row * rowH, vz * tile), 0f, new Vector3(cs, ys, cs));
+            foreach (var ((vx, vz), (lo, top)) in corners)
+            {
+                int rws = Math.Max(1, Mathf.CeilToInt((top - lo) / rowH - .01f));
+                for (int row = 0; row < rws; row++) Put(pillar, new Vector3(vx * tile, lo + row * rowH, vz * tile), 0f, new Vector3(cs, ys, cs));
+            }
     }
 
     /// <summary>A free-standing room pillar (its collider stays the old cylinder): stacked to the vault.</summary>
@@ -286,7 +294,8 @@ public static class DungeonKit
                 _ => (r.X + r.W, r.Z + (int)(u * r.H), new Vector3(-1, 0, 0)),
             };
             if (Dungeon.Floor(wx, wz) || Dungeon.Floor(wx - (int)nn.Z, wz + (int)nn.X) || Dungeon.Floor(wx + (int)nn.Z, wz - (int)nn.X)) continue;   // an opening: keep it clear
-            var bc = new Vector3((wx + .5f + nn.X * .5f) * _tile, 0, (wz + .5f + nn.Z * .5f) * _tile);
+            if (!Dungeon.TilePlain(wx + (int)nn.X, wz + (int)nn.Z)) continue;   // a shaped room: a cut corner, a ledge, stairs or water in front
+            var bc = new Vector3((wx + .5f + nn.X * .5f) * _tile, Dungeon.EdgeSpan(wx + (int)nn.X, wz + (int)nn.Z, (int)nn.X, (int)nn.Z).lo, (wz + .5f + nn.Z * .5f) * _tile);
             Group(groups[_r.Next(groups.GetArrayLength())], bc + nn * gap, Yaw(nn), new Vector3(-nn.Z, 0, nn.X)); i++;
         }
     }

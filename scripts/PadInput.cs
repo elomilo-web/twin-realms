@@ -144,9 +144,14 @@ public partial class PadInput : Node
         _chorded.Clear(); var codes = _codes; codes.Clear();
         foreach (var (id, _) in Inputs.Rebindable)
         {
-            if (Inputs.IsMove(id)) continue; string code = Inputs.PadCode(id); if (code == "") continue;
+            if (Inputs.IsMove(id)) continue; string code = Inputs.PadCodeNow(id); if (code == "") continue;   // build mode: its own layer (Inputs.BuildLayer)
             codes.Add((id, code)); if (code.StartsWith("L+")) _chorded.Add(code[2..]);
         }
+        // 2026-12-05: an action held while its button changed layer (build mode on / off) is let go
+        _codeNow.Clear(); foreach (var (id, code) in codes) _codeNow[id] = code;
+        foreach (var id in new List<string>(_down))
+            if (!_codeNow.TryGetValue(id, out var nc) || nc != _codePrev.GetValueOrDefault(id, nc)) { _down.Remove(id); if (!_blocked.Remove(id) && id != Inputs.Sprint) Emit(id, false); }
+        _codePrev.Clear(); foreach (var kv in _codeNow) _codePrev[kv.Key] = kv.Value;
         var seen = _seen; seen.Clear();
         foreach (var (_, code) in codes)
         {
@@ -198,6 +203,7 @@ public partial class PadInput : Node
     }
     readonly Dictionary<string, bool> _rawPrev = new();
     readonly List<(string id, string code)> _codes = new(); readonly HashSet<string> _seen = new();
+    readonly Dictionary<string, string> _codeNow = new(), _codePrev = new();
 
     void Move(string id, float s)
     {

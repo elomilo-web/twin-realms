@@ -770,7 +770,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             {
                 Loot.DropFrom(GlobalPosition, Level, chance, bonus, gold, Def.Boss ? Tune.F("monsters.bossPotionChance", .6f) : Tune.F("monsters.potionChance", .07f));
                 if (Def.Boss) { Loot.DropFrom(GlobalPosition + new Vector3(1, 0, 1), Level, 1f, 3f, 0, 0f); Loot.DropFrom(GlobalPosition + new Vector3(-1, 0, -1), Level, .6f, 2f, 0, 0f); }
-                if (FromDungeon) LootTables.TrySetDrop(GlobalPosition, Level, UpgradeCount() > 0, Def.Boss);   // set gear: deep floors only
+                if (FromDungeon || ShadowRealm.InZone(GlobalPosition)) LootTables.TrySetDrop(GlobalPosition, Level, UpgradeCount() > 0, Def.Boss);   // set gear: deep floors only
             }
         }
         _lastPeer = -1;
@@ -799,7 +799,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         float dt = (float)delta;
         if (PetBody) { PetBodyTick(dt); return; }
         if (IsDummy) { DummyTick(dt); return; }   // a training dummy: no AI, never dies (TrainingDummy.cs)
-        bool act = (AnyRealm || Def.Realm == World.Realm) && TimeOk();   // (animals of the day or the night: EnemyCreature.cs)
+        bool act = (AnyRealm || Def.Realm == ShadowRealm.RealmFor(GlobalPosition)) && TimeOk();   // 2026-12-05: the realm of the place it stands in (ShadowRealm.cs)   // (animals of the day or the night: EnemyCreature.cs)
         if (act != Active) { Active = act; Visible = act; if (!Dead) { CollisionLayer = act ? 2u : 0u; } }
         if (!Active) return;
         // who to chase: our own hero, or in a hosted world the nearest living hero out in the overworld
@@ -933,7 +933,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 if (plOk && GiveUpTick(dt, pl, dist)) break;   // chased a while without landing or taking a blow (or out of sight): give up (EnemyAi.cs)
                 if (!plOk || (!OwLeash && !NoLeash && !Arena && !Summoned && !FromDungeon && (dist > Def.Aggro * 2.5f || (GlobalPosition - _home).Length() > 90f))) { _state = State.Return; break; }
                 // dungeon monsters give up when you get well away (or they are dragged too far from their room), and go back to wandering
-                if (FromDungeon && !Def.Boss && !Summoned && (dist > Def.Aggro * 3f || (GlobalPosition - _home).Length() > 45f)) { _state = State.Return; break; }
+                // (2026-12-05 leash: a real give-up, evading and calm for a moment, so it truly walks back instead of turning round at once; tuning.json game.leash)
+                if (FromDungeon && !Def.Boss && !Summoned && DungeonLeashed(dist)) { GiveUp(); break; }
                 if (Def.Boss && CurrentBoss != this) CurrentBoss = this;
                 _yaw = Mathf.LerpAngle(_yaw, yawToP, 1f - Mathf.Exp(-10f * dt));
                 _timer -= dt;
@@ -998,8 +999,10 @@ public partial class Enemy : CharacterBody3D, IDamageable
             case State.Return:
             {
                 var back = _home - GlobalPosition; back.Y = 0;
-                if (back.Length() < 2f) { _state = Def.Kind == "dragon" ? State.Sleep : State.Idle; Hp = MaxHp; break; }
-                Hp = Mathf.Min(MaxHp, Hp + MaxHp * (OwLeash ? Zones.ReturnRegen : 0.1f) * dt);
+                // 2026-12-05 the owner: no health back for running away. Only bosses keep their reset (EnemyAi.cs LeashHeals); others keep their wounds
+                if (back.Length() < 2f) { _state = Def.Kind == "dragon" ? State.Sleep : State.Idle; if (LeashHeals) Hp = MaxHp; break; }
+                if (LeashHeals) Hp = Mathf.Min(MaxHp, Hp + MaxHp * 0.1f * dt);
+                if (FromDungeon) ReturnWay(ref back);   // round the walls, back to its room (DungeonShape.cs WayTo)
                 _yaw = Mathf.LerpAngle(_yaw, Util.YawTo(back.X, back.Z), 1f - Mathf.Exp(-8f * dt));
                 move = back.Normalized() * Def.Spd * 1.2f;
                 if (plOk && _evadeT <= 0 && !Calmed && dist < AggroR * 0.6f) _state = Def.Flee ? State.Flee : State.Chase;
@@ -1220,7 +1223,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
         }
         if (!_netHas) return;   // no word from the host yet (too far away): stay where the world placed us
         var before = GlobalPosition;
-        if (before.DistanceTo(_netPos) > 8f) { GlobalPosition = _netPos; ResetPhysicsInterpolation(); } else GlobalPosition = before.Lerp(_netPos, 1f - Mathf.Exp(-10f * dt));
+        var goal = BlockWorld.PuppetGround(_netPos, Flier);   // 2026-12-05: on this game's blocks where the host stood it on ground dug away here (FallingBlock.cs)
+        if (before.DistanceTo(goal) > 8f) { GlobalPosition = goal; ResetPhysicsInterpolation(); } else GlobalPosition = before.Lerp(goal, 1f - Mathf.Exp(-10f * dt));
         _yaw = Mathf.LerpAngle(_yaw, _netYaw, 1f - Mathf.Exp(-10f * dt)); Rotation = new Vector3(0, _yaw, 0);
         if (_state == State.Wind) _timer = Mathf.Max(0, _timer - dt);
         if (_mdlAp != null || _cm != null) { Velocity = (GlobalPosition - before) / Mathf.Max(dt, .001f); AnimateModel(); }   // models animate from the host's movement

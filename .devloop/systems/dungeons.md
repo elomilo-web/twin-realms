@@ -22,3 +22,9 @@ data/dungeons.json, progression.json
 - Raise ambient floor slightly so walls read.
 - Boss intro: slow camera push and title card in `LairIntro.Play()`.
 - Split puppet/net code out of `Dungeon.cs` into NetDungeon.
+## Notes 2026-12-05 (depth)
+- `scripts/DungeonShape.cs` (partial Dungeon): `Layout()` replaces the old room loop for ordinary floors (lairs untouched). Room shapes rect/L/cross/circle (`InShape`), chain + wide corridors + loops, side rooms (Kind 1), secret room (Kind 2, 2-block mossy seal to dig), alcoves (Kind 3, chests). Room fields in `Dungeon.Room`.
+- Block floors only: levels (Lv x levelStep), corridor heights relaxed between rooms (smooth 1-block stairs via `SmoothH`), stepped vaults (Ceil), features ledge/pit/chasm(+railed bridge, water/lava)/dais/channel, block statues + rubble (`_extra`). `ShapeGen` (IBlockGen) draws columns `_cF/_cC/_cDeck/_cFl`. Area key now `dun2:`.
+- `Walkable()` BFS (up <= 2 blocks, drops ok) entry<->every room; fails -> drop features, then levels. All from Seed (deterministic for party instances).
+- Placement helpers: `GroundY/CeilY/Snap/StandOk/PlainAt`; DungeonKit uses `TileFlat/EdgeSpan/TilePlain` (walls from floor to ceiling, no kit floor on stairs/water/chasm). `DressDepth`: chains, hanging braziers (light.hangingLights), chasm/pit glow; room fill colour from themes.*.moods.
+- `WayTo()`: tile BFS field per goal (cached) for monsters walking home. Tunables: data/dungeons.json "layout", themes.*.blocks seal/bridge/rail/statue/statueHead/rubble/chasm.

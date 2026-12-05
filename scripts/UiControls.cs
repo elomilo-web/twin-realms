@@ -48,7 +48,31 @@ public partial class Ui
         bot.AddChild(Btn("Reset to defaults", () => { Inputs.ResetAll(); _capture = null; _controlsMsg = "All controls are back to their defaults."; OpenControls(); }, true));
         bot.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
         var back = Btn(InGame ? "Back" : "Done", () => { _capture = null; _controlsMsg = ""; if (InGame) OpenPause(); else ShowTitle(); }); back.CustomMinimumSize = new Vector2(110, 28); bot.AddChild(back);
-    }    static string NameOfAction(string id) { foreach (var (a, n) in Inputs.Rebindable) if (a == id) return n; return id; }
+    }
+    static string NameOfAction(string id)
+    {
+        if (id.StartsWith("build:")) { foreach (var (a, n) in Inputs.BuildLayer) if (a == id[6..]) return "Build mode: " + n; return id; }
+        foreach (var (a, n) in Inputs.Rebindable) if (a == id) return n; return id;
+    }
+
+    /// <summary>
+    /// Settings > Controller (UiPad.OpenPad): the build-mode layer (2026-12-05, Inputs.BuildLayer). While build mode is on these buttons
+    /// replace the fight ones on the same buttons. Click one, then press the button (LT held = a combo); Reset controller defaults resets them too.
+    /// </summary>
+    void BuildPadRows(VBoxContainer list)
+    {
+        Header("Build mode", list);
+        Row(list, "Used while build mode is on (the skill bar is hidden then). These buttons take over from the fight actions on the same buttons, so guard, lock-on and the D-pad skills rest while you build.", Dim, 14);
+        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; grid.AddThemeConstantOverride("h_separation", 26); grid.AddThemeConstantOverride("v_separation", 5); list.AddChild(grid);
+        var used = new Dictionary<string, int>();
+        foreach (var (id, _) in Inputs.BuildLayer) { var c = Inputs.BuildPadCode(id); if (c != "") used[c] = used.GetValueOrDefault(c) + 1; }
+        foreach (var (id, name) in Inputs.BuildLayer)
+        {
+            string a = "build:" + id, code = Inputs.BuildPadCode(id);
+            bool waiting = _padCapture == a, clash = !waiting && code != "" && used.GetValueOrDefault(code) > 1;
+            PadRow(grid, name, waiting ? "press a button..." : Inputs.PadName(code, true), () => { _padCapture = a; _padMsg = ""; OpenPad(); }, waiting, clash, Game.Set.PadBinds.ContainsKey(a));
+        }
+    }
 
     /// <summary>While waiting for a key, the next key or mouse button press becomes the binding (before anything else sees it).</summary>
     public override void _Input(InputEvent e)

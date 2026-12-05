@@ -93,7 +93,7 @@ public partial class Ui
         var list = Damaged();
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 14); v.AddChild(top);
         Lbl($"{d.Gold} G", 18, Gold, top);
-        CraftHint(top, "Gear wears with use; at 0 it gives no stats until repaired. Repairs take metal bars of the item's tier (smelt them at the forge or the smith's bench) and gold.", 13).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CraftHint(top, "Gear and tools wear with use; at 0 gear gives no stats and a tool works like bare hands until repaired. Repairs take metal bars of the item's tier (a tool: its own metal; smelt bars at the forge or the smith's bench) and gold.", 13).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         top.AddChild(Btn("Smith's bench", OpenSmith, true)); top.AddChild(Btn("Create weapon", OpenForgeDesigner, true));
         if (list.Count == 0) { Row(v, "Everything you wear and carry is in good repair.", Good, 16); v.AddChild(Btn("Leave", Close)); return; }
 

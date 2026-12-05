@@ -1,0 +1,24 @@
+{
+ "_help": "Picking what E (Use) works on (scripts/InteractFocus.cs, called from Player.ScanInteract). The target must be in range AND in front of you, looked at: the thing under the crosshair wins outright; otherwise each candidate is scored by its angle (degrees) from the view direction (the camera's centre ray, measured from the hero's head in third person) plus distWeight degrees per metre, lowest wins. range = metres from the hero. maxAngle = how far off the view direction a thing may be (mouse). facingMax = third person: also within this many degrees of the way the hero faces (180 = off). closeRange = nearer than this (m) only the flat (left/right) angle counts, so things at your feet still work. stick = the current target keeps this many degrees of bonus (no flicker between two close things). Controller: padAngle = the cone, and the hero's facing counts as a view direction too; padSnap = extra degrees for the thing already picked (a slight snap). crosshairRay = false: no crosshair ray, angles only. highlight: the target's rim glow and outline (color #RRGGBB or #RRGGBBAA, rim strength, outline width in metres, pulse speed); maxMeshes / maxMeshSize (m) keep huge models (a whole building) from lighting up; ring = the ground ring shown when the target has no mesh of its own.",
+ "range": 3.4,
+ "maxAngle": 40,
+ "facingMax": 100,
+ "closeRange": 1.0,
+ "distWeight": 4,
+ "stick": 6,
+ "padAngle": 45,
+ "padSnap": 10,
+ "crosshairRay": true,
+ "highlight": {
+  "on": true,
+  "color": "#ffd44aff",
+  "rim": 1.1,
+  "rimPower": 2.2,
+  "outline": 0.022,
+  "outlineAlpha": 0.9,
+  "pulse": 3.0,
+  "maxMeshes": 48,
+  "maxMeshSize": 9,
+  "ring": true
+ }
+}

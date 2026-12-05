@@ -341,6 +341,7 @@ void fragment(){
           _env.VolumetricFogAnisotropy = Mathf.Lerp(.6f, LF("godraysAniso", .7f), gr);
           _env.VolumetricFogLength = Mathf.Lerp(160f, LF("godraysLength", 120f), gr);
           Sun.LightVolumetricFogEnergy = LF("sunShafts", 1.2f) + LF("godraysEnergy", 2f) * gr; }
+        ShadowRealm.Look(_env, _sky, Sun, RealmT);   // 2026-12-05: the Shadow Realm's own sky, fog and light (data/shadow.json look)
         Underwater.Env(_env);   // the camera under water: thick blue fog (Water.cs, F-20)
         if (force || Mathf.Abs(RealmT - _lastRealmT) > 0.001f)
         {

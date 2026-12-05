@@ -166,6 +166,25 @@ public partial class TreeView : Control, IPadFocus
         }
         else if (HasFocus()) PadGui(e);
     }
+    /// <summary>
+    /// Class skills (data/skill_paths.json, ClassSkills.cs) for the node card: the points this hero holds in the node's path and the
+    /// next class skills those points open (null when the path holds no class skills).
+    /// </summary>
+    public static string? PathSkillLine(TreeNode n)
+    {
+        ClassSkills.Load(); string path = n.Layer == 1 && TreeDb.Paths.TryGetValue(n.Arm, out var ap) ? ap.Base : n.Arm;
+        var g = ClassSkills.Groups.Find(x => x.Path == path); if (g == null) return null;
+        var d = Game.D; int pts = ClassSkills.PathPoints(d, path);
+        for (int t = 0; t < g.Tiers.Count; t++)
+        {
+            int want = ClassSkills.TierPoints(t); if (t == 0 && d.Class != g.Class) want = Math.Max(want, ClassSkills.CrossOpen);
+            if (pts >= want || g.Tiers[t].Count == 0) continue;
+            var names = g.Tiers[t].Select(Skills.Get).OfType<SkillDef>().Select(k => k.Name);
+            return $"{ClassSkills.PathName(path)} path: {pts} point{(pts == 1 ? "" : "s")}. At {want} ({want - pts} more) you can learn: {string.Join(", ", names)}";
+        }
+        return $"{ClassSkills.PathName(path)} path: {pts} points. Every class skill of this path is open to learn (Skills, {Inputs.KeyOf(Inputs.SkillsUi)})";
+    }
+
     /// <summary>Why an untaken node cannot be reached at all ("" = it can): an advanced path whose gate is still shut.</summary>
     public static string LockedWhy(TreeNode n)
     {

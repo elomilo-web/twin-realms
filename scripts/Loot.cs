@@ -11,7 +11,7 @@ public partial class Loot : Node3D
     // multiplayer: a drop the host keeps track of (NetId > 0). Owner 0 = anyone may take it.
     public int NetId; public new long Owner; public string OwnerName = "";
     public bool Hold;   // dropped by us: not picked up again until we have stepped away from it once
-    float _t, _claimT;
+    float _t, _claimT, _vy;   // _vy: falling speed into a hole dug under it (data/blocks.json sim.lootAccel)
     static Vector3 _dropPos; static ulong _dropMs;
 
     // chests set this while dropping: loot arcs out from here instead of appearing in place
@@ -75,9 +75,18 @@ public partial class Loot : Node3D
         if (NetId > 0 && Time.GetTicksMsec() - _dropMs < 5000 && GlobalPosition.DistanceTo(_dropPos) < 3f) Hold = true;   // the copy of what we just dropped
         Color c = Gem != null ? GemDb.Col(Gem).Lightened(.1f) : Cube != null ? PetDb.Cube(Cube).Col.Lightened(.15f) : Gold > 0 ? new Color(1, .85f, .2f) : Pot == "hp" ? new Color(.9f, .2f, .25f) : Pot == "mp" ? new Color(.25f, .45f, 1f) : (Item?.Color ?? Colors.White);
         var mat = new StandardMaterial3D { AlbedoColor = c, EmissionEnabled = true, Emission = c, EmissionEnergyMultiplier = 1.5f };
-        Mesh mesh = Gold > 0 ? new SphereMesh { Radius = .15f, Height = .3f, RadialSegments = 8, Rings = 4 } : Pot != null ? new CylinderMesh { TopRadius = .1f, BottomRadius = .13f, Height = .3f } : new BoxMesh { Size = new Vector3(.3f, .3f, .3f) };
-        AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = mat });
-        AddChild(new OmniLight3D { LightColor = c, OmniRange = 4f, LightEnergy = .6f });
+        Node3D shape;
+        if (Gold > 0)
+        {   // a little stack of gold coins
+            shape = new Node3D(); var gm = new StandardMaterial3D { AlbedoColor = new Color(1f, .82f, .25f), Metallic = .7f, Roughness = .3f, EmissionEnabled = true, Emission = new Color(1f, .75f, .2f), EmissionEnergyMultiplier = .35f };
+            for (int k = 0; k < 4; k++) shape.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .11f, BottomRadius = .11f, Height = .035f, RadialSegments = 14 }, MaterialOverride = gm, Position = new Vector3((k % 2) * .025f - .012f, -.1f + k * .04f, (k % 3) * .02f - .02f) });
+        }
+        else shape = new MeshInstance3D { Mesh = Pot != null ? new CylinderMesh { TopRadius = .1f, BottomRadius = .13f, Height = .3f } : new BoxMesh { Size = new Vector3(.3f, .3f, .3f) }, MaterialOverride = mat };
+        AddChild(shape);
+        AddChild(new OmniLight3D { LightColor = c, OmniRange = 4f, LightEnergy = LootLook.LightEnergy });
+        // the menu picture on a camera-facing card with a rarity halo and ground ring; the shape above until it is ready (LootLook.cs)
+        string key = Item != null ? ItemPreview.ForItem(Item) : Pot != null ? "pot:" + Pot : Gem != null ? "gem:" + Gem : Cube != null ? "cube:" + Cube : "";
+        if (key != "") LootLook.Add(this, key, Item != null ? Items.RarityColor(Item.Rar) : c, Item?.Rar ?? 9, shape);
         // rarity beam for rare+ items: thin additive column, fades after 6 s (or goes with the pickup)
         if (Item != null && (Item.Rar >= 2 || Item.Set != null || Item.Unique))
         {
@@ -104,7 +113,7 @@ public partial class Loot : Node3D
         var pl = Player.Instance; if (pl == null || pl.Dead) return;
         var p = GlobalPosition; p.Y = pl.GlobalPosition.Y;
         // settle onto the ground
-        var q = PhysicsRayQueryParameters3D.Create(GlobalPosition + Vector3.Up * 2, GlobalPosition + Vector3.Down * 6, 1);
+        var q = PhysicsRayQueryParameters3D.Create(GlobalPosition + Vector3.Up * 2, GlobalPosition + Vector3.Down * Blocks.F("sim.lootFall", 60f), 1);   // (2026-12-05: was 6 m, so loot hung over deep holes)
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
         if (Water.SurfaceAt(GlobalPosition) is { } ws && (hit.Count == 0 || ((Vector3)hit["position"]).Y < ws - .1f))
         {   // in water (F-20): float at the surface with a slow bob and drift with the current until the shore
@@ -114,7 +123,12 @@ public partial class Loot : Node3D
             GlobalPosition = new Vector3(gp.X, Mathf.Lerp(gp.Y, fy, .12f), gp.Z);
             Rotation = new Vector3(Mathf.Sin(_t * 1.7f) * .18f, Rotation.Y, Mathf.Cos(_t * 1.3f) * .15f);   // rocking on the ripples
         }
-        else if (hit.Count > 0) { var gy = ((Vector3)hit["position"]).Y + .45f + Mathf.Sin(_t * 3f) * .08f; GlobalPosition = new Vector3(GlobalPosition.X, Mathf.Lerp(GlobalPosition.Y, gy, .2f), GlobalPosition.Z); }
+        else if (hit.Count > 0)
+        {
+            var gy = ((Vector3)hit["position"]).Y + .45f + Mathf.Sin(_t * 3f) * .08f; float y0 = GlobalPosition.Y;
+            if (gy < y0 - .6f) { _vy += Blocks.F("sim.lootAccel", 20f) * (float)delta; GlobalPosition = new Vector3(GlobalPosition.X, Mathf.Max(gy, y0 - _vy * (float)delta), GlobalPosition.Z); }   // the ground under it was dug away: it falls
+            else { _vy = 0; GlobalPosition = new Vector3(GlobalPosition.X, Mathf.Lerp(y0, gy, .2f), GlobalPosition.Z); }
+        }
         float dist = p.DistanceTo(pl.GlobalPosition);
         if (Hold) { if (dist > 3.5f) Hold = false; return; }
         if (_t > .4f && dist < 2.3f) Collect(pl);

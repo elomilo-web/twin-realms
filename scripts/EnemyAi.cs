@@ -49,7 +49,28 @@ public partial class Enemy
         _guAmbush = JsonUtil.F(r, "giveUpAmbush", _guAmbush); _guLos = JsonUtil.F(r, "giveUpLosMul", _guLos); _guCalm = JsonUtil.F(r, "giveUpCalm", _guCalm); _guNear = JsonUtil.F(r, "giveUpNear", _guNear);
     }
     /// <summary>Seconds of fruitless chasing before it gives up (0 = never: arena waves, summoned adds, dungeon and raid bosses, town guards, farm animals).</summary>
-    float GiveUpSecs => Arena || Summoned || (NoLeash && !Ambusher) ? 0 : FromDungeon ? (Def.Boss ? 0 : _guDungeon) : Ambusher ? _guAmbush : Def.Boss ? _guBoss : _guOw;
+    float GiveUpSecs => Arena || Summoned || (NoLeash && !Ambusher && !DungeonRoomMob) ? 0 : FromDungeon ? (Def.Boss ? 0 : _guDungeon) : Ambusher ? _guAmbush : Def.Boss ? _guBoss : _guOw;
+
+    // ------------------------------------------------------------------ leash (data/tuning.json game.leash, 2026-12-05)
+    /// <summary>A room monster of an ordinary dungeon floor (not a raid lair's): it leashes back to its room.</summary>
+    bool DungeonRoomMob => FromDungeon && !Summoned && !Def.Boss && Dungeon.Active && !Dungeon.IsLair(Dungeon.Key);
+    /// <summary>Chasing in a dungeon: dragged more than leash.dungeon m from where it stood, or the hero more than leash.dungeonHeroMul x its
+    /// notice range away (raid lairs keep their old, longer leash).</summary>
+    bool DungeonLeashed(float dist)
+    {
+        bool lair = Dungeon.Active && Dungeon.IsLair(Dungeon.Key);
+        float home = lair ? 45f : Tune.F("leash.dungeon", 26f), mul = lair ? 3f : Tune.F("leash.dungeonHeroMul", 2.5f);
+        return dist > Def.Aggro * mul || (GlobalPosition - _home).Length() > home;
+    }
+    /// <summary>Walking home heals only bosses (their arena reset); every other monster keeps its wounds (leash.bossHeal 0 = bosses too).</summary>
+    bool LeashHeals => Def.Boss && Tune.F("leash.bossHeal", 1f) > 0;
+    /// <summary>Walking home in a dungeon: toward the next cell on the way round walls and up the right stairs, not straight at the wall.</summary>
+    void ReturnWay(ref Vector3 back)
+    {
+        if (!Dungeon.Active || back.Length() < Dungeon.Tile * .6f) return;
+        var w = Dungeon.WayTo(GlobalPosition, _home) - GlobalPosition; w.Y = 0;
+        if (w.LengthSquared() > .04f) back = w;
+    }
     /// <summary>Just gave up a chase: does not notice heroes on its own for rules.giveUpCalm seconds (a blow still wakes it).</summary>
     bool Calmed => Time.GetTicksMsec() < _calmUntil;
     /// <summary>Gave up: forget the hero, run home evading blows, and stay calm for a moment.</summary>

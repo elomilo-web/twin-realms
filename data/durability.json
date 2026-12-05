@@ -4,8 +4,9 @@
     "byRarity": [60, 80, 105, 135, 170],
     "perLevel": 3,
     "perUpgrade": 0.1,
-    "slotMul": { "weapon": 1.0, "shield": 1.3, "armor": 1.2, "head": 0.9, "hands": 0.8, "feet": 0.8, "cape": 0.7 }
+    "slotMul": { "weapon": 1.0, "shield": 1.3, "armor": 1.2, "head": 0.9, "hands": 0.8, "feet": 0.8, "cape": 0.7, "tool": 1.0 }
   },
+  "_toolsHelp": "2026-12-05 tools (slot 'tool', scripts/Tools.cs): their most durability is data/tools.json (tier dur x kind durMul x (1 + perUpgrade x hone)), not byRarity; they wear per block dug, tree blow and soil tilled (tools.json wear); a repair takes the tier's repairBar (tools.json) instead of tierBar, bars[rarity] of it, plus extraBySlot.tool. A worn-out tool works like bare hands until repaired. The Unbreaking rune (data/runes_inscribe.json) gives a chance that any wear on a tool, weapon or armour piece is skipped.",
   "wear": { "weaponPerHit": 0.25, "rangedPerShot": 0.15, "armorPerHit": 0.5, "shieldPerBlock": 1.0, "deathPct": 8 },
   "low": 0.2,
   "tierBar": ["ironbar", "steelbar", "silverbar", "mithrilbar", "runedbar"],
@@ -25,7 +26,7 @@
     "bars": [1, 2, 2, 3, 3],
     "goldPerPoint": [0.3, 0.5, 0.8, 1.2, 1.8],
     "goldPerLevel": 0.03,
-    "extraBySlot": { "weapon": { "timber": 1 }, "shield": { "timber": 2 }, "armor": { "leatherstrip": 2 }, "head": { "leatherstrip": 1 }, "hands": { "leatherstrip": 1 }, "feet": { "leatherstrip": 1 }, "cape": { "leatherstrip": 2 } },
+    "extraBySlot": { "weapon": { "timber": 1 }, "shield": { "timber": 2 }, "armor": { "leatherstrip": 2 }, "head": { "leatherstrip": 1 }, "hands": { "leatherstrip": 1 }, "feet": { "leatherstrip": 1 }, "cape": { "leatherstrip": 2 }, "tool": { "timber": 1 } },
     "extraByType": { "bow": { "timber": 2, "leatherstrip": 1 }, "crossbow": { "timber": 2, "leatherstrip": 1 }, "whip": { "leatherstrip": 3 }, "wand": { "timber": 1, "arcanedust": 2 }, "staff": { "timber": 2, "arcanedust": 2 } },
     "extraByRarity": [ {}, {}, { "arcanedust": 1 }, { "arcanedust": 2, "runeshard": 1 }, { "runeshard": 2, "voidessence": 1 } ]
   }

@@ -44,7 +44,7 @@ public partial class Ui
         if (Net.Active) Big("Friends", OpenFriends);   // A-32 (Friends.cs); only in a shared world, so the offline menu keeps its height
         foreach (var (label, key, open) in new (string, string, Action)[] { ("Character", "", OpenCharacterPanel), ("Pack", K(Inputs.Pack), OpenPack), ("Journal", K(Inputs.Journal), OpenJournal),
                                                                              ("Map", K(Inputs.Map), OpenMap), ("Skill tree", K(Inputs.Tree), OpenTree), ("Skills", K(Inputs.SkillsUi), OpenSkills),
-                                                                             ("Attacks", K(Inputs.AttacksUi), () => OpenAttacks(null)), ("Modifiers", K(Inputs.ModsUi), OpenMods), ("Pets", K(Inputs.PetsUi), () => OpenPets(null)), ("Soul Duels", "", OpenSoulTeam) })
+                                                                             ("Attacks", K(Inputs.AttacksUi), () => OpenAttacks(null)), ("Skill runes", K(Inputs.ModsUi), OpenMods), ("Pets", K(Inputs.PetsUi), () => OpenPets(null)), ("Soul Duels", "", OpenSoulTeam) })
             Big(key == "" ? label : $"{label}  [{key}]", open);
         Big("Settings", OpenSettings);
         // Unstuck: back to the world spawn point (Oakhaven). Asks once, then a short cooldown so it is not a free escape every few seconds

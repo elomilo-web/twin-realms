@@ -23,6 +23,12 @@ public static class Inputs
     public const string Macro1 = "macro1", Macro2 = "macro2";   // skill chains (PlayerMacros.cs; set up in Skills > Macros)
     public const string Flag = "playtest_flag";   // F8: screenshot + report for later review (scripts/Flag.cs)
     public const string BuildMode = "build_mode", BlockRotate = "block_rotate";   // the block world (PlayerBlocks.cs)
+    // build mode only (2026-12-05, PlayerBlocks.cs, ItemPlace.cs, BuilderBox.cs): hotbar slots, pick block, the Builder's Box, nudging small things
+    public const string BuildPrev = "build_prev", BuildNext = "build_next", BuildCycle = "build_cycle", BuildPick = "build_pick", BuildBox = "build_box";
+    public const string NudgeL = "nudge_left", NudgeR = "nudge_right", NudgeF = "nudge_fwd", NudgeB = "nudge_back";
+    static readonly HashSet<string> _buildOnly = new() { BuildPrev, BuildNext, BuildCycle, BuildPick, BuildBox, NudgeL, NudgeR, NudgeF, NudgeB };
+    /// <summary>Actions that only do something in build mode (their controller buttons come from the build layer).</summary>
+    public static bool IsBuildOnly(string id) => _buildOnly.Contains(id);
     public const string PetsUi = "ui_pets", ThrowCube = "throw_cube", CubeNext = "cube_next", PetStay = "pet_stay";   // pets (UiPets.cs, Cube.cs, Pet.cs)
     public const string PetMerge = "pet_merge";   // Soul Merge: become your active pet / change back (PlayerPetMerge.cs); default ; (every letter is taken)
     public const string View = "toggle_view";   // third / first person (CameraRig.cs, Settings.FirstPerson)
@@ -44,7 +50,7 @@ public static class Inputs
         (Macro1, "Macro 1 (tap: play once, hold: loop)"), (Macro2, "Macro 2 (tap: play once, hold: loop)"),
         (PotHp, "Health potion"), (PotMp, "Mana potion"), (Use, "Interact"), (Realm, "Shift realm"), (Mount, "Horse"),
         (Lock, "Lock on / next target"), (Unlock, "Release lock-on"),
-        (Pack, "Pack"), (Journal, "Journal"), (Map, "Map"), (Tree, "Skill tree"), (SkillsUi, "Skills"), (AttacksUi, "Basic attacks"), (ModsUi, "Modifier tree"), (SpellcraftUi, "Spellcraft (says where: spells are crafted at a Skill Crafting Table)"), (Pause, "Menu"),
+        (Pack, "Pack"), (Journal, "Journal"), (Map, "Map"), (Tree, "Skill tree"), (SkillsUi, "Skills"), (AttacksUi, "Basic attacks"), (ModsUi, "Skill runes"), (SpellcraftUi, "Spellcraft (says where: spells are crafted at a Skill Crafting Table)"), (Pause, "Menu"),
         (Flag, "Flag for review (screenshot + report)"),
         (BuildMode, "Build mode (dig and place blocks)"), (BlockRotate, "Rotate block (build mode)"),
         (PetsUi, "Pets"), (ThrowCube, "Throw Soul Cube"), (CubeNext, "Next Soul Cube tier"), (PetStay, "Pet: follow / stay"), (PetMerge, "Soul Merge: become your pet / change back"),
@@ -52,6 +58,9 @@ public static class Inputs
         (Sneak, "Sneak / crouch (toggle; Caps Lock too by default)"),
         (Instrument, "Instrument: take out / put away (1-8 play, Shift an octave up)"),
         (Rod, "Fishing rod: take out / put away (Interact facing water does it too)"),
+        (BuildPrev, "Build: previous hotbar slot (the wheel too)"), (BuildNext, "Build: next hotbar slot (the wheel too)"), (BuildCycle, "Build: cycle the hotbar"),
+        (BuildPick, "Build: pick the aimed block or furniture"), (BuildBox, "Build: open the Builder's Box"),
+        (NudgeL, "Build: nudge a small thing left"), (NudgeR, "Build: nudge a small thing right"), (NudgeF, "Build: nudge a small thing away"), (NudgeB, "Build: nudge a small thing closer"),
     };
 
     static bool _done;
@@ -73,6 +82,11 @@ public static class Inputs
         Bind(Instrument, Key.Key9);   // F-40: next to the note keys 1-8 (7 is the fishing rod, which waits while an instrument is out)
         Bind(Rod, Key.Key7);          // the fishing rod (Fishing.cs); no pad default: it used to share D-pad Down with Skill 3
         Bind(Dive, Key.Ctrl);
+        // build mode (2026-12-05): the wheel and 1-9 choose slots (no key needed for prev / next / cycle), the middle mouse picks the aimed
+        // block (lock-on's second default; lock-on does nothing while building), ` opens the Builder's Box, the arrow keys nudge small things
+        foreach (var a in new[] { BuildPrev, BuildNext, BuildCycle }) if (!InputMap.HasAction(a)) InputMap.AddAction(a);
+        BindMouse(BuildPick, MouseButton.Middle); Bind(BuildBox, Key.Quoteleft);
+        Bind(NudgeL, Key.Left); Bind(NudgeR, Key.Right); Bind(NudgeF, Key.Up); Bind(NudgeB, Key.Down);
         // A-10: Sneak / crouch on Left Ctrl (every letter is taken: C rolls, V throws cubes). Ctrl is also the dive key, which only acts in
         // water, where nobody sneaks: the two share it on purpose (Settings > Controls does not mark the pair as a clash). The old key,
         // Caps Lock, stays as a second default until Sneak is rebound.
@@ -160,7 +174,7 @@ public static class Inputs
     public static void ResetAll(bool save = true)
     {
         Game.Set.Binds.Clear(); _keyCache.Clear();
-        foreach (var (id, _) in Rebindable) if (_defaults.TryGetValue(id, out var ev)) { InputMap.ActionEraseEvents(id); InputMap.ActionAddEvent(id, ev); }
+        foreach (var (id, _) in Rebindable) if (_defaults.TryGetValue(id, out var ev)) { InputMap.ActionEraseEvents(id); InputMap.ActionAddEvent(id, ev); } else if (InputMap.HasAction(id)) InputMap.ActionEraseEvents(id);
         InputMap.ActionAddEvent(Lock, new InputEventMouseButton { ButtonIndex = MouseButton.Middle });
         InputMap.ActionAddEvent(Sneak, new InputEventKey { PhysicalKeycode = Key.Capslock });
         if (save) Game.SaveSettings();
@@ -189,9 +203,10 @@ public static class Inputs
     /// <summary>Short name of the key bound to an action, for hints ("I pack"). With a controller in hand: its button ("RB", "Cross").</summary>
     public static string KeyOf(string action)
     {
+        bool bo = BuildPadOn; if (bo != _cacheBuild) { _cacheBuild = bo; _keyCache.Clear(); }   // the build layer changes the pad's names
         if (_keyCache.TryGetValue(action, out var c)) return c;   // the HUD asks every frame
         string n;
-        if (UsingPad && PadCode(action) is string pc && pc != "") n = PadName(pc);
+        if (UsingPad && PadCodeNow(action) is string pc && pc != "") n = PadName(pc);
         else { n = Name(Current(action)); n = n == "Left mouse" ? "LMB" : n == "Right mouse" ? "RMB" : n == "Middle mouse" ? "MMB" : n; }
         _keyCache[action] = n; return n;
     }
@@ -227,6 +242,7 @@ public static class Inputs
     /// <summary>Binds an action to a pad button / trigger (optionally an "L+" combo); an action already on it takes this one's old input.</summary>
     public static string? RebindPad(string action, string code)
     {
+        if (action.StartsWith("build:")) return code == "" ? null : RebindBuildPad(action[6..], code);
         if (code == "" || IsMove(action)) return null; string? swapped = null; _keyCache.Clear();
         string old = PadCode(action);
         foreach (var (id, name) in Rebindable)
@@ -237,6 +253,55 @@ public static class Inputs
         Game.Set.PadBinds[action] = code; Game.SaveSettings(); return swapped;
     }
     public static void ResetPad(bool save = true) { Game.Set.PadBinds.Clear(); _keyCache.Clear(); if (save) Game.SaveSettings(); }
+
+    // ================================================================ the build-mode controller layer (2026-12-05)
+    // While build mode is on in the block world the pad gets its own layout: right trigger places, right bumper digs (as attack / heavy in
+    // a fight), the left bumper and the D-pad choose the hotbar slot, D-pad up turns, down picks the aimed block, Y opens the Builder's Box,
+    // the right stick click switches first / third person, LT + D-pad nudges a small thing by a quarter block. Every fight action on one of
+    // these buttons (guard, the skills on the D-pad, lock-on...) rests while building. Saved in Settings.PadBinds as "build:<action>"
+    // (Settings > Controller, "Build mode" section, UiControls.cs BuildPadRows).
+    static bool _cacheBuild;
+    /// <summary>The build layer's actions, in the order Settings > Controller shows them, with their names.</summary>
+    public static readonly (string id, string name)[] BuildLayer =
+    {
+        (Heavy, "Place (hold: keep placing)"), (Attack, "Dig / chop (hold)"), (BuildCycle, "Next slot (bumper)"), (BuildPrev, "Previous slot"), (BuildNext, "Next slot"),
+        (BlockRotate, "Rotate / lock a door"), (BuildPick, "Pick the aimed block"), (BuildBox, "Builder's Box"), (View, "First / third person"),
+        (NudgeF, "Nudge small thing away"), (NudgeB, "Nudge small thing closer"), (NudgeL, "Nudge small thing left"), (NudgeR, "Nudge small thing right"),
+        (BuildMode, "Leave build mode"),
+    };
+    public static readonly Dictionary<string, string> BuildPadDefaults = new()
+    {
+        [Heavy] = "a:" + (int)JoyAxis.TriggerRight, [Attack] = B(JoyButton.RightShoulder), [BuildCycle] = B(JoyButton.LeftShoulder),
+        [BuildPrev] = B(JoyButton.DpadLeft), [BuildNext] = B(JoyButton.DpadRight), [BlockRotate] = B(JoyButton.DpadUp), [BuildPick] = B(JoyButton.DpadDown),
+        [BuildBox] = B(JoyButton.Y), [View] = B(JoyButton.RightStick),
+        [NudgeF] = LT(JoyButton.DpadUp), [NudgeB] = LT(JoyButton.DpadDown), [NudgeL] = LT(JoyButton.DpadLeft), [NudgeR] = LT(JoyButton.DpadRight),
+        [BuildMode] = LT(JoyButton.LeftStick),
+    };
+    static readonly HashSet<string> _layerIds = new(Array.ConvertAll(BuildLayer, x => x.id));
+    public static bool InBuildLayer(string id) => _layerIds.Contains(id);
+    /// <summary>The build layer's button for an action ("" = none).</summary>
+    public static string BuildPadCode(string id) => Game.Set.PadBinds.TryGetValue("build:" + id, out var c) ? c : BuildPadDefaults.GetValueOrDefault(id, "");
+    /// <summary>The build layer is in charge of the pad (build mode on in the block world).</summary>
+    public static bool BuildPadOn => Player.BuildMode && BlockWorld.Enabled;
+    /// <summary>
+    /// The button an action has right now (PadInput and the prompts): in build mode the build layer's, and nothing for a fight action whose
+    /// button the build layer uses; outside build mode the normal layout, and nothing for the build-only actions.
+    /// </summary>
+    public static string PadCodeNow(string id)
+    {
+        if (!BuildPadOn) return IsBuildOnly(id) ? "" : PadCode(id);
+        if (InBuildLayer(id)) return BuildPadCode(id);
+        string c = PadCode(id); if (c == "") return "";
+        foreach (var (b, _) in BuildLayer) if (BuildPadCode(b) == c) return "";
+        return c;
+    }
+    /// <summary>Settings > Controller, build section: binds a build-layer action ("build:" + id); one already on that button swaps.</summary>
+    static string? RebindBuildPad(string id, string code)
+    {
+        string? swapped = null; string old = BuildPadCode(id); _keyCache.Clear();
+        foreach (var (b, name) in BuildLayer) if (b != id && BuildPadCode(b) == code) { Game.Set.PadBinds["build:" + b] = old; swapped = name; }
+        Game.Set.PadBinds["build:" + id] = code; Game.SaveSettings(); return swapped;
+    }
 
     /// <summary>True after the last input came from a controller, false after keyboard or mouse input.</summary>
     public static bool UsingPad { get; private set; }

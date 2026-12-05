@@ -131,3 +131,8 @@ Derived: maxHp >= 30, maxMp >= 0, maxSt >= 10, defense >= 0, atkSpeed [0.25, 3],
 the hotbar skills' resolved numbers, the XP curve. Ways to run it now: **F9** in game (log lines `[STATS]` + `user://stats_dump.txt`),
 dev capture view `test_stats_dump` (`tools\capture.bat test_stats_dump`, lines `[DEVCAP] cmd>` in .devloop/capture_log.txt).
 The F-42 command bar should call `Commands.Run(line)`.
+
+## Inscription runes (2026-12-05)
+- Item.Ins (rune id -> level 1-3) from the Rune Table (UiRuneTable.cs; data/runes_inscribe.json). Weapon/armour rune keys enter StatPipeline.Rebuild's Gear stage as "<item> runes" (Inscriptions.Mods; skipped when worn out): burnChance/chillChance + fireP/frostP, meleeP/rangedP, leech, knockP, luck/goldP, res_physical, thorns, move, res_fire, featherFall (new key, added to TreeDb.Known on load; Player.cs caps the fall speed at fallCap). Tool keys (dig, unbreak, fortune, silk, vein) are read by Tools.cs; unbreak also by Durability.Wear for any item.
+- Slots: slots.byRarity for gear, tools.json tier slots for tools. Conflicts in the json. Inscribe costs inscribeGold + the rune material "irune_<id>_<lv>" (GatherDb material, added by Inscriptions.AddMats); erase costs eraseGold and destroys the rune.
+- Look: GearFx.ColorOf = strongest rune colour (after the smith's Glow); Apply adds a breathing rim and sparks; ItemSlot draws a coloured frame and lists runes in the tooltip; ItemPreview "mat:irune_*" = Inscriptions.RuneStone.

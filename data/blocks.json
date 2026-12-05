@@ -8,6 +8,12 @@
   "tick": 0.25, "maxFluid": 500, "maxFire": 120, "maxBurning": 220, "maxStatusFx": 120,
   "reach": 6.0, "placeCooldown": 0.18
  },
+ "sim": {
+  "_help": "2026-12-05 gravity (scripts/FallingBlock.cs, BlockSim.cs). A block with \"gravity\": true (sand, gravel) that has nothing solid under it (air, water, lava, a torch or a crop) falls as a falling block when it or a neighbour changes (digging, placing, water, fire), and lands on the first solid block; landing in a torch's or crop's cell it breaks. The host (or the single player) runs it and sends the changes; friends see the same falling block. fallAccel = m/s2, fallMax = top speed m/s, maxFalling = falling blocks in the air at once (more fall at once straight into place). lootFall = how far (metres) a dropped item looks down for ground, lootAccel = how fast it falls into a hole (m/s2). puppetSnap = rows a friend-hosted monster is moved down onto this game's blocks when the host stood it on ground that is dug away here (online server: no blocks).",
+  "fallAccel": 20.0, "fallMax": 30.0, "maxFalling": 48,
+  "lootFall": 60.0, "lootAccel": 20.0,
+  "puppetSnap": 64
+ },
  "fpTool": {
   "_help": "2026-12-05 (the owner: 'in mining mode tools are way too big and hang and take up most of the screen'): in first person in mining mode the hero's own arm and held tool are hidden and a small copy of what is held is drawn in the lower right corner, Minecraft style (scripts/FpTool.cs). on = false brings back the old arm-and-tool view. pos = metres from the eye in the camera's frame (x right, y up, z back: -z is ahead); it sits this close so it never sinks into a wall in front of you. len = the held thing's length in metres at that distance (smaller = smaller on screen). rot = degrees about x, y, z (x tips the head forward, y turns it in toward the middle, z rolls it). swingDeg / swingDip / swingIn = how far the dig swing turns it down (degrees), dips it (metres) and pulls it toward the middle (metres). sway = how much it lags a fast turn of the view; bob = its bob while walking (metres). arm = also draw a small sleeve and fist holding it (armColor, sleeveColor).",
   "on": true, "pos": [0.135, -0.118, -0.235], "len": 0.15, "rot": [62, 24, -8],
@@ -343,9 +349,9 @@
   "forest_floor": { "n": "Forest Floor",  "hardness": 0.6, "tool": "shovel", "drops": "dirt", "rotsTo": "dirt", "withersTo": "dirt", "burn": 3, "burnsTo": "dirt", "tufts": 0.6,
                     "mat": { "top": { "tex": "terrain/forest", "color": "#8e8a74", "tile": 3 }, "side": { "tex": "terrain/gravel", "color": "#6b5642", "tile": 2, "lip": "#a09a50" }, "bottom": { "tex": "terrain/gravel", "color": "#6b5642", "tile": 2 } } },
   "path":         { "n": "Path",          "hardness": 0.6, "tool": "shovel", "drops": "dirt", "mat": { "top": { "tex": "terrain/gravel", "color": "#b4a690", "tile": 2 }, "side": { "tex": "terrain/gravel", "color": "#6b5642", "tile": 2 }, "bottom": { "tex": "terrain/gravel", "color": "#6b5642", "tile": 2 } } },
-  "sand":         { "n": "Sand", "step": "sand",          "hardness": 0.5, "tool": "shovel", "drops": "sand", "packsTo": "sandstone", "mat": { "tex": "terrain/sand", "color": "#e8dcc0", "tile": 3 } },
+  "sand":         { "n": "Sand", "step": "sand",          "hardness": 0.5, "tool": "shovel", "drops": "sand", "packsTo": "sandstone", "gravity": true, "mat": { "tex": "terrain/sand", "color": "#e8dcc0", "tile": 3 } },
   "sandstone":    { "n": "Sandstone",     "hardness": 1.2, "tool": "pickaxe", "drops": "sandstone", "mat": { "gothic": "G_Plaster", "color": "#d6c49c", "tile": 2 } },
-  "gravel":       { "n": "Gravel", "step": "gravel",        "hardness": 0.6, "tool": "shovel", "drops": "gravel", "packsTo": "cobblestone", "mat": { "tex": "terrain/gravel", "color": "#a09a92", "tile": 1.5 } },
+  "gravel":       { "n": "Gravel", "step": "gravel",        "hardness": 0.6, "tool": "shovel", "drops": "gravel", "packsTo": "cobblestone", "gravity": true, "mat": { "tex": "terrain/gravel", "color": "#a09a92", "tile": 1.5 } },
   "snow":         { "n": "Snow", "step": "snow",          "hardness": 0.2, "tool": "shovel", "drops": "snow", "meltsTo": "", "mat": { "tex": "terrain_painted/snow", "color": "#e6ecf2", "tile": 3 } },
   "ice":          { "n": "Ice", "step": "ice",           "hardness": 0.5, "tool": "pickaxe", "drops": "", "see": true, "slippery": true, "meltsTo": "water", "mat": { "color": "#a8d0f0", "alpha": 0.72, "rough": 0.08 } },
   "packed_ice":   { "n": "Packed Ice",    "hardness": 0.5, "tool": "pickaxe", "drops": "packed_ice", "slippery": true, "meltsTo": "water", "mat": { "gothic": "G_Slate", "color": "#a8c8e8", "rough": 0.15, "tile": 3 } },

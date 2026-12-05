@@ -193,6 +193,7 @@ public static class Lands
     public static float WaterAt(float x, float z)
     {
         float w = .25f;
+        if (ShadowGen.Inside(x, z)) return -100f;   // 2026-12-05: the Shadow Realm has no sea, only lava (ShadowGen.cs)
         var L = LandAt(x, z); if (L == null) return w;
         foreach (var lk in L.Lakes) if (new Vector2(x - lk.X, z - lk.Z).Length() < lk.R * 1.35f) w = Mathf.Max(w, lk.Level);
         foreach (var rv in L.Rivers) { if (!rv.Box.HasPoint(new Vector2(x, z))) continue; var (d, bed) = Near(rv, x, z); if (d < rv.W * .95f) w = Mathf.Max(w, Mathf.Max(bed + .95f, .3f)); }
@@ -274,6 +275,7 @@ public static class Lands
     /// <summary>The region name at a point: a land, the sky islands, the home island or the sea.</summary>
     public static string RegionAt(Vector3 p)
     {
+        if (ShadowGen.Inside(p.X, p.Z)) return ShadowRealm.RegionName(p);   // 2026-12-05: the Shadow Realm (ShadowRealm.cs)
         foreach (var s in Sky) if (p.Y > s.Y - 40 && new Vector2(p.X - s.X, p.Z - s.Z).Length() < s.R + 30) return SkyName;
         if (Mathf.Abs(p.X) < World.Half && Mathf.Abs(p.Z) < World.Half) return HomeName;
         var L = LandAt(p.X, p.Z); if (L != null && GroundAt(p.X, p.Z) > -1f) return L.Name;

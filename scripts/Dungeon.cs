@@ -21,7 +21,10 @@ public static partial class Dungeon
     public static float WallH => InLair ? 44f : 6f;
     static bool InLair => Active && IsLair(Key);
     public static readonly Vector3 Origin = new Vector3(3000, 0, 3000);
-    public class Room { public int X, Z, W, H, Cx, Cz; }
+    /// <summary>A room's cells (X, Z, W x H) and centre. Ordinary floors (DungeonShape.cs) add: Kind 0 main, 1 side room, 2 secret room,
+    /// 3 alcove; Shape rect / L / cross / circle (Corner = which corner an L loses); Lv = its level; Ceil = extra vault (blocks);
+    /// Feat = its feature (ledge, pit, chasm, dais, channel) over cells FX, FZ, FW x FH, with FDir / FS the stair's way or side.</summary>
+    public class Room { public int X, Z, W, H, Cx, Cz; public int Kind, Lv, Ceil, Corner, FX, FZ, FW, FH, FDir, FS; public string Shape = "rect", Feat = ""; }
 
     // ---- the floor map: uncovered as you explore (the minimap and the map screen draw it)
     static bool[] _grid = new bool[0], _seen = new bool[0];
@@ -122,7 +125,8 @@ public static partial class Dungeon
         w.SetOverworldActive(false);
         var th = Theme(key);
         w.SetDungeonLook(true, JsonUtil.Hex(th.GetProperty("torch").GetInt32()).Darkened(0.55f).Lerp(new Color(.35f, .38f, .45f), .35f));
-        var start = Origin + new Vector3((_rooms[0].Cx + .5f) * Tile, 1f, (_rooms[0].Cz + .5f) * Tile + 3f);
+        float sx0 = (_rooms[0].Cx + .5f) * Tile, sz0 = (_rooms[0].Cz + .5f) * Tile + 3f;
+        var start = Origin + new Vector3(sx0, GroundY(sx0, sz0) + 1f, sz0);
         Player.Instance.Teleport(start, 0f);
         int tier = Progression.Tier(depth);
         if (IsLair(key)) { LoadScreen.Lift(() => Ui.Banner(thName, "a raid boss waits within"), .6f, 6f); Game.Save(); return; }
@@ -162,25 +166,27 @@ public static partial class Dungeon
     {
         var th = Theme(key); int seed = Seed;   // shared floors use the host's seed so every machine builds the same rooms
         var ri = Rng(seed); var rf = new Random(seed + 1); float rnd() => (float)rf.NextDouble();
-        var grid = new bool[GW * GH]; _rooms = new();
-        if (IsLair(key)) LairRooms();   // a raid lair: an entry hall and one great chamber (DungeonLair.cs)
-        else for (int t = 0; t < 60 && _rooms.Count < 9; t++)
+        var grid = new bool[GW * GH]; _rooms = new(); _shaped = false; _ways.Clear();
+        // the block world: floors, walls and ceiling as blocks of the theme (data/dungeons.json "blocks"); a raid lair keeps its built halls
+        bool blocks = BlockWorld.Enabled && !IsLair(key) && th.TryGetProperty("blocks", out var bt) && bt.ValueKind == JsonValueKind.Object;
+        int bi;
+        // an ordinary floor: shaped rooms, loops, side rooms, alcoves; on blocks also levels, stairs, vaults and features (DungeonShape.cs)
+        if (!IsLair(key)) bi = Layout(th, ri, rnd, grid, blocks, seed);
+        else
         {
-            int w = ri(5, 9), h = ri(5, 9), x = ri(2, GW - w - 3), z = ri(2, GH - h - 3); bool ok = true;
-            foreach (var r in _rooms) if (x < r.X + r.W + 2 && x + w + 2 > r.X && z < r.Z + r.H + 2 && z + h + 2 > r.Z) { ok = false; break; }
-            if (!ok) continue; _rooms.Add(new Room { X = x, Z = z, W = w, H = h, Cx = x + w / 2, Cz = z + h / 2 });
+            LairRooms();   // a raid lair: an entry hall and one great chamber (DungeonLair.cs)
+            if (_rooms.Count < 3) { _rooms.Clear(); _rooms.Add(new Room { X = 3, Z = 3, W = 7, H = 7, Cx = 6, Cz = 6 }); _rooms.Add(new Room { X = 20, Z = 5, W = 7, H = 7, Cx = 23, Cz = 8 }); _rooms.Add(new Room { X = 20, Z = 24, W = 8, H = 8, Cx = 24, Cz = 28 }); }
+            foreach (var r in _rooms) for (int z = r.Z; z < r.Z + r.H; z++) for (int x = r.X; x < r.X + r.W; x++) grid[z * GW + x] = true;
+            void Carve(int x, int z) { if (x >= 1 && z >= 1 && x < GW - 1 && z < GH - 1) grid[z * GW + x] = true; }
+            for (int i = 1; i < _rooms.Count; i++)
+            {
+                var a = _rooms[i - 1]; var b = _rooms[i]; int x = a.Cx, z = a.Cz;
+                while (x != b.Cx) { Carve(x, z); x += Math.Sign(b.Cx - x); }
+                while (z != b.Cz) { Carve(x, z); z += Math.Sign(b.Cz - z); }
+                Carve(x, z);
+            }
+            bi = 0; float bd = -1; for (int i = 0; i < _rooms.Count; i++) { float d = new Vector2(_rooms[i].Cx - _rooms[0].Cx, _rooms[i].Cz - _rooms[0].Cz).Length(); if (d > bd) { bd = d; bi = i; } }
         }
-        if (_rooms.Count < 3) { _rooms.Clear(); _rooms.Add(new Room { X = 3, Z = 3, W = 7, H = 7, Cx = 6, Cz = 6 }); _rooms.Add(new Room { X = 20, Z = 5, W = 7, H = 7, Cx = 23, Cz = 8 }); _rooms.Add(new Room { X = 20, Z = 24, W = 8, H = 8, Cx = 24, Cz = 28 }); }
-        foreach (var r in _rooms) for (int z = r.Z; z < r.Z + r.H; z++) for (int x = r.X; x < r.X + r.W; x++) grid[z * GW + x] = true;
-        void Carve(int x, int z) { if (x >= 1 && z >= 1 && x < GW - 1 && z < GH - 1) grid[z * GW + x] = true; }
-        for (int i = 1; i < _rooms.Count; i++)
-        {
-            var a = _rooms[i - 1]; var b = _rooms[i]; int x = a.Cx, z = a.Cz;
-            while (x != b.Cx) { Carve(x, z); x += Math.Sign(b.Cx - x); }
-            while (z != b.Cz) { Carve(x, z); z += Math.Sign(b.Cz - z); }
-            Carve(x, z);
-        }
-        int bi = 0; float bd = -1; for (int i = 0; i < _rooms.Count; i++) { float d = new Vector2(_rooms[i].Cx - _rooms[0].Cx, _rooms[i].Cz - _rooms[0].Cz).Length(); if (d > bd) { bd = d; bi = i; } }
         _bossRoom = bi;
         _grid = grid; _seen = new bool[GW * GH]; _pads.Clear(); _roomsSeen.Clear();   // a new floor starts unexplored
 
@@ -200,20 +206,13 @@ public static partial class Dungeon
             bool adj = false; for (int dz = -1; dz <= 1 && !adj; dz++) for (int dx = -1; dx <= 1; dx++) { int nx = x + dx, nz = z + dz; if (nx >= 0 && nz >= 0 && nx < GW && nz < GH && grid[nz * GW + nx]) { adj = true; break; } }
             if (adj) walls.Add((x, z));
         }
-        // the block world: floors, walls and ceiling as blocks of the theme (data/dungeons.json "blocks"); a raid lair keeps its built halls
-        bool blocks = BlockWorld.Enabled && !IsLair(key) && th.TryGetProperty("blocks", out var bt) && bt.ValueKind == JsonValueKind.Object;
         bool[]? lava = null;
         if (blocks)
         {
             var bt2 = th.GetProperty("blocks"); string B(string k, string d) => JsonUtil.S(bt2, k, d);
-            var keep = DungeonGen.KeepTiles(grid, GW, GH, _rooms, bi);
-            if (bt2.TryGetProperty("lava", out var lv) && lv.ValueKind == JsonValueKind.True)
-            {
-                lava = new bool[GW * GH];
-                foreach (var r in _rooms) foreach (var (lx, lz) in new[] { (r.X, r.Z), (r.X + r.W - 1, r.Z + r.H - 1) }) if (!keep[lz * GW + lx] && grid[lz * GW + lx]) lava[lz * GW + lx] = true;
-            }
-            var gen = new DungeonGen(grid, keep, lava, GW, GH, Tile, WallH, Origin, B("floor", "cobblestone"), B("wall", "stone"), B("ceiling", "dark_stone"));
-            BlockWorld.I!.UseDungeon(new BlockArea($"dun:{key}:{depth}:{seed}", gen));
+            if (_lavaT.Length == GW * GH) lava = _lavaT;   // Ashen Depths: lava pools in room corners (DungeonShape.cs Kinds)
+            var gen = new ShapeGen(grid, B("floor", "cobblestone"), B("wall", "stone"), B("ceiling", "dark_stone"), B("bridge", "stone_bricks"));
+            BlockWorld.I!.UseDungeon(new BlockArea($"dun2:{key}:{depth}:{seed}", gen));   // (dun2: the shaped floors; saved changes of old flat floors do not apply)
         }
         else BlockWorld.I?.UseNone();
         // KayKit: tiles over the floor, wall pieces in front of the wall faces (the blocks, or the old boxes, stay behind them as the colliders)
@@ -257,34 +256,42 @@ public static partial class Dungeon
         for (int ri_ = 0; ri_ < _rooms.Count; ri_++)
         {
             var r = _rooms[ri_]; var cs = new[] { (r.X + .8f, r.Z + .8f), (r.X + r.W - .8f, r.Z + .8f), (r.X + .8f, r.Z + r.H - .8f), (r.X + r.W - .8f, r.Z + r.H - .8f) };
+            if (r.Kind == 3) continue;   // alcoves: no braziers, lights or pillars
             for (int k = 0; k < 4; k++)
             {
                 if ((k + ri_) % 2 != 0) continue; float x = cs[k].Item1 * Tile, z = cs[k].Item2 * Tile;
-                var g = new StaticBody3D { Position = new Vector3(x, 0, z), CollisionLayer = 1 }; Root.AddChild(g);
-                if (!DungeonKit.Fit("brazier", new Vector3(x, 0, z), new Vector3(.9f, 1.1f, .9f)))
+                if (!PlainAt(x, z)) continue;   // a cut corner, a pit, a ledge, a stair or water: no brazier there
+                float gy = GroundY(x, z);
+                var g = new StaticBody3D { Position = new Vector3(x, gy, z), CollisionLayer = 1 }; Root.AddChild(g);
+                if (!DungeonKit.Fit("brazier", new Vector3(x, gy, z), new Vector3(.9f, 1.1f, .9f)))
                     g.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(.9f, 1.1f, .9f) }, MaterialOverride = stone, Position = new Vector3(0, .55f, 0) });
                 g.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(.9f, 1.1f, .9f) }, Position = new Vector3(0, .55f, 0) });
                 g.AddChild(new Torch { Position = new Vector3(0, 1.5f, 0), Size = 2f, Range = 24f, Col = flame, Light = ((k + ri_) % 4 == 0) });
             }
             if (DL("roomFill", 0f) > 0f)   // soft shadowless warm fill at the room centre so floors and far walls read
-                Root.AddChild(new OmniLight3D { LightColor = new Color(1f, .78f, .55f), OmniRange = DL("roomFillRange", 11f), LightEnergy = DL("roomFill", 1.1f), ShadowEnabled = false, Position = new Vector3((r.X + r.W / 2f) * Tile, 3f, (r.Z + r.H / 2f) * Tile) });
+            {   // (shaped floors: at the room's own level, half way up its vault, in the room's mood colour: data/dungeons.json themes.*.moods)
+                float fy = r.Lv * LvStepM() + 3f + r.Ceil * Blocks.Size * .5f;
+                Root.AddChild(new OmniLight3D { LightColor = RoomMood(th, ri_), OmniRange = DL("roomFillRange", 11f) + r.Ceil * Blocks.Size * .5f, LightEnergy = DL("roomFill", 1.1f), ShadowEnabled = false, Position = new Vector3((r.X + r.W / 2f) * Tile, fy, (r.Z + r.H / 2f) * Tile) });
+            }
             var rr = new Random(ri_ * 77 + depth * 13 + 5);
             if (r.W >= 6 && r.H >= 6) foreach (var c in new[] { (.28, .28), (.72, .28), (.28, .72), (.72, .72) })
             {
                 if (rr.NextDouble() < .45) continue; float px = (float)(r.X + r.W * c.Item1) * Tile, pz = (float)(r.Z + r.H * c.Item2) * Tile;
-                var pb = new StaticBody3D { Position = new Vector3(px, 0, pz), CollisionLayer = 1 }; Root.AddChild(pb);
-                if (!DungeonKit.RoomPillar(new Vector3(px, 0, pz), WallH))
+                if (!PlainAt(px, pz)) continue;
+                float py = GroundY(px, pz), ph = Mathf.Max(2f, CeilY(px, pz) - py);   // up to the (vaulted) ceiling
+                var pb = new StaticBody3D { Position = new Vector3(px, py, pz), CollisionLayer = 1 }; Root.AddChild(pb);
+                if (!DungeonKit.RoomPillar(new Vector3(px, py, pz), ph))
                 {
-                pb.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .5f, BottomRadius = .55f, Height = WallH, RadialSegments = 12 }, MaterialOverride = stone, Position = new Vector3(0, WallH / 2, 0) });
+                pb.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .5f, BottomRadius = .55f, Height = ph, RadialSegments = 12 }, MaterialOverride = stone, Position = new Vector3(0, ph / 2, 0) });
                 pb.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.4f, .45f, 1.4f) }, MaterialOverride = stone, Position = new Vector3(0, .22f, 0) });
-                pb.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .85f, BottomRadius = .55f, Height = .5f, RadialSegments = 12 }, MaterialOverride = stone, Position = new Vector3(0, WallH - .45f, 0) });
+                pb.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .85f, BottomRadius = .55f, Height = .5f, RadialSegments = 12 }, MaterialOverride = stone, Position = new Vector3(0, ph - .45f, 0) });
                 }
-                pb.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = .6f, Height = WallH }, Position = new Vector3(0, WallH / 2, 0) });
+                pb.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = .6f, Height = ph }, Position = new Vector3(0, ph / 2, 0) });
             }
         }
         DungeonKit.Flush(Root);   // all KayKit pieces of this floor, instanced per model and chunk
         // exit pad
-        var er = _rooms[0]; MakePad(new Vector3((er.Cx + .5f) * Tile, 0, (er.Cz + .5f) * Tile), false, new Color(.5f, .88f, 1f));
+        var er = _rooms[0]; MakePad(new Vector3((er.Cx + .5f) * Tile, GroundY((er.Cx + .5f) * Tile, (er.Cz + .5f) * Tile), (er.Cz + .5f) * Tile), false, new Color(.5f, .88f, 1f));
         // enemies and chests
         // monsters scale to the hero: your level + 2 on the first floor, +1 per floor below (data/progression.json); poiLvl is kept for older callers
         // party: average party level + 3 (from the host); solo: your level + 2
@@ -295,6 +302,7 @@ public static partial class Dungeon
         for (int i = 1; i < _rooms.Count; i++)
         {
             var r = _rooms[i]; float cx = (r.Cx + .5f) * Tile, cz = (r.Cz + .5f) * Tile;
+            if (r.Kind != 0) { SideContent(r, mobs, ri, rnd, depth); continue; }   // side rooms, the secret room, alcoves (DungeonShape.cs)
             if (i == bi)
             {
                 _boss = Spawn(bossType, cx, cz, (int)_baseLvl + Progression.DunBoss);
@@ -331,7 +339,11 @@ public static partial class Dungeon
         var faces = new List<(Vector3 p, Vector3 n, float yaw, int h)>();
         foreach (var (x, z) in wallSet)
             foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-                if (Floor(x + dx, z + dz)) faces.Add((new Vector3((x + .5f + dx * .5f) * Tile, 0, (z + .5f + dz * .5f) * Tile), new Vector3(dx, 0, dz), Util.YawTo(dx, dz), Math.Abs(x * 73856093 ^ z * 19349663 ^ (dx + 2) * 83492791 ^ (dz + 2) * 297)));
+                if (Floor(x + dx, z + dz))
+                {   // (shaped floors: the face stands on the floor in front of it; a stair or water in front gets no torch or banner: h = -1)
+                    int fh = Math.Abs(x * 73856093 ^ z * 19349663 ^ (dx + 2) * 83492791 ^ (dz + 2) * 297); if (!TileFlat(x + dx, z + dz, out _)) fh = -1;
+                    faces.Add((new Vector3((x + .5f + dx * .5f) * Tile, EdgeSpan(x + dx, z + dz, dx, dz).lo, (z + .5f + dz * .5f) * Tile), new Vector3(dx, 0, dz), Util.YawTo(dx, dz), fh));
+                }
         int torches = 0, lit = 0;
         // entry room: force 3 evenly spaced lit torches on its walls so the first room always reads
         var entry = new HashSet<int>();
@@ -409,16 +421,19 @@ public static partial class Dungeon
         var crys = new StandardMaterial3D { AlbedoColor = new Color(1f, .4f, .25f), EmissionEnabled = true, Emission = new Color(1f, .3f, .15f), EmissionEnergyMultiplier = 2f, Roughness = .2f };
         if (B("embers"))
             for (int z = 0; z < GH; z++) for (int x = 0; x < GW; x++)
-                if (Floor(x, z) && R() < .3f) for (int k = 0; k < 3; k++) Put(new BoxMesh { Size = new Vector3(.9f + R() * 1.6f, .03f, .07f + R() * .06f) }, ember, new Vector3((x + .2f + R() * .6f) * Tile, .01f, (z + .2f + R() * .6f) * Tile), new Vector3(0, R() * Mathf.Tau, 0));
+                if (Floor(x, z) && R() < .3f) for (int k = 0; k < 3; k++) { float ex = (x + .2f + R() * .6f) * Tile, ez = (z + .2f + R() * .6f) * Tile; Put(new BoxMesh { Size = new Vector3(.9f + R() * 1.6f, .03f, .07f + R() * .06f) }, ember, new Vector3(ex, GroundY(ex, ez) + .01f, ez), new Vector3(0, R() * Mathf.Tau, 0)); }
         foreach (var r in _rooms)
         {
             int n = 6 + (int)(R() * 6);
+            if (r.Kind == 3) n = 0; else if (r.Kind != 0) n = 2 + n / 4;   // alcoves hold their chest; side rooms a little clutter
             for (int i = 0; i < n && props.Count > 0; i++)
             {
                 // hug the walls: clutter collects at the edges of rooms
                 bool edgeX = R() < .5f; float u = R(), side = R() < .5f ? .12f : .88f;
                 float fx = r.X + (edgeX ? side : .1f + u * .8f) * r.W, fz = r.Z + (edgeX ? .1f + u * .8f : side) * r.H; var p = new Vector3(fx * Tile, 0, fz * Tile); float yaw = R() * Mathf.Tau;
                 var kind = props[(int)(R() * props.Count) % props.Count];
+                if (_shaped && !PlainAt(p.X, p.Z)) continue;   // a cut corner, a chasm, a stair or water
+                p.Y = GroundY(p.X, p.Z);
                 mute = kk && DungeonKit.Prop(kind, p, yaw);   // the same random rolls either way, so the breakables land where they always did
                 switch (kind)
                 {
@@ -443,8 +458,9 @@ public static partial class Dungeon
                 }
                 mute = false;
             }
-            if (kk) DungeonKit.RoomDeco(r);   // barrels, boxes, candles against the walls (visual only, own random numbers)
+            if (kk && r.Kind < 2) DungeonKit.RoomDeco(r);   // barrels, boxes, candles against the walls (visual only, own random numbers)
         }
+        DressDepth(th, deco, flame, seed);   // chains and hanging braziers in tall vaults, chasm and pit glow (DungeonShape.cs)
         Gfx.MergeChildren(deco);
     }
 
@@ -457,11 +473,12 @@ public static partial class Dungeon
     {
         var mods = new List<MobMod>(); var gear = Progression.GearFor(_depth); if (gear != null) mods.Add(gear);
         mods.AddRange(Progression.RollUpgrades(_depth, EnemyDb.Get(type).Boss, _mrng));
-        var e = new Enemy { Type = type, Level = Math.Max(1, lvl), FromDungeon = true, NoLeash = true, AnyRealm = true, Mods = mods, Position = new Vector3(x, 0.4f, z), TierHp = Progression.TierHp(_depth), TierDmg = Progression.TierDmg(_depth) };
+        var at = Snap(x, z);   // shaped rooms: off cut corners, chasms and water, standing on its floor
+        var e = new Enemy { Type = type, Level = Math.Max(1, lvl), FromDungeon = true, NoLeash = true, AnyRealm = true, Mods = mods, Position = new Vector3(at.X, GroundY(at.X, at.Y) + 0.4f, at.Y), TierHp = Progression.TierHp(_depth), TierDmg = Progression.TierDmg(_depth) };
         if (Inst != 0) { e.NetIdx = NetList.Count; e.Puppet = Owner != Net.MyId; NetList.Add(e); }
         Root!.AddChild(e); return e;
     }
-    static void MakeChest(float x, float z, float bonus, int lvl, bool lockable = true) => Root!.AddChild(new Chest { Id = "dc" + GD.Randi(), Level = lvl, Bonus = bonus, NoLock = !lockable, Position = new Vector3(x, 0, z) });   // A-10: room chests may be locked, the boss's never
+    static void MakeChest(float x, float z, float bonus, int lvl, bool lockable = true) { var at = Snap(x, z); Root!.AddChild(new Chest { Id = "dc" + GD.Randi(), Level = lvl, Bonus = bonus, NoLock = !lockable, Position = new Vector3(at.X, GroundY(at.X, at.Y), at.Y) }); }   // A-10: room chests may be locked, the boss's never
 
     static Pad MakePad(Vector3 pos, bool down, Color col)
     {
@@ -504,7 +521,7 @@ public static partial class Dungeon
         if (IsLair(Key)) { LairBossDown(e); return; }   // a chest for every challenger, no way down
         Game.D.Deepest = Math.Max(Game.D.Deepest, Depth);
         var b = _rooms[_bossRoom]; float bx = (b.Cx + .5f) * Tile, bz = (b.Cz + .5f) * Tile;
-        MakePad(new Vector3(bx, 0, bz + 4f), true, new Color(1f, .75f, .38f));
+        MakePad(new Vector3(bx, GroundY(bx, bz + 4f), bz + 4f), true, new Color(1f, .75f, .38f));
         MakeChest(bx - 5, bz - 4, 2, (int)_baseLvl + 1, false); MakeChest(bx + 5, bz - 4, 2, (int)_baseLvl + 1, false);
         Ui.Note("A way down has opened. Descend for better loot and tougher foes.", new Color(1f, .75f, .38f));
         Game.Save();

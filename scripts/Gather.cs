@@ -36,6 +36,7 @@ public static class GatherDb
         FishDb.AddMats(Mats);   // caught fish and fishing junk are materials too (data/fishing.json, F-23)
         Cooking.AddMats(Mats);  // cooked dishes "food_<id>" (data/cooking.json, F-24)
         PlacedItems.AddMats(Mats);   // furniture to set down "pl_<id>" (data/placeables.json, PlacedItems.cs)
+        Inscriptions.AddMats(Mats);   // inscription runes "irune_<id>_<level>" (data/runes_inscribe.json, Inscriptions.cs)
         foreach (var p in r.GetProperty("nodes").EnumerateObject())
         {
             var e = p.Value; var d = new NodeDef { Id = p.Name, Shape = JsonUtil.S(e, "shape", "herb"), Verb = JsonUtil.S(e, "verb", "Gather"), Mat = JsonUtil.S(e, "mat"), Count = (int)JsonUtil.F(e, "count"), Where = JsonUtil.S(e, "where", "meadow"),
@@ -295,6 +296,7 @@ public partial class Gatherable : Node3D, IInteractable
         if (!show) { if (_ui != null && _ui.Visible) _ui.Visible = false; return; }
         if (_ui == null) BuildUi();
         float a = Mathf.Clamp((ShowDist - dist) / 2f, 0f, 1f);
+        if (!_busy && InteractFocus.Current != this) a *= .3f;   // only the node you look at (InteractFocus) shows its prompt fully
         if (a <= 0f) { if (_ui!.Visible) _ui.Visible = false; return; }
         if (!_ui!.Visible) _ui.Visible = true;
         if (_uiKey != Inputs.KeyOf(Inputs.Use)) { _uiKey = Inputs.KeyOf(Inputs.Use); _keyLbl!.Text = _uiKey; }

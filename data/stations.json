@@ -8,9 +8,10 @@
   "jeweler": { "n": "Jeweler's Table", "block": "jeweler_table", "grid": 3, "tabs": ["gems"], "_note": "gems are very rare finds; here they are fused, broken, cut from dust and crafted from crystals and cores (data/gems.json jeweler). Block in data/blocks_home.json, placeable in data/placeables.json." },
   "alchemy": { "n": "Alchemy Table",  "block": "alchemy_table",  "grid": 3, "tabs": ["pots"] },
   "forge":   { "n": "Forge",          "block": "forge",          "grid": 0, "tabs": [] },
-  "spell":   { "n": "Skill Crafting Table", "block": "skill_table", "grid": 0, "tabs": [], "_note": "Interact opens Spellcraft (UiStations.OpenSkillTable): the only place spells and skills are crafted. Block in data/blocks_ui.json, recipe in data/blocks.json recipes, one stands at Dorrin's forge in Oakhaven (Tavern.TownStations)." }
+  "spell":   { "n": "Skill Crafting Table", "block": "skill_table", "grid": 0, "tabs": [], "_note": "Interact opens Spellcraft (UiStations.OpenSkillTable): the only place spells and skills are crafted. Block in data/blocks_ui.json, recipe in data/blocks.json recipes, one stands at Dorrin's forge in Oakhaven (Tavern.TownStations)." },
+  "rune":    { "n": "Rune Table",     "block": "rune_table",     "grid": 3, "tabs": ["irunes", "srunes"], "_note": "2026-12-05: inscription runes 'irune_*' (tab irunes: data/runes_inscribe.json, Inscriptions.cs) are crafted here and inscribed into tools, weapons and armour with the Inscribe bench (UiRuneTable.cs). Skill runes ('srune_*') may add a tab of their own here. Block and recipe in data/blocks_zz_runes.json." }
  },
- "tabNames": { "hand": "Hand recipes", "blocks": "Blocks and tools", "gear": "Gear", "elem": "Elemental", "sets": "Set pieces", "gems": "Gems and jewels", "pots": "Potions and pets" },
+ "tabNames": { "hand": "Hand recipes", "blocks": "Blocks and tools", "gear": "Gear", "elem": "Elemental", "sets": "Set pieces", "gems": "Gems and jewels", "pots": "Potions and pets", "irunes": "Inscription runes", "srunes": "Skill runes" },
  "forge": {
   "slot": 64,
   "fuel": { "blk_coal_ore": 80, "blk_log": 16, "timber": 16, "blk_planks": 8, "blk_dark_planks": 8, "blk_fence": 6 },

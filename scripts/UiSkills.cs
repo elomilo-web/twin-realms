@@ -6,9 +6,10 @@ using Godot;
 namespace TwinRealms;
 
 /// <summary>
-/// Skills menu (L). Left: every skill as an icon tile (rank pips, hotbar key, lock), with filters and a search box, and the hotbar
-/// below it (click a key to put the selected skill there). Right: the selected skill's card: numbers, learn / rank up, and its
-/// modifier sockets (click a socket, pick a modifier). Modifiers themselves are unlocked in the modifier tree (U).
+/// Skills menu (L). Left: every skill as an icon tile (rank pips, hotbar key, lock), grouped by class and skill tree path, then by
+/// tier (data/skill_paths.json: a tier opens with enough skill tree points in the path), with filters and a search box, and the
+/// hotbar below it (click a key to put the selected skill there). Right: the selected skill's card: numbers, learn / rank up, and its
+/// rune slots (click a slot, then a rune from the pack; or drag a rune onto a slot). Runes are carved at a Rune Table (SkillRunes.cs).
 /// Built to hold many more skills than it has: the grid scrolls and filters instead of listing everything as rows of text.
 /// </summary>
 public partial class Ui
@@ -48,7 +49,8 @@ public partial class Ui
         bool f = filter switch
         {
             "spell" => k.Tags.Contains("spell"), "attack" => !k.Tags.Contains("spell"), "learned" => known,
-            "learn" => !known && d.Level >= k.Req, _ => true,
+            "learn" => !known && d.Level >= k.Req && ClassSkills.Need(d, k.Id) <= 0,
+            "mine" => known || ClassSkills.Of(k.Id) is not { } pl || pl.Class == d.Class || ClassSkills.PathPoints(d, pl.Path) > 0, _ => true,
         };
         if (!f) return false;
         if (search == "") return true;
@@ -66,7 +68,7 @@ public partial class Ui
         var top = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; v.AddChild(top); top.AddThemeConstantOverride("h_separation", 6); top.AddThemeConstantOverride("v_separation", 4);
         Chip(top, $"Skill points  {d.RankPts}", d.RankPts > 0);
         top.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
-        var filters = new[] { ("all", "All"), ("spell", "Spells"), ("attack", "Weapon skills"), ("learned", "Learned"), ("learn", "Can learn") };
+        var filters = new[] { ("all", "All"), ("mine", "My paths"), ("spell", "Spells"), ("attack", "Weapon skills"), ("learned", "Learned"), ("learn", "Can learn") };
         PadTabs(filters.Select(f => ((Action)(() => { _skillFilter = f.Item1; OpenSkills(); }), _skillFilter == f.Item1)));   // LB / RB step through the filters
         foreach (var (id, label) in filters)
         {
@@ -76,7 +78,7 @@ public partial class Ui
         }
         var search = new LineEdit { Text = _skillSearch, PlaceholderText = "Search skills...", CustomMinimumSize = new Vector2(150, UiTheme.CtlH) }; top.AddChild(search);
         top.AddChild(Btn($"Macros ({Inputs.KeyOf(Inputs.Macro1)} / {Inputs.KeyOf(Inputs.Macro2)})", OpenMacros, true));
-        top.AddChild(Btn($"Modifier tree ({Inputs.KeyOf(Inputs.ModsUi)})", OpenMods, true));
+        top.AddChild(Btn($"Skill runes ({Inputs.KeyOf(Inputs.ModsUi)})", OpenMods, true));
         { var sh = Lbl("Spellcraft: at a Skill Crafting Table", UiTheme.Tiny, Dim, top); sh.VerticalAlignment = VerticalAlignment.Center; sh.CustomMinimumSize = new Vector2(0, UiTheme.CtlH); sh.MouseFilter = Control.MouseFilterEnum.Stop; sh.TooltipText = "Spells and skills of your own are crafted only at a Skill Crafting Table: one stands at Dorrin's forge in Oakhaven, or craft one at a crafting table and place it in build mode."; }
         top.AddChild(Btn($"Basic attacks ({Inputs.KeyOf(Inputs.AttacksUi)})", () => OpenAttacks(null), true));
 
@@ -85,24 +87,69 @@ public partial class Ui
         // ---- left: the skill grid and the hotbar
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(280, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f }; left.AddThemeConstantOverride("separation", 6); cols.AddChild(left);
         var gs = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 200), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; left.AddChild(gs);
-        var grid = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; grid.AddThemeConstantOverride("h_separation", 6); grid.AddThemeConstantOverride("v_separation", 6); gs.AddChild(grid);
+        var grid = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; grid.AddThemeConstantOverride("separation", 4); gs.AddChild(grid);
         var tiles = new List<(SkillTile t, SkillDef k)>();
-        foreach (var k in Skills.All)
+        // sections (data/skill_paths.json): the hero's own class first, then the general skills, then every other class; each by tier
+        var sections = new List<(Control box, List<(Control row, List<SkillTile> ts)> rows)>();
+        SkillTile Tile(SkillDef k)
         {
-            bool known = d.Skills.TryGetValue(k.Id, out var st); string id = k.Id; int key = Array.IndexOf(d.Bar, id);
+            bool known = d.Skills.TryGetValue(k.Id, out var st); string id = k.Id; int key = Array.IndexOf(d.Bar, id); int need = known ? 0 : ClassSkills.Need(d, id);
             var t = new SkillTile
             {
                 Icon = Icons.ForSkill(k), Known = known, Rank = st?.Rank ?? 0, MaxRank = Skills.MaxRank, Key = known ? key : -1, Selected = id == _selSkill, Tint = Dmg.TypeColor(k.Type),
-                Locked = !known && d.Level < k.Req, CanLearn = !known && d.Level >= k.Req && d.RankPts >= k.Cost, Corner = known ? "" : d.Level < k.Req ? $"Lv {k.Req}" : $"{k.Cost} pt",
+                Locked = !known && (d.Level < k.Req || need > 0), CanLearn = !known && d.Level >= k.Req && need <= 0 && d.RankPts >= k.Cost,
+                Corner = known ? "" : need > 0 ? $"+{need} path" : d.Level < k.Req ? $"Lv {k.Req}" : $"{k.Cost} pt",
                 CustomMinimumSize = new Vector2(60, 60), Visible = SkillShown(k, _skillFilter, _skillSearch),
             };
             t.Click = () => { _selSkill = id; _openSocket = -1; OpenSkills(); };
             if (known) t.RightClick = () => UnRank(id);   // right-click: take a rank off (at rank 1: unlearn it)
             t.Hover = (on, at) => { if (on) Info(at, k.Name, Dmg.TypeColor(k.Type).Lerp(Colors.White, .4f), SkillTipLines(k)); else HideInfo(); };
-            grid.AddChild(t); tiles.Add((t, k));
+            tiles.Add((t, k)); return t;
         }
+        void Section(string title, Color col, IEnumerable<(string label, Color lc, List<SkillDef> ks)> tiers)
+        {
+            var box = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; box.AddThemeConstantOverride("separation", 2); grid.AddChild(box);
+            var hl = Lbl(title, 14, col, box); hl.ClipText = true;
+            box.AddChild(new ColorRect { Color = col with { A = .45f }, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore });
+            var rows = new List<(Control, List<SkillTile>)>();
+            foreach (var (label, lc, ks) in tiers)
+            {
+                if (ks.Count == 0) continue;
+                var row = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; row.AddThemeConstantOverride("separation", 2); box.AddChild(row);
+                if (label != "") Lbl(label, 12, lc, row);
+                var flow = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; flow.AddThemeConstantOverride("h_separation", 6); flow.AddThemeConstantOverride("v_separation", 6); row.AddChild(flow);
+                var ts = new List<SkillTile>(); foreach (var k in ks) { var t = Tile(k); flow.AddChild(t); ts.Add(t); }
+                rows.Add((row, ts));
+            }
+            sections.Add((box, rows));
+        }
+        void ClassSection(ClassSkills.Group g)
+        {
+            int pts = ClassSkills.PathPoints(d, g.Path); string pn = ClassSkills.PathName(g.Path); bool mine = g.Class == d.Class;
+            var tiers = new List<(string, Color, List<SkillDef>)>();
+            for (int i = 0; i < g.Tiers.Count; i++)
+            {
+                int want = ClassSkills.TierPoints(i); if (i == 0 && !mine) want = Math.Max(want, ClassSkills.CrossOpen);
+                bool open = pts >= want;
+                tiers.Add((i == 0 && want == 0 ? "Tier 1  ·  open to the class" : $"Tier {i + 1}  ·  {want} points in {pn}" + (open ? "" : $"  (spend {want - pts} more)"), open ? UiTheme.Accent : new Color(1f, .62f, .5f), g.Tiers[i].Select(Skills.Get).OfType<SkillDef>().ToList()));
+            }
+            Section($"{Classes.Get(g.Class).Name.ToUpper()}{(mine ? "  (your class)" : "")}   ·   {pn} path: {pts} point{(pts == 1 ? "" : "s")}", ClassSkills.PathColor(g.Path).Lerp(Colors.White, .25f), tiers);
+        }
+        ClassSkills.Load();
+        foreach (var g in ClassSkills.Groups) if (g.Class == d.Class) ClassSection(g);
+        {
+            var gen = Skills.All.Where(k => ClassSkills.Of(k.Id) == null).ToList();
+            Section(ClassSkills.GeneralName.ToUpper(), UiTheme.Highlight, new[] { ("", UiTheme.Dim, gen.Where(k => ClassSkills.General.Contains(k.Id)).ToList()), ("Your own: crafted spells and forms", UiTheme.Dim, gen.Where(k => !ClassSkills.General.Contains(k.Id)).ToList()) });
+        }
+        foreach (var g in ClassSkills.Groups) if (g.Class != d.Class) ClassSection(g);
+        void Refresh(string s)
+        {
+            foreach (var (t, k) in tiles) t.Visible = SkillShown(k, _skillFilter, s);
+            foreach (var (box, rows) in sections) { bool any = false; foreach (var (row, ts) in rows) { bool v2 = ts.Exists(t => t.Visible); row.Visible = v2; any |= v2; } box.Visible = any; }
+        }
+        Refresh(_skillSearch);
         // the search filters live (rebuilding the menu would take the focus off the search box)
-        search.TextChanged += s => { _skillSearch = s; foreach (var (t, k) in tiles) t.Visible = SkillShown(k, _skillFilter, s); };
+        search.TextChanged += s => { _skillSearch = s; Refresh(s); };
 
         // F-41: the two-line how-to under this header is its tooltip now (the hotbar tiles' own cards say the same)
         var hbh = Header("Hotbar  [?]", left); hbh.MouseFilter = Control.MouseFilterEnum.Stop; hbh.TooltipText = "Click a key to put the selected skill on it.\nRight-click a learned skill to remove a rank.";
@@ -145,8 +192,11 @@ public partial class Ui
         if (k.Kind != "heal" && k.Kind != "buff") nums.Add($"{c.Dmg:0} damage" + (c.Count > 1 ? $" x{c.Count}" : ""));
         if (c.Mp > 0) nums.Add($"{c.Mp:0} mana"); if (c.St > 0) nums.Add($"{c.St:0} stamina"); nums.Add($"{c.Cd:0.#} s cooldown");
         l.Add((string.Join("   ", nums), UiTheme.Highlight, 13));
-        if (d.Skills.TryGetValue(k.Id, out var st)) l.Add(($"Rank {st.Rank}/{Skills.MaxRank}" + (st.Sup.Exists(s => s != "") ? "   ·   " + string.Join(", ", st.Sup.Where(s => s != "").Select(s => Skills.Sup(s)?.Name ?? s)) : ""), UiTheme.Accent, 12));
-        else l.Add((d.Level < k.Req ? $"Unlocks at level {k.Req}" : $"Click, then Learn ({k.Cost} skill point)", d.Level < k.Req ? new Color(1f, .6f, .5f) : UiTheme.Highlight, 12));
+        if (ClassSkills.Of(k.Id) is { } pl) l.Add(($"{Classes.Get(pl.Class).Name}  ·  {ClassSkills.PathName(pl.Path)} path, tier {pl.Tier + 1}", ClassSkills.PathColor(pl.Path).Lerp(Colors.White, .3f), 12));
+        if (d.Skills.TryGetValue(k.Id, out var st)) l.Add(($"Rank {st.Rank}/{Skills.MaxRank}" + (st.Sup.Exists(s => s != "") ? "   ·   runes: " + string.Join(", ", st.Sup.Where(s => s != "").Select(s => Skills.Sup(s)?.Name ?? s)) : ""), UiTheme.Accent, 12));
+        else if (d.Level < k.Req) l.Add(($"Unlocks at level {k.Req}", new Color(1f, .6f, .5f), 12));
+        else if (ClassSkills.LockWhy(d, k.Id) is { } why) l.Add((why + " to unlock it", new Color(1f, .6f, .5f), 12));
+        else l.Add(($"Click, then Learn ({k.Cost} skill point)", UiTheme.Highlight, 12));
         return l;
     }
 
@@ -162,10 +212,17 @@ public partial class Ui
         var hv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; hv.AddThemeConstantOverride("separation", 0); head.AddChild(hv);
         Lbl(sk.Name.ToUpper(), 19, UiTheme.Title, hv);
         Lbl(string.Join("  ·  ", sk.Tags) + "     " + sk.Type + " damage", 13, Dmg.TypeColor(sk.Type).Lerp(UiTheme.Dim, .25f), hv);
+        if (ClassSkills.Of(sk.Id) is { } place)
+        {
+            int pts = ClassSkills.PathPoints(d, place.Path), want = ClassSkills.TierPoints(place.Tier);
+            Lbl($"{Classes.Get(place.Class).Name}  ·  {ClassSkills.PathName(place.Path)} path, tier {place.Tier + 1}" + (want > 0 ? $"  (needs {want} points; you have {pts})" : ""), 13, ClassSkills.PathColor(place.Path).Lerp(Colors.White, .3f), hv);
+        }
         var act = new VBoxContainer(); act.AddThemeConstantOverride("separation", 2); head.AddChild(act);
         if (!learned)
         {
-            var lb = Btn(d.Level < sk.Req ? $"Unlocks at level {sk.Req}" : $"Learn  ({sk.Cost} pt)", () => Do(Skills.Unlock(sk.Id), "Learned " + sk.Name)); lb.Disabled = d.Level < sk.Req || d.RankPts < sk.Cost; lb.CustomMinimumSize = new Vector2(130, 30); act.AddChild(lb);
+            var pathWhy = ClassSkills.LockWhy(d, sk.Id);
+            var lb = Btn(d.Level < sk.Req ? $"Unlocks at level {sk.Req}" : pathWhy ?? $"Learn  ({sk.Cost} pt)", () => Do(Skills.Unlock(sk.Id), "Learned " + sk.Name)); lb.Disabled = d.Level < sk.Req || pathWhy != null || d.RankPts < sk.Cost; lb.CustomMinimumSize = new Vector2(130, 30); act.AddChild(lb);
+            if (pathWhy != null) { lb.TooltipText = "Take nodes of this path in the skill tree (" + Inputs.KeyOf(Inputs.Tree) + "). Skills you already know are always kept."; act.AddChild(Btn($"Skill tree ({Inputs.KeyOf(Inputs.Tree)})", OpenTree, true)); }
         }
         else
         {
@@ -196,54 +253,66 @@ public partial class Ui
         if (c.Auto != "") Stat("Auto-cast", c.Auto == "timer" ? $"every {c.AutoCd:0} s" : c.Auto == "hit" ? "when hit" : "on crit");
         if (c.Status.Count > 0) Row(v, "Effects: " + string.Join(", ", c.Status.Select(s => $"{Dmg.Status(s.id)?.Name ?? s.id} {s.chance * 100:0}%")), new Color(.8f, .9f, 1f), 13);
 
-        // modifier sockets
+        // rune slots (Skill Runes, SkillRunes.cs): they open at the ranks in data/skills.json sockets.atRank; a rune taken out goes back to the pack
         var sh = new HBoxContainer(); v.AddChild(sh);
-        var mt = Header("Modifiers", sh).GetParent<Control>(); mt.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        if (!learned) { Row(v, $"Learn the skill to socket modifiers into it ({string.Join(", ", Enumerable.Range(0, Skills.MaxSockets).Select(i => i == 0 ? "1 socket" : $"{i + 1} at rank {Skills.SocketRank(i)}"))}).", Dim, 14); return; }
+        var mt = Header("Rune slots", sh).GetParent<Control>(); mt.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        if (!learned) { Row(v, $"Learn the skill to place Skill Runes in it ({string.Join(", ", Enumerable.Range(0, Skills.MaxSockets).Select(i => $"slot {i + 1} at rank {Skills.SocketRank(i)}"))}).", Dim, 14); return; }
         int open = Skills.Sockets(ss!.Rank); while (ss.Sup.Count < open) ss.Sup.Add("");
-        Lbl($"{ss.Sup.Count(s => s != "")}/{open} used", 14, Dim, sh);
+        Lbl($"{ss.Sup.Take(open).Count(s => s != "")}/{open} used", 14, Dim, sh);
         var sockets = new HBoxContainer(); sockets.AddThemeConstantOverride("separation", 8); v.AddChild(sockets);
         for (int i = 0; i < Skills.MaxSockets; i++)
         {
             int sock = i; bool locked = i >= open; var sp = !locked && i < ss.Sup.Count ? Skills.Sup(ss.Sup[i]) : null;
-            var mn = sp != null ? ModTree.Get(ModTree.KeyOf(sp.Id, false)) : null;
-            string label = locked ? $"Opens at rank {Skills.SocketRank(i)}" : sp != null ? sp.Name : "+  Empty socket";
-            var b = Btn(label, () => { _openSocket = _openSocket == sock ? -1 : sock; OpenSkills(); }, true);
-            b.CustomMinimumSize = new Vector2(0, 32); b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; b.Disabled = locked; b.ClipText = true;
-            var col = mn?.Branch.Col ?? UiTheme.Accent;
+            var ru = sp != null ? SkillRunes.Get(SkillRunes.IdFor(sp.Id)) : null; var col = ru?.Col ?? UiTheme.Accent;
+            var slot = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; slot.AddThemeConstantOverride("separation", 4); sockets.AddChild(slot);
+            void Click(bool right)
+            {
+                if (locked) return;
+                if (right && sp != null) { _openSocket = -1; Do(Skills.Socket(sk.Id, sock, ""), ""); return; }   // right-click: take it out, back to the pack
+                _openSocket = _openSocket == sock ? -1 : sock; OpenSkills();
+            }
+            var cell = new RuneSlot { IconId = ru?.Name ?? "", Tint = col, CustomMinimumSize = new Vector2(40, 40), Selected = _openSocket == i };
+            cell.TooltipText = locked ? $"Opens at rank {Skills.SocketRank(i)}" : sp != null ? $"{ru?.Name ?? sp.Name}\n{sp.Desc}\nClick: change it   Right-click: take it out (back to your pack)" : "Empty rune slot\nClick, then pick a rune; or drag a rune onto it";
+            if (!locked) cell.DropRune = rid =>
+            {
+                var r = SkillRunes.Get(rid); if (r == null || r.Attack) { Note("Only Skill Runes fit a skill's rune slots (Attack Runes go in Basic attacks)", new Color(1, .6f, .5f)); return; }
+                _openSocket = -1; Do(Skills.Socket(sk.Id, sock, r.Mod), "");
+            };
+            cell.Clicked += Click; slot.AddChild(cell);
+            string label = locked ? $"Opens at rank {Skills.SocketRank(i)}" : sp != null ? sp.Name : "+  Empty slot";
+            var b = Btn(label, () => Click(false), true);
+            b.CustomMinimumSize = new Vector2(0, 40); b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; b.Disabled = locked; b.ClipText = true;
             b.AddThemeStyleboxOverride("normal", UiTheme.Box(sp != null ? col with { A = .14f } : UiTheme.Button, _openSocket == i ? UiTheme.Highlight : sp != null ? col : UiTheme.AccentSoft, _openSocket == i ? 2 : 1, 10, 4, 0));
             if (sp != null) b.AddThemeColorOverride("font_color", col.Lightened(.35f));
-            if (sp != null) { var spc = sp; b.MouseEntered += () => Info(GetViewport().GetMousePosition(), spc.Name, col.Lightened(.3f), new[] { (spc.Desc, Colors.White, 14), ("Click to change", UiTheme.Dim, 12) }); b.MouseExited += HideInfo; }
-            sockets.AddChild(b);
+            if (sp != null) { var spc = sp; b.MouseEntered += () => Info(GetViewport().GetMousePosition(), ru?.Name ?? spc.Name, col.Lightened(.3f), new[] { (spc.Desc, Colors.White, 14), ("Click to change; right-click the stone to take it out", UiTheme.Dim, 12) }); b.MouseExited += HideInfo; }
+            slot.AddChild(b);
         }
         if (_openSocket >= 0 && _openSocket < open)
         {
-            // the picker: every unlocked modifier that fits this skill
+            // the picker: the Skill Runes in the pack, by family (click one, or drag it onto a slot)
             int sock = _openSocket;
-            // in its own scroll box (there are many modifiers), grouped by their lane in the modifier tree
-            var pickScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 230), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; v.AddChild(pickScroll);
+            var pickScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 200), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; v.AddChild(pickScroll);
             var pick = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; pick.AddThemeConstantOverride("h_separation", 6); pick.AddThemeConstantOverride("v_separation", 6); pickScroll.AddChild(pick);
             int shown = 0;
-            var order = Skills.AllSupports.OrderBy(sp => ModTree.Get(ModTree.KeyOf(sp.Id, false)) is { } n ? ModTree.Branches.IndexOf(n.Branch) * 100 + n.Index : 9999).ToList();
-            foreach (var sp in order)
+            foreach (var ru in SkillRunes.All)
             {
-                if (!d.Supports.Contains(sp.Id) || !Skills.Fits(sp, sk)) continue;
-                bool here = ss.Sup[sock] == sp.Id, elsewhere = !here && ss.Sup.Contains(sp.Id); string sid = sp.Id; var mn = ModTree.Get(ModTree.KeyOf(sp.Id, false)); var col = mn?.Branch.Col ?? UiTheme.Accent;
-                var b = Btn(sp.Name, () => { _openSocket = -1; Do(Skills.Socket(sk.Id, sock, sid), ""); }, true);
-                b.Disabled = elsewhere || here; b.CustomMinimumSize = new Vector2(0, UiTheme.CtlH);
-                b.AddThemeStyleboxOverride("normal", UiTheme.Box(col with { A = .12f }, col with { A = .8f }, 1, 10, 3, 0)); b.AddThemeColorOverride("font_color", col.Lightened(.4f));
-                var spc = sp; string on = Skills.OnSkill(sp, sk);
-                b.MouseEntered += () => Info(GetViewport().GetMousePosition(), spc.Name, col.Lightened(.3f), new[] { (spc.Desc, Colors.White, 14), (on != "" ? $"On {sk.Name}: {on}." : "", UiTheme.Highlight, 13), (elsewhere ? "Already in another socket" : here ? "In this socket" : "Click to socket", UiTheme.Dim, 12) }); b.MouseExited += HideInfo;
-                pick.AddChild(b); shown++;
+                if (ru.Attack || Skills.Sup(ru.Mod) is not { } sp || !Skills.Fits(sp, sk)) continue;
+                if (SkillRunes.Have(ru.Id) <= 0 && !d.Supports.Contains(sp.Id)) continue;
+                bool here = ss.Sup[sock] == sp.Id, elsewhere = !here && ss.Sup.Contains(sp.Id); string sid = sp.Id;
+                var rc = RuneCell(ru.Id, 50); if (elsewhere || here) rc.Modulate = new Color(1, 1, 1, .4f);
+                string on = Skills.OnSkill(sp, sk);
+                rc.TooltipText += (on != "" ? $"\nOn {sk.Name}: {on}." : "") + (elsewhere ? "\nAlready in another slot of this skill" : here ? "\nIn this slot" : "\nClick to place it in this slot");
+                rc.Clicked += _ => { if (elsewhere || here) return; _openSocket = -1; Do(Skills.Socket(sk.Id, sock, sid), ""); };
+                pick.AddChild(rc); shown++;
             }
-            if (ss.Sup[sock] != "") pick.AddChild(Btn("Empty the socket", () => { _openSocket = -1; Do(Skills.Socket(sk.Id, sock, ""), ""); }, true));
-            if (shown == 0) Row(v, $"None of your unlocked modifiers fit {sk.Name} ({string.Join(", ", sk.Tags)}). Unlock more in the modifier tree ({Inputs.KeyOf(Inputs.ModsUi)}).", Dim, 13);
+            if (ss.Sup[sock] != "") pick.AddChild(Btn("Take the rune out", () => { _openSocket = -1; Do(Skills.Socket(sk.Id, sock, ""), ""); }, true));
+            if (shown == 0) Row(v, $"You carry no Skill Runes. Carve them at a Rune Table (Skill runes, {Inputs.KeyOf(Inputs.ModsUi)}, shows what each costs).", Dim, 13);
         }
         else
         {
-            foreach (var sid in ss.Sup) if (Skills.Sup(sid) is { } sp) { string on = Skills.OnSkill(sp, sk); Row(v, $"{sp.Name}:  {sp.Desc}" + (on != "" ? $"  On {sk.Name}: {on}." : ""), UiTheme.Text, 13); }
-            int fits = Skills.AllSupports.Count(sp => Skills.Fits(sp, sk)), have = Skills.AllSupports.Count(sp => Skills.Fits(sp, sk) && d.Supports.Contains(sp.Id));
-            Row(v, $"{have} of the {fits} modifiers that fit this skill are unlocked. Click a socket to change it; unlock more in the modifier tree ({Inputs.KeyOf(Inputs.ModsUi)}).", Dim, 13);
+            foreach (var sid in ss.Sup.Take(open)) if (Skills.Sup(sid) is { } sp) { string on = Skills.OnSkill(sp, sk); Row(v, $"{SkillRunes.NameOf(SkillRunes.IdFor(sp.Id))}:  {sp.Desc}" + (on != "" ? $"  On {sk.Name}: {on}." : ""), UiTheme.Text, 13); }
+            int carry = SkillRunes.All.Where(r => !r.Attack).Sum(r => SkillRunes.Have(r.Id));
+            Row(v, $"You carry {carry} Skill Rune{(carry == 1 ? "" : "s")}. Click a slot to place one (or drag it on). Right-click a rune stone to take it out: it goes back to your pack.", Dim, 13);
         }
     }
 

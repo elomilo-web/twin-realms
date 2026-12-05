@@ -118,7 +118,8 @@ public static class Blocks
     }
     static bool B(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
     static readonly List<JsonDocument> _extraDocs = new();   // kept alive: block defs hold JsonElements from them
-    /// <summary>The extra block files (data/blocks_*.json), sorted so block ids are the same on every machine.</summary>
+    /// <summary>The extra block files (data/blocks_*.json), sorted so block ids are the same on every machine. Saved block changes keep
+    /// ids, so a NEW file must sort AFTER every existing one (name it blocks_zz..., blocks_zzz...) or older saves change block types.</summary>
     static List<string> ExtraFiles()
     {
         var l = new List<string>();

@@ -233,7 +233,9 @@ public partial class Player
         foreach (var kv in w.OnHit) hi.With(kv.Key, kv.Value * (_swFin || _atkPower ? 1.5f : 1f));
         if (GearFx.Get(SwingElem) is { } el && el.Status != "") hi.With(el.Status, el.Proc * (_swFin || _atkPower ? 1.5f : 1f) * (_step?.ElemMul ?? 1f));
         if (_step != null) foreach (var (sid, ch) in _step.Status) hi.With(sid, ch);
+        SkillRunes.BeforeBasicHit(hi, w.Id);   // Attack Runes: life steal, elemental tint (SkillRunes.cs)
         e.TakeHit(hi); if (crit) TriggerAuto("crit");
+        SkillRunes.AfterBasicHit(this, e, hi, w.Id);   // Attack Runes: chain arcs and cleave splash
         if (critAtk) FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.4f, 0), _critKind == "backstab" ? "Backstab!" : "Riposte!", new Color(1f, .8f, .35f), 1.3f);
         bool heavy = w.Heavy || _atkPower || _swFin || critAtk;
         Feel.Impact(dmg, e.MaxHp, heavy, crit, e.Dead, new Vector3(d.X, 0, d.Z), Rig);

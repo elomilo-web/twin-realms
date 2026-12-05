@@ -1,0 +1,35 @@
+{
+ "_help": "Skill Runes (scripts/SkillRunes.cs; 2026-12-05, they replace the modifier tree). One rune item per skill modifier (data/skills.json supports -> 'srune_<id>', 'Skill Rune: <name>') and one per basic attack modifier (data/attacks.json mods -> 'srune_atk_<id>', 'Attack Rune: <name>'). Runes are pack materials (PlayerStats.Mats), crafted at the station 'station' on its recipe list 'tab' (data/stations.json; the Rune Table), and placed in rune slots: a skill's slots open at the ranks in data/skills.json sockets.atRank; a basic attack's at its mastery rank (data/attacks.json socketsByRank). remove: 'return' = taking a rune out (or replacing it, ranking a skill down, unlearning it) puts the rune back in the pack, nothing is lost. The family (data/modtree.json branch) tints the stone; elemental runes take their element's colour. cost = base + the family's extra + the element core of an elemental rune (statusElement / convert); modifiers that cost 2 points before (skills.json / attacks.json cost 2) add tier2. override: rune id -> its whole cost instead. value = gold per rune at the merchant (x the modifier's cost). basicHit: chainRange = metres an Attack Rune's chain arc reaches from the struck foe. migrate: on first load an old save gets one rune in the pack for every unlocked modifier that is not socketed anywhere; socketed modifiers stay in their slots as runes.",
+ "station": "rune",
+ "tab": "srunes",
+ "tabName": "Skill runes",
+ "remove": "return",
+ "value": 25,
+ "cost": {
+  "base": { "runeshard": 2, "arcanedust": 2 },
+  "tier2": { "runeshard": 2, "voidessence": 1 },
+  "family": {
+   "area": { "crystal": 1 },
+   "proj": { "feather": 2 },
+   "elem": { "crystal": 1 },
+   "wounds": { "bloodroot": 1 },
+   "precision": { "silverore": 1 },
+   "sustain": { "moonpetal": 1 },
+   "tempo": { "sunleaf": 2 },
+   "power": { "ironbar": 1 },
+   "arcane": { "voidessence": 1 },
+   "martial": { "ironbar": 1 },
+   "arts": { "leatherstrip": 2 }
+  },
+  "element": {
+   "fire": { "embercore": 1 }, "frost": { "frostcore": 1 }, "lightning": { "stormcore": 1 }, "poison": { "venomcore": 1 },
+   "holy": { "holycore": 1 }, "shadow": { "shadowcore": 1 }
+  },
+  "statusElement": { "burn": "fire", "chill": "frost", "freeze": "frost", "shock": "lightning", "poison": "poison", "judged": "holy", "weaken": "shadow" }
+ },
+ "override": {
+  "srune_prism": { "runeshard": 3, "embercore": 1, "frostcore": 1, "stormcore": 1, "riftprism": 1 },
+  "srune_truth": { "runeshard": 4, "voidessence": 1, "holycore": 1, "shadowcore": 1 }
+ },
+ "basicHit": { "chainRange": 7 }
+}

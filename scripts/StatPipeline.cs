@@ -100,6 +100,7 @@ public static class StatPipeline
         foreach (var p in c.Passives) Add(StatStage.Class, "class passive " + p.Name, p.Mods);   // F-34
         // (A-13: a worn-out item, durability 0, gives nothing: no affixes, no gems, no base stats; Durability.cs)
         foreach (var kv in d.Eq) if (kv.Value?.Mods != null && !Durability.Broken(kv.Value)) Add(StatStage.Gear, kv.Value.Name, kv.Value.Mods);   // affixes, Golden Wings
+        foreach (var kv in d.Eq) if (kv.Value?.Ins != null && !Durability.Broken(kv.Value) && Inscriptions.Mods(kv.Value) is { } im) Add(StatStage.Gear, kv.Value.Name + " runes", im);   // inscription runes (Inscriptions.cs, the Rune Table)
         var tmp = new TreeStats(); LootTables.Apply(d, tmp); Add(StatStage.Gear, "set bonuses", tmp.All.ToList());
         foreach (var kv in d.Eq) if (!Durability.Broken(kv.Value) && kv.Value?.Gems is { } gems) foreach (var g in gems) Add(StatStage.Gems, kv.Value.Name + " gem", g);   // F-10
         tmp = new TreeStats(); TreeDb.Recalc(new HashSet<int>(d.Tree), tmp); Add(StatStage.Passives, $"skill tree ({d.Tree.Count} nodes)", tmp.All.ToList());

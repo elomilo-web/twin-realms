@@ -1,0 +1,10 @@
+{
+ "_help": "The Rune Table (2026-12-05, scripts/UiRuneTable.cs, scripts/Inscriptions.cs): a station block (data/stations.json 'rune'). Interact on it opens its crafting grid (inscription runes 'irune_*', and skill runes 'srune_*' from the skill-rune work) with the 'Inscribe' bench: put a tool, weapon or armour piece in and inscribe runes into it (data/runes_inscribe.json). The file name sorts after every other blocks_*.json so the block ids of the older files never move (Blocks.ExtraFiles). Recipe made at the Crafting Table.",
+ "blocks": {
+  "rune_table": { "n": "Rune Table", "step": "stone", "hardness": 2.0, "tool": "pickaxe", "drops": "rune_table", "light": { "color": "b890ff", "range": 4.5, "energy": 0.8 },
+                  "mat": { "gothic": "G_Slate", "color": "#4a3a6a", "glow": 0.3, "tile": 1, "kk": { "top": "p.crystal_ore.top", "side": "p.planks_dark", "bottom": "p.planks_dark" } } }
+ },
+ "recipes": {
+  "rune_table": { "out": 1, "shape": ["RCR", "SSS", "P P"], "key": { "R": "runeshard", "C": "crystal", "S": "cobblestone", "P": "planks" }, "cost": { "runeshard": 2, "crystal": 1, "cobblestone": 3, "planks": 2 } }
+ }
+}

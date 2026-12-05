@@ -33,3 +33,8 @@ data/enemies.json, data/wildlife.json, data/progression.json ("threat"), tunable
 - Lock-on ring: replace with thin gold diamond reticle in `Targeting.Ring()`.
 - Threat ambush: spawn from fog with howl audio and screen vignette in `Threat.Ambush()`.
 - Boss intro cinematic with named health bar (Elden Ring style) in `EnemyScarletta.ScarIntroPose()`.
+## Notes 2026-12-05 (ambush + leash)
+- Ambushes rarer (tuning.json files>progression.json>threat): interval 720/min 480 s, first 600 s, afterClear 420 s, then only `chance` 0.45 (a miss waits chanceSkip x interval); clock held by afterFight (Player.InCombat) / afterBuild (Player.BuildMode); no spot in towns (Lands places city/village/castle/stilts + townMargin) or near a friend's fight (host).
+- Clean-up `Threat.Vanish/Fade`: ambusher gone after despawnIdle 90 s without a blow (Hp drop or hunting within fightNear), or every hero > despawnFar 50 m (after despawnGrace 12 s); smoke puff + shrink; host sends `Net.AmbushGone` (scripts/NetAmbush.cs) so friends' copies go too.
+- Leash (tuning.json game.leash): dungeon room monsters `GiveUp()` (evade + calm) past leash.dungeon 26 m from home or hero > dungeonHeroMul x aggro; also giveUpDungeon s of fruitless chase (EnemyAi `DungeonRoomMob`). Return walks round walls via `Dungeon.WayTo` (`ReturnWay`). Raid lairs keep the 45 m / 3x rule.
+- No regen on leash: Return no longer heals (Enemy.cs State.Return, EnemyCreature fliers); only bosses (`LeashHeals`, leash.bossHeal 1). zones.json returnRegen is now unused.

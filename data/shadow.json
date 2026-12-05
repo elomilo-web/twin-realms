@@ -1,0 +1,46 @@
+{
+ "_help": "The Shadow Realm zone (scripts/ShadowRealm.cs, ShadowGen.cs, ShadowPortal.cs; 2026-12-05). The realm is no longer a free shift (R): it is a place, far east of the lands, reached through a Shadow Portal the hero builds. freeShift true brings back the old R shift everywhere (and turns the portal-only rules off). homeShadowPacks true keeps the old Shadow packs on the home island (they only wake in the Shadow, so with portals they would sleep forever). The zone is part of the overworld's block area (OverworldGen hands its chunks to ShadowGen), so saving, block sync, enemies and heroes in multiplayer work as in the overworld. Its monsters, levels and loot bonus are data/zones.json zones with land 'shadow'; its NPCs are in data/npcs.json (ids sh_*); its quests in data/story.json (arc 'shade'); its loot table and set in data/loot.json dungeons.shadow / sets.umbral; its blocks in data/blocks_zx_shadow.json.",
+ "freeShift": false,
+ "homeShadowPacks": false,
+ "name": "The Shadow Realm",
+ "noShiftNote": "Build a Shadow Portal to enter the Shadow Realm.",
+ "zone": {
+  "_help": "center = world x, z (metres) of the zone's middle; radius = the land and lava sea; border = more lava sea beyond it, then a wall of bedrock up to wallTop metres closes the realm. Keep it far outside the lands (data/lands.json extent 1700 m) and the camera's far plane.",
+  "center": [9000, 0], "radius": 480, "border": 40, "wallTop": 110
+ },
+ "gen": {
+  "_help": "Terrain in metres (converted to block rows of data/blocks.json world.size). Ground = base + fbm(x * scale) * height + ridges * ridge; under lavaTop it is a lava sea over a floor at lavaFloor. land / landFall: the middle of the realm is lifted by up to 'land' metres, falling off over landFall metres from the centre, so the outpost stands on solid ground. Spires: one chance per cell (metres) of a tapered rock needle, radius and height ranges. Islands: one chance per cell of a floating island at alt (metres), radius and underside depth ranges. crystal / islandCrystal: chance per surface column of a glowing shadow crystal. Blocks: the block keys used for each part (data/blocks_zx_shadow.json).",
+  "seed": 7331, "scale": 0.0045, "base": -46, "height": 118, "ridge": 9, "ridgeScale": 0.013, "detail": 2.5,
+  "lavaTop": 3, "lavaFloor": 1, "land": 26, "landFall": 260,
+  "spireCell": 28, "spireChance": 0.28, "spireRadius": [1.6, 3.6], "spireHeight": [16, 52],
+  "islandCell": 70, "islandChance": 0.4, "islandRadius": [7, 15], "islandAlt": [50, 78], "islandDepth": [6, 14],
+  "crystal": 0.008, "islandCrystal": 0.035,
+  "blocks": { "stone": "umbral_stone", "ash": "shadow_ash", "crimson": "crimson_rock", "moss": "gloom_moss", "crystal": "shadow_crystal", "bricks": "umbral_bricks", "lava": "lava", "frame": "shadow_frame", "portal": "shadow_portal" }
+ },
+ "outpost": {
+  "_help": "Duskwatch, the outpost at the zone's centre: a flat plateau at height metres (radius r, blended into the land over blend m), a brick plaza (plaza m), a low ring wall at wall m with four gates, three huts (hutR from the centre) and crystal lamps. NPCs (data/npcs.json sh_*) stand here.",
+  "name": "Duskwatch", "height": null, "r": 30, "blend": 22, "plaza": 15, "wall": 24, "hutR": 16, "lampR": 11
+ },
+ "sites": [
+  { "_help": "more flattened places (x, z = metres from the zone centre; height null = the land's own height there, out of the lava): ruins with broken pillars and a crystal. Quests and NPCs use them: the lost scholar's camp, the Umbral Throne where the realm's lord waits (data/zones.json umbral_throne).", "id": "scholar", "name": "Aldric's Camp", "x": 150, "z": -90, "r": 9, "blend": 14, "height": null },
+  { "id": "throne", "name": "The Umbral Throne", "x": 300, "z": -230, "r": 24, "blend": 20, "height": null },
+  { "id": "spirefield", "name": "Spirefield Ruin", "x": -260, "z": 180, "r": 10, "blend": 14, "height": null }
+ ],
+ "portal": {
+  "_help": "Shadow Portals (ShadowPortal.cs). A frame of 'frame' blocks around an empty rectangle (inside at least minW x minH, at most maxW x maxH; corners optional), standing upright, lit with a Shadow Igniter (Interact on the frame; one igniter used). Standing in the portal for travelTime seconds takes the hero to the linked portal; the first trip makes a return portal in the Shadow Realm at the hero's place divided by scale (Nether style), and the two stay linked (saved with the hero). cooldown = seconds after arriving before a portal pulls again. checkRange = metres around the hero in which lit portals are checked for broken frames (a broken frame puts the portal out).",
+  "igniter": "shadow_igniter", "minW": 2, "minH": 3, "maxW": 12, "maxH": 12, "travelTime": 2.0, "cooldown": 4.0, "scale": 8, "checkRange": 48, "searchR": 60,
+  "surface": "#9a4dff", "surface2": "#ff3a7a", "speed": 0.6
+ },
+ "look": {
+  "_help": "The realm's own sky, fog and light, laid over the Shadow look (data/look.json shadow*) while the hero is in the zone. Colours are hex; fog is the base fog density; sunMul scales the (violet) sun.",
+  "skyTop": "#1a0524", "skyHorizon": "#6a1438", "fogColor": "#4a1838", "fog": 0.0075, "ambient": "#8a6a9a", "ambientMul": 1.1, "sun": "#ff9ac8", "sunMul": 0.85, "saturation": 1.05
+ },
+ "loot": {
+  "_help": "Item drops from kills in the zone use data/loot.json dungeons.shadow (slots, elements, uniques, the Umbral set) as if on dungeon floor 'depth'.",
+  "depth": 10
+ },
+ "far": {
+  "_help": "The low-detail realm beyond the loaded blocks (and the collision monsters stand on where no blocks are loaded). cell = metres between samples; tile = cells per collision tile; sink = metres the collision lies under the block tops.",
+  "cell": 4, "tile": 16, "sink": 0.25
+ }
+}

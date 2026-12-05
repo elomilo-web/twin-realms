@@ -42,12 +42,19 @@ public class Item
     // Weapons drawn in the forge designer (ForgeDesign.cs, UiForge.cs): the packed design (grid cells, materials per region, stamps).
     // Weapons.Build draws it instead of a kit model; it travels with the item (save, roster, trade). null = an ordinary weapon.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Forge { get; set; }
+    // Tools as pack items (Tools.cs, data/tools.json): Slot "tool", Tool = the kind (pickaxe, axe, shovel, hoe), Tier = 1 wood .. 7 adamant,
+    // Uid = which one is held in mining mode (PlayerStats.HeldTool "tool:<uid>"). null / 0 on every other item.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Tool { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Tier { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Uid { get; set; }
+    // Inscription runes (Inscriptions.cs, data/runes_inscribe.json, the Rune Table): rune id -> level 1..3. null = none.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, int>? Ins { get; set; }
     // The socketed gems as stat tables (one per gem, in tree stat keys): the stat pipeline's "gems" stage (StatPipeline.cs)
     // adds them after gear and before passives. Derived from Socketed, never saved.
     [JsonIgnore] public List<Dictionary<string, float>>? Gems => GemDb.Tables(this);
     [JsonIgnore] public int GemVer = -1; [JsonIgnore] public List<Dictionary<string, float>>? GemCache;
 
-    [JsonIgnore] public int Value => Math.Max(1, (int)Math.Round((Dmg * 4 + Def * 4 + Hp * 0.6 + Mp * 0.6) * (1 + Rar * 0.8) * (Set != null ? 1.5 : 1) * (1 + .15 * (Mods?.Count ?? 0)) * (1 + .1 * Up)));
+    [JsonIgnore] public int Value => Tool != null ? ToolDb.ValueOf(this) : Math.Max(1, (int)Math.Round((Dmg * 4 + Def * 4 + Hp * 0.6 + Mp * 0.6) * (1 + Rar * 0.8) * (Set != null ? 1.5 : 1) * (1 + .15 * (Mods?.Count ?? 0)) * (1 + .1 * Up)));
     [JsonIgnore] public Color Color => Set != null ? LootTables.SetColorOf(Set) : Items.RarityColor(Rar);
     public string Describe()
     {

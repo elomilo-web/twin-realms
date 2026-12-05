@@ -94,7 +94,11 @@ public static class Skills
         if (_s.Count > 0) return;
         using var doc = JsonUtil.Load("res://data/skills.json"); var r = doc.RootElement;
         RankP = JsonUtil.F(r, "rankP", 15); MaxRank = (int)JsonUtil.F(r, "maxRank", 5);
-        if (r.TryGetProperty("sockets", out var so)) { SockBase = (int)JsonUtil.F(so, "base", 1); SockPer = Math.Max(1, (int)JsonUtil.F(so, "perRanks", 2)); MaxSockets = (int)JsonUtil.F(so, "max", 3); }
+        if (r.TryGetProperty("sockets", out var so))
+        {
+            SockBase = (int)JsonUtil.F(so, "base", 1); SockPer = Math.Max(1, (int)JsonUtil.F(so, "perRanks", 2)); MaxSockets = (int)JsonUtil.F(so, "max", 3);
+            if (so.TryGetProperty("atRank", out var ar) && ar.ValueKind == JsonValueKind.Array) { SockAt = ar.EnumerateArray().Select(x => x.GetInt32()).ToArray(); MaxSockets = SockAt.Length; }   // Skill Rune slots (SkillRunes.cs)
+        }
         foreach (var p in r.GetProperty("skills").EnumerateObject())
         {
             var e = p.Value; float F(string k, float d = 0) => JsonUtil.F(e, k, d); bool B(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
@@ -127,12 +131,13 @@ public static class Skills
     }
 
     // ---------------------------------------------------------------- rules
-    static int SockBase = 1, SockPer = 2;
-    /// <summary>Most support sockets a skill can open (data/skills.json "sockets").</summary>
+    static int SockBase = 1, SockPer = 2; static int[]? SockAt;
+    /// <summary>Most rune slots a skill can open (data/skills.json "sockets").</summary>
     public static int MaxSockets = 3;
-    public static int Sockets(int rank) { Load(); return Math.Min(MaxSockets, SockBase + rank / SockPer); }
-    /// <summary>The rank at which socket i (0-based) opens.</summary>
-    public static int SocketRank(int i) { Load(); for (int r = 1; r <= Math.Max(MaxRank, 1) * 4; r++) if (Sockets(r) > i) return r; return MaxRank; }
+    /// <summary>Rune slots open at a rank (data/skills.json sockets.atRank: the rank each slot opens at).</summary>
+    public static int Sockets(int rank) { Load(); if (SockAt != null) { int n = 0; foreach (var a in SockAt) if (rank >= a) n++; return n; } return Math.Min(MaxSockets, SockBase + rank / SockPer); }
+    /// <summary>The rank at which slot i (0-based) opens.</summary>
+    public static int SocketRank(int i) { Load(); if (SockAt != null && i < SockAt.Length) return SockAt[i]; for (int r = 1; r <= Math.Max(MaxRank, 1) * 4; r++) if (Sockets(r) > i) return r; return MaxRank; }
     /// <summary>Every modifier fits every skill and they all combine (a support's tags only place it in the modifier tree).</summary>
     public static bool Fits(SupportDef s, SkillDef k) => true;
     public static bool Known(string id) => Game.D.Skills.ContainsKey(id);
@@ -141,6 +146,7 @@ public static class Skills
     public static void GrantStarting(PlayerStats d)
     {
         Load(); Spellcraft.Sync(d);   // the hero's crafted spells become skills, new heroes get their starter cards
+        SkillRunes.Migrate(d);   // 2026-12-05: old unlocked modifiers become Skill Rune items once; extra sockets give their runes back
         Forms.Register(d);   // A-16: animal and spirit forms are skills too (Transform.cs)
         foreach (var id in Classes.Get(d.Class).Skills) if (_s.ContainsKey(id) && !d.Skills.ContainsKey(id) && !d.Forgot.Contains(id)) d.Skills[id] = new SkillState();   // (not the ones you chose to unlearn)
         if (d.Skills.Count == 0 && d.Forgot.Count == 0) foreach (var id in new[] { "fire", "nova", "heal", "zap" }) d.Skills[id] = new SkillState();
@@ -152,7 +158,9 @@ public static class Skills
     public static string? Unlock(string id)
     {
         var d = Game.D; var s = Get(id); if (s == null) return "Unknown skill";
-        if (Known(id)) return "Already learned"; if (d.Level < s.Req) return $"Requires level {s.Req}"; if (d.RankPts < s.Cost) return "Not enough skill ranks";
+        if (Known(id)) return "Already learned"; if (d.Level < s.Req) return $"Requires level {s.Req}";
+        if (ClassSkills.LockWhy(d, id) is { } why) return why;   // class skills open with points in their skill tree path (data/skill_paths.json)
+        if (d.RankPts < s.Cost) return "Not enough skill ranks";
         d.RankPts -= s.Cost; d.Skills[id] = new SkillState(); d.Forgot.Remove(id); for (int i = 0; i < d.Bar.Length; i++) if (string.IsNullOrEmpty(d.Bar[i])) { d.Bar[i] = id; break; }
         return null;
     }
@@ -167,9 +175,12 @@ public static class Skills
         if (st.Rank <= 1 && s.Crafted) return $"{s.Name} is a crafted spell: take it apart at a Skill Crafting Table to get its cards back";
         if (st.Rank > 1)
         {
-            st.Rank--; d.RankPts++; while (st.Sup.Count > Sockets(st.Rank)) st.Sup.RemoveAt(st.Sup.Count - 1);
-            done = $"{s.Name} is now rank {st.Rank} (+1 skill point)"; return null;
+            st.Rank--; d.RankPts++; int back = 0;
+            while (st.Sup.Count > Sockets(st.Rank)) { if (st.Sup[^1] != "") { SkillRunes.Give(SkillRunes.IdFor(st.Sup[^1]), 1); back++; } st.Sup.RemoveAt(st.Sup.Count - 1); }   // runes in closed slots go back to the pack
+            done = $"{s.Name} is now rank {st.Rank} (+1 skill point)" + (back > 0 ? $"; {back} rune{(back > 1 ? "s" : "")} back in your pack" : ""); return null;
         }
+        foreach (var sid in st.Sup) if (sid != "") SkillRunes.Give(SkillRunes.IdFor(sid), 1);   // unlearned: its runes go back to the pack
+        st.Sup.Clear();
         bool free = Classes.Get(d.Class).Skills.Contains(id);
         d.Skills.Remove(id); if (!d.Forgot.Contains(id)) d.Forgot.Add(id);
         for (int i = 0; i < d.Bar.Length; i++) if (d.Bar[i] == id) d.Bar[i] = "";
@@ -187,13 +198,27 @@ public static class Skills
         var d = Game.D; var s = Sup(id); if (s == null) return "Unknown"; if (d.Supports.Contains(id)) return "Already unlocked"; if (d.Level < s.Req) return $"Requires level {s.Req}"; if (d.RankPts < s.Cost) return "Not enough skill ranks";
         d.RankPts -= s.Cost; d.Supports.Add(id); return null;
     }
+    /// <summary>
+    /// Places the Skill Rune of a support in a skill's rune slot (support "" or null empties the slot). The rune comes out of the pack
+    /// (PlayerStats.Mats "srune_&lt;id&gt;"); the rune it replaces, or the one taken out, goes back into the pack (data/runes_skill.json remove: "return").
+    /// A support still in the old unlocked list (dev tools) fits without a rune.
+    /// </summary>
     public static string? Socket(string skill, int slot, string? support)
     {
         var d = Game.D; if (!d.Skills.TryGetValue(skill, out var st)) return "Not learned"; var k = Get(skill)!;
         while (st.Sup.Count < Sockets(st.Rank)) st.Sup.Add("");
-        if (slot >= Sockets(st.Rank)) return "Socket locked";
-        if (!string.IsNullOrEmpty(support)) { var s = Sup(support); if (s == null || !d.Supports.Contains(support)) return "Support not unlocked"; if (!Fits(s, k)) return "Does not fit this skill"; if (st.Sup.Contains(support)) return "Already socketed"; }
-        st.Sup[slot] = support ?? ""; return null;
+        if (slot < 0 || slot >= Sockets(st.Rank)) return $"Rune slot locked (opens at rank {SocketRank(Math.Max(0, slot))})";
+        string old = st.Sup[slot]; support ??= "";
+        if (old == support) return null;
+        if (support != "")
+        {
+            var s = Sup(support); if (s == null) return "Unknown rune"; if (!Fits(s, k)) return "Does not fit this skill";
+            if (st.Sup.Contains(support)) return "That rune is already in another slot of this skill";
+            if (!SkillRunes.Take(SkillRunes.IdFor(support)) && !d.Supports.Contains(support)) return $"You have no {SkillRunes.NameOf(SkillRunes.IdFor(support))}: craft one at a Rune Table";
+        }
+        st.Sup[slot] = support;
+        if (old != "") SkillRunes.Give(SkillRunes.IdFor(old), 1);
+        return null;
     }
 
     /// <summary>

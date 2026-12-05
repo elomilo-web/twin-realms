@@ -1,0 +1,13 @@
+{
+ "_help": "How things on the ground look (scripts/LootLook.cs, used by Loot.cs). A dropped item, potion, gem or Soul Cube shows its menu picture (the same one the pack shows, scripts/ItemPreview.cs) as a sprite that always faces the camera, bobbing gently and slowly turning like a card, with a soft rarity halo behind it and a glowing rarity ring on the ground under it; rare and better items also get a light beam (Loot.cs, as before). Until the picture is ready (a few frames) the old small glowing shape shows. picture = false: the old glowing shapes only. size = the picture's height in metres. height = its centre above the drop point (the drop point floats about 0.45 m over the ground). bob = extra up/down metres, bobSpeed its speed. spin = how far the card turns (0 = never, 1 = edge-on), spinSpeed its speed. halo = the soft glow behind the picture: size (times the picture), alpha. ring = the ground ring: radius (m), width (m), alpha, pulse speed; minRarity = the lowest rarity (0 common) that gets a ring (potions, gems and cubes always do). light = the small light's energy.",
+ "picture": true,
+ "size": 0.62,
+ "height": 0.18,
+ "bob": 0.05,
+ "bobSpeed": 2.2,
+ "spin": 0.45,
+ "spinSpeed": 1.3,
+ "halo": { "size": 1.45, "alpha": 0.55 },
+ "ring": { "radius": 0.42, "width": 0.07, "alpha": 0.75, "pulse": 2.5, "minRarity": 0 },
+ "light": 0.6
+}

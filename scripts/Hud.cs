@@ -348,6 +348,8 @@ public partial class HudCanvas : Control
             float ux = hx + 9 * (ss + u * .5f) + u;
             Txt(new Vector2(ux, hy + ss * .62f),$"Unspent: {d.AttrPts} attribute ({(Inputs.UsingPad ? Inputs.KeyOf(Inputs.Pause) : "Esc")} > Character), {d.RankPts} skill ({Inputs.KeyOf(Inputs.SkillsUi)}), {d.SkillPts} skill tree ({Inputs.KeyOf(Inputs.Tree)})", fs(1f), UiTheme.Highlight, HorizontalAlignment.Left, Mathf.Max(100, sz.X - ux - pad));
         }
+        bool skillBar = !(Player.BuildMode && BlockWorld.Enabled);   // 2026-12-05: build mode hides the skill hotbar (the build hotbar shows instead, PlayerBlocks.cs)
+        if (skillBar)
         {   // slot 9: the Soul Cube tier the throw key uses, with how many you carry (Cube.cs)
             var r = new Rect2(hx + 8 * (ss + u * .5f), hy, ss, ss); Glass(r, false);
             string sel = Cubes.Selected; int n = Cubes.Count(sel);
@@ -357,7 +359,7 @@ public partial class HudCanvas : Control
             else Txt(r.Position + new Vector2(4, fs(.95f) + 1), ck, fs(.95f), UiTheme.Accent);
             Txt(r.Position + new Vector2(0, ss - 4), n.ToString(), fs(.85f), PetDb.Cube(sel).Col.Lightened(.3f), HorizontalAlignment.Right, ss - 4);
         }
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; skillBar && i < 8; i++)
         {
             var r = new Rect2(hx + i * (ss + u * .5f), hy, ss, ss); Glass(r, false);
             string icon, key, full = ""; float cd = 0, cdMax = 1; bool dim = false; string cnt = "";

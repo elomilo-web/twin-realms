@@ -6,8 +6,9 @@ namespace TwinRealms;
 
 /// <summary>
 /// Basic attacks menu (O, or Skills > Basic attacks): build the chain of swings each weapon class runs on the attack button,
-/// socket modifiers into it, learn new steps and modifiers, rank it up. Spends skill points (shared with spells).
-/// Left: weapon classes. Middle: the chain with live numbers and the sockets. Right: steps and modifiers to learn or add.
+/// place Attack Runes in its rune slots (SkillRunes.cs; slots open with the attack's mastery rank), learn new steps, rank it up.
+/// Spends skill points (shared with spells). Left: weapon classes. Middle: the chain with live numbers and the rune slots.
+/// Right: steps to learn or add, and the Attack Runes (carved at a Rune Table; taking one out puts it back in the pack).
 /// </summary>
 public partial class Ui
 {
@@ -42,7 +43,7 @@ public partial class Ui
         var mid = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 3f }; mid.AddThemeConstantOverride("separation", 6); cols.AddChild(mid);
         var hdr = new HBoxContainer(); mid.AddChild(hdr);
         var tl = Lbl($"{Attacks.StyleName(w).ToUpper()}   " + string.Concat(Enumerable.Range(0, Attacks.MaxRank).Select(i => i < b.Rank ? "◆" : "◇")) + $"  {b.Rank}/{Attacks.MaxRank}", 20, UiTheme.Title, hdr); tl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        if (b.Rank < Attacks.MaxRank) hdr.AddChild(Btn($"Rank up (1 point): chain {Attacks.ChainLen(b.Rank + 1)}, sockets {Attacks.Sockets(b.Rank + 1)}", () => Did(Attacks.RankUp(w)), true));
+        if (b.Rank < Attacks.MaxRank) hdr.AddChild(Btn($"Mastery up (1 point): chain {Attacks.ChainLen(b.Rank + 1)}, rune slots {Attacks.Sockets(b.Rank + 1)}", () => Did(Attacks.RankUp(w)), true));
         Header($"Chain  {b.Chain.Count}/{Attacks.ChainLen(b.Rank)}", mid);
         var chainScroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 120) }; mid.AddChild(chainScroll);
         var chainBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; chainBox.AddThemeConstantOverride("separation", 5); chainScroll.AddChild(chainBox);
@@ -62,14 +63,34 @@ public partial class Ui
         }
         var pw = Attacks.Resolve(wd, 0, true);
         Lbl($"Heavy attack ({Inputs.KeyOf(Inputs.Heavy)}): x{pw.Def.Dmg:0.00} dmg" + (pw.Def.Stun > 0 ? $", stun {pw.Def.Stun:0.##}s" : ""), 14, Dim, mid);
-        Header($"Modifiers  {b.Mods.Count}/{Attacks.Sockets(b.Rank)}", mid);
-        if (b.Mods.Count == 0) Lbl("Empty: socket a modifier from the right.", 14, Dim, mid);
+        // rune slots (Attack Runes, SkillRunes.cs): how many open with the attack's mastery rank (data/attacks.json socketsByRank)
+        int slots = Attacks.Sockets(b.Rank), maxSlots = Enumerable.Range(1, Attacks.MaxRank).Max(Attacks.Sockets);
+        Header($"Rune slots  {b.Mods.Count}/{slots}", mid);
+        var slotRow = new HBoxContainer(); slotRow.AddThemeConstantOverride("separation", 8); mid.AddChild(slotRow);
+        for (int i = 0; i < maxSlots; i++)
+        {
+            bool locked = i >= slots; string? mm = !locked && i < b.Mods.Count ? b.Mods[i] : null; var m = mm != null ? Attacks.Mod(mm) : null;
+            var ru = mm != null ? SkillRunes.Get(SkillRunes.AtkIdFor(mm)) : null;
+            int opensAt = Enumerable.Range(1, Attacks.MaxRank).FirstOrDefault(r => Attacks.Sockets(r) > i);
+            var cell = new RuneSlot { IconId = ru?.Name ?? "", Tint = ru?.Col ?? UiTheme.Accent, CustomMinimumSize = new Vector2(46, 46) };
+            cell.TooltipText = locked ? $"Opens at mastery rank {opensAt}" : m != null ? $"{ru?.Name ?? m.Name}\n{m.Desc}\nClick: take it out (back to your pack)" : "Empty rune slot\nClick an Attack Rune on the right, or drag one here";
+            if (m != null) { string id = mm!; cell.Clicked += _ => Did(SkillRunes.SocketAtk(w, id)); }
+            if (!locked) cell.DropRune = rid =>
+            {
+                var r = SkillRunes.Get(rid); if (r == null || !r.Attack) { Note("Only Attack Runes fit a basic attack (Skill Runes go in a skill's slots)", new Color(1, .55f, .5f)); return; }
+                if (b.Mods.Contains(r.Mod)) { Note("That rune is already in this attack", new Color(1, .55f, .5f)); return; }
+                Did(SkillRunes.SocketAtk(w, r.Mod));
+            };
+            if (locked) cell.Modulate = new Color(1, 1, 1, .35f);
+            slotRow.AddChild(cell);
+        }
         foreach (var mid2 in b.Mods.ToList())
         {
             var m = Attacks.Mod(mid2); if (m == null) continue; string mm = mid2;
-            var row = CardRow(mid, Gold); var l = Lbl($"{m.Name}: {m.Desc}", 15, Gold, row); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            row.AddChild(Btn("Unsocket", () => Did(Attacks.Socket(w, mm)), true));
+            var row = CardRow(mid, Gold); var l = Lbl($"{SkillRunes.NameOf(SkillRunes.AtkIdFor(mm))}: {m.Desc}", 15, Gold, row); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            row.AddChild(Btn("Take out", () => Did(SkillRunes.SocketAtk(w, mm)), true));
         }
+        if (b.Mods.Count == 0) Lbl("Empty: place an Attack Rune from the right. Taking one out puts it back in your pack.", 14, Dim, mid);
 
         // ---- right: steps and modifiers
         var right = new VBoxContainer { CustomMinimumSize = new Vector2(240, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 2.4f }; cols.AddChild(right);
@@ -84,14 +105,17 @@ public partial class Ui
             if (known) row.AddChild(Btn("Add", () => Did(Attacks.SetChain(w, b.Chain.Count, sid)), true));
             else row.AddChild(Btn(d.Level < s.Req ? $"Lv {s.Req}" : $"Learn {s.Cost}", () => Did(Attacks.UnlockStep(w, sid)), true));
         }
-        Header("Modifiers", list);
+        Header("Attack Runes", list);
+        Lbl("Carved at a Rune Table. Click Place, or drag the stone onto a slot.", 12, Dim, list).AutowrapMode = TextServer.AutowrapMode.WordSmart;
         foreach (var m in Attacks.Mods)
         {
-            if (!m.Fits(w)) continue; string mmid = m.Id; bool have = d.AtkMods.Contains(mmid), on = b.Mods.Contains(mmid);
-            var row = CardRow(list, on ? Gold : have ? UiTheme.Accent : UiTheme.AccentSoft, on);
-            var l = Lbl($"{m.Name}: {m.Desc}", 14, on ? Gold : have ? Colors.White : d.Level < m.Req ? Dim.Darkened(.3f) : Dim, row); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(120, 0);
-            if (have) row.AddChild(Btn(on ? "Unsocket" : "Socket", () => Did(Attacks.Socket(w, mmid)), true));
-            else { var mn = ModTree.Get(ModTree.KeyOf(mmid, true)); var why = mn != null ? ModTree.Why(mn) : null; var ub = Btn(why == null ? $"Unlock {m.Cost}" : d.Level < m.Req ? $"Lv {m.Req}" : "Tree", () => { if (mn != null && ModTree.Why(mn) == null) Did(ModTree.Unlock(mn)); else OpenMods(); }, true); row.AddChild(ub); }
+            if (!m.Fits(w)) continue; string mmid = m.Id, rid = SkillRunes.AtkIdFor(mmid); int have = SkillRunes.Have(rid); bool legacy = d.AtkMods.Contains(mmid), on = b.Mods.Contains(mmid);
+            var row = CardRow(list, on ? Gold : have > 0 ? UiTheme.Accent : UiTheme.AccentSoft, on);
+            row.AddChild(RuneCell(rid, 40));
+            var l = Lbl($"{SkillRunes.NameOf(rid)}  (x{have}): {m.Desc}", 14, on ? Gold : have > 0 || legacy ? Colors.White : Dim, row); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(120, 0);
+            if (on) row.AddChild(Btn("Take out", () => Did(SkillRunes.SocketAtk(w, mmid)), true));
+            else if (have > 0 || legacy) row.AddChild(Btn("Place", () => Did(SkillRunes.SocketAtk(w, mmid)), true));
+            else { var ub = Btn("Carve", OpenMods, true); ub.TooltipText = "Carve it at a Rune Table: " + string.Join(", ", (SkillRunes.Get(rid)?.Cost ?? new()).Select(kv => $"{kv.Value} {GatherDb.Mat(kv.Key).Name}")); row.AddChild(ub); }
         }
     }
 }

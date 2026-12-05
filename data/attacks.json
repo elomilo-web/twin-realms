@@ -344,6 +344,16 @@
 	"concuss": { "n": "Concussion", "d": "Every hit may stun briefly.", "status": { "stun": 0.12 }, "types": ["mace", "greatsword", "axe", "warhammer", "flail", "greataxe", "halberd", "colossal", "colossalaxe", "colossalhammer", "pan", "door", "anchor", "lamppost", "chair", "spade", "cittern", "fish", "ladder"], "cost": 1, "req": 4 },
 	"reach": { "n": "Long Reach", "d": "+25% range and wider arcs.", "rangeP": 25, "arcP": 20, "types": ["sword", "katana", "greatsword", "axe", "mace", "dagger", "spear", "rapier", "scimitar", "halberd", "warhammer", "flail", "scythe", "claws", "greataxe", "whip", "colossal", "colossalaxe", "colossalhammer", "pan", "broom", "ladder", "door", "anchor", "lamppost", "fish", "chair", "cittern", "torch", "spade", "pitchfork"], "cost": 1, "req": 3 },
 	"attuned": { "n": "Attuned Edge", "d": "Your weapon's element procs twice as often.", "elemP": 100, "cost": 2, "req": 6 },
-	"brutal": { "n": "Brutal Force", "d": "+50% knockback.", "knockP": 50, "cost": 1, "req": 2 }
+	"brutal": { "n": "Brutal Force", "d": "+50% knockback.", "knockP": 50, "cost": 1, "req": 2 },
+	"_runeHelp": "2026-12-05 Skill Runes: every mod here is also an Attack Rune item (srune_atk_<id>, crafted at the Rune Table, data/runes_skill.json) socketed into a weapon class's rune slots (socketsByRank = rune slots per attack mastery rank; taking a rune out puts it back in the pack). Extra keys read by SkillRunes.cs on every melee basic attack hit: chain = foes the hit arcs on to (chainP % of the damage, within runes_skill.json basicHit.chainRange m); cleave = radius in m of a splash around the struck foe (cleaveP % of the damage); leech = % of the damage healed; elem = the hit's damage type (an elemental tint). status chances also ride on ranged shots.",
+	"chainarc": { "n": "Chain Arc", "d": "Every hit arcs to 2 more foes nearby for 40% damage.", "chain": 2, "chainP": 40, "cost": 2, "req": 4 },
+	"cleaving": { "n": "Cleaving", "d": "Every hit splashes foes within 2.5 m of the target for 35% damage.", "cleave": 2.5, "cleaveP": 35, "cost": 2, "req": 3 },
+	"lifedrinker": { "n": "Lifedrinker", "d": "Heals you for 4% of the damage you deal.", "leech": 4, "cost": 1, "req": 2 },
+	"emberedge": { "n": "Ember Edge", "d": "Hits deal fire damage and may burn.", "elem": "fire", "status": { "burn": 0.25 }, "cost": 1, "req": 3 },
+	"frostedge": { "n": "Frost Edge", "d": "Hits deal frost damage and chill.", "elem": "frost", "status": { "chill": 0.35 }, "cost": 1, "req": 3 },
+	"stormedge": { "n": "Storm Edge", "d": "Hits deal lightning damage and may shock.", "elem": "lightning", "status": { "shock": 0.3 }, "cost": 1, "req": 3 },
+	"venomedge": { "n": "Venom Edge", "d": "Hits deal poison damage and may poison.", "elem": "poison", "status": { "poison": 0.35 }, "cost": 1, "req": 3 },
+	"holyedge": { "n": "Radiant Edge", "d": "Hits deal holy damage and may judge.", "elem": "holy", "status": { "judged": 0.25 }, "cost": 1, "req": 4 },
+	"shadowedge": { "n": "Umbral Edge", "d": "Hits deal shadow damage and may weaken.", "elem": "shadow", "status": { "weaken": 0.25 }, "cost": 1, "req": 4 }
   }
 }
