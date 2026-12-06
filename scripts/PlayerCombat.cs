@@ -219,7 +219,7 @@ public partial class Player
         if (_swFin && _swHits > 0 && !_atkPower)
         {   // finisher lands: gold shockwave + dust + low thump
             var gp = GlobalPosition + Vector3.Up * .08f;
-            Vfx.Ring(gp, Mathf.Max(2f, (_atk?.Range ?? 3f) * Feel.ComboF("ringScale", 1.1f)), new Color(1f, .82f, .4f), Feel.ComboF("ringTime", .45f));
+            // (2026-12-06: no ground ring on sweeps or finishers — the owner asked for the rings around players and mobs to go)
             Fx.Dust(GlobalPosition + Facing() * 1f, Feel.ComboF("dust", 1.2f)); Rig?.Shake(Feel.ComboF("shake", .22f));
             Sfx.Weapon(w.Id, "hit", Feel.ComboF("thumpPitch", .75f), .8f);
             if (_allPerfect && _combo > 0) FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.4f, 0), "Rhythm", new Color(1f, .85f, .4f), 1f);
@@ -260,7 +260,6 @@ public partial class Player
         if (crit && d.LengthSquared() > .001f) CritFx(e, at, d.Normalized());
         if (_swHits == 0) Sfx.Weapon(w.Id, "hit");
         _swHits++;
-        if ((_atkPower || _swFin) && (a.Up > 0 || a.Arc >= 180 || _swStun > .5f) && _swHits == 1) Vfx.Ring(GlobalPosition + Vector3.Up * .08f, Mathf.Max(1.5f, a.Range * .9f), w.Trail, .35f);
     }
 
     /// <summary>Poise damage of the hero's swing (data/tuning.json game.poise.weapon.&lt;class&gt;, then by attack type).</summary>

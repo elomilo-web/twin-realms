@@ -157,6 +157,49 @@ public partial class BlockWorld
         }
     }
     static readonly (int, int, int)[] Six = { (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1) };
+
+    // ---------------------------------------------------------------- grass spreads over bare dirt (2026-12-06)
+    // Random ticks: every block tick, each loaded chunk within grass.radius chunks of the hero gets grass.perChunk / s random columns.
+    // A column is read from its top down to its third block: dirt with air on top and grass beside it (8 around, one up / level / one
+    // down) turns to grass with grass.chance; grass under a solid full block the player placed (a saved edit) turns back to dirt with
+    // grass.dieChance (trees, houses and other generated blocks on grass leave it alone, so they make no save entries). Changes go
+    // through Change, so they are saved in the block diffs and sent online like any edit. Host / single player only.
+    float _grassAcc; readonly Random _grassRng = new();
+    void GrassTick(BlockArea a, Vector3 hero, float dt)
+    {
+        if (Blocks.F("grass.on", 1) <= 0 || a.Gen is not OverworldGen) return;
+        byte grass = Blocks.Id("grass"), dirt = Blocks.Id("dirt"); if (grass == 0 || dirt == 0) return;
+        _grassAcc += Blocks.F("grass.perChunk", 3f) * dt; int n = (int)_grassAcc; if (n <= 0) return; _grassAcc -= n;
+        float chance = Blocks.F("grass.chance", .25f), die = Blocks.F("grass.dieChance", .5f);
+        int r = (int)Blocks.F("grass.radius", 3), S = a.S; var hc = Blocks.Cell(hero); int hcx = a.CFloor(hc.X), hcz = a.CFloor(hc.Z);
+        for (int cx = hcx - r; cx <= hcx + r; cx++)
+            for (int cz = hcz - r; cz <= hcz + r; cz++)
+            {
+                if (!a.Chunks.TryGetValue(BlockArea.CKey(cx, cz), out var c) || c.State < 2) continue;
+                for (int i = 0; i < n; i++)
+                {
+                    int x = cx * S + _grassRng.Next(S), z = cz * S + _grassRng.Next(S), hits = 0; byte above = 0;
+                    for (int y = Math.Min(c.Top, a.Gen.MaxY - 1); y >= c.MinY && hits < 3; y--)
+                    {
+                        byte id = c.Id[c.Index(x - cx * S, y, z - cz * S)]; if (id == 0) { above = 0; continue; }
+                        hits++;
+                        if (id == dirt && above == 0 && _grassRng.NextDouble() < chance && GrassBeside(a, x, y, z, grass)) Change(x, y, z, grass);
+                        else if (id == grass && above != 0 && _grassRng.NextDouble() < die && Smothers(above) && a.Diff.ContainsKey(BlockArea.BKey(x, y + 1, z))) Change(x, y, z, dirt);
+                        above = id;
+                    }
+                }
+            }
+    }
+    static bool Smothers(byte id) { var d = Blocks.Def(id); return d.Solid && !d.IsFluid && d.Shape == ""; }
+    static bool GrassBeside(BlockArea a, int x, int y, int z, byte grass)
+    {
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                    if ((dx != 0 || dz != 0) && a.Get(x + dx, y + dy, z + dz) == grass) return true;
+        return false;
+    }
+
     void StatusTick(float dt)
     {
         if (_frozen.Count == 0) return;

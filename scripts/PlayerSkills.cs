@@ -378,7 +378,6 @@ public partial class Player
             case "melee":
             {
                 var fw = new Vector3(-Mathf.Sin(_modelYaw), 0, -Mathf.Cos(_modelYaw)); var hit = ArcHit(c, fw, Mathf.DegToRad(Mathf.Min(180, c.Arc)), c.Range);
-                if (c.Arc >= 120 || c.Range > 4) Vfx.Ring(GlobalPosition + Vector3.Up * .1f + (c.Range > 4 ? fw * c.Range * .5f : Vector3.Zero), c.Range > 4 ? c.Range * .5f : c.Range, W.Trail, .3f);
                 // more "projectiles": the swing also sends out blade waves, half damage each
                 for (int i = 1; i < c.Count; i++)
                 {

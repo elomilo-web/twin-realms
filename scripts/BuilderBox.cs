@@ -11,8 +11,11 @@ namespace TwinRealms;
 /// opens it, building nearby draws from it) and the Builder's Bag carried in the pack (builders_bag: reaches it anywhere). Build mode takes
 /// blocks and furniture from the pack first, then from the box (Have / Take). The window (Ui.OpenBuilderBox; build mode: the Builder's
 /// Box key, pad Y) moves stacks between pack and box, filters by name, and puts any block, furniture or life tool on a build hotbar slot.
-/// Life tools (pickaxe, axe, shovel, hoe items: PlayerStats.BoxTools; the fishing rod: PlayerStats.BoxRod) are stored here too and used
-/// from here while the box is in reach.
+/// Life tools (pickaxe, axe, shovel, hoe items: PlayerStats.BoxTools; the fishing rod: PlayerStats.BoxRod) live here (2026-12-06, the
+/// owner: "mining and life tools are not in player inventory, they are in the builder's box separate inventory"): a separate tool
+/// inventory that always goes with the hero (no reach needed). Crafted, forged, bought tools go straight in; any tool that reaches the pack
+/// or storage (picked up, a chest, a trade, an older save) is moved in by SweepTools. They sell at a merchant's Sell tab (Tools), repair
+/// at a smith, and drop from this window.
 /// Hotbar keys (Game.D.BuildBar, PlayerBlocks.cs): "stone" a block, "*stone" a block set there by hand, "pl:pl_chair" a furniture or
 /// station, "tool:&lt;uid&gt;" a tool item, "rod" the fishing rod, "bp:file" a blueprint (BuildLibrary.cs). A block or furniture slot is
 /// cleared when none is left in the pack and the box; a tool slot stays until the tool is gone (worn-out tools stay: they can be repaired).
@@ -67,32 +70,53 @@ public static class BuilderBox
         var it = Game.D.Inv.FirstOrDefault(x => x.Tool != null && x.Uid == uid); if (it != null) return it;
         it = BoxTools.FirstOrDefault(x => x.Uid == uid); inBox = it != null; return it;
     }
-    /// <summary>The tool item usable now: in the pack, or in the box while it is reachable.</summary>
-    public static Item? ToolUsable(string k) { var it = ToolItem(k, out bool inBox); return it != null && (!inBox || AccessCached) ? it : null; }
+    /// <summary>The tool item usable now. 2026-12-06: tools live in the Builder's Box's own tool inventory, which always goes with the hero
+    /// (the owner: "mining and life tools are not in player inventory, they are in the builder's box separate inventory").</summary>
+    public static Item? ToolUsable(string k) => ToolItem(k, out _);
     public static bool RodOwned => Game.D.Rod > 0 || Game.D.BoxRod > 0;
-    /// <summary>The rod can be used: in the pack, or in the box while it is reachable.</summary>
-    public static bool RodReach => Game.D.Rod > 0 || (Game.D.BoxRod > 0 && AccessCached);
+    /// <summary>The rod can be used: it is owned (it lives in the Builder's Box's tool inventory, always with the hero).</summary>
+    public static bool RodReach => RodOwned;
     /// <summary>A tool slot's thing still exists (broken tools too: they can be repaired).</summary>
     public static bool ToolExists(string k) => k == RodKey ? RodOwned : ToolItem(k, out _) != null;
-    /// <summary>Moves a tool item between the pack and the box.</summary>
+    /// <summary>Moves a tool item from the pack into the box (tools never go back into the pack).</summary>
     public static bool MoveTool(Item it, bool toBox)
     {
-        var d = Game.D;
-        if (toBox) { if (!d.Inv.Remove(it)) return false; BoxTools.Add(it); }
-        else
-        {
-            if (d.Inv.Count >= 28) { Ui.Note("Pack is full", new Color(1f, .5f, .5f)); Sfx.UiError(); return false; }
-            if (!BoxTools.Remove(it)) return false; d.Inv.Add(it);
-        }
+        if (!toBox || !Game.D.Inv.Remove(it)) return false;
+        if (!BoxTools.Contains(it)) BoxTools.Add(it);
         Game.Notify(); return true;
     }
-    /// <summary>Moves the fishing rod between the pack and the box.</summary>
+    /// <summary>Moves the fishing rod from the pack's count into the box.</summary>
     public static bool MoveRod(bool toBox)
     {
-        var d = Game.D;
-        if (toBox) { if (d.Rod <= 0) return false; d.Rod--; d.BoxRod++; }
-        else { if (d.BoxRod <= 0) return false; d.BoxRod--; d.Rod++; }
-        Game.Notify(); return true;
+        var d = Game.D; if (!toBox || d.Rod <= 0) return false;
+        d.BoxRod += d.Rod; d.Rod = 0; Game.Notify(); return true;
+    }
+    /// <summary>
+    /// 2026-12-06: every tool item in the pack or home storage (and the rod's pack count) moves into the Builder's Box. Runs on load
+    /// (ToolDb.Ensure: old saves migrate), when the pack opens and twice a second in the world (PlayerBlocks.BlockInput), so a tool picked
+    /// up, taken from a chest or traded lands in the box. No allocation when there is nothing to move. Returns how many moved.
+    /// </summary>
+    public static int SweepTools(PlayerStats? d, bool notify = true)
+    {
+        if (d == null) return 0; int n = 0;
+        for (int i = d.Inv.Count - 1; i >= 0; i--) if (d.Inv[i].Tool != null) { var it = d.Inv[i]; d.Inv.RemoveAt(i); (d.BoxTools ??= new()).Add(it); n++; }
+        if (d.Stash != null) for (int i = d.Stash.Count - 1; i >= 0; i--) if (d.Stash[i].Tool != null) { var it = d.Stash[i]; d.Stash.RemoveAt(i); (d.BoxTools ??= new()).Add(it); n++; }
+        if (d.Rod > 0) { d.BoxRod = Math.Max(1, d.BoxRod + d.Rod); d.Rod = 0; n++; }
+        if (n > 0 && notify && d == Game.D) Game.Notify();
+        return n;
+    }
+    /// <summary>Takes a tool out of the game's hands (sold, dropped): out of the box (or pack) and off the build hotbar.</summary>
+    public static void RemoveTool(Item it)
+    {
+        var d = Game.D; BoxTools.Remove(it); d.Inv.Remove(it);
+        string key = "tool:" + it.Uid; if (d.BuildBar is { } bar) for (int i = 0; i < bar.Count; i++) if (bar[i] == key) bar[i] = "";
+    }
+    /// <summary>The fishing rod goes (sold): one less; the rod slot clears when none is left.</summary>
+    public static void RemoveRod()
+    {
+        var d = Game.D; if (d.BoxRod > 0) d.BoxRod--; else if (d.Rod > 0) d.Rod--;
+        if (!RodOwned && d.BuildBar is { } bar) for (int i = 0; i < bar.Count; i++) if (bar[i] == RodKey) bar[i] = "";
+        Fishing.I?.DevReset();
     }
     /// <summary>Puts a tool ("tool:uid" / "rod") on the build hotbar (slot 0-8; -1 = the chosen one, or the slot that has it).</summary>
     public static int AssignTool(string key, int slot = -1)
@@ -147,17 +171,20 @@ public static class BuilderBox
 public partial class Ui
 {
     static string _bbSearch = "";
+    static int _bbTool;   // the tool chosen in the tools row: its uid, -1 the fishing rod, 0 none
     /// <summary>
     /// Builder's Box: the 9 build hotbar slots on top (click one to choose it, right-click to clear it; pad: R1 next slot, R2 the slot
-    /// before), a name filter, then the pack's building things and life tools and the box's. Click (pad: A) moves a whole stack or a tool
-    /// across (box only when reachable); right-click (pad: Y / Triangle) puts it on the chosen hotbar slot. Opened from the placed box,
-    /// from build mode (Builder's Box key) and from the pack toolbar.
+    /// before), a name filter, the life tools (2026-12-06: the box's own tool inventory, always with the hero: tools never go in the pack),
+    /// then the pack's building things and the box's. A tool: click (pad: A) chooses it (put it on the build slot, drop it; sell it at a
+    /// merchant's Sell tab, repair it at a smith); right-click (pad: Y / Triangle) puts it on the chosen hotbar slot. A block or furniture:
+    /// click moves the whole stack across (box only when reachable), right-click puts it on the slot. Opened from the placed box, from build
+    /// mode (Builder's Box key) and from the pack toolbar.
     /// </summary>
     public void OpenBuilderBox()
     {
-        var d = Game.D; bool acc = BuilderBox.Access; var store = BuilderBox.Store; var boxTools = BuilderBox.BoxTools;
+        var d = Game.D; BuilderBox.SweepTools(d, false); bool acc = BuilderBox.Access; var store = BuilderBox.Store; var boxTools = BuilderBox.BoxTools;
         void Re() => OpenBuilderBox();
-        var v = Frame("builderbox", "Builder's Box", new Vector2(1060, 660), Re);
+        var v = Frame("builderbox", "Builder's Box", new Vector2(1060, 680), Re);
         v.AddChild(new BuilderBoxPad { Reopen = Re });   // the pad's R1 / R2 step the chosen hotbar slot
         bool pad = Inputs.UsingPad, ps = Inputs.PadStyle == "playstation";
         string yName = ps ? "Triangle" : "Y", aName = ps ? "Cross" : "A", r1 = ps ? "R1" : "RB", r2 = ps ? "R2" : "RT";
@@ -187,64 +214,86 @@ public partial class Ui
         var search = new LineEdit { Text = _bbSearch, PlaceholderText = "Find: stone, chair, pickaxe...", ClearButtonEnabled = true, MaxLength = 30, CustomMinimumSize = new Vector2(260, 32) }; top.AddChild(search);
         search.TextSubmitted += s => { _bbSearch = s.Trim(); Re(); };
         search.TextChanged += s => { _bbSearch = s.Trim(); _bbTyped = true; Callable.From(() => { if (_panelName == "builderbox") Re(); }).CallDeferred(); };
-        string reach = BuilderBox.Carried ? "Bag in your pack: the box goes with you" : BuilderBox.Near ? "At the box" : "Out of reach: carry a Builder's Bag or stand near a Builder's Box";
-        Lbl(reach, 14, acc ? Dim : ErrRed, top).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        string reach = BuilderBox.Carried ? "Bag in your pack: the box goes with you" : BuilderBox.Near ? "At the box" : "Blocks and furniture in the box: out of reach (carry a Builder's Bag or stand near a Builder's Box). Tools always go with you.";
+        var rl = Lbl(reach, 13, acc ? Dim : ErrRed, top); rl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; rl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         if (acc)
         {
             top.AddChild(Btn("Store all", () => { foreach (var k in d.Mats.Keys.ToList()) if (BuilderBox.IsBuildMat(k)) BuilderBox.Move(k, true); Sfx.Play("click"); Re(); }, true));
-            top.AddChild(Btn("Take all", () =>
-            {
-                foreach (var k in store.Keys.ToList()) BuilderBox.Move(k, false);
-                foreach (var it in boxTools.ToList()) if (d.Inv.Count < 28) BuilderBox.MoveTool(it, false);
-                while (d.BoxRod > 0) BuilderBox.MoveRod(false);
-                Sfx.Play("click"); Re();
-            }, true));
+            top.AddChild(Btn("Take all", () => { foreach (var k in store.Keys.ToList()) BuilderBox.Move(k, false); Sfx.Play("click"); Re(); }, true));
         }
-        Lbl(pad ? $"[{r1}] / [{r2}] choose the build slot ({sel + 1})   ·   [{yName}] put the focused thing on it   ·   [{aName}] move it across   ·   [{(ps ? "Circle" : "B")}] close"
-                : $"Click: move the stack or tool across.   Right-click: put it on build slot {sel + 1}.", 13, pad ? UiTheme.Highlight : Dim, v);
+        Lbl(pad ? $"[{r1}] / [{r2}] choose the build slot ({sel + 1})   ·   [{yName}] put the focused thing on it   ·   [{aName}] choose a tool / move a stack across   ·   [{(ps ? "Circle" : "B")}] close"
+                : $"Right-click anything: put it on build slot {sel + 1}.   Click a tool: choose it (drop it).   Click a block or furniture: move the stack across.", 13, pad ? UiTheme.Highlight : Dim, v);
+        const float Cell = 56, Gap = 5; const int Rows = 5;
+        bool Match(string name, string id) => _bbSearch == "" || name.Contains(_bbSearch, StringComparison.OrdinalIgnoreCase) || id.Contains(_bbSearch, StringComparison.OrdinalIgnoreCase);
+
+        // ---- the life tools: the box's own tool inventory (2026-12-06)
+        var tools = boxTools.Where(x => x.Tool != null).OrderBy(x => Array.IndexOf(ToolDb.Kinds, x.Tool)).ThenByDescending(x => x.Tier).ToList();
+        int rods = d.BoxRod + d.Rod;
+        Header($"TOOLS  ({tools.Count + (rods > 0 ? 1 : 0)})   pickaxes, axes, shovels, hoes, the fishing rod: kept here, never in the pack, always with you", v);
+        var ts = new ScrollContainer { CustomMinimumSize = new Vector2(0, Cell + 6), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true }; v.AddChild(ts);
+        var tg = new GridContainer { Columns = 17 }; tg.AddThemeConstantOverride("h_separation", (int)Gap); tg.AddThemeConstantOverride("v_separation", (int)Gap); ts.AddChild(tg);
+        Item? chosen = null; bool rodChosen = false; int nt = 0;
+        foreach (var it in tools)
+        {
+            if (!Match(it.Name, it.Tool!)) continue;
+            var tool = it; nt++; bool on = _bbTool == tool.Uid && tool.Uid != 0; if (on) chosen = tool;
+            var cell = new ItemSlot { Item = tool, Selected = on, CustomMinimumSize = new Vector2(Cell, Cell) };
+            int bs = -1; if (keys != null) { string tk = BuilderBox.ToolKey(tool); for (int q = 0; q < keys.Count; q++) if (keys[q] == tk) { bs = q; break; } }
+            cell.TooltipText = tool.Name + (Durability.Broken(tool) ? "  (worn out: a smith repairs it)" : "") + (bs >= 0 ? $"\nOn build slot {bs + 1}" : "") + $"\nClick: choose it (drop it; sell at a merchant, repair at a smith)\nRight-click: put it on build slot {sel + 1}";
+            cell.Clicked += right =>
+            {
+                HideTip();
+                if (right) { BuilderBox.AssignTool(BuilderBox.ToolKey(tool), sel); Re(); return; }
+                _bbTool = _bbTool == tool.Uid ? 0 : tool.Uid; Sfx.Play("click"); Re();
+            };
+            tg.AddChild(cell);
+        }
+        if (rods > 0 && Match("Fishing Rod", "rod"))
+        {
+            nt++; rodChosen = _bbTool == -1;
+            var cell = new ItemSlot { IconId = "fishing_rod", Caption = "Fishing Rod", Count = rods, Tint = UiTheme.Highlight, Selected = rodChosen, CustomMinimumSize = new Vector2(Cell, Cell) };
+            cell.TooltipText = $"Fishing Rod\nClick: choose it\nRight-click: put it on build slot {sel + 1} (Attack casts while that slot is chosen)";
+            cell.Clicked += right =>
+            {
+                HideTip();
+                if (right) { BuilderBox.AssignTool(BuilderBox.RodKey, sel); Re(); return; }
+                _bbTool = _bbTool == -1 ? 0 : -1; Sfx.Play("click"); Re();
+            };
+            tg.AddChild(cell);
+        }
+        for (; nt < 17; nt++) tg.AddChild(new ItemSlot { CustomMinimumSize = new Vector2(Cell, Cell) });
+        // the chosen tool's actions
+        var act = new HBoxContainer(); act.AddThemeConstantOverride("separation", 8); act.CustomMinimumSize = new Vector2(0, 32); v.AddChild(act);
+        if (chosen != null || rodChosen)
+        {
+            string nm = chosen?.Name ?? "Fishing Rod";
+            string state = chosen != null && Durability.Has(chosen) ? $"   durability {Mathf.RoundToInt(Durability.Frac(chosen) * 100)}%" : "";
+            Lbl(nm + state, 14, chosen?.Color ?? UiTheme.Highlight, act).VerticalAlignment = VerticalAlignment.Center;
+            var tc = chosen;
+            act.AddChild(Btn($"Put on build slot {sel + 1}", () => { BuilderBox.AssignTool(tc != null ? BuilderBox.ToolKey(tc) : BuilderBox.RodKey, sel); Re(); }, true));
+            if (tc != null)
+                act.AddChild(Btn("Drop", () =>
+                {
+                    BuilderBox.RemoveTool(tc); Loot.DropFromPack(tc); _bbTool = 0;
+                    Note($"Dropped your {tc.Name}", Dim); Sfx.Play("click", .6f, .8f); Game.Notify(); Re();
+                }, true));
+            var hint = Lbl("Sell: any merchant's Sell tab (Tools).   Repair: a smith's Repair gear.", 12, Dim, act); hint.VerticalAlignment = VerticalAlignment.Center;
+        }
+        else Lbl(tools.Count + rods == 0 ? "No tools yet: craft them at a Crafting Table, forge them at a smith or buy them from the merchant." : "Click a tool to choose it.", 12, Dim, act).VerticalAlignment = VerticalAlignment.Center;
+
+        // ---- blocks and furniture: the pack's and the box's
         var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 22); v.AddChild(cols);
-        const float Cell = 56, Gap = 5; const int Rows = 6;
         GridContainer Grid(string head, int columns)
         {
             var b = new VBoxContainer(); cols.AddChild(b); Header(head, b);
             var s = new ScrollContainer { CustomMinimumSize = new Vector2(columns * Cell + (columns - 1) * Gap + 14, Rows * Cell + (Rows - 1) * Gap + 4), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true }; b.AddChild(s);
             var g = new GridContainer { Columns = columns }; g.AddThemeConstantOverride("h_separation", (int)Gap); g.AddThemeConstantOverride("v_separation", (int)Gap); s.AddChild(g); return g;
         }
-        bool Match(string name, string id) => _bbSearch == "" || name.Contains(_bbSearch, StringComparison.OrdinalIgnoreCase) || id.Contains(_bbSearch, StringComparison.OrdinalIgnoreCase);
         IEnumerable<KeyValuePair<string, int>> Sorted(Dictionary<string, int> src) => src.Where(kv => kv.Value > 0 && BuilderBox.IsBuildMat(kv.Key) && Match(GatherDb.Mat(kv.Key).Name, kv.Key)).OrderBy(kv => kv.Key.StartsWith("blk_") ? 0 : 1).ThenBy(kv => GatherDb.Mat(kv.Key).Name);
         string To(bool inBox) => acc ? $"\nClick: {(inBox ? "take it into the pack" : "store it in the box")}" : "";
-        void Fill(GridContainer g, Dictionary<string, int> src, bool inBox, IEnumerable<Item> tools, int rods)
+        void Fill(GridContainer g, Dictionary<string, int> src, bool inBox)
         {
             int n = 0;
-            // life tools first: the tool items (durability, runes) and the fishing rod
-            foreach (var it in tools.Where(x => x.Tool != null && Match(x.Name, x.Tool!)).OrderBy(x => Array.IndexOf(ToolDb.Kinds, x.Tool)).ThenByDescending(x => x.Tier).ToList())
-            {
-                var tool = it; n++;
-                var cell = new ItemSlot { Item = tool, CustomMinimumSize = new Vector2(Cell, Cell) };
-                cell.TooltipText = tool.Name + (Durability.Broken(tool) ? "  (worn out: a smith repairs it)" : "") + To(inBox) + $"\nRight-click: put it on build slot {sel + 1}";
-                cell.Clicked += right =>
-                {
-                    HideTip();
-                    if (right) { BuilderBox.AssignTool(BuilderBox.ToolKey(tool), sel); Re(); return; }
-                    if (!acc) { Note("The box is out of reach", ErrRed); Sfx.UiError(); return; }
-                    if (BuilderBox.MoveTool(tool, !inBox)) Sfx.Play("click"); Re();
-                };
-                g.AddChild(cell);
-            }
-            if (rods > 0 && Match("Fishing Rod", "rod"))
-            {
-                n++;
-                var cell = new ItemSlot { IconId = "fishing_rod", Caption = "Fishing Rod", Count = rods, Tint = UiTheme.Highlight, CustomMinimumSize = new Vector2(Cell, Cell) };
-                cell.TooltipText = "Fishing Rod" + To(inBox) + $"\nRight-click: put it on build slot {sel + 1} (Attack casts while that slot is chosen)";
-                cell.Clicked += right =>
-                {
-                    HideTip();
-                    if (right) { BuilderBox.AssignTool(BuilderBox.RodKey, sel); Re(); return; }
-                    if (!acc) { Note("The box is out of reach", ErrRed); Sfx.UiError(); return; }
-                    if (BuilderBox.MoveRod(!inBox)) Sfx.Play("click"); Re();
-                };
-                g.AddChild(cell);
-            }
             foreach (var kv in Sorted(src).ToList())
             {
                 string mat = kv.Key; var m = GatherDb.Mat(mat); n++;
@@ -263,9 +312,9 @@ public partial class Ui
             }
             for (; n < g.Columns * Rows; n++) g.AddChild(new ItemSlot { CustomMinimumSize = new Vector2(Cell, Cell) });
         }
-        var pg = Grid("PACK: BLOCKS, FURNITURE AND TOOLS", 7); Fill(pg, d.Mats, false, d.Inv, d.Rod);
-        var bg = Grid(acc ? $"BUILDER'S BOX  ({store.Values.Sum() + boxTools.Count + d.BoxRod} things)" : "BUILDER'S BOX  (out of reach)", 9);
-        if (acc) Fill(bg, store, true, boxTools, d.BoxRod); else for (int i = 0; i < 9 * Rows; i++) bg.AddChild(new ItemSlot { CustomMinimumSize = new Vector2(Cell, Cell) });
+        var pg = Grid("PACK: BLOCKS AND FURNITURE", 7); Fill(pg, d.Mats, false);
+        var bg = Grid(acc ? $"BUILDER'S BOX: BLOCKS AND FURNITURE  ({store.Values.Sum()})" : "BUILDER'S BOX: BLOCKS AND FURNITURE  (out of reach)", 9);
+        if (acc) Fill(bg, store, true); else for (int i = 0; i < 9 * Rows; i++) bg.AddChild(new ItemSlot { CustomMinimumSize = new Vector2(Cell, Cell) });
         if (_bbTyped) { _bbTyped = false; FocusSearchLater(search); }   // the rebuild after a typed letter keeps the caret in the box
     }
     static bool _bbTyped;

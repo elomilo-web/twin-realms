@@ -1,0 +1,38 @@
+{
+  "_help": "2026-12-06 overworld landmarks (scripts/Landmarks.cs): placed per land like data/sites.json (seeded: land|kind|try), never near towns, POIs, settlements, roadside and world sites (margins), roads, bridges or water. kinds: radius (footprint, m), slope (most ground change over it), gap (between two of the kind), foes [min,max] camp guards at foeLevel over the area level, chest (a breakables.json type), floors (wizard tower: 2-4, the top one is the loot room), minH (spires: ground height sought first), heightMin/heightMax (spires). counts per land (default for lands not named). foes per land (default) per kind. Dev: /landmarks, /landmarks goto wizardtower.",
+  "margins": { "town": 40, "poi": 24, "place": 30, "road": 12, "bridge": 28, "site": 28 },
+  "minGap": 70, "waterClear": 0.8, "tries": 80,
+  "kinds": {
+    "ruinhall":     { "name": "Ruined Hall",     "radius": 11, "slope": 2.5, "gap": 260, "foes": [2, 4], "foeLevel": 1, "chest": "chest_rare" },
+    "wizardtower":  { "name": "Wizard's Tower",  "radius": 7,  "slope": 2.0, "gap": 420, "foes": [2, 3], "foeLevel": 2, "chest": "chest_rare", "floors": 3 },
+    "spire":        { "name": "Stone Spire",     "radius": 6,  "slope": 5.0, "gap": 160, "foes": [0, 0], "minH": 16, "heightMin": 16, "heightMax": 32 },
+    "crystalspire": { "name": "Crystal Spire",   "radius": 6,  "slope": 4.0, "gap": 260, "foes": [0, 2], "foeLevel": 1, "minH": 6, "heightMin": 12, "heightMax": 22 }
+  },
+  "counts": {
+    "home":    { "ruinhall": 2, "wizardtower": 1, "spire": 3, "crystalspire": 1 },
+    "default": { "ruinhall": 3, "wizardtower": 1, "spire": 5, "crystalspire": 2 }
+  },
+  "foes": {
+    "default": { "ruinhall": ["skeleton", "revenant", "skeleton"], "wizardtower": ["darkMage", "flameSkull", "darkMage"], "crystalspire": ["ghost"] },
+    "home":    { "ruinhall": ["skeleton", "skeleton", "bandit"], "wizardtower": ["darkMage", "flameSkull"], "crystalspire": ["ghost"] },
+    "sun":     { "ruinhall": ["skeleton", "cactusFiend", "revenant"], "wizardtower": ["darkMage", "flameSkull"], "crystalspire": ["ghost"] },
+    "frost":   { "ruinhall": ["skeleton", "yeti", "revenant"], "wizardtower": ["darkMage", "flameSkull"], "crystalspire": ["ghost"] }
+  },
+  "relicNames": ["a humming shard", "a wizard's trinket", "a star-touched stone", "a glinting focus"],
+  "lore": {
+    "ruinhall": [
+      "Here the old lords feasted. Now only the wind sits at their table.",
+      "The banners rotted long ago; the stone remembers the names they bore.",
+      "A hall of oaths, broken one by one, like its walls."
+    ],
+    "wizardtower": [
+      "Climb, if you would learn. The tower keeps its secrets at the top.",
+      "The wizard who lived here counted the stars and found one too many.",
+      "Spells are written in the stair: eight steps to a turn, eight turns to the sky."
+    ],
+    "spire": [
+      "The shepherds say the spire grew a hand's breadth every winter.",
+      "Lightning loves this stone. Do not shelter here in a storm."
+    ]
+  }
+}

@@ -31,7 +31,7 @@ public partial class Enemy
     // ------------------------------------------------------------------ timing
     /// <summary>Seconds it holds the top of the wind-up: its own windPause, else enemyAtk.windPause (humanoids) / beastPause.</summary>
     float WindPause => Def.WindPause >= 0 ? Def.WindPause : _av != null ? Tune.F("enemyAtk.windPause", .28f) : Tune.F("enemyAtk.beastPause", .1f);
-    float WindTotal => Def.Wind + (Def.Ranged != null ? 0f : WindPause);
+    float WindTotal => KaWind + (KaShot ? 0f : KaPause);   // (the current kit attack's own, EnemyKit.cs)
     float ActiveTime => Def.Active > 0 ? Def.Active : Tune.F("enemyAtk.active", .24f) * (Def.Slam ? Tune.F("enemyAtk.slamActiveMul", 1.3f) : 1f);
     int _avSerial = -1, _avHit = -1; string _hitKind = "hit";
     float _deathRate = (float)GD.RandRange(.85, 1.15), _deathBlend = (float)GD.RandRange(.08, .22);
@@ -70,7 +70,7 @@ public partial class Enemy
 
     // ------------------------------------------------------------------ the strike's hitbox
     bool _stHas, _stDodged; readonly HashSet<ulong> _stHit = new(); Vector3 _stA, _stB; float _stR; int _headBone = -2; Skeleton3D? _mdlSk;
-    void BeginStrike() { _state = State.Strike; _timer = ActiveTime; _stHas = false; _stDodged = false; _stHit.Clear(); StrikesBegun++; StrikeTick(_hero); }
+    void BeginStrike() { _state = State.Strike; _timer = KaActive; _stHas = false; _stDodged = false; _stHit.Clear(); StrikesBegun++; StrikeTick(_hero); }
 
     /// <summary>This frame's hitbox: a segment (a == b for a sphere) and its radius, in world space.</summary>
     void StrikeShape(float k, out Vector3 a, out Vector3 b, out float r)
@@ -102,13 +102,13 @@ public partial class Enemy
     void StrikeTick(Node3D? target)
     {
         if (Puppet) return;
-        float k = 1f - _timer / Mathf.Max(.01f, ActiveTime);
+        float k = 1f - _timer / Mathf.Max(.01f, KaActive);
         StrikeShape(k, out var a, out var b, out float r);
         if (!_stHas) { _stA = a; _stB = b; _stR = r; _stHas = true; }
         var red = new Color(1f, .35f, .15f);
         if (a.DistanceSquaredTo(b) > 1e-4f) HitboxDebug.Seg(a, b, red); else HitboxDebug.Sphere(a, r, red, .15f);
         HitboxDebug.Seg(_stB, b, red with { A = .5f });
-        var targets = new List<Node3D>(3);
+        var targets = _kitTargets; targets.Clear();   // (one shared list: a new List per monster per strike frame was garbage)
         if (target != null && IsInstanceValid(target)) targets.Add(target);
         if (Player.Instance is { } me && me != target && me.GlobalPosition.DistanceSquaredTo(GlobalPosition) < 100f + Def.Reach * Def.Reach) targets.Add(me);
         foreach (var t in targets)
@@ -128,7 +128,8 @@ public partial class Enemy
             }
             if (_stHit.Count == 0) StrikesHit++;
             _stHit.Add(t.GetInstanceId());
-            dm.TakeHit(OnHit(new HitInfo { Damage = Damage, From = GlobalPosition, Knock = Def.Slam ? 9f : 4f, Stagger = Def.Slam, Attacker = this, Poise = PoiseDamage(), At = at }));
+            bool stg = Def.Slam || (_ka?.Stagger ?? false);
+            dm.TakeHit(OnHit(new HitInfo { Damage = Damage * (_ka?.Dmg ?? 1f), From = GlobalPosition, Knock = _ka != null && _ka.Knock >= 0 ? _ka.Knock : stg ? 9f : 4f, Stagger = stg, NoBlock = _ka?.NoBlock ?? false, Attacker = this, Poise = PoiseDamage() * (_ka?.Poise ?? 1f), At = at }));
             HitboxDebug.Sphere(at, .1f, Colors.White, .5f);
         }
         _stA = a; _stB = b; _stR = r;

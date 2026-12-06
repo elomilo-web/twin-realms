@@ -91,9 +91,10 @@ public static class ToolDb
         t = Math.Clamp(t, 1, Tiers(kind));
         return new Item { Slot = "tool", Tool = kind, Tier = t, Uid = NewUid(d), Rar = T(t).Rar, Lvl = t, Name = Name(kind, t) };
     }
-    /// <summary>Puts a new tool in the pack and returns it.</summary>
-    public static Item Give(PlayerStats d, string kind, int t) { var it = Make(d, kind, t); d.Inv.Add(it); return it; }
-    static IEnumerable<Item> Owned(PlayerStats d) => d.Inv.Where(x => x.Tool != null);
+    /// <summary>Puts a new tool in the Builder's Box (2026-12-06: tools live there, not in the pack) and returns it.</summary>
+    public static Item Give(PlayerStats d, string kind, int t) { var it = Make(d, kind, t); (d.BoxTools ??= new()).Add(it); return it; }
+    /// <summary>The hero's tools: the Builder's Box tool inventory (and any still in the pack until the next sweep, BuilderBox.SweepTools).</summary>
+    static IEnumerable<Item> Owned(PlayerStats d) => (d.BoxTools ?? new()).Concat(d.Inv.Where(x => x.Tool != null));
     /// <summary>A tool of this kind at this tier or better, not worn out, is in the pack.</summary>
     public static bool Owns(PlayerStats d, string kind, int t) => Owned(d).Any(x => x.Tool == kind && x.Tier >= t && !Durability.Broken(x));
     /// <summary>The best tool of a kind in the pack (whole ones first), or null.</summary>
@@ -117,8 +118,9 @@ public static class ToolDb
     public static void Ensure(PlayerStats d)
     {
         PurgeBroken(d);   // 2026-12-05: worn-out tools of older saves break now (nothing at 0 durability is ever held)
+        BuilderBox.SweepTools(d, false);   // 2026-12-06: tools (and the rod) in the pack or storage of older saves move into the Builder's Box
         if (d.ToolsVer >= 1) return; Load(); d.ToolsVer = 1;
-        if (d.Inv.Any(x => x.Tool != null)) return;
+        if (Owned(d).Any()) return;
         string held = d.HeldTool ?? "";
         foreach (var kind in _start)
         {
@@ -404,7 +406,7 @@ public static class ToolDb
         l.Add((k == "hoe" ? $"Tills x{Speed(k, t) * dm:0.#}" : $"Works x{Speed(k, t) * dm:0.#} on its blocks, breaks hardness up to {MaxHard(k, t):0.#}", 12, dim));
         if (k == "pickaxe") l.Add(($"Harvest level {t}: {Mines(k, t)}", 12, dim)); else l.Add(($"For {Mines(k, t)}", 12, dim));
         int slot = Game.D?.BuildBar?.IndexOf("tool:" + it.Uid) ?? -1;
-        l.Add((slot >= 0 ? $"On build slot {slot + 1}: choose it in build mode to hold it" : "Click it in the pack (or the Builder's Box) to put it on the build hotbar", 12, slot >= 0 ? UiTheme.Highlight : UiTheme.Dim));
+        l.Add((slot >= 0 ? $"On build slot {slot + 1}: choose it in build mode to hold it" : "Kept in the Builder's Box: right-click it there to put it on the build hotbar", 12, slot >= 0 ? UiTheme.Highlight : UiTheme.Dim));
         return l;
     }
     /// <summary>The mining-mode HUD line for what is held (ToolHud).</summary>
@@ -430,14 +432,13 @@ public static class ToolDb
 /// <summary>Tools in the menus: the Crafting Table's tool recipes, the shop, and the smith's "Forge tools" window.</summary>
 public partial class Ui
 {
-    /// <summary>Makes a tool: pays, puts it in the pack and in the hand. False (nothing paid) when the materials are short.</summary>
+    /// <summary>Makes a tool: pays, puts it in the Builder's Box and on the build hotbar. False (nothing paid) when the materials are short.</summary>
     static bool ForgeTool(string kind, int t)
     {
         var d = Game.D; var cost = ToolDb.Cost(kind, t);
-        if (d.Inv.Count >= 28) { Note("Pack is full", new Color(1, .5f, .5f)); Sfx.UiError(); return false; }
         if (!CanPay(cost)) { Note("Not enough materials: " + BarCostText(cost), new Color(1, .5f, .5f)); Sfx.UiError(); return false; }
         Pay(cost); var it = ToolDb.Give(d, kind, t); ToolDb.ToBar(it); LifeSkills.Award("smithing", 2 + 2 * t);
-        Note($"Forged a {it.Name}: it is in your pack (click it there to put it on a build hotbar slot)", UiTheme.Highlight); Sfx.Play("hit"); Sfx.Play("level"); Game.Notify(); return true;
+        Note($"Forged a {it.Name}: it is in the Builder's Box (right-click it there to put it on a build hotbar slot)", UiTheme.Highlight); Sfx.Play("hit"); Sfx.Play("level"); Game.Notify(); return true;
     }
 
     /// <summary>Crafting Table (and the 2x2 hand grid for 'hand' tiers): the tool tiers marked 'table' in data/tools.json; the rest are forged at a smith.</summary>
@@ -450,7 +451,7 @@ public partial class Ui
                 string k = kind; int tier = ti; var cost = ToolDb.Cost(kind, ti);
                 recs.Add(new CraftRec
                 {
-                    Group = "Tools   pack items: put them on the build hotbar to use them; better tiers are forged at a smith", Title = ToolDb.Name(kind, ti), Hand = ToolDb.ByHand(ti),
+                    Group = "Tools   kept in the Builder's Box: put them on the build hotbar to use them; better tiers are forged at a smith", Title = ToolDb.Name(kind, ti), Hand = ToolDb.ByHand(ti),
                     Sub = $"{ToolDb.KindName(kind)}, tier {ti}: works x{ToolDb.Speed(kind, ti):0.#}, {ToolDb.Mines(kind, ti)}", Preview = "tool:" + ToolDb.Model(kind, ti),
                     Cost = cost, Col = UiTheme.Highlight, Btn = "Craft", Icon = Icons.ForItem("weapon", kind == "shovel" ? "spade" : kind == "hoe" ? "scythe" : "axe"),
                     Do = () => ForgeTool(k, tier),
@@ -470,7 +471,7 @@ public partial class Ui
                 AddRow(list, $"{nm}  (x{ToolDb.Speed(kind, ti):0.#}, {ToolDb.Mines(kind, ti)})", Colors.White, $"Buy {c}g", () =>
                 {
                     if (d.Gold < c) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; }
-                    d.Gold -= c; var it = ToolDb.Give(d, k, tier); ToolDb.ToBar(it); Traded(); Sfx.Play("coin"); Note($"You bought a {nm}: it is in your pack.", Gold); Game.Notify(); OpenShop(tab);
+                    d.Gold -= c; var it = ToolDb.Give(d, k, tier); ToolDb.ToBar(it); Traded(); Sfx.Play("coin"); Note($"You bought a {nm}: it is in the Builder's Box.", Gold); Game.Notify(); OpenShop(tab);
                 }, d.Gold >= c, "tool:" + ToolDb.Model(kind, ti));
             }
     }
@@ -483,7 +484,7 @@ public partial class Ui
     {
         var d = Game.D; var v = Frame("toolforge", "Forge tools", new Vector2(980, 620), OpenToolForge); HideTip();
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 12); v.AddChild(top);
-        CraftHint(top, "Tools are pack items: the better the metal, the faster they dig, the harder the ore they mine and the longer they last. Worn tools are repaired here too.", 13).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        CraftHint(top, "Tools live in the Builder's Box: the better the metal, the faster they dig, the harder the ore they mine and the longer they last. Worn tools are repaired here too.", 13).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         int nd = Damaged().Count; top.AddChild(Btn(nd > 0 ? $"Repair ({nd} damaged)" : "Repair", OpenRepair, true));
         top.AddChild(Btn("Smith's bench", OpenSmith, true));
         var sc = Scroll(v, 500); sc.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled; var box = Inner(sc); box.AddThemeConstantOverride("separation", 6);

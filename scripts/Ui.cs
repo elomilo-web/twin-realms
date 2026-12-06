@@ -551,7 +551,7 @@ public partial class Ui : CanvasLayer
     /// <summary>An item as a shop row: its icon in a rarity frame, its name and stats, a button; hovering compares it with what you wear.</summary>
     void ItemRow(Node parent, Item it, string btn, Action? a, bool ok = true)
     {
-        var d = Game.D; var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); CardBox(parent).AddChild(h);
+        var d = Game.D; var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); var card = CardBox(parent); card.AddChild(h); Tag(card, it.Describe(), ok);   // (UiCats.cs)
         var cell = new ItemSlot { Item = it, CustomMinimumSize = new Vector2(40, 40) }; h.AddChild(cell);
         cell.Hover += on => ShowTip(on ? it : null, cell, d.Eq.GetValueOrDefault(it.Slot));
         var l = Lbl(it.Describe(), UiTheme.Body, it.Color, h); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.VerticalAlignment = VerticalAlignment.Center;
@@ -595,7 +595,7 @@ public partial class Ui : CanvasLayer
     /// <param name="pv">an item picture key shown at the start of the row (ItemPreview.cs: "mat:&lt;id&gt;", "pot:hp", "cube:&lt;id&gt;"...); "" = none</param>
     void AddRow(Node parent, string text, Color col, string btn, Action a, bool ok = true, string pv = "")
     {
-        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); CardBox(parent).AddChild(h); if (pv != "") h.AddChild(PreviewIcon.Make(pv, 34)); var l = Lbl(text, UiTheme.Body, col, h); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.VerticalAlignment = VerticalAlignment.Center;
+        var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); var card = CardBox(parent); card.AddChild(h); Tag(card, text, ok); if (pv != "") h.AddChild(PreviewIcon.Make(pv, 34)); var l = Lbl(text, UiTheme.Body, col, h); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.VerticalAlignment = VerticalAlignment.Center;
         var b = Btn(btn, a, true); PriceStyle(b, ok); h.AddChild(b);
     }
 
@@ -607,7 +607,8 @@ public partial class Ui : CanvasLayer
     {
         // Fixed-size window: every zone has a fixed footprint and the grids scroll, so item / material counts never resize or shift it.
         // F-41: one window for the pack: Items | Materials | Gems | Filter (the pickup filter used to be its own window); the help line is a tooltip.
-        var d = Game.D; var v = Frame("pack", "Pack", new Vector2(PackW, PackH), OpenPack);
+        var d = Game.D; BuilderBox.SweepTools(d, false);   // 2026-12-06: tools are never shown in the pack: they live in the Builder's Box
+        var v = Frame("pack", "Pack", new Vector2(PackW, PackH), OpenPack);
         const int Cell = 56, Gap = 6; const float GridW = 7 * Cell + 6 * Gap, GridH = 4 * Cell + 3 * Gap, CentreW = GridW + 12;
         // ---- slim header line: gold, potions, how-to (tooltip), pack count
         var top = new HBoxContainer(); v.AddChild(top); top.AddThemeConstantOverride("separation", 16);

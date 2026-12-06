@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Godot;
 
 namespace TwinRealms;
@@ -262,6 +262,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         else if (Avatar.Available && Avatar.Foe(Type) is { } fc) BuildAvatar(fc, s);
         else BuildHumanoid(r, s, col, main, dark, glow);
         BakeParts(); if (_mdl == null) CharRim.Apply(_body); AddLook(_mdl != null ? _mdl.FindChild("Skeleton3D", true, false) as Skeleton3D : _av?.Skel);
+        AddGrip();   // an armed monster model holds its weapon up and swings it (EnemyKit.cs EnemyGrip)
     }
 
     /// <summary>
@@ -595,7 +596,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// <summary>Who it is hunting right now (the hero, a friend's hero or a pet), null when not hunting (Pet.cs: a pet defends its master).</summary>
     public Node3D? Quarry => Hunting && _hero != null && IsInstanceValid(_hero) ? _hero : null;
     /// <summary>The model's clip from the AI state: attack through the wind-up (stretched to it), flinch, death, move or idle.</summary>
-    float _blowHold;
+    float _blowHold; string _aAtkNow = "";
     void AnimateModel()
     {
         if (_cm != null) { AnimateCreature(); return; }   // procedural animals animate themselves from our state (EnemyCreature.cs)
@@ -605,7 +606,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (_state == State.Dead) want = _aDie;
         else if (_state == State.Wind && _aAtk != "")
         {
-            want = _aAtk; if (_aSerial != _swingSerial) { _aSerial = _swingSerial; restart = true; }
+            want = _aAtkNow = KaModelClip(); if (_aSerial != _swingSerial) { _aSerial = _swingSerial; restart = true; }   // (the kit attack's own clip on this model, EnemyKit.cs)
             speed = Mathf.Clamp((float)ap.GetAnimation(want).Length * .5f / Mathf.Max(.15f, WindTotal), .5f, 3f);   // the bite or blow lands as the wind-up ends
         }
         else if (_state == State.Stagger && _aHit != "") { want = _aHit; if (_aSerialHit != _hitSerial) { _aSerialHit = _hitSerial; restart = true; } }
@@ -613,7 +614,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         {
             // let the blow play out, but never longer than the clip needs at its rate (+.4 s): a held blow that does not advance (a stalled
             // mixer, a zero rate) stood a Wraith in its last Attack frame for 20 s (round 12); after it, idle (a ghost's hover) or the gait
-            bool blow = (_aCur == _aAtk || _aCur == _aHit) && ap.IsPlaying() && ap.CurrentAnimationPosition < ap.CurrentAnimationLength * .95f && hs < .4f;
+            bool blow = (_aCur == _aAtk || _aCur == _aAtkNow || _aCur == _aHit) && ap.IsPlaying() && ap.CurrentAnimationPosition < ap.CurrentAnimationLength * .95f && hs < .4f;
             _blowHold = blow ? _blowHold + dt : 0f;
             if (blow && _blowHold < ap.CurrentAnimationLength / Mathf.Max(.25f, Mathf.Abs(ap.SpeedScale)) + .4f) return;
             if (moving) { want = gait; speed = gaitRate; }   // the rate keeps the feet on the ground: speed / the clip's natural speed
@@ -722,7 +723,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     };
 
     // ------------------------------------------------------------------ public API
-    int _staggerCount; float _staggerLean; MeshInstance3D? _tele;
+    int _staggerCount; float _staggerLean;
     public void Stun(float t) { ClearTele(); if (Dead) return; if (Duelist) { DuelParried(t); return; } _hitSerial++; if (Puppet) { if (DuelPeer == 0) Net.I?.SendEnemyStun(this, t); return; } _stun = Mathf.Max(_stun, t); if (_state != State.Sleep) _state = State.Stagger; }
     public void Ignite(float t, float dps) => Status.Add("burn", t / 3f, 1, dps);
     public void Slow(float t) => Status.Add("chill", t / 3f, 0, 0);
@@ -1067,7 +1068,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
 
         var v = Velocity;
         if (!IsOnFloor()) v.Y -= _gravity * dt; else v.Y = 0;
-        if (Overworld && !Flier && !Puppet) { if (!IsOnFloor()) GroundGuard(ref v); GroundRescueTick(dt); }   // no floor built under it yet, fell through, or standing far under the land (EnemyNav.cs)
+        if (Overworld && !Flier && !Puppet && SkyMode == "") { if (!IsOnFloor()) GroundGuard(ref v); GroundRescueTick(dt); }   // no floor built under it yet, fell through, or standing far under the land (EnemyNav.cs)
         if (_launch > 0) { v.Y = _launch; _launch = 0; }   // knock-up
 
         if (_recoilT > 0 || _body.Position != Vector3.Zero || _stepE.Off != 0)
@@ -1151,6 +1152,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (Duelist) { DuelTick(dt, pl, v); return; }   // the Shadow Duel boss has its own brain (EnemyDuelist.cs)
         if (Scarletta) { ScarTick(dt, v); return; }    // so does Scarletta (EnemyScarletta.cs)
         if (IsRaid) { RaidTick(dt, v); return; }       // and the raid bosses of data/raids.json (EnemyRaid.cs)
+        if (SkyMode != "") { SkyTick(dt); return; }   // 2026-12-06: wandering fliers, cave bats and sky drakes (EnemyFlyer.cs, SkyLife.cs)
         if (Def.Fly && _cm != null) { FlyTick(dt); return; }   // birds and bats circle, flee and swoop (EnemyCreature.cs)
         if (Status.Stunned && !Def.Boss && _state != State.Sleep) { _stun = Mathf.Max(_stun, .1f); _state = State.Stagger; }
         float spdMul = Def.Boss ? Mathf.Max(.6f, Status.SpeedMul) : Status.SpeedMul;
@@ -1160,6 +1162,9 @@ public partial class Enemy : CharacterBody3D, IDamageable
         float yawToP = plOk ? Util.YawTo(toP.X, toP.Z) : _yaw;
         bool ranged = Def.Ranged != null;
         float range = Def.Range > 0 ? Def.Range : 20f, keep = Def.Keep > 0 ? Def.Keep : 10f;
+        KitTick(dt);   // attack cooldowns, boss phases (EnemyKit.cs)
+        if (_teleOn && _state is not (State.Wind or State.Strike)) ClearTele();   // (a stagger or a stun broke the wind-up)
+        if (_state is not (State.Wind or State.Strike or State.Recover)) _ka = null;
 
         switch (_state)
         {
@@ -1210,7 +1215,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
                     if (dist > range * 0.9f || blind) move = ChaseDir(toP, pl) * Def.Spd;   // (round walls in a dungeon, EnemyAi.cs)
                     else if (dist < keep) move = -toP.Normalized() * Def.Spd * 0.8f;
                     else move = RangedStrafe(toP, dt) * Def.Spd * 0.4f;   // circles the hero; turns the other way when a wall stops it (EnemyAi.cs)
-                    if (dist <= range && _timer <= 0 && !blind) { _state = State.Wind; _timer = WindTotal; _swingSerial++; Telegraph(); }
+                    // its kit (EnemyKit.cs): volleys, a ground blast at the hero, a kick when the hero is close; out of sight only what needs no sight
+                    if (_timer <= 0 && plOk && (!blind || dist <= 3f) && KitTry(pl!, dist, CanReachUp(pl))) break;
                 }
                 else
                 {
@@ -1218,48 +1224,55 @@ public partial class Enemy : CharacterBody3D, IDamageable
                     // (Combat.cs Melee.Reaches): no swinging at the air, it keeps closing in to the foot of the ledge and waits there
                     bool vReach = CanReachUp(pl);
                     if (dist > Def.Reach * 0.8f || (!vReach && dist > Def.R * _scale + Tune.F("melee.crowdGap", .7f))) move = ChaseDir(toP, pl) * Def.Spd;   // (layered dungeon floors: by the stairs, EnemyAi.cs)
-                    if (dist <= Def.Reach + 0.2f && _timer <= 0 && vReach) { _state = State.Wind; _timer = WindTotal; _swingSerial++; Telegraph(); }   // (A-04 stays the gate: no wind-up at a foe it cannot reach; the blow itself is the hitbox)
+                    // its kit (EnemyKit.cs): the attack that fits the distance and is off cooldown (a gap-closer from further off, the blow up
+                    // close). A-04 stays the gate for blows on the ground: no wind-up at a foe it cannot reach
+                    if (_timer <= 0 && plOk && !KitTry(pl!, dist, vReach) && vReach && dist > Def.R * _scale + Tune.F("melee.crowdGap", .7f) + .3f)
+                        move = ChaseDir(toP, pl) * Def.Spd * .6f;   // ready but nothing fits from here (its blows reach shorter than its stopping distance): step in
                 }
                 break;
             case State.Wind:
-                _yaw = Mathf.LerpAngle(_yaw, yawToP, 1f - Mathf.Exp(-12f * dt));
-                _timer -= dt; TeleTick(); if (_timer <= 0) ClearTele();
-                // melee: lunge in over the last third of the wind-up so the blow lands in contact, not from a step away
-                if (!ranged && _timer < Def.Wind * .35f && dist - Def.R * _scale > .9f)
+            {
+                if (!KitCommitted) _yaw = Mathf.LerpAngle(_yaw, yawToP, 1f - Mathf.Exp(-12f * dt));   // (a locked ground shape: committed, no more turning)
+                _timer -= dt;
+                if (KitWindTick(pl)) break;   // the shape follows, then locks; a feint stops here (EnemyKit.cs)
+                bool shot = KaShot, area = _ka != null && _ka.IsArea;
+                // a blow: lunge in over the last third of the wind-up so it lands in contact, not from a step away
+                if (!shot && !area && _timer < KaWind * .35f && dist - Def.R * _scale > .9f)
                     move = new Vector3(-Mathf.Sin(_yaw), 0, -Mathf.Cos(_yaw)) * Mathf.Min(Def.Spd * 2.2f, (dist - Def.R * _scale - .7f) / Mathf.Max(.05f, _timer));
                 if (_timer <= 0)
                 {
                     if (plOk)
                     {
-                        if (ranged)
-                        {
-                            var from = GlobalPosition + new Vector3(0, 1.4f * _scale, 0); var to = pl!.GlobalPosition + new Vector3(0, 1.1f, 0);
-                            var dir = (to - from).Normalized();
-                            { var pr = Projectile.Spawn(Def.Ranged == "arrow" ? "arrow" : "ebolt", 'e', from, dir * (Def.Ranged == "arrow" ? 26f : 18f), Damage, 3f); pr.Source = this; }
-                            if (pl is Pet shotPet) shotPet.TakeHit(OnHit(new HitInfo { Damage = Damage, From = GlobalPosition, Knock = 2f, IsProjectile = true, Attacker = this }));   // shots only strike heroes: a pet takes it directly
-                            Sfx.Play(Def.Ranged == "arrow" ? "swing" : "zap", 0.6f);
-                        }
+                        if (shot) KitShoot(pl!);   // (a shot at a pet lands on it directly)
+                        else if (area) { KitStrikeBegin(pl); break; }   // a ground shape goes live (EnemyKit.cs)
                         else
-                        {   // melee: the blow becomes a live hitbox for a moment (weapon blade, jaws or a strike sphere: EnemyStrike.cs)
-                            if (Def.Slam) { Fx.Ring(GlobalPosition + Vector3.Up * 0.1f, Def.Reach + 0.8f, new Color(1, 0.5f, 0.2f)); if (pl is Player) Player.Instance?.Rig?.Shake(0.2f); }
-                            { var ef = new Vector3(-Mathf.Sin(_yaw), 0, -Mathf.Cos(_yaw)); BlockFx.Enemy(GlobalPosition + Vector3.Up * (Def.Slam ? .2f : 1f) + ef * Def.Reach * .7f, Def.Slam ? Def.Reach : 0f, Damage, Def.Boss); }
+                        {   // a blow: a live hitbox for a moment (weapon blade, jaws or a strike sphere: EnemyStrike.cs)
+                            { var ef = new Vector3(-Mathf.Sin(_yaw), 0, -Mathf.Cos(_yaw)); BlockFx.Enemy(GlobalPosition + Vector3.Up + ef * Def.Reach * .7f, 0f, Damage, Def.Boss); }
                             BeginStrike(); break;
                         }
                     }
                     if (Dead) break;   // a shot reflected back killed it
-                    _state = State.Recover; _timer = Def.Cd * 0.6f;
+                    ClearTele(); KitAfter();   // the combo's next attack, else recover
                 }
                 break;
+            }
             case State.Strike:
+                if (_ka != null && _ka.IsArea)
+                {   // a ground shape: committed to it; a charge runs its line, a leap flies to its circle (EnemyKit.cs)
+                    _timer -= dt; KitStrikeTick(pl, ref move, ref v, dt);
+                    if (Dead) break;
+                    if (_timer <= 0) KitAfter();
+                    break;
+                }
                 _yaw = Mathf.LerpAngle(_yaw, yawToP, 1f - Mathf.Exp(-Tune.F("enemyAtk.strikeTurn", 2f) * dt));   // committed: it only partly tracks a dodge
                 if (!ranged) StrikeLunge(ref move, dist);   // a short step in on the blow (EnemyNav.cs)
                 _timer -= dt; StrikeTick(pl);
                 if (Dead) break;   // killed by its own blow (thorns, a reflect): Recover would raise it again at <= 0 hp (autoplay: a slime at -6/200)
-                if (_timer <= 0) { _state = State.Recover; _timer = Def.Cd * 0.6f; }
+                if (_timer <= 0) KitAfter();   // a combo goes on, else recover
                 break;
             case State.Recover:
-                _timer = Mathf.Min(_timer, Mathf.Max(1.2f, Def.Cd * .6f)) - dt;   // (capped: no path may leave it standing here)
-                if (_timer <= 0) { _state = State.Chase; _timer = Def.Cd * 0.4f; }
+                _timer = Mathf.Min(_timer, Mathf.Max(1.2f, Def.Cd * .6f * _phCd)) - dt;   // (capped: no path may leave it standing here)
+                if (_timer <= 0) { _state = State.Chase; _timer = KitNextGap(); }   // now and then a longer hesitation (kit pause)
                 break;
             case State.Stagger:
                 _stun -= dt; if (_stun <= 0) { _state = Def.Flee ? State.Flee : State.Chase; _timer = 0.3f; }
@@ -1416,10 +1429,11 @@ public partial class Enemy : CharacterBody3D, IDamageable
             case State.Dead: _av.Play("die", _deathBlend, _av.ClipLength(Avatar.Clip("die")) / Mathf.Max(.1f, _deathRate)); return;
             case State.Wind:
             case State.Strike:
-                if (Def.Ranged != null) { _av.Play("shoot", Avatar.Blend("toAttack", .1f), Mathf.Max(.3f, WindTotal / .6f), _av.Cur == "" || !_av.Busy && _windStart, _swing); _windStart = false; return; }
-                {   // the same sword clips as the hero, its own timing: wind-up, a held top (the telegraph), the strike as the hitbox goes live
+                if (KaShot && (_ka == null || _ka.Anim == "") && Def.Ranged != null) { _av.Play("shoot", Avatar.Blend("toAttack", .1f), Mathf.Max(.3f, WindTotal / .6f), _av.Cur == "" || !_av.Busy && _windStart, _swing); _windStart = false; return; }
+                {   // the same sword clips as the hero, its own timing: wind-up, a held top (the telegraph), the strike as the hitbox goes live;
+                    // the kit attack's own animation (a chop, a thrust, a sweep, an overhand throw: EnemyKit.cs), else the weapon's list
                     bool fresh = _avSerial != _swingSerial; _avSerial = _swingSerial; if (fresh) _swing++;
-                    if (_av.PlayAttack(Avatar.FoeAttack(Type, Def.Slam, _swing), WindTotal + Tune.F("enemyAtk.lead", .06f), fresh, -1, WindPause)) return;
+                    if (_av.PlayAttack(KaAvatarAnim(), WindTotal + Tune.F("enemyAtk.lead", .06f), fresh, -1, KaShot ? 0f : KaPause)) return;
                     _av.Play(Def.Slam ? "powerHeavy" : "melee", .1f, Mathf.Max(.3f, WindTotal / .6f), fresh, _swing); return;
                 }
             case State.Stagger: { bool fresh = _avHit != _hitSerial; _avHit = _hitSerial; _av.Play(_av.HasClip(_hitKind) ? _hitKind : "hit", Avatar.Blend("toHit", .06f), 0, fresh); return; }

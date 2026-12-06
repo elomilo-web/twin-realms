@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -346,7 +346,7 @@ void fragment(){
         _cloudT += dt * LF("cloudSpeed", .006f); _sky.SetShaderParameter("wind", new Vector2(_cloudT, _cloudT * .35f));
         _env.FogLightColor = hor.Lerp(top, .25f).Lerp(new Color(.52f, .6f, .72f), .4f * day * (1 - RealmT)).Lerp(LC("goldFog", "f0a070"), gold * day * .55f).Lerp(LC("fogShadowColor", "5f5c7e"), RealmT);
         _env.FogSunScatter = LF("goldFogScatter", .55f) * gold * day;
-        _env.GlowIntensity = LF("glowIntensity", .7f) + LF("goldGlow", .35f) * gold * day; _env.GlowHdrThreshold = Mathf.Lerp(1f, LF("goldHdrThreshold", .9f), gold * day);
+        _env.GlowIntensity = LF("glowIntensity", .7f) + LF("goldGlow", .35f) * gold * day; _env.GlowHdrThreshold = Mathf.Lerp(LF("glowThreshold", 1f), LF("goldHdrThreshold", .9f), gold * day);   // (glowThreshold: only lights and the sun disc glow, not sunlit sand; 2026-12-06)
         _env.FogDensity = Mathf.Lerp(LF("fogDay", .0017f), LF("fogShadow", .0045f), RealmT);
         _env.AmbientLightColor = LC("ambientDayColor", "9eafc8").Lerp(LC("ambientNightColor", "38426f"), 1 - day).Lerp(new Color(.9f, .55f, .5f), dusk * .45f * (1f - gold * .7f)).Lerp(LC("goldAmbient", "7f93c4"), gold * day * .6f).Lerp(LC("ambientShadowColor", "8088b0"), RealmT);
         _env.AmbientLightEnergy = Mathf.Lerp(LF("ambientNight", .45f), LF("ambientDay", .62f), day) * Mathf.Lerp(1f, Mathf.Max(LF("ambientShadow", 1.25f), 0.6f * LF("ambientDay", .62f) / Mathf.Max(.01f, Mathf.Lerp(LF("ambientNight", .45f), LF("ambientDay", .62f), day))), RealmT);

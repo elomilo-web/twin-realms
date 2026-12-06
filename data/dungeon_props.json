@@ -1,0 +1,30 @@
+{
+  "_help": "2026-12-06 dungeon props you can use with E (scripts/DungeonProps.cs). models: KayKit model names (start of the name) -> kind, for the theme's room deco and clutter groups (their MultiMesh look stays; smashed ones are hidden). kinds: prompt, done (the note after), uses (times it can be used), hide (smashed / taken away), gold [min,max] x the floor level / 4 at goldChance, item (gear chance, rolled at the floor level), pot (health/mana potion chance), mats [[id, min, max, chance]], heal (share of max health), surprise (chance a skeleton climbs out), lore (shows a lore line), rune (chance of a skill rune), potions (cauldron: random pack potions). furnish: per room (main and side rooms, not the entry or the boss room) the chance of one piece [kind, model] against a wall. lever: on floors with a secret room, a lever by its sealed doorway opens it.",
+  "models": { "barrel": "barrel", "keg": "keg", "box_": "crate", "crates_": "crate", "trunk_": "trunk", "coin": "coins", "shelf": "bookshelf", "shelves": "bookshelf" },
+  "kinds": {
+    "barrel":    { "prompt": "Smash the barrel",            "done": "",                          "hide": true, "gold": [1, 4], "goldChance": 0.4, "pot": 0.12, "mats": [["meat", 1, 2, 0.2], ["berries", 1, 3, 0.2]] },
+    "crate":     { "prompt": "Break open the crate",        "done": "",                          "hide": true, "gold": [1, 4], "goldChance": 0.4, "pot": 0.1, "item": 0.05, "mats": [["timber", 1, 2, 0.25], ["ironore", 1, 2, 0.15], ["copperore", 1, 3, 0.15]] },
+    "trunk":     { "prompt": "Open the trunk",              "done": "The trunk is empty now.",   "gold": [3, 8], "goldChance": 0.8, "pot": 0.3, "item": 0.5 },
+    "coins":     { "prompt": "Take the coins",              "done": "",                          "hide": true, "gold": [2, 6], "goldChance": 1.0 },
+    "keg":       { "prompt": "Drink from the keg",          "done": "A hearty swig. You feel restored.", "uses": 2, "heal": 0.25 },
+    "remains":   { "prompt": "Search the remains",          "done": "Nothing more on these bones.", "gold": [1, 3], "goldChance": 0.5, "item": 0.08, "surprise": 0.12 },
+    "coffin":    { "prompt": "Open the coffin",             "done": "The coffin lies open.",     "gold": [2, 6], "goldChance": 0.6, "item": 0.35, "pot": 0.15, "surprise": 0.25 },
+    "mushrooms": { "prompt": "Pick the glowing mushrooms",  "done": "Bitter, but it eases your wounds.", "heal": 0.12, "mats": [["pot_night", 1, 1, 0.15], ["arcanedust", 1, 2, 0.3]] },
+    "crystal":   { "prompt": "Chip off a crystal shard",    "done": "",                          "mats": [["crystal", 1, 2, 0.8], ["arcanedust", 1, 3, 0.4]] },
+    "rubble":    { "prompt": "Search the rubble",           "done": "Just stones now.",          "gold": [1, 3], "goldChance": 0.35, "mats": [["copperore", 1, 2, 0.25], ["ironore", 1, 2, 0.2], ["silverore", 1, 1, 0.06]] },
+    "bookshelf": { "prompt": "Search the bookshelf",        "done": "You have read all you can here.", "lore": true, "rune": 0.25, "mats": [["arcanedust", 1, 3, 0.35], ["runeshard", 1, 1, 0.2]] },
+    "cauldron":  { "prompt": "Ladle a brew from the cauldron", "done": "The cauldron is empty.", "uses": 2, "potions": ["hp", "hp", "mp", "pot_regen", "pot_stamina", "pot_might", "pot_mind", "pot_stone", "pot_speed"] },
+    "rack":      { "prompt": "Take a weapon from the rack", "done": "The rack is bare.",         "weapon": true }
+  },
+  "furnish": { "chance": 0.55, "pieces": [["bookshelf", "kk_dungeon/shelf_large"], ["bookshelf", "kk_dungeon/shelf_large"], ["cauldron", "kk_made/cauldron"], ["rack", "kk_made/weapon_stand"]] },
+  "lever": true,
+  "lore": [
+    "A ledger of the dead, every name crossed through but the last.",
+    "'The lower halls flood with the moon. Do not sleep in them.'",
+    "A child's primer: A is for Ash, B is for Bone, C is for Crypt.",
+    "Notes on a lever 'that the old masons hid by the mossy wall'.",
+    "A recipe for a brew of mushrooms and grave-dust. The last line is burned away.",
+    "'Whoever reads this: the boss of these halls fears light more than steel.'",
+    "A map of these very rooms, drawn by someone who never found the way out."
+  ]
+}

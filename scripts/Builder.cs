@@ -35,6 +35,8 @@ public static class Builder
         Tavern.Build(over);        // A-33 / A-26: the Starlight Tavern west of the square, and the town's station blocks (Tavern.cs)
         Wayside.Build(over);       // F-33: camps, farms, watchtowers, ruins, shrines, inns and crypts along the roads
         WorldSites.Build(over);    // A-36: chapels, graveyards, carts, corpses, statues, stones, cellars, war camps, relics, message stones, vistas
+        Landmarks.Build(over);     // 2026-12-06: ruined halls, wizard towers, rock and crystal spires (Landmarks.cs, data/landmarks.json)
+        SkyLife.Build(over);       // 2026-12-06: cave bats, harpies, wisps and sky drakes near the hero; goblin traders underground (SkyLife.cs, GoblinTrader.cs)
         Structures.Finish(over);   // F-19: every block structure is stamped; the far meshes build and the block world may start
         Breakables.Finish(over);   // A-36: the breakable props stream in near the hero from here
         TrainingDummies.Build(over);   // training dummies in Oakhaven, and placed dummies made real targets (TrainingDummy.cs, data/training.json)

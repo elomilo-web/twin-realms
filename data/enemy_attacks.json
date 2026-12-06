@@ -1,0 +1,256 @@
+{
+  "_help": "Monster attack kits (scripts/EnemyKit.cs, 2026-12-06). A monster uses enemies.json \"kit\", else byType, byModel, byKind here, else one blow made from its old stats. Each attack: id, shape, range [min, max] (m to the hero it is chosen at; leave out = worked out from the shape), wind (s wind-up, else the monster's), pause (s held at the top, character models), active (s live), cd (s before it is chosen again), dmg (x its damage), knock, stagger (true = knocks the hero off balance), poise (x its poise damage), w (weight when choosing; 0 = only as a combo's next step), combo (the attack that follows) + comboChance, rec (s recovery after it), anim (character models: an avatar.json attackAnims id), clip (animated models: a clip name on the model), tele (false = no ground mark), noBlock, phase (boss phase it unlocks in).",
+  "_shapes": "strike = the old blow: the weapon blade, jaws or head swept as a hitbox (no ground mark). circle: radius, ahead (m in front of the body; 0 = round itself). ring: radius, inner (a safe hole inside), ahead. cone: len, angle (degrees). line: len, width; move charge = the body runs the line during active and strikes what it passes. target: a circle (radius) at the hero, at most len away; move leap = the body jumps there and strikes on landing. shot: projectiles: kind (arrow, ebolt, fire), speed, count, spread (degrees between them), tint. Sizes are metres for a body of scale 1 (they grow with the monster). The ground mark is drawn from the same shape the damage test uses (Hitbox.Area); it follows the monster until game.enemyAtk.teleLock of the wind-up is left, then locks (the monster commits).",
+  "_kit": "opener = the attack a fight starts with when it fits; feint = chance a wind-up is faked and stopped half way; pause = chance of a hesitation of pauseTime s before the next attack; phases = [{ hp: share of health at or below which it comes, windMul, cdMul, note }] (bosses).",
+
+  "byType": {
+	"wolf": "wolf", "voidHound": "wolf", "hound": "wolf", "snowLeopard": "wolf", "fox": "beast",
+	"bear": "bear", "boar": "boar", "crocodile": "croc", "raptor": "raptor",
+	"goblin": "goblin", "hobgoblin": "goblin",
+	"bandit": "swordsman", "shade": "swordsman", "townGuard": "guard",
+	"ninja": "ninja",
+	"brute": "brute", "oni": "brute", "yeti": "brute",
+	"orcWarrior": "orc", "lesserDemon": "orc",
+	"warchief": "warchief",
+	"revenant": "greatsword", "barrowKing": "greatswordBoss", "umbralLord": "greatswordBoss",
+	"skeleton": "skeleton",
+	"slime": "slime", "spikeSlime": "spikeSlime", "toxicBlob": "toxicBlob",
+	"giantSpider": "spider", "giantRat": "rat", "viper": "viper", "giantWasp": "wasp", "giantCrab": "crab",
+	"earthGolem": "golem", "ashGolem": "golem", "golem": "golemBoss", "goleling": "golemling", "mimic": "mimic",
+	"myconid": "myconid", "mushroomKing": "mushroomKing",
+	"ghost": "ghost", "cactusFiend": "cactus",
+	"archer": "archer", "shadeArcher": "archer",
+	"darkMage": "caster", "shadeCaster": "caster", "wraith": "caster", "ashWraith": "caster",
+	"flameSkull": "skull", "umbralSkull": "skull", "kitsune": "kitsune", "wyvern": "wyvern",
+	"dragon": "dragon"
+  },
+  "byModel": { },
+  "byKind": { "quad": "beast" },
+
+  "grips": {
+	"_help": "An armed monster drawn with its own model (enemies.json weapon set, e.g. the Skeleton Warrior): bones of the sword arm (upper, fore) and the angles laid over its clips, degrees forward: grip = forearm raised at rest (the blade held forward, not at the ground), raise = upper arm lifted over the head in the wind-up, strike = where the chop ends, foreRaise = forearm in the wind-up. off = none.",
+	"default": { "upper": "arm_r1", "fore": "arm_r2", "grip": 70, "raise": 160, "strike": 30, "foreRaise": 20 }
+  },
+
+  "kits": {
+	"beast": { "attacks": [
+	  { "id": "bite", "shape": "strike", "w": 3 },
+	  { "id": "lunge", "shape": "line", "len": 2.8, "width": 1.0, "move": "charge", "range": [1.8, 3.2], "wind": 0.55, "active": 0.3, "cd": 6 }
+	] },
+	"wolf": { "opener": "pounce", "feint": 0.1, "pause": 0.15, "attacks": [
+	  { "id": "bite", "shape": "strike", "w": 3, "combo": "snap", "comboChance": 0.35 },
+	  { "id": "snap", "shape": "strike", "w": 0, "wind": 0.22, "dmg": 0.7 },
+	  { "id": "lunge", "shape": "line", "len": 3.4, "width": 0.9, "move": "charge", "range": [1.8, 3.8], "wind": 0.5, "active": 0.28, "cd": 4.5, "dmg": 1.15, "w": 2 },
+	  { "id": "pounce", "shape": "target", "radius": 1.3, "len": 7.5, "move": "leap", "range": [4, 8], "wind": 0.7, "active": 0.45, "cd": 7, "dmg": 1.4, "knock": 6, "stagger": true, "w": 2 }
+	] },
+	"bear": { "pause": 0.2, "attacks": [
+	  { "id": "maul", "shape": "strike", "w": 2, "combo": "swipe", "comboChance": 0.45 },
+	  { "id": "swipe", "shape": "cone", "len": 2.3, "angle": 110, "wind": 0.55, "cd": 3, "dmg": 1.1, "w": 2 },
+	  { "id": "crush", "shape": "circle", "ahead": 1.0, "radius": 1.3, "wind": 0.9, "cd": 7, "dmg": 1.6, "stagger": true, "knock": 8, "w": 1.5 }
+	] },
+	"boar": { "opener": "charge", "attacks": [
+	  { "id": "gore", "shape": "strike", "w": 3 },
+	  { "id": "charge", "shape": "line", "len": 6.5, "width": 1.0, "move": "charge", "range": [3, 7.5], "wind": 0.75, "active": 0.45, "cd": 6, "dmg": 1.3, "knock": 8, "stagger": true, "w": 2 }
+	] },
+	"croc": { "attacks": [
+	  { "id": "snap", "shape": "strike", "w": 3 },
+	  { "id": "tail", "shape": "cone", "len": 2.6, "angle": 150, "wind": 0.7, "cd": 6, "dmg": 1.1, "knock": 7, "w": 1.5 },
+	  { "id": "lunge", "shape": "line", "len": 3.2, "width": 1.0, "move": "charge", "range": [2, 4], "wind": 0.45, "active": 0.25, "cd": 5, "w": 1.5 }
+	] },
+	"raptor": { "opener": "pounce", "feint": 0.12, "attacks": [
+	  { "id": "bite", "shape": "strike", "w": 3, "combo": "rake", "comboChance": 0.5 },
+	  { "id": "rake", "shape": "cone", "len": 2.0, "angle": 90, "wind": 0.3, "w": 0, "dmg": 0.8 },
+	  { "id": "pounce", "shape": "target", "radius": 1.2, "len": 6.5, "move": "leap", "range": [3, 7], "wind": 0.55, "active": 0.4, "cd": 6, "dmg": 1.3, "stagger": true, "w": 2 }
+	] },
+
+	"goblin": { "feint": 0.15, "pause": 0.2, "attacks": [
+	  { "id": "stab", "shape": "strike", "anim": "jab", "w": 3, "combo": "slash", "comboChance": 0.5 },
+	  { "id": "slash", "shape": "strike", "anim": "slashB", "w": 0, "wind": 0.28, "pause": 0.04 },
+	  { "id": "dart", "shape": "line", "len": 3.6, "width": 0.9, "move": "charge", "range": [2.2, 4.2], "anim": "dashSlash", "wind": 0.5, "active": 0.3, "cd": 6, "dmg": 1.1, "w": 1.5 },
+	  { "id": "throw", "shape": "shot", "kind": "arrow", "speed": 22, "dmg": 0.8, "range": [5, 14], "anim": "castSlam", "wind": 0.55, "cd": 5, "w": 2 }
+	] },
+	"swordsman": { "feint": 0.12, "pause": 0.15, "attacks": [
+	  { "id": "slash", "shape": "strike", "anim": "slashA", "w": 3, "combo": "slash2", "comboChance": 0.55 },
+	  { "id": "slash2", "shape": "strike", "anim": "slashB", "w": 0, "wind": 0.3, "pause": 0.05 },
+	  { "id": "thrust", "shape": "line", "len": 2.8, "width": 0.8, "range": [1.2, 2.8], "anim": "thrust", "wind": 0.55, "cd": 5, "dmg": 1.25, "w": 2 },
+	  { "id": "lunge", "shape": "line", "len": 5.0, "width": 1.0, "move": "charge", "range": [3, 5.5], "anim": "dashSlash", "wind": 0.6, "active": 0.35, "cd": 8, "dmg": 1.1, "w": 2 }
+	] },
+	"guard": { "feint": 0.08, "attacks": [
+	  { "id": "slash", "shape": "strike", "anim": "slashA", "w": 3, "combo": "slash2", "comboChance": 0.5 },
+	  { "id": "slash2", "shape": "strike", "anim": "slashB", "w": 0, "wind": 0.3, "pause": 0.05 },
+	  { "id": "bash", "shape": "line", "len": 1.7, "width": 1.4, "range": [0, 2.0], "anim": "bash", "wind": 0.45, "cd": 7, "dmg": 0.7, "knock": 9, "stagger": true, "w": 1.5 },
+	  { "id": "thrust", "shape": "line", "len": 2.8, "width": 0.8, "range": [1.2, 2.8], "anim": "thrust", "wind": 0.55, "cd": 5, "dmg": 1.2, "w": 1.5 }
+	] },
+	"ninja": { "opener": "dash", "feint": 0.2, "pause": 0.1, "attacks": [
+	  { "id": "cut1", "shape": "strike", "anim": "combo1", "w": 3, "combo": "cut2", "comboChance": 0.7 },
+	  { "id": "cut2", "shape": "strike", "anim": "combo2", "w": 0, "wind": 0.22, "pause": 0.03, "combo": "cut3", "comboChance": 0.6 },
+	  { "id": "cut3", "shape": "cone", "len": 2.4, "angle": 120, "anim": "combo3", "w": 0, "wind": 0.35, "dmg": 1.3 },
+	  { "id": "dash", "shape": "line", "len": 5.5, "width": 0.9, "move": "charge", "range": [2.5, 6], "anim": "dashSlash", "wind": 0.45, "active": 0.3, "cd": 6, "w": 2 },
+	  { "id": "shuriken", "shape": "shot", "kind": "arrow", "speed": 28, "count": 3, "spread": 8, "dmg": 0.5, "range": [5, 14], "anim": "castB", "wind": 0.4, "cd": 6, "w": 1.5 }
+	] },
+	"brute": { "feint": 0.08, "pause": 0.25, "attacks": [
+	  { "id": "smash", "shape": "circle", "ahead": 1.0, "radius": 1.0, "anim": "slam", "wind": 0.8, "cd": 3, "dmg": 1.3, "knock": 8, "stagger": true, "w": 3 },
+	  { "id": "sweep", "shape": "cone", "len": 2.2, "angle": 150, "anim": "bigSwing", "wind": 0.7, "cd": 4, "dmg": 1.0, "knock": 6, "w": 2, "combo": "smash", "comboChance": 0.35 },
+	  { "id": "quake", "shape": "circle", "radius": 2.3, "range": [0, 2.4], "anim": "slam", "wind": 1.1, "cd": 9, "dmg": 1.5, "knock": 10, "stagger": true, "w": 1.5 }
+	] },
+	"orc": { "feint": 0.1, "pause": 0.15, "attacks": [
+	  { "id": "slash", "shape": "strike", "anim": "slashA", "w": 3, "combo": "chop", "comboChance": 0.4 },
+	  { "id": "chop", "shape": "line", "len": 2.5, "width": 1.0, "anim": "chop", "wind": 0.6, "cd": 3, "dmg": 1.3, "w": 2 },
+	  { "id": "sweep", "shape": "cone", "len": 2.3, "angle": 130, "anim": "bigSwing", "wind": 0.65, "cd": 5, "dmg": 1.0, "knock": 6, "w": 1.5 },
+	  { "id": "charge", "shape": "line", "len": 5.5, "width": 1.1, "move": "charge", "range": [3.2, 6], "anim": "charge", "wind": 0.7, "active": 0.4, "cd": 9, "dmg": 1.2, "knock": 8, "stagger": true, "w": 1.5 }
+	] },
+	"warchief": { "opener": "charge", "feint": 0.1, "pause": 0.1,
+	  "phases": [ { "hp": 0.5, "windMul": 0.85, "cdMul": 0.75, "note": "roars in fury!" } ],
+	  "attacks": [
+	  { "id": "cleave", "shape": "cone", "len": 2.2, "angle": 160, "anim": "bigSwing", "wind": 0.7, "cd": 3.5, "dmg": 1.1, "knock": 7, "w": 3, "combo": "chop", "comboChance": 0.45 },
+	  { "id": "chop", "shape": "line", "len": 2.6, "width": 1.0, "anim": "chop", "wind": 0.6, "cd": 3, "dmg": 1.3, "w": 2 },
+	  { "id": "stomp", "shape": "circle", "radius": 1.9, "range": [0, 2.0], "anim": "slam", "wind": 1.0, "cd": 8, "dmg": 1.4, "knock": 10, "stagger": true, "w": 1.5 },
+	  { "id": "charge", "shape": "line", "len": 5.0, "width": 1.1, "move": "charge", "range": [3, 8.5], "anim": "charge", "wind": 0.8, "active": 0.45, "cd": 8, "dmg": 1.3, "knock": 9, "stagger": true, "w": 2 },
+	  { "id": "warcry", "shape": "ring", "inner": 1.0, "radius": 3.2, "anim": "slam", "range": [1.0, 5.5], "wind": 1.1, "cd": 12, "dmg": 1.3, "knock": 9, "phase": 1, "w": 2 }
+	] },
+	"greatsword": { "feint": 0.1, "pause": 0.2, "attacks": [
+	  { "id": "slash", "shape": "strike", "anim": "slashB", "w": 2, "combo": "sweep", "comboChance": 0.4 },
+	  { "id": "sweep", "shape": "cone", "len": 2.4, "angle": 170, "anim": "bigSwing", "wind": 0.75, "cd": 4, "dmg": 1.1, "knock": 7, "w": 2 },
+	  { "id": "overhead", "shape": "line", "len": 3.0, "width": 1.0, "anim": "chop", "wind": 0.8, "cd": 5, "dmg": 1.45, "stagger": true, "knock": 8, "w": 2 },
+	  { "id": "slam", "shape": "circle", "ahead": 1.0, "radius": 1.2, "anim": "slam", "wind": 0.9, "cd": 7, "dmg": 1.4, "stagger": true, "knock": 9, "w": 1 }
+	] },
+	"greatswordBoss": { "feint": 0.12, "pause": 0.1,
+	  "phases": [ { "hp": 0.6, "windMul": 0.9, "cdMul": 0.85, "note": "draws on the grave's strength!" }, { "hp": 0.3, "windMul": 0.8, "cdMul": 0.7, "note": "fights like a cornered beast!" } ],
+	  "attacks": [
+	  { "id": "slash", "shape": "strike", "anim": "slashB", "w": 2, "combo": "sweep", "comboChance": 0.5 },
+	  { "id": "sweep", "shape": "cone", "len": 2.4, "angle": 180, "anim": "bigSwing", "wind": 0.75, "cd": 4, "dmg": 1.1, "knock": 7, "w": 2, "combo": "overhead", "comboChance": 0.3 },
+	  { "id": "overhead", "shape": "line", "len": 3.2, "width": 1.0, "anim": "chop", "wind": 0.8, "cd": 5, "dmg": 1.5, "stagger": true, "knock": 8, "w": 2 },
+	  { "id": "lunge", "shape": "line", "len": 4.5, "width": 1.2, "move": "charge", "range": [3, 6], "anim": "dashSlash", "wind": 0.7, "active": 0.4, "cd": 8, "dmg": 1.2, "w": 1.5 },
+	  { "id": "grave", "shape": "ring", "inner": 1.2, "radius": 3.0, "range": [1.0, 4.5], "anim": "slam", "wind": 1.1, "cd": 10, "dmg": 1.4, "knock": 9, "phase": 1, "w": 2 },
+	  { "id": "quake", "shape": "circle", "radius": 2.2, "range": [0, 2.4], "anim": "slam", "wind": 1.0, "cd": 9, "dmg": 1.5, "stagger": true, "knock": 10, "phase": 2, "w": 2 }
+	] },
+	"skeleton": { "feint": 0.1, "pause": 0.15, "attacks": [
+	  { "id": "cut1", "shape": "strike", "w": 3, "combo": "cut2", "comboChance": 0.75 },
+	  { "id": "cut2", "shape": "strike", "w": 0, "wind": 0.28, "pause": 0.05, "combo": "cut3", "comboChance": 0.7 },
+	  { "id": "cut3", "shape": "cone", "len": 2.2, "angle": 100, "w": 0, "wind": 0.45, "dmg": 1.3, "knock": 6 },
+	  { "id": "bash", "shape": "line", "len": 1.6, "width": 1.3, "range": [0, 2.0], "wind": 0.45, "cd": 6, "dmg": 0.8, "knock": 9, "stagger": true, "w": 1.5 }
+	] },
+
+	"slime": { "attacks": [
+	  { "id": "bump", "shape": "strike", "w": 2 },
+	  { "id": "hop", "shape": "target", "radius": 1.3, "len": 5, "move": "leap", "range": [2, 5.5], "wind": 0.55, "active": 0.5, "cd": 5, "dmg": 1.3, "knock": 5, "stagger": true, "w": 2 }
+	] },
+	"spikeSlime": { "attacks": [
+	  { "id": "bump", "shape": "strike", "w": 2 },
+	  { "id": "hop", "shape": "target", "radius": 1.3, "len": 5, "move": "leap", "range": [2, 5.5], "wind": 0.55, "active": 0.5, "cd": 5, "dmg": 1.3, "knock": 5, "stagger": true, "w": 2 },
+	  { "id": "spikes", "shape": "circle", "radius": 1.9, "range": [0, 2.0], "wind": 0.75, "cd": 7, "dmg": 1.2, "knock": 6, "w": 1.5 }
+	] },
+	"toxicBlob": { "attacks": [
+	  { "id": "bump", "shape": "strike", "w": 2 },
+	  { "id": "hop", "shape": "target", "radius": 1.3, "len": 5, "move": "leap", "range": [2, 5.5], "wind": 0.6, "active": 0.5, "cd": 6, "dmg": 1.2, "stagger": true, "w": 1.5 },
+	  { "id": "spit", "shape": "shot", "kind": "ebolt", "tint": "80ff40", "speed": 14, "dmg": 0.8, "range": [3, 10], "wind": 0.5, "cd": 4, "w": 2 }
+	] },
+	"spider": { "pause": 0.15, "attacks": [
+	  { "id": "bite", "shape": "strike", "w": 3 },
+	  { "id": "spit", "shape": "shot", "kind": "ebolt", "tint": "9cff5a", "speed": 16, "dmg": 0.8, "range": [4, 14], "clip": "Attack", "wind": 0.5, "cd": 4, "w": 2 },
+	  { "id": "pounce", "shape": "target", "radius": 1.2, "len": 6, "move": "leap", "range": [3, 6.5], "wind": 0.55, "active": 0.45, "cd": 7, "dmg": 1.3, "stagger": true, "w": 1.5 }
+	] },
+	"rat": { "attacks": [
+	  { "id": "bite", "shape": "strike", "w": 3, "combo": "bite2", "comboChance": 0.4 },
+	  { "id": "bite2", "shape": "strike", "w": 0, "wind": 0.2, "dmg": 0.7 },
+	  { "id": "lunge", "shape": "line", "len": 3.0, "width": 0.8, "move": "charge", "range": [2, 3.8], "wind": 0.45, "active": 0.25, "cd": 5, "w": 1.5 }
+	] },
+	"viper": { "feint": 0.15, "attacks": [
+	  { "id": "bite", "shape": "strike", "w": 3 },
+	  { "id": "strike", "shape": "line", "len": 3.2, "width": 0.7, "move": "charge", "range": [1.8, 3.6], "wind": 0.35, "active": 0.2, "cd": 4, "dmg": 1.2, "w": 2 },
+	  { "id": "spit", "shape": "shot", "kind": "ebolt", "tint": "b8ff60", "speed": 15, "dmg": 0.7, "range": [4, 10], "wind": 0.5, "cd": 6, "w": 1.5 }
+	] },
+	"wasp": { "attacks": [
+	  { "id": "sting", "shape": "strike", "w": 3 },
+	  { "id": "dive", "shape": "line", "len": 4.5, "width": 0.9, "move": "charge", "range": [2.5, 5], "wind": 0.5, "active": 0.3, "cd": 5, "dmg": 1.2, "w": 2 }
+	] },
+	"crab": { "attacks": [
+	  { "id": "pinch", "shape": "strike", "w": 3, "combo": "pinch2", "comboChance": 0.5 },
+	  { "id": "pinch2", "shape": "strike", "w": 0, "wind": 0.25 },
+	  { "id": "sweep", "shape": "cone", "len": 2.1, "angle": 120, "wind": 0.6, "cd": 4, "dmg": 1.1, "knock": 6, "w": 1.5 }
+	] },
+	"golem": { "pause": 0.25, "attacks": [
+	  { "id": "fist", "shape": "circle", "ahead": 1.0, "radius": 1.0, "wind": 0.85, "cd": 3, "dmg": 1.3, "knock": 8, "stagger": true, "w": 3 },
+	  { "id": "pound", "shape": "circle", "radius": 2.0, "range": [0, 2.1], "wind": 1.1, "cd": 8, "dmg": 1.5, "knock": 10, "stagger": true, "w": 1.5 },
+	  { "id": "shockwave", "shape": "line", "len": 5.5, "width": 1.2, "range": [2.2, 5.2], "wind": 1.0, "cd": 8, "dmg": 1.2, "knock": 7, "w": 2 }
+	] },
+	"golemBoss": { "pause": 0.15,
+	  "phases": [ { "hp": 0.5, "windMul": 0.85, "cdMul": 0.8, "note": "cracks open, glowing hot!" } ],
+	  "attacks": [
+	  { "id": "fist", "shape": "circle", "ahead": 0.9, "radius": 0.9, "wind": 0.85, "cd": 3, "dmg": 1.3, "knock": 8, "stagger": true, "w": 3 },
+	  { "id": "pound", "shape": "circle", "radius": 1.6, "range": [0, 1.7], "wind": 1.1, "cd": 8, "dmg": 1.5, "knock": 10, "stagger": true, "w": 1.5 },
+	  { "id": "shockwave", "shape": "line", "len": 4.5, "width": 0.9, "range": [2, 4.4], "wind": 1.0, "cd": 7, "dmg": 1.2, "knock": 7, "w": 2 },
+	  { "id": "eruption", "shape": "ring", "inner": 0.9, "radius": 2.6, "range": [1, 3], "wind": 1.2, "cd": 11, "dmg": 1.4, "knock": 9, "phase": 1, "w": 2 }
+	] },
+	"golemling": { "attacks": [
+	  { "id": "fist", "shape": "strike", "w": 3 },
+	  { "id": "pound", "shape": "circle", "radius": 1.5, "range": [0, 1.6], "wind": 0.8, "cd": 7, "dmg": 1.2, "knock": 7, "stagger": true, "w": 1.5 }
+	] },
+	"mimic": { "feint": 0.2, "attacks": [
+	  { "id": "chomp", "shape": "strike", "w": 3, "combo": "chomp2", "comboChance": 0.5 },
+	  { "id": "chomp2", "shape": "strike", "w": 0, "wind": 0.25 },
+	  { "id": "lunge", "shape": "line", "len": 3.5, "width": 1.0, "move": "charge", "range": [2, 4], "wind": 0.45, "active": 0.28, "cd": 5, "dmg": 1.2, "w": 1.5 }
+	] },
+	"myconid": { "attacks": [
+	  { "id": "headbutt", "shape": "strike", "w": 3 },
+	  { "id": "spores", "shape": "circle", "radius": 1.8, "range": [0, 1.9], "wind": 0.8, "cd": 7, "dmg": 0.7, "w": 1.5 }
+	] },
+	"mushroomKing": { "pause": 0.15,
+	  "phases": [ { "hp": 0.5, "windMul": 0.85, "cdMul": 0.8, "note": "sheds a choking cloud!" } ],
+	  "attacks": [
+	  { "id": "slam", "shape": "circle", "ahead": 1.0, "radius": 1.1, "wind": 0.85, "cd": 3, "dmg": 1.3, "knock": 8, "stagger": true, "w": 3 },
+	  { "id": "sporeRing", "shape": "ring", "inner": 1.2, "radius": 2.8, "range": [0.8, 3.5], "wind": 1.1, "cd": 8, "dmg": 1.1, "w": 2 },
+	  { "id": "pound", "shape": "circle", "radius": 1.9, "range": [0, 2.0], "wind": 1.1, "cd": 8, "dmg": 1.5, "knock": 10, "stagger": true, "w": 1.5 },
+	  { "id": "burst", "shape": "target", "radius": 1.6, "len": 12, "range": [3.5, 12], "wind": 1.0, "cd": 9, "dmg": 1.2, "phase": 1, "w": 2 }
+	] },
+	"ghost": { "feint": 0.12, "attacks": [
+	  { "id": "claw", "shape": "strike", "w": 3, "combo": "claw2", "comboChance": 0.4 },
+	  { "id": "claw2", "shape": "strike", "w": 0, "wind": 0.25 },
+	  { "id": "wail", "shape": "cone", "len": 4.0, "angle": 60, "wind": 0.8, "cd": 6, "dmg": 1.1, "noBlock": true, "w": 1.5 }
+	] },
+	"cactus": { "attacks": [
+	  { "id": "jab", "shape": "strike", "w": 3 },
+	  { "id": "needles", "shape": "circle", "radius": 1.9, "range": [0, 2.0], "wind": 0.7, "cd": 6, "dmg": 1.0, "w": 1.5 },
+	  { "id": "volley", "shape": "shot", "kind": "arrow", "speed": 20, "count": 3, "spread": 12, "dmg": 0.6, "range": [4, 12], "wind": 0.6, "cd": 6, "w": 1.5 }
+	] },
+
+	"archer": { "pause": 0.1, "attacks": [
+	  { "id": "shot", "shape": "shot", "w": 3 },
+	  { "id": "volley", "shape": "shot", "count": 3, "spread": 10, "dmg": 0.75, "range": [5, 26], "cd": 6, "w": 1.5 },
+	  { "id": "rain", "shape": "target", "radius": 2.2, "len": 22, "range": [8, 22], "anim": "castA", "wind": 1.1, "cd": 10, "dmg": 1.2, "w": 1.5 },
+	  { "id": "kick", "shape": "line", "len": 1.8, "width": 1.2, "range": [0, 2.4], "anim": "bash", "wind": 0.4, "cd": 5, "dmg": 0.6, "knock": 10, "w": 3 }
+	] },
+	"caster": { "pause": 0.1, "attacks": [
+	  { "id": "bolt", "shape": "shot", "w": 3 },
+	  { "id": "triple", "shape": "shot", "count": 3, "spread": 14, "dmg": 0.7, "cd": 7, "w": 1.5 },
+	  { "id": "blast", "shape": "target", "radius": 1.8, "len": 20, "range": [4, 20], "anim": "castA", "wind": 1.0, "cd": 7, "dmg": 1.3, "w": 2 },
+	  { "id": "nova", "shape": "circle", "radius": 2.6, "range": [0, 2.6], "anim": "castB", "wind": 0.7, "cd": 8, "dmg": 0.9, "knock": 10, "w": 3 }
+	] },
+	"skull": { "attacks": [
+	  { "id": "fire", "shape": "shot", "w": 3 },
+	  { "id": "triple", "shape": "shot", "count": 3, "spread": 12, "dmg": 0.7, "cd": 6, "w": 1.5 },
+	  { "id": "flare", "shape": "circle", "radius": 2.0, "range": [0, 2.2], "wind": 0.6, "cd": 6, "dmg": 1.0, "knock": 7, "w": 3 }
+	] },
+	"kitsune": { "feint": 0.1, "attacks": [
+	  { "id": "fire", "shape": "shot", "w": 3 },
+	  { "id": "foxfire", "shape": "shot", "count": 3, "spread": 16, "dmg": 0.7, "cd": 6, "w": 1.5 },
+	  { "id": "dash", "shape": "line", "len": 4.0, "width": 0.9, "move": "charge", "range": [0, 4], "wind": 0.45, "active": 0.3, "cd": 6, "dmg": 1.0, "w": 2 }
+	] },
+	"wyvern": { "pause": 0.1,
+	  "phases": [ { "hp": 0.5, "windMul": 0.85, "cdMul": 0.8, "note": "takes to a frenzy!" } ],
+	  "attacks": [
+	  { "id": "fire", "shape": "shot", "w": 3 },
+	  { "id": "fan", "shape": "shot", "count": 5, "spread": 10, "dmg": 0.6, "cd": 7, "w": 1.5 },
+	  { "id": "tail", "shape": "cone", "len": 3.2, "angle": 160, "range": [0, 3.2], "wind": 0.7, "cd": 6, "dmg": 1.2, "knock": 8, "w": 3 },
+	  { "id": "dive", "shape": "line", "len": 9, "width": 1.6, "move": "charge", "range": [5, 10], "wind": 0.9, "active": 0.5, "cd": 10, "dmg": 1.3, "knock": 9, "stagger": true, "phase": 1, "w": 2 }
+	] },
+	"dragon": {
+	  "phases": [ { "hp": 0.5, "windMul": 0.85, "cdMul": 0.8, "note": "beats its wings in rage!" } ],
+	  "attacks": [
+	  { "id": "bite", "shape": "strike", "w": 3 },
+	  { "id": "claw", "shape": "cone", "len": 7, "angle": 100, "range": [0, 7], "wind": 0.8, "cd": 5, "dmg": 1.2, "knock": 8, "w": 2 },
+	  { "id": "stomp", "shape": "circle", "radius": 6.5, "range": [0, 6.5], "wind": 1.2, "cd": 9, "dmg": 1.4, "knock": 10, "stagger": true, "w": 1.5 },
+	  { "id": "wingStorm", "shape": "ring", "inner": 5, "radius": 11, "range": [4, 11], "wind": 1.3, "cd": 12, "dmg": 1.2, "knock": 12, "phase": 1, "w": 2 }
+	] }
+  }
+}

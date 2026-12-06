@@ -464,10 +464,12 @@ public static partial class Dungeon
                     case "crystal":
                         for (int k = 0; k < 4; k++) { float s = .4f + R() * .8f; Put(new CylinderMesh { TopRadius = 0, BottomRadius = .12f * s, Height = .9f * s, RadialSegments = 5 }, crys, p + new Vector3(R() * .6f - .3f, .4f * s, R() * .6f - .3f), new Vector3(R() * .6f - .3f, R() * 6, R() * .6f - .3f)); } break;
                 }
+                if (kind is "bones" or "coffin" or "mushroom" or "crystal" or "rubble") DungeonProp.Clutter(Root!, kind, p, yaw);   // 2026-12-06: search, open, pick, chip (DungeonProps.cs)
                 mute = false;
             }
             if (kk && r.Kind < 2) DungeonKit.RoomDeco(r);   // barrels, boxes, candles against the walls (visual only, own random numbers)
         }
+        Furnish(seed);   // 2026-12-06: bookshelves, cauldrons, weapon racks to use, and the lever that opens the secret room (DungeonProps.cs)
         DressDepth(th, deco, flame, seed);   // chains and hanging braziers in tall vaults, chasm and pit glow (DungeonShape.cs)
         Gfx.MergeChildren(deco);
     }

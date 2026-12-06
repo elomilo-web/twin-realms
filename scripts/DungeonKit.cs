@@ -51,7 +51,7 @@ public static class DungeonKit
     /// <summary>Starts a floor: true when this theme has a kaykit section, the switch is on and the pack is present.</summary>
     public static bool Begin(JsonElement theme, JsonElement root, float tile, int seed)
     {
-        On = false; _inst.Clear(); _noDeco.Clear();
+        On = false; _inst.Clear(); _noDeco.Clear(); _usable.Clear();
         if (Net.Dedicated) return false;   // the online server draws nothing
         if (root.TryGetProperty("kaykit", out var g) && g.ValueKind == JsonValueKind.False) return false;
         if (!theme.TryGetProperty("kaykit", out var kk) || kk.ValueKind != JsonValueKind.Object) return false;
@@ -80,7 +80,19 @@ public static class DungeonKit
     static void PutProp(string name, Vector3 pos, float yaw, float scale)
     {
         var p = Kit.Get(name); if (p == null) return;
-        Add(p, T(pos, yaw, Vector3.One * scale), Mathf.Max(p.Box.Size.X, Mathf.Max(p.Box.Size.Y, p.Box.Size.Z)) * scale > 1.8f);
+        bool sh = Mathf.Max(p.Box.Size.X, Mathf.Max(p.Box.Size.Y, p.Box.Size.Z)) * scale > 1.8f;
+        Add(p, T(pos, yaw, Vector3.One * scale), sh);
+        Usable(name, p, pos, yaw, sh);
+    }
+    // ---- 2026-12-06: props you can use (DungeonProps.cs): barrels, crates, trunks, kegs, coins and shelves keep their MultiMesh look;
+    // their instance is remembered so the prop node made in Flush can hide it (smashed, taken)
+    static readonly List<(string kind, Vector3 pos, float yaw, (Mesh mesh, int cx, int cz, bool shadow) key, int idx)> _usable = new();
+    static void Usable(string name, Kit.Piece p, Vector3 pos, float yaw, bool shadow)
+    {
+        if (DungeonProp.KindOfModel(name) is not { } kind) return;
+        var t = T(pos, yaw, Vector3.One);
+        var key = (p.Mesh, Mathf.FloorToInt(t.Origin.X / _chunk), Mathf.FloorToInt(t.Origin.Z / _chunk), shadow);
+        if (_inst.TryGetValue(key, out var l)) _usable.Add((kind, pos, yaw, key, l.Count - 1));
     }
 
     /// <summary>
@@ -305,12 +317,16 @@ public static class DungeonKit
     {
         if (!On || _inst.Count == 0) return;
         var holder = new Node3D { Name = "KayKit" }; root.AddChild(holder);
+        var made = _usable.Count > 0 ? new Dictionary<(Mesh, int, int, bool), MultiMesh>() : null;
         foreach (var (k, l) in _inst)
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = k.mesh, InstanceCount = l.Count };
             for (int i = 0; i < l.Count; i++) mm.SetInstanceTransform(i, l[i]);
             holder.AddChild(new MultiMeshInstance3D { Multimesh = mm, CastShadow = k.shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+            if (made != null) made[k] = mm;
         }
+        if (made != null) foreach (var u in _usable) if (made.TryGetValue(u.key, out var mm)) DungeonProp.FromKit(root, u.kind, u.pos, u.yaw, mm, u.idx);
+        _usable.Clear();
         _inst.Clear();
     }
 }

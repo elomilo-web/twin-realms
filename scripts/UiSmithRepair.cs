@@ -71,6 +71,8 @@ public partial class Ui
         var d = Game.D; var l = new List<(Item, bool)>();
         foreach (var it in d.Eq.Values.Where(x => x != null).Cast<Item>().Distinct().OrderBy(Durability.Frac)) if (Durability.Has(it) && Durability.RepairCost(it).mats.Count > 0) l.Add((it, true));
         foreach (var it in d.Inv.OrderBy(Durability.Frac)) if (Durability.Has(it) && Durability.RepairCost(it).mats.Count > 0 && !l.Exists(x => x.Item1 == it)) l.Add((it, false));
+        // 2026-12-06: tools live in the Builder's Box (BuilderBox.cs): they are repaired from there
+        foreach (var it in BuilderBox.BoxTools.OrderBy(Durability.Frac)) if (Durability.Has(it) && Durability.RepairCost(it).mats.Count > 0 && !l.Exists(x => x.Item1 == it)) l.Add((it, false));
         return l;
     }
     /// <summary>Repairs one piece if gold and materials allow; false (and nothing paid) otherwise.</summary>

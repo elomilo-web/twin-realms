@@ -14,7 +14,7 @@ namespace TwinRealms;
 /// every machine and every reload makes the same world. Caves keep away from the surface under block structures, settlements, roads and
 /// water. OverworldGen.Fill calls <see cref="Fill"/> after the columns and before the towns (Structures.Apply).
 /// </summary>
-public static class CaveGen
+public static partial class CaveGen
 {
     /// <summary>One column of the chunk as OverworldGen made it: the first air row above the ground, the water top, the top block.</summary>
     public struct Col { public int Top, Water; public byte TopId; }
@@ -36,6 +36,7 @@ public static class CaveGen
     static float _gemChance = .033f; static int _gemYMax = -46; static readonly List<(byte id, float w)> _gemKinds = new();
     static float _boatChance = .035f, _boatWreck = .5f; static int _boatDepth = 5, _boatEdge = 3, _boatTier = 1;
     static int _msRegion = 4, _msYMin = -50, _msYMax = -16, _msCountLo = 3, _msCountHi = 6, _msRunsLo = 1, _msRunsHi = 3, _msLenLo = 10, _msLenHi = 26, _msSupport = 4, _msTorch = 12, _msTier = 1, _msGuard = 8; static float _msChance = .4f, _msChest = .3f;
+    static int _msDropLo = 7, _msDropHi = 11, _msBranchDepth = 2, _msMaxRuns = 36; static float _msLevel2 = .45f, _msBranch = .35f, _msEntrance = .5f, _msRail = .7f;
     static float _dgChance = .08f; static int _dgYMin = -62, _dgYMax = -12, _dgSizeLo = 7, _dgSizeHi = 9, _dgChestLo = 1, _dgChestHi = 2, _dgTier = 2, _dgGuard = 10;
     static float _csChance = .03f; static int _csYMax = -14;
     /// <summary>True when the data asks for ore veins (then OverworldGen's old per-block ore scatter is off).</summary>
@@ -109,7 +110,11 @@ public static class CaveGen
             (_msCountLo, _msCountHi) = Pair(m, "count", _msCountLo, _msCountHi); (_msRunsLo, _msRunsHi) = Pair(m, "runs", _msRunsLo, _msRunsHi); (_msLenLo, _msLenHi) = Pair(m, "length", _msLenLo, _msLenHi);
             _msSupport = Math.Max(2, I(m, "supportEvery", _msSupport)); _msTorch = Math.Max(2, I(m, "torchEvery", _msTorch)); _msChest = JsonUtil.F(m, "chestChance", _msChest);
             _msTier = I(m, "chestTier", _msTier); _msGuard = I(m, "surfaceGuard", _msGuard);
+            _msLevel2 = JsonUtil.F(m, "secondLevelChance", _msLevel2); (_msDropLo, _msDropHi) = Pair(m, "levelDrop", _msDropLo, _msDropHi);
+            _msBranch = JsonUtil.F(m, "branchChance", _msBranch); _msBranchDepth = I(m, "branchDepth", _msBranchDepth); _msMaxRuns = Math.Max(1, I(m, "maxRuns", _msMaxRuns));
+            _msEntrance = JsonUtil.F(m, "entranceChance", _msEntrance); _msRail = JsonUtil.F(m, "railChance", _msRail);
         }
+        if (g.TryGetProperty("caverns", out var cvj)) ReadCaverns(cvj);
         if (g.TryGetProperty("dungeons", out var d))
         {
             _dgChance = JsonUtil.F(d, "chance", _dgChance); _dgYMin = I(d, "yMin", _dgYMin); _dgYMax = Math.Max(_dgYMin, I(d, "yMax", _dgYMax));
@@ -186,10 +191,11 @@ public static class CaveGen
         bool prot = ProtectedChunk(c.Cx, c.Cz);
         var spawners = new List<Vector3I>(); var chests = new List<MineSites.ChestSpot>();
         if (_caves) Carve(c, cols, bedTop, prot);
+        Caverns(c, cols, bedTop, prot, spawners, chests);   // large open caverns with pillars, a lake, ore walls and chests (CaveCaverns.cs)
         Veins(c, cols, bedTop);
         Crystals(c, cols, bedTop);
         Gems(c, cols, bedTop);
-        Mineshafts(c, cols, bedTop, chests);
+        Mineshafts(c, cols, bedTop, chests, prot);
         Dungeon(c, cols, bedTop, spawners, chests);
         CaveSpawner(c, cols, bedTop, spawners);
         if (!prot) Boat(c, cols, bedTop, chests);
@@ -412,11 +418,17 @@ public static class CaveGen
     }
 
     // ---- mineshafts: one layout per region of chunks, each chunk lays its share
+    // A hub room with corridors that run, turn and branch (data "branchChance", "branchDepth", capped by "maxRuns"); wooden frames, wall
+    // torches, plank bridges over holes, rail lines (a dark plank track with plank sleepers: "railChance" per level), loot chests; sometimes a
+    // second level lower down ("secondLevelChance", "levelDrop") joined to the first by a laddered shaft under the hub, and sometimes an
+    // entrance ("entranceChance"): a laddered 3x3 shaft up to the surface with a log headframe and torches, so a mine can be found from above.
     sealed class Shaft
     {
         public readonly List<(int x0, int y0, int z0, int x1, int y1, int z1)> Carve = new();
-        public readonly List<(int x, int y, int z, byte id, int meta, int mode)> Put = new();   // mode 0 always (if carved there), 1 floor bridge (only over a hole), 2 chest
+        public readonly List<(int x, int y, int z, byte id, int meta, int mode)> Put = new();   // mode 0 always (if carved there), 1 floor bridge (only over a hole), 2 chest, 3 rail (replaces the solid floor)
         public int X0, Z0, X1, Z1;   // bounds of everything (for a quick skip)
+        public int HubX, HubY, HubZ, Levels, Runs;
+        public int EX = int.MinValue, EZ, EL;   // the surface entrance's column (EX = MinValue: none)
     }
     static readonly ConcurrentDictionary<long, Shaft?> _shafts = new();
     static Shaft? ShaftOf(int rx, int rz)
@@ -428,84 +440,138 @@ public static class CaveGen
     }
     static Shaft? MakeShaft(int rx, int rz)
     {
+        Load();
         var r = new Rng(Hash(rx, rz, 6000, 17)); if (r.F() >= _msChance) return null;
-        byte planks = Blocks.Id("planks"), fence = Blocks.Id("fence"), torch = Blocks.Id("torch"), log = Blocks.Id("log"), chest = Blocks.Id("chest");
-        if (planks == 0) return null; if (fence == 0) fence = log;
-        int RS = _msRegion * Blocks.Chunk, bx = rx * RS, bz = rz * RS;
+        byte planks = Blocks.Id("planks"), dark = Blocks.Id("dark_planks"), fence = Blocks.Id("fence"), torch = Blocks.Id("torch"), log = Blocks.Id("log"), chest = Blocks.Id("chest"), ladder = Blocks.Id("ladder");
+        if (planks == 0) return null; if (fence == 0) fence = log; if (dark == 0) dark = planks;
+        int S = Blocks.Chunk, RS = _msRegion * S, bx = rx * RS, bz = rz * RS;
         var s = new Shaft { X0 = int.MaxValue, Z0 = int.MaxValue, X1 = int.MinValue, Z1 = int.MinValue };
         void Box(int x0, int y0, int z0, int x1, int y1, int z1)
         {
             if (x0 > x1) (x0, x1) = (x1, x0); if (z0 > z1) (z0, z1) = (z1, z0);
             s.Carve.Add((x0, y0, z0, x1, y1, z1)); s.X0 = Math.Min(s.X0, x0 - 1); s.Z0 = Math.Min(s.Z0, z0 - 1); s.X1 = Math.Max(s.X1, x1 + 1); s.Z1 = Math.Max(s.Z1, z1 + 1);
         }
-        int L = r.I(_msYMin, _msYMax), hx = bx + r.I(RS / 4, RS - RS / 4), hz = bz + r.I(RS / 4, RS - RS / 4);
-        Box(hx - 3, L, hz - 3, hx + 3, L + 3, hz + 3);   // the hub: a wider room the corridors leave from
         int lo = bx - RS + 4, hiB = bx + 2 * RS - 5, loZ = bz - RS + 4, hiZ = bz + 2 * RS - 5;
-        int count = r.I(_msCountLo, _msCountHi);
-        for (int ci = 0; ci < count; ci++)
+        // one straight corridor from (px, pz) to (ex, ez) (one of the two axes is equal): 3 wide, 3 high
+        void Seg(int px, int pz, int ex, int ez, int L, bool rails, bool chests)
         {
-            int dir = r.I(0, 3), px = hx, pz = hz, runs = r.I(_msRunsLo, _msRunsHi);
-            for (int run = 0; run < runs; run++)
+            int dx = Math.Sign(ex - px), dz = Math.Sign(ez - pz), len = Math.Abs(ex - px) + Math.Abs(ez - pz); if (len == 0) return;
+            bool alongX = dx != 0;
+            if (alongX) Box(px, L, pz - 1, ex, L + 2, pz + 1); else Box(px - 1, L, pz, px + 1, L + 2, ez);
+            for (int t = 0; t <= len; t++)
             {
-                var (dx, dz) = dir switch { 0 => (1, 0), 1 => (-1, 0), 2 => (0, 1), _ => (0, -1) };
-                int len = r.I(_msLenLo, _msLenHi), ex = px + dx * len, ez = pz + dz * len;
-                ex = Math.Clamp(ex, lo, hiB); ez = Math.Clamp(ez, loZ, hiZ); len = Math.Abs(ex - px) + Math.Abs(ez - pz); if (len < 4) break;
-                bool alongX = dx != 0;
-                // 3 wide, 3 high
-                if (alongX) Box(px, L, pz - 1, ex, L + 2, pz + 1); else Box(px - 1, L, pz, px + 1, L + 2, ez);
-                for (int t = 0; t <= len; t++)
-                {
-                    int x = px + dx * t, z = pz + dz * t;
-                    // plank bridges where the floor is a hole (a cave, a lava lake): mode 1 only fills air or fluid
-                    for (int w = -1; w <= 1; w++) s.Put.Add(alongX ? (x, L - 1, z + w, planks, 0, 1) : (x + w, L - 1, z, planks, 0, 1));
-                    if (t > 1 && t < len - 1 && t % _msSupport == 0)
-                    {
-                        // a wooden frame: two posts and a beam
-                        for (int h = 0; h < 2; h++)
-                        {
-                            s.Put.Add(alongX ? (x, L + h, z - 1, fence, 0, 0) : (x - 1, L + h, z, fence, 0, 0));
-                            s.Put.Add(alongX ? (x, L + h, z + 1, fence, 0, 0) : (x + 1, L + h, z, fence, 0, 0));
-                        }
-                        for (int w = -1; w <= 1; w++) s.Put.Add(alongX ? (x, L + 2, z + w, planks, 0, 0) : (x + w, L + 2, z, planks, 0, 0));
-                    }
-                    if (torch != 0 && t % _msTorch == _msTorch / 2 && t > 0 && t < len)
-                    {
-                        // on the wall: a torch on the corridor's edge, leaning out from the wall beside it (meta 1 + wall side: 0 +X, 1 -X, 2 +Z, 3 -Z)
-                        bool left = ((t / _msTorch) & 1) == 0;
-                        if (alongX) s.Put.Add((x, L + 1, z + (left ? 1 : -1), torch, (byte)(left ? 3 : 4), 0));
-                        else s.Put.Add((x + (left ? 1 : -1), L + 1, z, torch, (byte)(left ? 1 : 2), 0));
-                    }
+                int x = px + dx * t, z = pz + dz * t;
+                // plank bridges where the floor is a hole (a cave, a cavern, a lava lake): mode 1 only fills air or fluid
+                for (int w = -1; w <= 1; w++) s.Put.Add(alongX ? (x, L - 1, z + w, planks, 0, 1) : (x + w, L - 1, z, planks, 0, 1));
+                if (rails)
+                {   // the track: a dark plank line down the middle, plank sleepers every other block (only into the solid floor or a bridge)
+                    s.Put.Add((x, L - 1, z, dark, 0, 3));
+                    if ((t & 1) == 0) for (int w = -1; w <= 1; w += 2) s.Put.Add(alongX ? (x, L - 1, z + w, planks, 0, 3) : (x + w, L - 1, z, planks, 0, 3));
                 }
-                if (chest != 0 && r.F() < _msChest)
+                if (t > 1 && t < len - 1 && t % _msSupport == 0)
                 {
-                    int t = r.I(2, Math.Max(2, len - 2)); if (t % _msSupport == 0) t++;
-                    int x = px + dx * t, z = pz + dz * t; bool left = r.F() < .5f;
-                    // against a side wall, the latch facing into the corridor
-                    if (alongX) s.Put.Add((x, L, z + (left ? 1 : -1), chest, (byte)(left ? 3 : 2), 2));
-                    else s.Put.Add((x + (left ? 1 : -1), L, z, chest, (byte)(left ? 1 : 0), 2));
+                    // a wooden frame: two posts and a beam
+                    for (int h = 0; h < 2; h++)
+                    {
+                        s.Put.Add(alongX ? (x, L + h, z - 1, fence, 0, 0) : (x - 1, L + h, z, fence, 0, 0));
+                        s.Put.Add(alongX ? (x, L + h, z + 1, fence, 0, 0) : (x + 1, L + h, z, fence, 0, 0));
+                    }
+                    for (int w = -1; w <= 1; w++) s.Put.Add(alongX ? (x, L + 2, z + w, planks, 0, 0) : (x + w, L + 2, z, planks, 0, 0));
                 }
-                Box(ex - 1, L, ez - 1, ex + 1, L + 2, ez + 1);   // a little junction where it turns
-                px = ex; pz = ez;
-                dir = dir < 2 ? (r.F() < .5f ? 2 : 3) : (r.F() < .5f ? 0 : 1);   // turn left or right
+                if (torch != 0 && t % _msTorch == _msTorch / 2 && t > 0 && t < len)
+                {
+                    // on the wall: a torch on the corridor's edge, leaning out from the wall beside it (meta 1 + wall side: 0 +X, 1 -X, 2 +Z, 3 -Z)
+                    bool left = ((t / _msTorch) & 1) == 0;
+                    if (alongX) s.Put.Add((x, L + 1, z + (left ? 1 : -1), torch, (byte)(left ? 3 : 4), 0));
+                    else s.Put.Add((x + (left ? 1 : -1), L + 1, z, torch, (byte)(left ? 1 : 2), 0));
+                }
+            }
+            if (chests && chest != 0 && r.F() < _msChest && len >= 5)
+            {
+                int t = r.I(2, Math.Max(2, len - 2)); if (t % _msSupport == 0) t++;
+                int x = px + dx * t, z = pz + dz * t; bool left = r.F() < .5f;
+                // against a side wall, the latch facing into the corridor
+                if (alongX) s.Put.Add((x, L, z + (left ? 1 : -1), chest, (byte)(left ? 3 : 2), 2));
+                else s.Put.Add((x + (left ? 1 : -1), L, z, chest, (byte)(left ? 1 : 0), 2));
+            }
+            Box(ex - 1, L, ez - 1, ex + 1, L + 2, ez + 1);   // a little junction where it ends or turns
+        }
+        int hx = bx + r.I(RS / 4, RS - RS / 4), hz = bz + r.I(RS / 4, RS - RS / 4), L0 = r.I(_msYMin, _msYMax);
+        s.HubX = hx; s.HubZ = hz; s.HubY = L0;
+        int levels = r.F() < _msLevel2 ? 2 : 1, runsLeft = _msMaxRuns, Lup = L0;
+        var queue = new List<(int x, int z, int dir, int runs, int depth)>();
+        for (int lv = 0; lv < levels; lv++)
+        {
+            int L = lv == 0 ? L0 : Lup - r.I(_msDropLo, _msDropHi);
+            if (L < Blocks.MinY + 6) break;
+            s.Levels = lv + 1;
+            Box(hx - 3, L, hz - 3, hx + 3, L + 3, hz + 3);   // the hub: a wider room the corridors leave from
+            if (torch != 0) { s.Put.Add((hx, L + 2, hz + 3, torch, 3, 0)); s.Put.Add((hx, L + 2, hz - 3, torch, 4, 0)); }
+            for (int cx = -3; cx <= 3; cx += 6) for (int cz = -3; cz <= 3; cz += 6) for (int h = 0; h < 3; h++) s.Put.Add((hx + cx, L + h, hz + cz, log != 0 ? log : planks, 0, 0));   // corner posts
+            if (lv > 0)
+            {   // the shaft down from the level above: 3x3 through its floor, a ladder on the -Z side (a plank backing in the lower hub), a rail round the hole above
+                Box(hx - 1, L, hz - 1, hx + 1, Lup - 1, hz + 1);
+                if (ladder != 0) for (int y = L; y <= Lup - 1; y++) s.Put.Add((hx, y, hz - 1, ladder, 3, 0));
+                for (int y = L; y <= L + 3; y++) s.Put.Add((hx, y, hz - 2, planks, 0, 0));
+                for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
+                    if ((Math.Abs(x) == 2 || Math.Abs(z) == 2) && !(x == 0 && z == -2)) s.Put.Add((hx + x, Lup, hz + z, fence, 0, 0));
+            }
+            bool rails = r.F() < _msRail;
+            int count = r.I(_msCountLo, _msCountHi); queue.Clear();
+            for (int ci = 0; ci < count; ci++) queue.Add((hx, hz, r.I(0, 3), r.I(_msRunsLo, _msRunsHi), 0));
+            for (int qi = 0; qi < queue.Count && runsLeft > 0; qi++)
+            {
+                var (px, pz, dir, runs, depth) = queue[qi];
+                for (int run = 0; run < runs && runsLeft > 0; run++)
+                {
+                    var (dx, dz) = dir switch { 0 => (1, 0), 1 => (-1, 0), 2 => (0, 1), _ => (0, -1) };
+                    int len = r.I(_msLenLo, _msLenHi), ex = Math.Clamp(px + dx * len, lo, hiB), ez = Math.Clamp(pz + dz * len, loZ, hiZ);
+                    len = Math.Abs(ex - px) + Math.Abs(ez - pz); if (len < 4) break;
+                    Seg(px, pz, ex, ez, L, rails, true); runsLeft--; s.Runs++;
+                    // a side branch from part way along (fewer, shorter, the deeper the branching)
+                    if (depth < _msBranchDepth && len >= 8 && r.F() < _msBranch / (1 + depth))
+                    {
+                        int t = r.I(3, len - 3);
+                        queue.Add((px + dx * t, pz + dz * t, dx != 0 ? (r.F() < .5f ? 2 : 3) : (r.F() < .5f ? 0 : 1), r.I(1, 2), depth + 1));
+                    }
+                    px = ex; pz = ez;
+                    dir = dir < 2 ? (r.F() < .5f ? 2 : 3) : (r.F() < .5f ? 0 : 1);   // turn left or right
+                }
+            }
+            Lup = L;
+        }
+        // the entrance: east or west of the hub, its 5x5 headframe inside one chunk (laid when that chunk is made, CaveGen.Entrance)
+        if (r.F() < _msEntrance)
+        {
+            int sgn = r.F() < .5f ? 1 : -1, tx = hx + sgn * r.I(12, 20), tz = hz + r.I(-8, 8);
+            int cx = FloorDiv(tx, S), cz = FloorDiv(tz, S);
+            int ex = cx * S + Math.Clamp(tx - cx * S, 3, S - 4), ez = cz * S + Math.Clamp(tz - cz * S, 3, S - 4);
+            if (Math.Abs(ex - hx) >= 6)
+            {
+                Seg(hx, hz, hx, ez, L0, false, false);       // along Z from the hub first,
+                Seg(hx, ez, ex, ez, L0, false, false);       // then along X: the corridor comes in from the side, clear of the ladder's wall (-Z)
+                s.EX = ex; s.EZ = ez; s.EL = L0;
+                s.X0 = Math.Min(s.X0, ex - 3); s.X1 = Math.Max(s.X1, ex + 3); s.Z0 = Math.Min(s.Z0, ez - 3); s.Z1 = Math.Max(s.Z1, ez + 3);
             }
         }
         return s;
     }
 
-    static void Mineshafts(BlockChunk c, Col[] cols, int bedTop, List<MineSites.ChestSpot> chests)
+    static void Mineshafts(BlockChunk c, Col[] cols, int bedTop, List<MineSites.ChestSpot> chests, bool prot)
     {
         int S = c.S, x0 = c.Cx * S, z0 = c.Cz * S, x1 = x0 + S - 1, z1 = z0 + S - 1, RS = _msRegion * S;
-        int rx0 = FloorDiv(x0, RS), rz0 = FloorDiv(z0, RS); byte torchId = Blocks.Id("torch");
+        int rx0 = FloorDiv(x0, RS), rz0 = FloorDiv(z0, RS); byte torchId = Blocks.Id("torch"), planksId = Blocks.Id("planks");
         bool CanCarve(int x, int y, int z)
         {
             int lx = x - x0, lz = z - z0; if (y <= bedTop) return false;
             return y < cols[lz * S + lx].Top - 1 - _msGuard;
         }
+        HashSet<long>? carved = null;
         for (int rz = rz0 - 1; rz <= rz0 + 1; rz++)
             for (int rx = rx0 - 1; rx <= rx0 + 1; rx++)
             {
                 var s = ShaftOf(rx, rz); if (s == null || s.X1 < x0 || s.X0 > x1 || s.Z1 < z0 || s.Z0 > z1) continue;
-                var carved = new HashSet<long>();
+                carved ??= new HashSet<long>(); carved.Clear();
                 foreach (var (bx0, by0, bz0, bx1, by1, bz1) in s.Carve)
                 {
                     if (bx1 < x0 || bx0 > x1 || bz1 < z0 || bz0 > z1) continue;
@@ -530,6 +596,12 @@ public static class CaveGen
                         if (cur == 0 || Blocks.Def(cur).IsFluid) { c.Id[i] = id; c.Meta[i] = (byte)meta; }
                         continue;
                     }
+                    if (mode == 3)
+                    {   // the rail line: into the solid floor (or a bridge plank) of a corridor this shaft carved
+                        if (y < bedTop || cur == 0 || Blocks.Def(cur).IsFluid || !carved.Contains(BlockArea.BKey(x, y + 1, z))) continue;
+                        if (cur != planksId && !Carvable(cur)) continue;
+                        c.Id[i] = id; c.Meta[i] = (byte)meta; continue;
+                    }
                     if (cur != 0 && !carved.Contains(BlockArea.BKey(x, y, z))) continue;   // only into what this shaft carved (or open cave air)
                     if (!CanCarve(x, y, z)) continue;
                     if (mode == 2 && !Solid(c, x - x0, y - 1, z - z0)) continue;   // a chest needs a floor
@@ -537,7 +609,68 @@ public static class CaveGen
                     c.Id[i] = id; c.Meta[i] = (byte)meta;
                     if (mode == 2) chests.Add(new MineSites.ChestSpot(new Vector3I(x, y, z), _msTier));
                 }
+                if (s.EX >= x0 && s.EX <= x1 && s.EZ >= z0 && s.EZ <= z1) Entrance(c, cols, s, bedTop, prot);
             }
+    }
+
+    /// <summary>
+    /// A mineshaft's way in from the surface (in the chunk that holds its column): a 3x3 shaft from the corridor up through the ground, a
+    /// ladder on its -Z wall, a fence round the hole (open where the ladder comes out), log posts at the corners with a plank frame on top and
+    /// torches. Skipped where the surface must stay whole (structures, towns), under water, on roads or on a steep slope.
+    /// </summary>
+    static void Entrance(BlockChunk c, Col[] cols, Shaft s, int bedTop, bool prot)
+    {
+        if (prot) return;
+        int S = c.S, lx = s.EX - c.Cx * S, lz = s.EZ - c.Cz * S; if (lx < 2 || lz < 2 || lx > S - 3 || lz > S - 3) return;
+        int mn = int.MaxValue, mx = int.MinValue;
+        for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++)
+        {
+            var cl = cols[(lz + dz) * S + lx + dx]; if (cl.Water > cl.Top || Roadish(cl.TopId)) return;
+            mn = Math.Min(mn, cl.Top); mx = Math.Max(mx, cl.Top);
+        }
+        if (mx - mn > 3 || mn - 2 <= s.EL + 3 || mx + 7 >= c.MinY + c.H) return;
+        byte log = Blocks.Id("log"), planks = Blocks.Id("planks"), fence = Blocks.Id("fence"), ladder = Blocks.Id("ladder"), torch = Blocks.Id("torch");
+        if (fence == 0) fence = log; if (log == 0) log = planks;
+        void Set(int x, int y, int z, byte id, byte meta = 0) { if (id == 0 || !c.Has(y) || y <= bedTop) return; int i = c.Index(x, y, z); c.Id[i] = id; c.Meta[i] = meta; }
+        // the shaft, from the corridor's level up to the surface
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++)
+        {
+            int top = cols[(lz + dz) * S + lx + dx].Top;
+            for (int y = s.EL; y < top + 4; y++)
+            {
+                if (!c.Has(y) || y <= bedTop) continue; int i = c.Index(lx + dx, y, lz + dz); byte id = c.Id[i];
+                if (id == 0 || id == Blocks.Bedrock || (id != 0 && !Carvable(id) && !Blocks.Def(id).IsFluid && Blocks.Def(id).Solid)) continue;
+                c.Id[i] = 0; c.Meta[i] = 0;
+            }
+        }
+        // the ladder against the -Z wall, up to the ground beside the hole
+        int exitTop = cols[(lz - 2) * S + lx].Top;
+        for (int y = s.EL; y < exitTop; y++) Set(lx, y, lz - 1, ladder, 3);
+        // fence ring and the headframe
+        int frame = mx + 4;
+        for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++)
+        {
+            if (Math.Abs(dx) != 2 && Math.Abs(dz) != 2) continue;
+            int top = cols[(lz + dz) * S + lx + dx].Top;
+            bool corner = Math.Abs(dx) == 2 && Math.Abs(dz) == 2;
+            if (corner) { for (int y = top; y < frame; y++) Set(lx + dx, y, lz + dz, log); }
+            else if (!(dx == 0 && dz == -2)) Set(lx + dx, top, lz + dz, fence);
+            Set(lx + dx, frame, lz + dz, planks);
+            if (corner && torch != 0) Set(lx + dx, frame + 1, lz + dz, torch, 0);
+        }
+        Set(lx, frame, lz, log);   // the winding beam across the middle
+        Set(lx - 1, frame, lz, log); Set(lx + 1, frame, lz, log);
+        if (frame + 2 > c.Top) c.Top = frame + 2;
+    }
+
+    /// <summary>Dev: the nearest mineshafts round a block column (hub and entrance), for "/underground".</summary>
+    public static List<(int x, int y, int z, int ex, int ez, int levels, int runs)> ShaftsNear(int bx, int bz, int regions)
+    {
+        Load(); var l = new List<(int, int, int, int, int, int, int)>(); int RS = _msRegion * Blocks.Chunk, rx0 = FloorDiv(bx, RS), rz0 = FloorDiv(bz, RS);
+        for (int rz = rz0 - regions; rz <= rz0 + regions; rz++) for (int rx = rx0 - regions; rx <= rx0 + regions; rx++)
+            if (ShaftOf(rx, rz) is { } s) l.Add((s.HubX, s.HubY, s.HubZ, s.EX, s.EZ, s.Levels, s.Runs));
+        l.Sort((a, b) => ((a.Item1 - bx) * (a.Item1 - bx) + (a.Item3 - bz) * (a.Item3 - bz)).CompareTo((b.Item1 - bx) * (b.Item1 - bx) + (b.Item3 - bz) * (b.Item3 - bz)));
+        return l;
     }
     static int FloorDiv(int v, int d) => v >= 0 ? v / d : -((-v + d - 1) / d);
 

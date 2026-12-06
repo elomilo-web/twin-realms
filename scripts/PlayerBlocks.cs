@@ -177,6 +177,7 @@ public partial class Player
     }
 
     /// <summary>Build mode input (replaces attacking while it is on). Called every physics frame.</summary>
+    float _toolSweepT;
     void BlockInput(float dt, bool captured)
     {
         if (captured && Input.IsActionJustPressed(Inputs.BuildMode))
@@ -186,6 +187,8 @@ public partial class Player
                 ? $"Build mode: {Inputs.KeyOf(Inputs.Attack)} dig / use, {Inputs.KeyOf(Inputs.Heavy)} place, {Inputs.KeyOf(Inputs.BuildCycle)} / D-pad choose the slot (blocks, furniture, tools), {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box"
                 : $"Build mode: hold attack to dig, chop, till or cast, heavy attack to place, 1-9 / wheel choose the slot (blocks, furniture, tools), {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box") : "Build mode off", UiTheme.Highlight);
         }
+        // 2026-12-06: a tool that reached the pack (picked up, from a chest, a trade, home storage) goes to the Builder's Box (BuilderBox.cs)
+        _toolSweepT -= dt; if (_toolSweepT <= 0) { _toolSweepT = .5f; BuilderBox.SweepTools(Game.D); }
         bool on = BuildMode && BlockWorld.Enabled && BlockWorld.I?.Area != null;
         if (on) BarInput(captured, dt);
         // what is in the hand (2026-12-05): always the chosen hotbar slot: a block or furniture (HeldLook.cs), the slot's tool item, the

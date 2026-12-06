@@ -61,14 +61,73 @@ public static class Hitbox
     /// <summary>A sphere moving from c0 to c1 (radius r) against a body.</summary>
     public static bool SweepSphere(Vector3 c0, Vector3 c1, float r, Body body, out Vector3 contact) => Sweep(c0, c0, c1, c1, r, body, out contact);
 
+    /// <summary>The shape of a ground attack (a monster's slam, sweep, thrust, charge or leap: data/enemy_attacks.json). One struct is both
+    /// what the ground telegraph draws (EnemyKit.cs) and what the damage test uses, so the two can never disagree.</summary>
+    public enum AreaKind : byte { None, Circle, Ring, Cone, Line }
+    public struct Area
+    {
+        public AreaKind Kind;
+        /// <summary>Origin on the ground (circle / ring centre, cone apex, line start) and the flat forward direction.</summary>
+        public Vector3 O, Fw;
+        /// <summary>Circle / ring / cone: radius (cone length). Ring: Inner radius. Cone: half angle (radians). Line: Len along Fw, W wide.
+        /// H: how high above the origin a body can be and still be struck.</summary>
+        public float R, Inner, Half, Len, W, H;
+        /// <summary>Is this body (any part of its capsule, flat on the ground plane) inside the shape?</summary>
+        public readonly bool Hits(Body b, out Vector3 at)
+        {
+            at = b.Feet;
+            if (Kind == AreaKind.None || b.Feet.Y > O.Y + H || b.Feet.Y + b.Height < O.Y - .6f) return false;
+            var d = b.Feet - O; d.Y = 0; float br = b.Radius, dist = d.Length();
+            bool hit;
+            switch (Kind)
+            {
+                case AreaKind.Circle: hit = dist <= R + br; break;
+                case AreaKind.Ring: hit = dist <= R + br && dist >= Inner - br; break;
+                case AreaKind.Cone:
+                    if (dist > R + br) { hit = false; break; }
+                    if (dist <= br + .3f) { hit = true; break; }
+                    hit = Fw.Dot(d / dist) >= Mathf.Cos(Mathf.Min(Mathf.Pi, Half + Mathf.Asin(Mathf.Min(1f, br / dist)))); break;
+                case AreaKind.Line:
+                    float along = d.Dot(Fw), side = Mathf.Abs(d.X * Fw.Z - d.Z * Fw.X);
+                    hit = along >= -br && along <= Len + br && side <= W * .5f + br; break;
+                default: hit = false; break;
+            }
+            if (hit) at = b.Feet + Vector3.Up * Mathf.Min(1f, b.Height * .5f) - (dist > .01f ? d / dist : Fw) * br;
+            return hit;
+        }
+        /// <summary>/hitbox view: the outline (red lines).</summary>
+        public readonly void Debug(Color c)
+        {
+            if (!HitboxDebug.On || Kind == AreaKind.None) return;
+            var o = O + Vector3.Up * .1f; var rt = new Vector3(-Fw.Z, 0, Fw.X);
+            if (Kind == AreaKind.Line)
+            {
+                var a = o + rt * W * .5f; var b = o - rt * W * .5f; var f = Fw * Len;
+                HitboxDebug.Seg(a, b, c); HitboxDebug.Seg(a + f, b + f, c); HitboxDebug.Seg(a, a + f, c); HitboxDebug.Seg(b, b + f, c); return;
+            }
+            float a0 = Kind == AreaKind.Cone ? -Half : 0, a1 = Kind == AreaKind.Cone ? Half : Mathf.Tau; int n = 16;
+            for (int i = 0; i < n; i++)
+            {
+                float t0 = Mathf.Lerp(a0, a1, i / (float)n), t1 = Mathf.Lerp(a0, a1, (i + 1) / (float)n);
+                HitboxDebug.Seg(o + Fw.Rotated(Vector3.Up, t0) * R, o + Fw.Rotated(Vector3.Up, t1) * R, c);
+                if (Kind == AreaKind.Ring) HitboxDebug.Seg(o + Fw.Rotated(Vector3.Up, t0) * Inner, o + Fw.Rotated(Vector3.Up, t1) * Inner, c);
+            }
+            if (Kind == AreaKind.Cone) { HitboxDebug.Seg(o, o + Fw.Rotated(Vector3.Up, -Half) * R, c); HitboxDebug.Seg(o, o + Fw.Rotated(Vector3.Up, Half) * R, c); }
+        }
+    }
+
     /// <summary>The world blocks a blade: the first world hit (layer 1) from grip toward tip, or null. Excludes the given bodies.</summary>
     public static Vector3? WallCut(Node3D ctx, Vector3 grip, Vector3 tip, out Vector3 normal, Rid exclude)
     {
         normal = Vector3.Up; if (!ctx.IsInsideTree() || grip.DistanceSquaredTo(tip) < 1e-4f) return null;
-        var q = PhysicsRayQueryParameters3D.Create(grip, tip, 1); q.Exclude = new Godot.Collections.Array<Rid> { exclude };
-        var hit = ctx.GetWorld3D().DirectSpaceState.IntersectRay(q);
-        if (hit.Count == 0) return null; normal = (Vector3)hit["normal"]; return (Vector3)hit["position"];
+        // one shared query and exclude list (each swing frame made a new engine query object and array: GC pressure, round 24)
+        var q = _wcQ ??= new PhysicsRayQueryParameters3D();
+        q.From = grip; q.To = tip; q.CollisionMask = 1; q.CollideWithBodies = true; q.CollideWithAreas = false; q.HitFromInside = false; q.HitBackFaces = true;
+        if (_wcEx == null || _wcExRid != exclude) { _wcEx ??= new Godot.Collections.Array<Rid>(); _wcEx.Clear(); _wcEx.Add(exclude); _wcExRid = exclude; q.Exclude = _wcEx; }
+        using var hit = ctx.GetWorld3D().DirectSpaceState.IntersectRay(q);
+        if (hit.Count == 0) return null; normal = hit[Enemy.KNormal].AsVector3(); return hit[Enemy.KPosition].AsVector3();
     }
+    static PhysicsRayQueryParameters3D? _wcQ; static Godot.Collections.Array<Rid>? _wcEx; static Rid _wcExRid;
 }
 
 /// <summary>

@@ -250,7 +250,7 @@ public partial class BlockWorld : Node3D
         if (Blocks.HasLights) LightTick(a, p.GlobalPosition, (float)delta);
         MineSites.Tick(a, (float)delta, overworld);   // 2026-12-05: monster spawners near a hero (host / single player)
         _tick -= (float)delta;
-        if (_tick <= 0) { _tick = Blocks.F("world.tick", .25f); if (!Net.IsClient) { FluidTick(a); FireTick(a, Blocks.F("world.tick", .25f)); } else GravityTick(a); StatusTick(Blocks.F("world.tick", .25f)); FlushNet(a); }
+        if (_tick <= 0) { _tick = Blocks.F("world.tick", .25f); if (!Net.IsClient) { FluidTick(a); FireTick(a, Blocks.F("world.tick", .25f)); GrassTick(a, p.GlobalPosition, Blocks.F("world.tick", .25f)); } else GravityTick(a); StatusTick(Blocks.F("world.tick", .25f)); FlushNet(a); }
         StatusFx();
     }
     float _urgentT = -1, _urgentLog;
@@ -321,7 +321,16 @@ public partial class BlockWorld : Node3D
                     buf[o + 12] = cl.R; buf[o + 13] = cl.G; buf[o + 14] = cl.B; buf[o + 15] = cl.A;
                 }
                 mm.Buffer = buf;
-                if (TuftMat == null) { TuftMat = (ShaderMaterial)Flora.GrassMat.Duplicate(); TuftMat.SetShaderParameter("vox_cut", 0f); }   // the field grass hides itself inside the block square; tufts must not
+                if (TuftMat == null)
+                {
+                    TuftMat = (ShaderMaterial)Flora.GrassMat.Duplicate(); TuftMat.SetShaderParameter("vox_cut", 0f);   // the field grass hides itself inside the block square; tufts must not
+                    // 2026-12-06: the roots take the painted grass block's colour (blocks.json grass.tuft, darkened by grass.tuftRoot) instead of
+                    // the photo ground texture times look.json grass_tint, so tufts match the block they stand on
+                    var (ak, ac) = Blocks.KkAccentOf(Blocks.Id("grass"));
+                    var root = (ak == 3 ? ac : new Color("4cb838")) * Blocks.F("grass.tuftRoot", .7f);
+                    var white = Image.CreateEmpty(1, 1, false, Image.Format.Rgb8); white.Fill(Colors.White);
+                    TuftMat.SetShaderParameter("ground_tex", ImageTexture.CreateFromImage(white)); TuftMat.SetShaderParameter("ground_tint", new Color(root.R, root.G, root.B));
+                }
                 c.Node.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = TuftMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 45f, VisibilityRangeEndMargin = 6f });
             }
         }

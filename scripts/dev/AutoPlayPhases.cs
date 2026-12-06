@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -561,7 +561,7 @@ public partial class AutoPlay
         int Mats() => d.Mats.Values.Sum();
         int Solid() { var c = P.GlobalPosition; int n = 0; for (int dx = -3; dx <= 3; dx++) for (int dy = -2; dy <= 2; dy++) for (int dz = -3; dz <= 3; dz++) { byte b = BlockWorld.At(c + new Vector3(dx, dy, dz)); if (b != 0 && b != 255) n++; } return n; }
         // dig with every pickaxe tier: aim down in front, hold attack until a block comes loose
-        var picks = d.Inv.Where(i => i.Tool == "pickaxe").OrderBy(i => i.Tier).ToList();
+        var picks = BuilderBox.BoxTools.Where(i => i.Tool == "pickaxe").OrderBy(i => i.Tier).ToList();   // (2026-12-06: tools live in the Builder's Box)
         var times = new List<(int tier, float secs)>();
         foreach (var pk in picks)
         {
@@ -606,7 +606,7 @@ public partial class AutoPlay
         }
         SetPitch(-.25f);
         // chop: the nearest standing tree with each axe tier (a new tree each time)
-        var axes = d.Inv.Where(i => i.Tool == "axe").OrderBy(i => i.Tier).Where((_, i) => i % 2 == 0).ToList();
+        var axes = BuilderBox.BoxTools.Where(i => i.Tool == "axe").OrderBy(i => i.Tier).Where((_, i) => i % 2 == 0).ToList();
         int felled = 0;
         foreach (var ax in axes)
         {

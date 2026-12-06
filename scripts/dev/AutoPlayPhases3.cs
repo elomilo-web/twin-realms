@@ -30,7 +30,7 @@ public partial class AutoPlay
     /// <summary>The hero's numbers the pack shows: what equipping must change.</summary>
     static string StatSig(PlayerStats d) => $"dmg {d.WpnDmg():0.0} def {d.Defense()} crit {d.CritChance() * 100:0.0}% sp {d.SpellPow():0.00} hp {d.MaxHp()} mp {d.MaxMp()}";
     /// <summary>Every item the hero holds (pack, worn, home storage) by reference: nothing may duplicate or vanish.</summary>
-    static List<Item> AllItems(PlayerStats d) => d.Inv.Concat(d.Eq.Values.Where(i => i != null).Select(i => i!)).Concat(d.Stash ?? new()).ToList();
+    static List<Item> AllItems(PlayerStats d) => d.Inv.Concat(d.Eq.Values.Where(i => i != null).Select(i => i!)).Concat(d.Stash ?? new()).Concat(d.BoxTools ?? new()).ToList();
     /// <summary>What a recipe or a catch can give: the pack, materials (minus some), gems, cubes, potions, tools, boxes, cards.</summary>
     static string Goods(PlayerStats d, ICollection<string>? skip = null) =>
         $"inv {d.Inv.Count} [{string.Join(",", d.Inv.Select(i => i.Name))}] mats {Dict(d.Mats.Where(k => k.Value > 0 && (skip == null || !skip.Contains(k.Key))))} gems {Dict(d.Gems)} cubes {Dict(d.Cubes)} pots {d.HpPot}/{d.MpPot} gold {d.Gold} box {Dict(d.BoxMats)} tools {string.Join(",", d.Tools)} cards {Dict(d.Cards)} rod {d.Rod} pick {d.Pick} pets {d.Pets.Count} recipes {d.Recipes?.Count ?? 0}";
@@ -221,6 +221,7 @@ public partial class AutoPlay
         }
         if (sb == null) { Issue("medium", "shop_item_not_listed", $"the shop's Sell tab shows no row for {it.Name} (pack {d.Inv.Count})", shotOk: true); await CloseMenu("shop"); Cover("sell an item", "ran: the item was not listed"); return; }
         int price = int.TryParse(new string(ButtonText(sb).Where(char.IsDigit).ToArray()), out int pr) ? pr : -1;
+        if (Ui.I!.DevReveal(sb)) { Timeline($"shop: showed the category of {it.Name}"); await Wait(.2f); }   // (the Sell tab is in categories, UiCats.cs)
         int gold0 = d.Gold, all0 = AllItems(d).Count;
         await Click(sb, "shop: sell " + it.Name); await Wait(.4f);
         await Shot("shop_sold");
@@ -323,6 +324,8 @@ public partial class AutoPlay
             var lbl = Descendants(OpenPanel()).OfType<Label>().FirstOrDefault(l => l.Text == rec.Title || l.Text == rec.Title + "   (shaped)");
             Control? entry = null; for (Node? n = lbl; n != null; n = n.GetParent()) if (n is PanelContainer pc) { entry = pc; break; }
             if (entry == null) { Issue("medium", "recipe_not_in_book", $"'{rec.Title}' is not in the {def.Name} recipe book ({Stations.TabName(tab)})", shotOk: true); return; }
+            // the book is in categories (UiCats.cs, 2026-12-06): its category is shown first, as a player clicks its chip
+            if (Ui.I!.DevReveal(entry)) { Timeline($"craft {st}: showed the category of '{rec.Title}'"); await Wait(.2f); }
             await Click(entry, "recipe book: " + rec.Title); await Wait(.35f);
             var go = Descendants(OpenPanel()).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && ButtonText(b) == rec.Btn);
             if (go == null) { Issue("high", "craft_button_missing", $"after picking '{rec.Title}' the {def.Name} shows no '{rec.Btn}' button (grid not filled?); text: {Trim(AllText(OpenPanel()), 240)}", shotOk: true); return; }
@@ -398,6 +401,7 @@ public partial class AutoPlay
             await Shot("cooking");
             var title = Descendants(OpenPanel()).OfType<Label>().FirstOrDefault(l => l.Text == r.Name);
             Node? card = title; while (card != null && card is not PanelContainer) card = card.GetParent();   // (the dish's card)
+            if (card is Control cc && Ui.I!.DevReveal(cc)) { Timeline($"cooking: showed the category of {r.Name}"); await Wait(.2f); }   // (categories, UiCats.cs)
             var cook = card == null ? null : Descendants(card).OfType<Button>().FirstOrDefault(b => ButtonText(b) == "Cook");
             if (cook == null) { Issue("medium", "cook_button_missing", $"the cooking window shows no Cook button for {r.Name} (at fire {P.AtFire})", shotOk: true); Cover("cooking", "ran: no Cook button"); return; }
             if (cook.Disabled) { Issue("high", "cook_button_disabled", $"Cook for {r.Name} is greyed out beside a cooking station with its ingredients ({string.Join(", ", r.Cost.Select(kv => $"{kv.Key} x{kv.Value}"))}; at fire {P.AtFire})", shotOk: true); Cover("cooking", "ran: Cook greyed out"); return; }
@@ -560,7 +564,7 @@ public partial class AutoPlay
     async Task Fish(PlayerStats d)
     {
         var fi = Fishing.I; if (fi == null) { Cover("fishing", "skipped: no Fishing node"); return; }
-        if (d.Rod <= 0) { d.Rod = 1; Game.Notify(); Timeline("dev: a fishing rod given"); }
+        if (!BuilderBox.RodOwned) { d.BoxRod = 1; Game.Notify(); Timeline("dev: a fishing rod given (Builder's Box)"); }
         fi.DevReset();
         // the rod key, as a player takes it out (and Interact facing water, the pad's way)
         await TapA(Inputs.Rod); await Wait(.3f);
@@ -571,7 +575,7 @@ public partial class AutoPlay
             Timeline($"fishing: the rod key ({Inputs.KeyOf(Inputs.Rod)}) and Interact did not take the rod out with the mouse free (Fishing.cs reads the mouse capture, not Player.InPlay / BotKeys): driven by code");
             fi.Toggle();
         }
-        if (!fi.Holding) { Issue("high", "rod_not_out", $"the fishing rod would not come out (rod {d.Rod}, note '{Ui.LastNote}')"); Cover("fishing", "ran: no rod out"); return; }
+        if (!fi.Holding) { Issue("high", "rod_not_out", $"the fishing rod would not come out (rod {d.Rod}+{d.BoxRod} in the box, note '{Ui.LastNote}')"); Cover("fishing", "ran: no rod out"); return; }
         string goods0 = Goods(d); int tries = 0; bool caught = false;
         try
         {
@@ -723,7 +727,7 @@ public partial class AutoPlay
             ["quests"] = Dict(d.Quests.Where(kv => kv.Value.S != 0 || kv.Value.N != 0)),
             ["materials"] = Dict(d.Mats.Where(kv => kv.Value > 0)), ["gems"] = Dict(d.Gems.Where(kv => kv.Value > 0)),
             ["soul cubes"] = Dict(d.Cubes.Where(kv => kv.Value > 0)), ["pets"] = string.Join(",", d.Pets.Select(p => $"{p.Id}:{p.Species}:{p.Level}")), ["active pet"] = d.ActivePet,
-            ["potions"] = $"{d.HpPot}/{d.MpPot}", ["rod / horse"] = $"{d.Rod}/{d.Horse}", ["recipes"] = string.Join(",", (d.Recipes ?? new()).OrderBy(x => x, StringComparer.Ordinal)),
+            ["potions"] = $"{d.HpPot}/{d.MpPot}", ["rod / horse"] = $"{d.Rod + d.BoxRod}/{d.Horse}", ["recipes"] = string.Join(",", (d.Recipes ?? new()).OrderBy(x => x, StringComparer.Ordinal)),
             ["skill tree"] = J(d.Tree), ["attributes"] = $"{d.Str} {d.Dex} {d.Vit} {d.Mag} {d.Wis} {d.Agi} {d.Lck} {d.End}", ["points"] = $"{d.AttrPts} {d.SkillPts} {d.RankPts}",
             ["titles"] = string.Join(",", d.Titles) + " / " + d.Title, ["spells"] = string.Join(",", d.Spells.Select(x => J(x))), ["discovered"] = string.Join(",", d.Disc.OrderBy(x => x, StringComparer.Ordinal)),
         };

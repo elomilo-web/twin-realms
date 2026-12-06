@@ -348,7 +348,7 @@ public static partial class Dungeon
     static void Columns(JsonElement th, bool[] grid, int seed)
     {
         int tb = _tb, bw = _bw, bd = _bd, clr = Clr, n = bw * bd, head = LB("headroom", 2.5f), rise = LB("ledgeRise", 2.5f);
-        _cF = new short[n]; _cC = new short[n]; _cDeck = new short[n]; Array.Fill(_cDeck, (short)-999); _cFl = new byte[n]; _cFd = new byte[n]; _extra.Clear();
+        _cF = new short[n]; _cC = new short[n]; _cDeck = new short[n]; Array.Fill(_cDeck, (short)-999); _cFl = new byte[n]; _cFd = new byte[n]; _extra.Clear(); SealCells.Clear(); SealHost = null;
         var bt = th.TryGetProperty("blocks", out var b0) && b0.ValueKind == JsonValueKind.Object ? b0 : default;
         string BS(string k, string d) => bt.ValueKind == JsonValueKind.Object ? JsonUtil.S(bt, k, d) : d;
         byte Id(string k, string d) { byte id = Blocks.Id(BS(k, d)); return id != 0 ? id : Blocks.Id(d); }
@@ -406,8 +406,9 @@ public static partial class Dungeon
                     for (int sz = 0; sz < tb; sz++) for (int sx = 0; sx < tb; sx++)
                     {
                         int edge = dx > 0 ? tb - 1 - sx : dx < 0 ? sx : dz > 0 ? tb - 1 - sz : sz; if (edge >= 2) continue;
-                        int ci = (tz * tb + sz) * bw + tx * tb + sx; for (int y = _cF[ci]; y < _cC[ci]; y++) AddX(ci, y, seal);
+                        int ci = (tz * tb + sz) * bw + tx * tb + sx; for (int y = _cF[ci]; y < _cC[ci]; y++) { AddX(ci, y, seal); SealCells.Add(new Vector3I(Mathf.RoundToInt(Origin.X * Blocks.Inv) + tx * tb + sx, y, Mathf.RoundToInt(Origin.Z * Blocks.Inv) + tz * tb + sz)); }
                     }
+                    SealHost = (nx, nz, -dx, -dz);   // the lever stands in this tile of the room it opens from (DungeonProps.cs)
                     break;
                 }
             // the ledge's parapet: rails on its inner edge, with a gap now and then to jump down

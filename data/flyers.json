@@ -1,0 +1,10 @@
+{
+  "_help": "2026-12-06 wandering fliers round our own hero (scripts/SkyLife.cs, flown by scripts/EnemyFlyer.cs; local, never networked). Every 'tick' s each kind counts down its 'every' [min,max] s, then with 'chance' calls a 'group' of one of 'types' (data/enemies.json) if fewer than 'max' live and the place fits: cave = the hero is under the land at least minDepth m; others need open sky, ground at least minHeight m, 'biomes' (Wildlife.BiomeAt; empty = any), 'night', minHeroLevel. spawnDist [m] from the hero, alt [m] over the ground, radius [m] of its loop, swoopEvery [s] between dives, levelAdd over the area level, despawn = metres from the hero where it melts away. Dev: /sky, /sky drake.",
+  "tick": 2.0,
+  "kinds": {
+    "cave":     { "types": ["caveBat"], "max": 5, "group": [1, 3], "every": [10, 20], "chance": 0.6, "minDepth": 5, "spawnDist": [6, 13], "alt": [0, 0], "radius": [6, 6], "swoopEvery": [3, 7], "despawn": 40 },
+    "mountain": { "types": ["harpy"], "max": 3, "group": [1, 2], "every": [25, 45], "chance": 0.5, "minHeight": 26, "spawnDist": [30, 50], "alt": [14, 22], "radius": [16, 28], "swoopEvery": [12, 22], "despawn": 150 },
+    "wisp":     { "types": ["wisp"], "max": 3, "group": [1, 3], "every": [20, 40], "chance": 0.5, "night": true, "biomes": ["forest", "swamp", "pine", "ancient", "autumn"], "spawnDist": [10, 22], "alt": [1.5, 3], "radius": [4, 8], "swoopEvery": [6, 10], "despawn": 70 },
+    "drake":    { "types": ["skyDrake", "emberDrake"], "max": 1, "group": [1, 1], "every": [120, 240], "chance": 0.45, "minHeroLevel": 6, "levelAdd": 6, "spawnDist": [80, 115], "alt": [34, 50], "radius": [45, 75], "swoopEvery": [22, 40], "despawn": 320 }
+  }
+}

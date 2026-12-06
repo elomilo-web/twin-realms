@@ -233,7 +233,7 @@ public partial class Ui
                         foreach (var k in p.Value.GetProperty("cost").EnumerateObject()) cost[Blocks.DropItem(k.Name)] = k.Value.GetInt32();
                         recs.Add(new CraftRec
                         {
-                            Title = nm, Sub = p.Value.TryGetProperty("sub", out var sb) ? sb.GetString() ?? "" : $"Makes {n} {nm}", Cost = cost, Out = n, Col = Colors.White, Repeat = true,
+                            Group = "Items", Title = nm, Sub = p.Value.TryGetProperty("sub", out var sb) ? sb.GetString() ?? "" : $"Makes {n} {nm}", Cost = cost, Out = n, Col = Colors.White, Repeat = true,
                             Cube = Blocks.Exists("planks") ? (Color?)Blocks.Tint(Blocks.Def(Blocks.Id("planks"))) : null,
                             Do = () =>
                             {
@@ -244,7 +244,7 @@ public partial class Ui
                         });
                     }
                 // the fishing rod (data/fishing.json "rod": timber and leather strips; Fishing.cs)
-                if (d.Rod <= 0)
+                if (!BuilderBox.RodOwned)   // (2026-12-06: the rod lives in the Builder's Box, BuilderBox.cs)
                 {
                     var rodCost = new Dictionary<string, int>(); if (FishDb.RodData().TryGetProperty("cost", out var rcj)) foreach (var k in rcj.EnumerateObject()) rodCost[k.Name] = k.Value.GetInt32();
                     recs.Add(new CraftRec
@@ -252,8 +252,8 @@ public partial class Ui
                         Group = "Tools", Title = "Fishing Rod", Sub = $"Take it out with {Fishing.HowToTakeOut()}; attack casts, strikes and reels", Cost = rodCost, Col = UiTheme.Highlight, Btn = "Craft", Icon = "fishing_rod",
                         Do = () =>
                         {
-                            if (d.Rod > 0) return false; if (!CanPay(rodCost)) { Note("Not enough materials", new Color(1, .5f, .5f)); return false; }
-                            Pay(rodCost); d.Rod = 1; Note($"Crafted a Fishing Rod: take it out with {Fishing.HowToTakeOut()}", UiTheme.Highlight); Sfx.Play("level"); Game.Notify(); return true;
+                            if (BuilderBox.RodOwned) return false; if (!CanPay(rodCost)) { Note("Not enough materials", new Color(1, .5f, .5f)); return false; }
+                            Pay(rodCost); d.BoxRod = 1; Note($"Crafted a Fishing Rod (in the Builder's Box): take it out with {Fishing.HowToTakeOut()}", UiTheme.Highlight); Sfx.Play("level"); Game.Notify(); return true;
                         },
                     });
                 }

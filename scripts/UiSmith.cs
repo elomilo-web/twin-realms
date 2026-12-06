@@ -27,7 +27,7 @@ public partial class Ui
     public void OpenSmith()
     {
         var d = Game.D; var v = Frame("smith", NpcDb.Get(_shopNpc) != null ? _shopName : "Dorrin the Smith", new Vector2(1120, 660), OpenSmith); HideTip();
-        if (_anvil != null && !d.Inv.Contains(_anvil) && !d.Eq.Values.Contains(_anvil)) _anvil = null;   // sold, dropped or scrapped since
+        if (_anvil != null && !d.Inv.Contains(_anvil) && !d.Eq.Values.Contains(_anvil) && !BuilderBox.BoxTools.Contains(_anvil)) _anvil = null;   // sold, dropped or scrapped since
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 18); v.AddChild(top);
         Lbl($"{d.Gold} G", 18, Gold, top);
         CraftHint(top, "Put a piece on the anvil: hone it, reroll its bonus stats, repair it, rename it, or change its glow.", 14).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -44,7 +44,7 @@ public partial class Ui
         Header("Your gear", left); Lbl("Click a piece to put it on the anvil.", 12, Dim, left);
         var gs = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(330, 440), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; left.AddChild(gs);
         var grid = new GridContainer { Columns = 5 }; grid.AddThemeConstantOverride("h_separation", 5); grid.AddThemeConstantOverride("v_separation", 5); gs.AddChild(grid);
-        foreach (var it in d.Eq.Values.Where(x => x != null).Cast<Item>().Concat(d.Inv))
+        foreach (var it in d.Eq.Values.Where(x => x != null).Cast<Item>().Concat(d.Inv).Concat(BuilderBox.BoxTools))
         {
             var item = it; var cell = new ItemSlot { Item = item, CustomMinimumSize = new Vector2(60, 60), TooltipText = item == _anvil ? "On the anvil" : "" }; grid.AddChild(cell);
             if (item == _anvil) cell.Modulate = new Color(1.2f, 1.15f, .8f);

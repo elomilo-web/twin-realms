@@ -195,27 +195,31 @@ public partial class Ui
         // ---- right: the recipe book
         var book = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; book.AddThemeConstantOverride("separation", 4); cols.AddChild(book);
         Lbl($"RECIPE BOOK ({recs.Count})", 13, UiTheme.Highlight, book);
-        bool Makeable(CraftRec r) => r.Blocked == null && CanPay(r.Cost);
-        int canMake = recs.Count(Makeable); bool only = UiPrefs.CraftableOnly;
-        CraftableBar(book, canMake, recs.Count, Re);   // "Only craftable" + "12 of 40 craftable" (UiCraft.cs)
-        var ls = Scroll(book, 370); ls.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled; var list = Inner(ls); list.AddThemeConstantOverride("separation", 4);
+        // 2026-12-06 (the owner: "categories for items, not long lists"): the book is split into categories (UiCats.cs) with chips, a
+        // search box and the "Only craftable" switch; the category is remembered per station and list. The grid still finds every recipe.
+        var bookHead = new VBoxContainer(); bookHead.AddThemeConstantOverride("separation", 4); book.AddChild(bookHead);
+        var ls = Scroll(book, 300); ls.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled; var list = Inner(ls); list.AddThemeConstantOverride("separation", 4);
+        var catOf = recs.ToDictionary(r => r, r => RecCat(r, tb));
+        var cv = CatList(bookHead, list, $"craft:{station}/{tb}", catOf.Values.Distinct().Select(c => (c, c)));
         if (recs.Count == 0) CraftHint(list, empty);
-        else if (only && canMake == 0) CraftHint(list, "Nothing you can make right now. Untick Only craftable to see every recipe and what it needs.");
         // autoplay round 17: a long book (rebuilt after every click) made 180-380 ms frames; the first entries are built now, the rest a
         // few ms a frame after (Later, as the shop list does)
-        string lastGroup = ""; int built = 0;
-        foreach (var r0 in recs)
+        var lastGroup = new Dictionary<string, string>(); int built = 0;
+        string curCat = _catLast.GetValueOrDefault($"craft:{station}/{tb}", "");
+        foreach (var r0 in recs.OrderBy(r => catOf[r] == curCat ? 0 : 1))   // (the shown category's entries are built first)
         {
-            var r = r0; if (only && !Makeable(r)) continue;   // the switch hides what cannot be made now (the grid still finds every recipe)
-            string? grp = null; if (r.Group != "" && r.Group != lastGroup) { lastGroup = r.Group; grp = r.Group; }
-            if (built++ < 14) BookEntry(r, grp); else Later(list, () => BookEntry(r, grp));
+            var r = r0; string cat = catOf[r]; var box = CatBox(cv, cat);
+            string? grp = null; if (r.Group != "" && r.Group != lastGroup.GetValueOrDefault(cat, "")) { lastGroup[cat] = r.Group; grp = r.Group; }
+            if (built++ < 14) BookEntry(box, r, grp); else Later(box, () => BookEntry(box, r, grp));
         }
-        void BookEntry(CraftRec r, string? grp)
+        CatDone(list, cv);
+        void BookEntry(VBoxContainer list, CraftRec r, string? grp)
         {
-            if (grp != null) Lbl(grp, 12, UiTheme.Highlight, list);
+            if (grp != null && grp.Contains("   ")) Lbl(grp, 12, UiTheme.Highlight, list);   // (a group with words after its name: its line; the chip says the name)
             bool ok = r.Blocked == null && CanPay(r.Cost), on = r == cur;
             var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
             pc.AddThemeStyleboxOverride("panel", UiTheme.Box(ok ? new Color(.2f, .16f, .1f, .92f) : new Color(.07f, .06f, .06f, .85f), on ? UiTheme.Highlight : ok ? new Color(.55f, .46f, .3f, .8f) : new Color(.3f, .26f, .22f, .6f), on ? 2 : 1, 6, 4));
+            Tag(pc, r.Title + " " + r.Sub + " " + string.Join(" ", r.Cost.Keys.Select(k => GatherDb.Mat(k).Name)), ok);
             list.AddChild(pc);
             var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); pc.AddChild(h);
             h.AddChild(new RecipeSlot { Icon = r.Icon, Preview = r.Preview, Cube = r.Cube, Frame = r.Col, Tier = r.Tier, Badge = r.Out, Dimmed = !ok, CustomMinimumSize = new Vector2(38, 38), MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -224,6 +228,14 @@ public partial class Ui
             var sum = Lbl(r.Cost.Count == 0 ? "no ingredients" : string.Join(", ", r.Cost.Select(kv => $"{kv.Value} {GatherDb.Mat(kv.Key).Name}")), 11, ok ? new Color(.82f, .74f, .55f) : new Color(.5f, .48f, .46f), tv); sum.ClipText = true; sum.CustomMinimumSize = new Vector2(100, 0); sum.MouseFilter = Control.MouseFilterEnum.Ignore;
             pc.GuiInput += e => { if (e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left) { Sfx.Play("click"); Fill(r); Re(); } };
         }
+    }
+
+    /// <summary>The book category of a recipe: its group's name (the words before the three spaces), blocks, or the list's own name.</summary>
+    static string RecCat(CraftRec r, string tab)
+    {
+        if (r.Group != "") { int i = r.Group.IndexOf("   ", StringComparison.Ordinal); return (i > 0 ? r.Group[..i] : r.Group).Trim(); }
+        if (r.Cube != null) return "Blocks";
+        return Stations.TabName(tab);
     }
 
     /// <summary>

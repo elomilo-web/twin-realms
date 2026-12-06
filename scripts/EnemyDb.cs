@@ -63,6 +63,10 @@ public class EnemyDef
     public float PoiseDmg { get; set; }
     public float WindPause { get; set; } = -1;
     public float Active { get; set; }
+    // attack kits (data/enemy_attacks.json, EnemyKit.cs): kit = the kit by name (else byType / byModel / byKind there); weapon = what it
+    // holds (an armed monster model raises it and swings it: EnemyGrip)
+    public string Kit { get; set; } = "";
+    public string Weapon { get; set; } = "";
 
     /// <summary>A private copy (the definitions from EnemyDb are shared by every enemy of that type).</summary>
     public EnemyDef Clone()
@@ -99,7 +103,7 @@ public static class EnemyDb
         d.Cd *= Tune.F("enemyAtk.cdMul", 1f);
     }
     /// <summary>Dev menu / World Lab: read data/enemies.json again on the next use (new spawns and remade bodies use it).</summary>
-    public static void Reset() => _defs = null;
+    public static void Reset() { _defs = null; KitDb.Reset(); }
     static void Load()
     {
         if (_defs != null) return;

@@ -142,25 +142,21 @@ public partial class Enemy
     }
 
     // ------------------------------------------------------------------ attack telegraph
-    void ClearTele() { if (_tele != null && IsInstanceValid(_tele)) _tele.QueueFree(); _tele = null; }
-    // wind-up telegraph: cold glint at the head, plus a growing dark-red ground ring for heavy / boss / area blows (visuals are local)
+    /// <summary>Hides the ground telegraph (kept for the next wind-up: no node made per attack).</summary>
+    void ClearTele()
+    {
+        if (!_teleOn) return; _teleOn = false;
+        if (_teleBase != null && IsInstanceValid(_teleBase)) _teleBase.Visible = false;
+        if (_teleFill != null && IsInstanceValid(_teleFill)) _teleFill.Visible = false;
+    }
+    // wind-up telegraph: a cold glint at the head; a ground attack also draws its exact shape (cone, line, circle, ring: EnemyKit.cs).
+    // 2026-12-06 the owner: no more rings round a monster for every heavy blow; the shape shown is the attack's real hitbox.
     void Telegraph()
     {
         if (Dead || Puppet) return;
         Fx.Burst(GlobalPosition + new Vector3(0, HeightM() * 0.85f, 0), new Color(0.75f, 0.9f, 1f), 7, 1.5f, Mathf.Max(.2f, Def.Wind), 0.14f);
         ClearTele();
-        if (!(Def.Slam || Def.Boss || Def.Kind == "dragon") || Tune.F("monsters.telegraphRing", 1) <= 0) return;
-        float rad = Def.Reach + 0.8f;
-        // ONE shared ring material (MatCache; was a new one per wind-up, changed every tick); the alpha is the ring's own Transparency
-        var mat = MatCache.Get("enemy.tele", () => new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(.6f, .05f, .03f, 1f), CullMode = BaseMaterial3D.CullModeEnum.Disabled });
-        // a thin ring at the edge of the blow (a solid disc hid the ground and the hero: devloop #4)
-        _tele = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = rad - 0.14f, OuterRadius = rad, Rings = 48, RingSegments = 4 }, MaterialOverride = mat, TopLevel = true, Scale = new Vector3(1, 0.05f, 1), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Transparency = .9f };
-        AddChild(_tele); _tele.GlobalPosition = GlobalPosition + Vector3.Up * 0.08f;
-    }
-    void TeleTick()
-    {
-        if (_tele == null || !IsInstanceValid(_tele)) return;
-        _tele.Transparency = 1f - Mathf.Lerp(.85f, .15f, Mathf.Clamp(_timer / Mathf.Max(.05f, Def.Wind), 0, 1));
+        if (_ka != null && _ka.IsArea) { KitArea(_hero); TeleSet(0f); }
     }
 
     // ------------------------------------------------------------------ summoning

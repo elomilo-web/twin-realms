@@ -383,6 +383,38 @@ def t_forest_top(seed=23):
     return shade(alb, h), None
 
 
+GRASS = "#52ad46"   # the painted grass green (2026-12-06): the pack's grass was a flat neon 00d060 with no detail
+
+
+def t_grass_top(col=GRASS, seed=47):
+    """Grass top in the painted toy style (2026-12-06, the owner: 'make grass texture match the world's art style'): a clean warm green
+    with soft painted clumps of blades (lighter tips, darker roots), a few tiny flowers, the same bevel and light as sand / dirt / stone."""
+    alb = tone(flat(col), noise(22, seed), .08)
+    rng = np.random.default_rng(seed)
+    h = 1.2 * noise(18, seed + 1)
+    # clumps: 3 blades fanned from a root, each a thin raised ellipse
+    light, dark = rgb("#82cc60"), rgb("#3a8a38")
+    blade_m = np.zeros((S, S), np.float32); tip = np.zeros((S, S), np.float32)
+    for _ in range(14):
+        cx, cy = rng.uniform(14, S - 14), rng.uniform(18, S - 14)
+        for a in (-0.55, 0.0, 0.55):
+            ang = -math.pi / 2 + a + rng.uniform(-.15, .15); ln = rng.uniform(9, 14)
+            bx, by = cx + math.cos(ang) * ln * .5, cy + math.sin(ang) * ln * .5
+            dx, dy = xx - bx, yy - by; c, s = math.cos(ang), math.sin(ang)
+            u, v = (dx * c + dy * s) / ln * 2, (-dx * s + dy * c) / 2.2
+            d = np.sqrt(u * u + v * v); b = np.clip(1 - d, 0, 1)
+            blade_m = np.maximum(blade_m, smooth(0, .25, b)); tip = np.maximum(tip, smooth(0, .25, b) * np.clip(u * .5 + .5, 0, 1))
+    alb = alb * (1 - blade_m[..., None]) + (dark * (1 - tip[..., None]) + light * tip[..., None]) * blade_m[..., None]
+    h = h + 2.2 * blade_m
+    # a few tiny flowers
+    for col2 in ("#fff4a0", "#ffffff"):
+        fb, _ = blobs(scatter(3, seed + len(col2), 2.5, 3.5, 20), .6)
+        m = smooth(0, .2, fb)[..., None]
+        alb = alb * (1 - m) + rgb(col2) * m; h = h + 1.5 * fb
+    h = bevel(h, 10, 5)
+    return shade(alb, h), None
+
+
 def t_leaf(col="#46c048", seed=25):
     alb = tone(flat(col), noise(12, seed), .12)
     vein = smooth(4, 1.5, np.abs(xx - S / 2))
@@ -682,6 +714,9 @@ def main():
     for k, col in {"cyan": "#5ff0ff", "violet": "#b47aff", "rose": "#ff6ab4", "amber": "#ffb43a", "green": "#5aff8a"}.items():
         P[f"crystal_{k}"] = t_crystal(col, 80 + len(k))
     P["cage"] = t_cage()
+    # painted grass (2026-12-06): the top, and the side with the pack's wavy cap recoloured to the same green
+    P["grass_top"] = t_grass_top()
+    P["grass.side"] = (recolor(gs, gm, GRASS, .8), None)
 
     for k, (c, a) in P.items():
         tiles["p." + k] = finish(c, a)

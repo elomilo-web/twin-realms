@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -363,7 +363,7 @@ void fragment() {
             {
                 if (_smT < _smWind) { Face(yawTo, 6f, dt); ScarTell(_smT / _smWind * .7f); break; }
                 float k = (_smT - _smWind) / .9f; _yaw += dt * Mathf.Pi * 3f / .9f; if (_sTrail != null) _sTrail.Emit = true;
-                if (!_smDone && k >= .45f) { _smDone = true; Sfx.Play("swing", .4f); Vfx.Ring(GlobalPosition + Vector3.Up * .2f, RT("whirlReach", 9.5f), new Color(.8f, 1f, .5f), .35f); foreach (var h in all) if (Flat(h.GlobalPosition - GlobalPosition).Length() < RT("whirlReach", 9.5f)) ScarHit(h, .3f, 14f); }
+                if (!_smDone && k >= .45f) { _smDone = true; Sfx.Play("swing", .4f);   /* (no ring round her on the whirl: 2026-12-06 the owner) */ foreach (var h in all) if (Flat(h.GlobalPosition - GlobalPosition).Length() < RT("whirlReach", 9.5f)) ScarHit(h, .3f, 14f); }
                 if (k >= 1) ScarBegin(SM.Recover, 1f * SQ);
                 break;
             }

@@ -54,7 +54,7 @@ public partial class Ui
     {
         var d = Game.D; Inscriptions.Load(); ToolDb.Ensure(d);
         var v = Frame("runetable", "Rune Table", new Vector2(1100, 640), OpenRuneTable); HideTip();
-        if (_runeItem != null && !d.Inv.Contains(_runeItem) && !d.Eq.Values.Contains(_runeItem)) _runeItem = null;
+        if (_runeItem != null && !d.Inv.Contains(_runeItem) && !d.Eq.Values.Contains(_runeItem) && !BuilderBox.BoxTools.Contains(_runeItem)) _runeItem = null;
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 14); v.AddChild(top);
         Lbl($"{d.Gold} G", 18, Gold, top);
         CraftHint(top, "Put a piece on the table, then inscribe runes into its slots. Rarer gear and better tools have more slots; some runes cannot share an item.", 13).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -66,7 +66,7 @@ public partial class Ui
         Header("Your gear and tools", left); Lbl("Click a piece to put it on the table.", 12, Dim, left);
         var gs = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(320, 450), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; left.AddChild(gs);
         var grid = new GridContainer { Columns = 5 }; grid.AddThemeConstantOverride("h_separation", 5); grid.AddThemeConstantOverride("v_separation", 5); gs.AddChild(grid);
-        foreach (var it in d.Eq.Values.Where(x => x != null).Cast<Item>().Distinct().Concat(d.Inv).Where(x => Inscriptions.Slots(x) > 0))
+        foreach (var it in d.Eq.Values.Where(x => x != null).Cast<Item>().Distinct().Concat(d.Inv).Concat(BuilderBox.BoxTools).Where(x => Inscriptions.Slots(x) > 0))   // (tools: from the Builder's Box)
         {
             var item = it; var cell = new ItemSlot { Item = item, CustomMinimumSize = new Vector2(58, 58) }; grid.AddChild(cell);
             if (item == _runeItem) cell.Modulate = new Color(1.15f, 1.05f, 1.3f);
