@@ -600,7 +600,7 @@ public partial class AutoPlay
         // straight at a spot inside from where the hero stood went along the frame's plane into its side post)
         if (FindBlock(a, g, ShadowGen.Portal, 4) is not { } op) { Issue("high", "portal_cross_failed", "the lit frame holds no portal blocks", shotOk: true); return; }
         await ThroughPortal(a, op, "shadow portal", () => LoadScreen.Busy || World.Realm == 1);
-        Quiet(40); await Landed("shadow portal crossing");
+        Quiet(40); await Landed("shadow portal crossing"); _lastCross = Now;
         if (World.Realm != 1) { Issue("high", "portal_cross_failed", $"standing in the lit Shadow Portal did not take the hero to the Shadow Realm (realm {World.Realm})", shotOk: true); return; }
         await Shot("shadow_realm"); Did("crossed into the Shadow Realm by the portal");
         // the landing spot (the game stands the hero ~1.2 m in front of the lit return portal) and the portal's cell if it is up already,
@@ -630,6 +630,7 @@ public partial class AutoPlay
     /// normal), go to 2 m out from the centre along the normal on the hero's side (a short hop there when the walk does not line up), face
     /// the opening, walk to 0.3 m past the centre and stand still up to 7 s. Logs the axis, centre and normal and where the hero stopped.
     /// </summary>
+    double _lastCross = -99;   // when the last portal crossing landed (the game holds a portal ~3 s after one)
     async Task<bool> ThroughPortal(BlockArea a, Vector3I rp, string what, Func<bool> crossed)
     {
         byte pid = ShadowGen.Portal;
@@ -645,16 +646,34 @@ public partial class AutoPlay
         float side = Mathf.Sign((P.GlobalPosition - centre).Dot(nrm) + 1e-3f);
         var outside = centre + nrm * side * 2f; var rin = centre - nrm * side * Mathf.Min(.3f, s * .3f);
         Timeline($"{what}: opening blocks ({lo.X},{yb},{lo.Z})..({hi.X},{yb},{hi.Z}) along {(alongX ? "x" : "z")}, centre ({centre.X:0.0},{centre.Y:0.0},{centre.Z:0.0}), normal {(side > 0 ? "+" : "-")}{(alongX ? "z" : "x")}; lining up 2 m out at ({outside.X:0.0},{outside.Z:0.0})");
+        // the arrival's loading screen and the game's portal cooldown (~3 s after a crossing) first: walking in while it held the hero
+        // carried him out through the back of the opening and he stood 1.4 m behind it (round 21: '[PORTAL] in a portal but held:
+        // cooldown 2.8', then 'near ... across -1.36')
+        await Until(() => !LoadScreen.Busy, 8f, .1f);
+        if (Now - _lastCross < 3.6) await Wait((float)(3.6 - (Now - _lastCross)));
         if (crossed()) return true;
-        await MoveTo(() => outside, .4f, 10f, shortcut: false, label: "in front of the " + what, report: false);
-        if (!crossed() && Flat(outside - P.GlobalPosition) > .6f) await Hop(outside + Vector3.Up * .3f, $"lining up 2 m in front of the {what} (the walk stopped {Flat(outside - P.GlobalPosition):0.0} m off)");
-        for (int i = 0; i < 10; i++) { TurnToward(rin, .6f); await Wait(.03f); }
-        bool done = crossed();
-        Hold(Inputs.Forward, true);
-        for (float t = 0; t < 5f && !done && Flat(rin - P.GlobalPosition) > .15f; t += .05f) { TurnToward(rin, .5f); await Wait(.05f); done = crossed(); }
-        Hold(Inputs.Forward, false);
-        var off = P.GlobalPosition - centre;
-        Timeline($"{what}: stopped {Flat(rin - P.GlobalPosition):0.00} m from the spot inside (along {off.Dot(new Vector3(ax.X, 0, ax.Z)):0.00} m, across {off.Dot(nrm):0.00} m from the centre); waiting still");
+        bool done = false; Vector3 off = default; var axv = new Vector3(ax.X, 0, ax.Z);
+        // up to 3 tries, each from the side the hero is on then; short pushes near the end (no overshoot through the 1 m thick opening)
+        for (int tryN = 0; tryN < 3 && !done; tryN++)
+        {
+            side = Mathf.Sign((P.GlobalPosition - centre).Dot(nrm) + 1e-3f);
+            outside = centre + nrm * side * 2f; rin = centre - nrm * side * Mathf.Min(.15f, s * .15f);
+            await MoveTo(() => outside, .4f, 10f, shortcut: false, label: "in front of the " + what, report: false);
+            if (!crossed() && Flat(outside - P.GlobalPosition) > .6f) await Hop(outside + Vector3.Up * .3f, $"lining up 2 m in front of the {what} (the walk stopped {Flat(outside - P.GlobalPosition):0.0} m off)");
+            for (int i = 0; i < 10; i++) { TurnToward(rin, .6f); await Wait(.03f); }
+            done = crossed();
+            for (float t = 0; t < 5f && !done && Flat(rin - P.GlobalPosition) > .15f; t += .05f)
+            {
+                float left = Flat(rin - P.GlobalPosition);
+                Hold(Inputs.Forward, left > .9f || (int)(t / .05f) % 3 == 0);   // the last metre in short steps
+                TurnToward(rin, .5f); await Wait(.05f); done = crossed();
+            }
+            Hold(Inputs.Forward, false);
+            off = P.GlobalPosition - centre;
+            Timeline($"{what}: try {tryN + 1}: stopped {Flat(rin - P.GlobalPosition):0.00} m from the spot inside (along {off.Dot(axv):0.00} m, across {off.Dot(nrm):0.00} m from the centre)");
+            if (done || Mathf.Abs(off.Dot(nrm)) < .45f) break;   // in the opening's plane: wait there
+        }
+        Timeline($"{what}: waiting still");
         for (float t = 0; t < 7f && !done; t += .1f) { await Wait(.1f); done = crossed(); }
         Timeline($"{what}: crossing {(done ? "started" : "did not start")}");
         return done;

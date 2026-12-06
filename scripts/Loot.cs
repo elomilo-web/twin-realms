@@ -11,6 +11,7 @@ public partial class Loot : Node3D
     // multiplayer: a drop the host keeps track of (NetId > 0). Owner 0 = anyone may take it.
     public int NetId; public new long Owner; public string OwnerName = "";
     public bool Hold;   // dropped by us: not picked up again until we have stepped away from it once
+    public bool Mine;   // dropped by the player: the pickup filter never leaves it lying (it can always be taken back)
     float _t, _claimT, _vy;   // _vy: falling speed into a hole dug under it (data/blocks.json sim.lootAccel)
     static Vector3 _dropPos; static ulong _dropMs;
 
@@ -20,7 +21,7 @@ public partial class Loot : Node3D
 
     public static void Drop(Vector3 pos, int gold = 0, Item? item = null, string? pot = null, bool hold = false)
     {
-        var l = new Loot { Gold = gold, Item = item, Pot = pot, Hold = hold };
+        var l = new Loot { Gold = gold, Item = item, Pot = pot, Hold = hold, Mine = hold };
         Game.Root!.AddChild(l);
         if (PopFrom is Vector3 from && _pops < 8)
         {
@@ -169,7 +170,8 @@ public partial class Loot : Node3D
     {
         // pickup filter: leave unwanted items lying (or break them into scraps, if chosen)
         bool scrap = false;
-        if (Item != null && !Wanted(Item)) { if (!Game.D.PickScrap) return; scrap = true; }
+        // (not for the player's own drop: walking back over it takes it back, filter or not; autoplay round 21)
+        if (Item != null && !Mine && !Wanted(Item)) { if (!Game.D.PickScrap) return; scrap = true; }
         if (NetId > 0)
         {
             // shared drop: ask the host (once a second while standing on it); it removes the drop for everyone and pays us

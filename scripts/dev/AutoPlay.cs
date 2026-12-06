@@ -201,6 +201,14 @@ public partial class AutoPlay : Node
         _done.Add(ph.Name); WriteIssues();   // issues.json is kept current: a run killed from outside still leaves its findings
     }
 
+    /// <summary>A monster gone at once: out of the tree (its exit takes it out of Enemy.All), then freed.</summary>
+    static void DropFoe(Enemy e)
+    {
+        if (!IsInstanceValid(e) || e.IsQueuedForDeletion()) return;
+        if (Targeting.Current == e) Targeting.Clear();
+        e.GetParent()?.RemoveChild(e); e.QueueFree();
+    }
+
     /// <summary>After a phase: every input let go, menus shut, out of dungeons and off the horse, the hero healed and standing.</summary>
     async Task Cleanup()
     {
@@ -213,13 +221,16 @@ public partial class AutoPlay : Node
         if (Arenas.Active) Arenas.End(false);
         if (Dungeon.Active) { Timeline("cleanup: leaving the dungeon"); Dungeon.Leave(false); Quiet(60); }
         if (World.Realm != 0) World.ForceRealm(0);
-        foreach (var e in _spawned) if (IsInstanceValid(e)) e.QueueFree();
+        // dev spawns out of the tree now (out of Enemy.All with it), then freed: QueueFree alone left the Ogre Brute of the death phase
+        // standing until the frame's end, and the next phase's first walk picked it to fight (round 21: ObjectDisposedException)
+        int gone = 0; foreach (var e in _spawned) if (IsInstanceValid(e) && !e.IsQueuedForDeletion()) { DropFoe(e); gone++; }
         _spawned.Clear();
+        if (gone > 0) Timeline($"cleanup: {gone} dev-spawned monster(s) removed");
         // a town bounty and its guards hunting the hero (a resisted arrest): noted, then cleared, so the next phase is not one long guard
         // fight (round 18: four phases ran out of time fighting Town Guards on every walk)
         if (Game.D.Bounty is { Count: > 0 } bounty)
         {
-            int guards = 0; foreach (var g in Enemy.All.OfType<Enemy>().Where(x => IsInstanceValid(x) && !x.Dead && x.Type == "townGuard").ToList()) { g.QueueFree(); guards++; }
+            int guards = 0; foreach (var g in Enemy.All.OfType<Enemy>().Where(x => IsInstanceValid(x) && !x.Dead && x.Type == "townGuard").ToList()) { DropFoe(g); guards++; }
             Timeline($"cleanup: dev: a bounty ({string.Join(", ", bounty.Select(kv => $"{kv.Key} {kv.Value}g"))}) and {guards} hunting town guards cleared");
             bounty.Clear(); Game.Notify();
         }

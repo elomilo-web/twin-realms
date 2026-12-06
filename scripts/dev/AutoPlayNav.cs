@@ -540,7 +540,7 @@ public partial class AutoPlay
             // (thorns killing it during its own strike; the strike's end sets Recover). Noted once each, never chosen as a target.
             if (IsInstanceValid(e) && !e.Dead && e.Hp <= 0 && e.Active && _zeroHp.Add(e.GetInstanceId()))
                 Issue("medium", "foe_alive_at_zero_hp", $"{e.Def.N} stands at {e.Hp:0}/{e.MaxHp:0} hp but is not dead (its kill already counted; set back to alive after dying, e.g. by thorns during its own strike)", shotOk: true);
-            if (IsInstanceValid(e) && !e.Dead && e.Hp > 0 && e.Active && e.Visible && !e.Def.Flee && (f == null || f(e)) && e.GlobalPosition.DistanceTo(me) < within) yield return e;
+            if (IsInstanceValid(e) && !e.IsQueuedForDeletion() && e.IsInsideTree() && !e.Dead && e.Hp > 0 && e.Active && e.Visible && !e.Def.Flee && (f == null || f(e)) && e.GlobalPosition.DistanceTo(me) < within) yield return e;
         }
     }
     readonly HashSet<ulong> _zeroHp = new();
