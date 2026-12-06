@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
@@ -196,7 +196,7 @@ public static class ShadowPortal
         for (int i = _pending.Count - 1; i >= 0; i--)
         {
             var (r, wait) = _pending[i];
-            if (w.ReadyAround(r.Mid, 0) || wait > 20f) { _pending.RemoveAt(i); BuildReturn(r); }
+            if (Shown(w, r.Mid) || wait > 20f) { _pending.RemoveAt(i); BuildReturn(r); }
             else _pending[i] = (r, wait + dt);
         }
         // standing in a portal
@@ -294,6 +294,12 @@ public static class ShadowPortal
     /// load-screen pace while the hero's ring is missing), builds or relights the far portal, then lifts the screen. The crossing used to lift
     /// at once and the return portal came up to 20 s later, so a hero stepped out onto ground still streaming in (round 18).
     /// </summary>
+    /// <summary>The chunk holding p is made and shown (not skipped as out of bounds, as ReadyAround does: an edit there would go nowhere).</summary>
+    static bool Shown(BlockWorld w, Vector3 p)
+    {
+        var a = w.Area; if (a == null) return false;
+        return a.Chunks.TryGetValue(BlockArea.CKey(a.CFloor(Blocks.Cell(p.X)), a.CFloor(Blocks.Cell(p.Z))), out var c) && c.State >= 5;
+    }
     static async void ArriveBehindScreen(Vector3 at, Rec? ensure)
     {
         try
@@ -302,12 +308,29 @@ public static class ShadowPortal
             while (w != null && GodotObject.IsInstanceValid(w) && w.IsInsideTree() && (Time.GetTicksMsec() - t0) < 10000)
             {
                 var pl = Player.Instance; var here = pl != null && GodotObject.IsInstanceValid(pl) ? pl.GlobalPosition : at;
-                if (w.ReadyAround(here, 1) && (ensure == null || w.ReadyAround(ensure.Mid, 0))) break;
+                if (w.ReadyAround(here, 1) && (ensure == null || Shown(w, ensure.Mid))) break;
                 await w.ToSignal(w.GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             if (ensure != null)
             {
-                if (w != null && GodotObject.IsInstanceValid(w) && w.ReadyAround(ensure.Mid, 0)) BuildReturn(ensure);
+                if (w != null && GodotObject.IsInstanceValid(w) && Shown(w, ensure.Mid) && w.Area is { } a)
+                {
+                    BuildReturn(ensure);
+                    // the hero stands on the landing right in front of the lit portal (round 19: "no return portal within 14 blocks"): two
+                    // cells out from the opening's middle, on the brick landing BuildReturn laid, wherever the crossing put him
+                    var pl = Player.Instance;
+                    var n = new Vector3(ensure.N.X, 0, ensure.N.Z);
+                    var front = new Vector3(ensure.Mid.X, Blocks.M(ensure.Y) + .05f, ensure.Mid.Z) + n * 2f * Blocks.Size;
+                    bool lit = a.Get(ensure.X, ensure.Y, ensure.Z) == ShadowGen.Portal;
+                    if (pl != null && GodotObject.IsInstanceValid(pl))
+                    {
+                        float off = pl.GlobalPosition.DistanceTo(front);
+                        bool inside = ensure.Holds(Blocks.Cell(pl.GlobalPosition + Vector3.Up * .2f));
+                        if ((off > .5f || inside) && pl.Fits(front)) pl.Teleport(front, Mathf.Atan2(n.X, n.Z));
+                        GD.Print($"[PORTAL] far portal {ensure.Key} at {ensure.Mid} lit {lit}, frame whole {FrameWhole(a, ensure)}; hero was {off:0.0} m from its landing{(inside ? " (inside the opening)" : "")}, now {pl.GlobalPosition.DistanceTo(ensure.Mid):0.0} m from the portal");
+                    }
+                    if (!lit) _pending.Add((ensure, 0f));
+                }
                 else _pending.Add((ensure, 0f));   // (not in after 10 s: built by Tick once it is)
             }
             GD.Print($"[PORTAL] arrived: ground in after {(Time.GetTicksMsec() - t0) / 1000f:0.0} s");
