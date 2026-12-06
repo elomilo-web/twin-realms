@@ -31,6 +31,41 @@ public partial class Enemy
         // no floor built here yet (or fallen through): wait on the surface until there is one
         GlobalPosition = p with { Y = top + .05f }; v.Y = 0; if (top - p.Y > 2f) ResetPhysicsInterpolation();
     }
+    float _grT = -1;
+    /// <summary>
+    /// Standing (once a second, overworld walkers): round 17 found Slimes and a Goblin standing at y -14, 17-33 m under the land, on
+    /// something down there (fell through a hole in the ground's collision, then landed). Two cases, both put back on the land:
+    ///  - well under the block column's top with solid blocks where its body is: it is inside the ground, so onto the column's top;
+    ///  - on the floor of a hole open to the sky that is more than 5 m below the land's own height: onto the nearest column round it
+    ///    whose top is at the land's height. A cave (air where the body is, blocks over it) is left alone.
+    /// </summary>
+    void GroundRescueTick(float dt)
+    {
+        if (_grT < 0) _grT = GD.Randf();   // (spread over ticks)
+        _grT -= dt; if (_grT > 0) return; _grT = 1f + GD.Randf() * .3f;
+        if (!IsOnFloor() || Dead) return;
+        var p = GlobalPosition; float land = World.GroundAt(p.X, p.Z), top = World.OnGround(p.X, p.Z).Y;
+        if (p.Y > Mathf.Min(top, land) - 5f) return;
+        Vector3? to = null;
+        if (p.Y < top - 5f)
+        {
+            byte b = BlockWorld.At(p + Vector3.Up * .5f);
+            if (b == 0) return;   // air round its body under blocks: a cave
+            to = World.OnGround(p.X, p.Z, .3f);
+        }
+        else
+        {   // a hole open to the sky: the nearest column at the land's height
+            for (float r = 2f; r <= 14f && to == null; r += 2f)
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i * Mathf.Tau / 8f; var c = World.OnGround(p.X + Mathf.Cos(a) * r, p.Z + Mathf.Sin(a) * r, .3f);
+                    if (c.Y >= World.GroundAt(c.X, c.Z) - 1.5f) { to = c; break; }
+                }
+            if (to == null) return;
+        }
+        GD.Print($"[ENEMY] {Def.N} (level {Level}) stood {land - p.Y:0} m under the land at ({p.X:0}, {p.Y:0}, {p.Z:0}): put back at ({to.Value.X:0}, {to.Value.Y:0}, {to.Value.Z:0})");
+        GlobalPosition = to.Value; Velocity = Vector3.Zero; ResetPhysicsInterpolation();
+    }
     /// <summary>Bot A/B runs (--mob-old): everything in this file off, as before 2026-12-04.</summary>
     public static bool BotOld;
 
