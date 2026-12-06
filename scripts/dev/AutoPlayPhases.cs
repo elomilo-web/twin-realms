@@ -289,7 +289,13 @@ public partial class AutoPlay
             for (int k = 0; k < 3 && Left > 12; k++)   // (paced on the phase's time: this walk ran the camera phase into its watchdog)
             {
                 float a = (float)Rng.NextDouble() * Mathf.Tau; var to = World.OnGround(v.X + Mathf.Cos(a) * v.R * .5f, v.Z + Mathf.Sin(a) * v.R * .5f, .6f);
-                await MoveTo(to, 5f, Mathf.Clamp(Left - 10f, 4f, 15f), shortcut: false, label: "between the houses");   // (within 5 m is between them: narrow gaps stopped the walk 4-5 m short, round 9)
+                // the budget comes from the distance (about 4 m/s through a village, half again for corners, +4 s); a walk that does not fit
+                // the phase's time is shortened to what fits (round 11: 7 s for 29 m)
+                float dist = Flat(to - P.GlobalPosition), fit = Left - 9f;
+                if (fit < 5f) break;
+                float need = dist / 4f * 1.5f + 4f;
+                if (need > fit) { to = P.GlobalPosition.Lerp(to, Mathf.Max(0f, (fit - 4f) / 1.5f * 4f) / Mathf.Max(dist, .01f)); to = World.OnGround(to.X, to.Z, .6f); need = fit; Timeline($"between the houses: {dist:0} m does not fit {fit:0} s, walking {Flat(to - P.GlobalPosition):0} m of it"); }
+                await MoveTo(to, 5f, need, shortcut: false, label: "between the houses");   // (within 5 m is between them: narrow gaps stopped the walk 4-5 m short, round 9)
                 for (int i = 0; i < 30; i++) { MouseLook(90f, (float)Math.Sin(i * .4) * 10f); await Wait(.05f); }
                 await Wheel(false, 10); for (int i = 0; i < 20; i++) { MouseLook(90f, 0); await Wait(.05f); } await Wheel(true, 10);
             }
@@ -333,13 +339,19 @@ public partial class AutoPlay
 
     public async Task PickUpLoot(float within)
     {
+        // drops the game leaves lying on purpose are not chased: the pickup filter's unwanted items (Pack > Pickup filter) and drops the
+        // hero let go (Loot.Hold). Round 11: seven 8 s walks to drops 1-5 m away that the filter would never pick up.
+        static bool Takes(Node3D n) => n is not Loot lo || (!lo.Hold && (lo.Item == null || Loot.Wanted(lo.Item) || Game.D.PickScrap));
+        int skipped = GetTree().GetNodesInGroup("loot").OfType<Node3D>().Count(n => IsInstanceValid(n) && n.GlobalPosition.DistanceTo(P.GlobalPosition) < within && !Takes(n));
+        if (skipped > 0) Timeline($"loot: {skipped} drop(s) near left lying by the pickup filter (not chased)");
         for (int i = 0; i < 8; i++)
         {
-            var l = NearestIn<Node3D>("loot", null, within); if (l == null) return;
+            var l = NearestIn<Node3D>("loot", Takes, within); if (l == null) return;
             int inv0 = Game.D.Inv.Count, gold0 = Game.D.Gold;
-            await MoveTo(() => IsInstanceValid(l) ? l.GlobalPosition : P.GlobalPosition, .6f, 8f, sprint: false, shortcut: false, label: "loot");
-            await Wait(.5f);
-            if (IsInstanceValid(l) && l.IsVisibleInTree() && Flat(l.GlobalPosition - P.GlobalPosition) < 1f && Game.D.Inv.Count == inv0 && Game.D.Gold == gold0)
+            // the game collects within 2.3 m (flat): 1.5 m is near enough, and on a ledge or in a pit beside the hero too
+            await MoveTo(() => IsInstanceValid(l) ? l.GlobalPosition : P.GlobalPosition, 1.5f, 8f, sprint: false, shortcut: false, label: "loot");
+            await Wait(.6f);
+            if (IsInstanceValid(l) && l.IsVisibleInTree() && Flat(l.GlobalPosition - P.GlobalPosition) < 1.8f && Game.D.Inv.Count == inv0 && Game.D.Gold == gold0)
             {
                 if (Game.D.Inv.Count >= 28) { Timeline("pack full: loot left lying"); return; }
                 Issue("medium", "loot_not_picked", $"standing on a drop ({l.Name}) for 0.5 s did not pick it up", shotOk: true);
@@ -378,6 +390,7 @@ public partial class AutoPlay
                     // a player waits for the cooldown before pressing (a skill granted with one running)
                     if (P.CdOf(id) > Mathf.Min(8f, Left - 18f)) { Timeline($"skill {id}: cooldown {P.CdOf(id):0} s, skipped for time"); continue; }
                     await Until(() => P.CdOf(id) <= 0, 8f);
+                    await Until(() => !P.Busy, 3f);   // the last cast finished, as a player waits for it
                     float mp0 = P.Mp, st0 = P.St, hp0 = dummy.Hp, php = P.Hp;
                     bool chan = SpellChannel.Can(def) && Rng.NextDouble() < .6;
                     if (chan)
@@ -387,7 +400,7 @@ public partial class AutoPlay
                         await Wait(.9f); if (on) await Shot("channel_" + id);
                         await Wait(.8f + (float)Rng.NextDouble());
                         Hold("spell" + (i + 1), false); chans++;
-                        if (!on) Issue("medium", "channel_failed", $"holding {id} ({def.Kind}) did not start a channel");
+                        if (!on) Issue("medium", "channel_failed", $"holding {id} ({def.Kind}) did not start a channel (busy {P.Busy}, cooldown {P.CdOf(id):0.0} s, mp {P.Mp:0}, last note '{Ui.LastNote}')", shotOk: true);
                     }
                     else await TapA("spell" + (i + 1));
                     SkillCasts++; NoteCast(id);

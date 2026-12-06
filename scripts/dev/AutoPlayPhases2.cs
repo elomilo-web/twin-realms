@@ -321,10 +321,24 @@ public partial class AutoPlay
             var boss = Foes(5000f, e => e.FromDungeon && e.Def.Boss).FirstOrDefault();
             bool goBoss = bossToo && boss != null && (fought >= 5 || end - Now < budget * .5f);
             var e = goBoss ? boss : NearestFoe(400f, x => x.FromDungeon && !x.Def.Boss) ?? (bossToo ? boss : null);
+            // on the way to the boss, a monster close by is fought first (round 11: the hero walked 17 s to the boss through biters and died)
+            if (e != null && e.Def.Boss && NearestFoe(7f, x => x.FromDungeon && !x.Def.Boss) is { } near) e = near;
             if (e == null) { if (bossToo && !bossDown) bossDown = !Foes(5000f, x => x.FromDungeon && x.Def.Boss).Any(); break; }
-            if (Flat(e.GlobalPosition - P.GlobalPosition) > 12f && !await MoveTo(() => IsInstanceValid(e) ? e.GlobalPosition : P.GlobalPosition, 6f, 25f, shortcut: false, label: e.Def.N))
-                if (IsInstanceValid(e)) { Issue("low", "dungeon_path_blocked", $"could not walk to {e.Def.N} on depth {Dungeon.Depth} (layers, stairs, doors)", shotOk: true); await Hop(ClearSpot(e.GlobalPosition, 3f), "to " + e.Def.N + " in the dungeon"); }
-            if (!IsInstanceValid(e)) continue;
+            if (Flat(e.GlobalPosition - P.GlobalPosition) > 12f)
+            {
+                // walk in legs of up to 8 s, then look round again (fight what came near); only a leg with no progress is a blocked way
+                float d0 = Flat(e.GlobalPosition - P.GlobalPosition); var tgt = e;
+                bool got = await MoveTo(() => IsInstanceValid(tgt) ? tgt.GlobalPosition : P.GlobalPosition, 6f, 8f, shortcut: false, label: e.Def.N, report: false);
+                if (P.Dead) continue;   // died on the way: the loop's death branch (not a path problem)
+                if (!got && IsInstanceValid(e) && !e.Dead)
+                {
+                    float d1 = Flat(e.GlobalPosition - P.GlobalPosition);
+                    if (d1 < d0 - 3f) continue;   // getting there: next leg
+                    Issue("low", "dungeon_path_blocked", $"could not walk to {e.Def.N} on depth {Dungeon.Depth} ({d1:0} m left, at {Dungeon.Depth}:{P.GlobalPosition.X:0},{P.GlobalPosition.Y:0},{P.GlobalPosition.Z:0} -> {e.GlobalPosition.X:0},{e.GlobalPosition.Y:0},{e.GlobalPosition.Z:0}; no nearer in 8 s)", shotOk: true);
+                    await Hop(ClearSpot(e.GlobalPosition, 3f), "to " + e.Def.N + " in the dungeon");
+                }
+            }
+            if (!IsInstanceValid(e) || P.Dead) continue;
             if (e.Def.Boss) { Timeline($"boss {e.Def.N} (level {e.Level}, {e.Hp:0} hp)"); await Shot("boss_" + e.Type); }
             bool k = await Fight(e, e.Def.Boss ? Mathf.Max(30f, (float)(end - Now)) : 30f, "mix");
             fought++; if (k) killed++; if (k && e.Def.Boss) { bossDown = true; await Wait(1.5f); await Shot("boss_down"); await PickUpLoot(10f); }

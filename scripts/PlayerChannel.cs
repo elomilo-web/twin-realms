@@ -45,6 +45,9 @@ public partial class Player
                 int s = _holdSlot; Vector3? at = _aimDisc != null ? _aimAt : null; EndHold(); TryCast(s, at, 0); return true;
             }
             if (_holdT < SpellChannel.TapTime) return true;
+            // still finishing the last action (a cast, a swing): the held key waits for it instead of being dropped without a word
+            // (autoplay round 11: a hold pressed during the previous spell's cast never channelled)
+            if (Busy && !Dead) return true;
             if (!ChannelStart(k)) EndHold();
             return true;
         }
