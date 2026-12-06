@@ -185,10 +185,18 @@ public partial class AutoPlay
         if (isl0 != null)
         {
             var away = (u.GlobalPosition - new Vector3(isl0.X, u.GlobalPosition.Y, isl0.Z)) with { Y = 0 };
-            if (away.LengthSquared() > .01f) { var pre = u.GlobalPosition + away.Normalized() * (u.Radius + 4f); await MoveTo(World.OnGround(pre.X, pre.Z, .6f), 2f, 45f, label: "the far side of the updraft to " + u.Target, report: false); }
+            // the walks share the phase's time with the ride (up to 25 s), the step off and the island walk (~30 s): round 23 walked 47 s
+            // (91 cells, re-planned a dozen times, three bandits) to the far side and ran into the watchdog before the column
+            if (away.LengthSquared() > .01f)
+            {
+                var pre = World.OnGround(u.GlobalPosition.X + away.Normalized().X * (u.Radius + 4f), u.GlobalPosition.Z + away.Normalized().Z * (u.Radius + 4f), .6f);
+                var (preLen, _) = await WayLength(pre); float preT = Mathf.Min(WalkBudget(preLen), Mathf.Max(6f, Left - 60f));
+                if (!await MoveTo(pre, 2f, preT, label: "the far side of the updraft to " + u.Target, report: false) && Flat(pre - P.GlobalPosition) > 4f)
+                    await Hop(pre, $"to the far side of the updraft ({preLen:0} m way, not walked in {preT:0} s)");
+            }
         }
         // inside the column counts as there, at any height (round 9: lifted to y 167 the hero was "1 m" short of the base in 3D)
-        await MoveTo(() => Flat(u.GlobalPosition - P.GlobalPosition) < Mathf.Max(1.2f, u.Radius * .8f) ? P.GlobalPosition : u.GlobalPosition, 1.2f, 30f, label: "the updraft to " + u.Target);
+        await MoveTo(() => Flat(u.GlobalPosition - P.GlobalPosition) < Mathf.Max(1.2f, u.Radius * .8f) ? P.GlobalPosition : u.GlobalPosition, 1.2f, Mathf.Clamp(Left - 50f, 6f, 20f), label: "the updraft to " + u.Target);
         await Wait(.3f);
         if (Flat(u.GlobalPosition - P.GlobalPosition) > u.Radius) { await Hop(u.GlobalPosition + Vector3.Up * .6f, "into the updraft column"); }
         bool rose = await Until(() => P.GlobalPosition.Y > u.Top - 3f, 25f);

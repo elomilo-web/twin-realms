@@ -610,6 +610,8 @@ public partial class AutoPlay
             if (tree == null) { Timeline("no standing tree within 160 m"); break; }
             int slot = P.BarAddTool(BuilderBox.ToolKey(ax)); if (slot == 0) slot = P.BarAssign(BuilderBox.ToolKey(ax), 7);
             await MoveTo(() => tree.Base, 1.9f, 30f, label: "a tree");
+            // a fight on the walk left build mode (Fight.LeaveBuildMode): back into it for the axe slot
+            if (!Player.BuildMode) { await TapA(Inputs.BuildMode); await Wait(.3f); Timeline($"chop: build mode back on after a fight on the way (now {(Player.BuildMode ? "on" : "still off")})"); }
             if (slot is >= 1 and <= 9) { await Key(Godot.Key.Key1 + (slot - 1)); await Wait(.3f); }
             for (int k = 0; k < 10; k++) { TurnToward(tree.Base, .5f); await Wait(.03f); }
             // aim until the game's own tree pick (P.TreeTarget, the crosshair ray) is this tree: a few heights, then a step closer
@@ -638,7 +640,9 @@ public partial class AutoPlay
         }
         Did($"felled {felled} of {axes.Count} trees");
         SetPitch(-.25f);
-        await TapA(Inputs.BuildMode); await Wait(.3f);
+        // only if it is on: a fight on the way to a tree turns it off (Fight.LeaveBuildMode), and the key here then turned it back on
+        // and read as 'stuck' (round 23)
+        if (Player.BuildMode) { await TapA(Inputs.BuildMode); await Wait(.3f); }
         if (Player.BuildMode) { Issue("medium", "build_mode_stuck", "the build key did not turn build mode off"); Player.BuildMode = false; }
     }
 }

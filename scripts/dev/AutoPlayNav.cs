@@ -95,7 +95,7 @@ public partial class AutoPlay
             else await Hop(World.OnGround(at.X, at.Z, .6f), "long trip to " + (label == "" ? "a goal" : label));
         }
         timeout = Mathf.Min(timeout, Mathf.Max(2f, Left - 1f));   // never past the phase's own time (round 7: three phases overran on 40 s walks)
-        float t = 0, chk = 0; var last = P.GlobalPosition; int fails = 0; bool told = false; float strafe = 0; string strafeKey = ""; float steerT = 0; int steerSide = 1;
+        float t = 0, chk = 0, fightT = 0; var last = P.GlobalPosition; int fails = 0; bool told = false; float strafe = 0; string strafeKey = ""; float steerT = 0; int steerSide = 1;
         // on the block world (towns: streets, walls, doors) a way found over the block cells, followed turn by turn; found again when the
         // goal moves away from its end (a walking NPC) or the hero gets stuck on it
         List<Vector3>? way = null; int wi = 0; Vector3 wayGoal = goal; bool wantWay = !Dungeon.Active && Flat(goal - P.GlobalPosition) is > 5f and < 120f; float wayAgain = 0;
@@ -108,6 +108,7 @@ public partial class AutoPlay
             while (t < timeout)
             {
                 if (!HasHero || P.Dead) return false;
+                if (Left < 1f) break;   // (fights on the way do not count toward t, so the phase's own time is checked here)
                 goal = goalF(); var to = goal - P.GlobalPosition; float d = Dist(to);   // (3D when the goal is over 2 m above or below)
                 if (d < arrive) return true;
                 if (Ui.AnyOpen && Ui.InGame) { Ui.I!.Close(); }
@@ -117,7 +118,10 @@ public partial class AutoPlay
                 {
                     Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
                     Timeline($"walking to {(label == "" ? "a goal" : label)}: {biter.Def.N} attacks on the way; fighting it");
-                    double f0 = Now; await Fight(biter, Mathf.Min(20f, Left - 10f), "mix"); t += (float)(Now - f0);
+                    // the fight's time is not the walk's: a walk's budget is for walking (round 23: four wolves and five bats ate 25-30 s of
+                    // the 50 s walks to the fighting and practice fields, then goal_timeout). The phase's own time still bounds it (Left).
+                    double f0 = Now; await Fight(biter, Mathf.Min(20f, Left - 10f), "mix"); fightT += (float)(Now - f0);
+                    if (Left < 2f) break;
                     last = P.GlobalPosition; gBest = Dist(goalF() - P.GlobalPosition); gT = 0; wpIdx = -1; way = null; wayAgain = 0;
                     if (!HasHero || P.Dead) return false;
                     continue;
@@ -193,6 +197,14 @@ public partial class AutoPlay
                             Timeline($"walking to {(label == "" ? "a goal" : label)}: {blocker.Def.N} stands in the way; striking it");
                             TurnToward(blocker.GlobalPosition, 1f); t += await LightChain(3); last = P.GlobalPosition; continue;
                         }
+                        // a villager standing in the way (round 23, shot 0112: pressed into Brynn the Merchant on the way to the Farmhand,
+                        // reported as hero_stuck_path): walked round on the open side, not counted as stuck
+                        if (NpcAhead(2f) is { } npcIn && !(goalF() - npcIn.GlobalPosition).IsZeroApprox() && Flat(goalF() - npcIn.GlobalPosition) > 1.5f)
+                        {
+                            int sd = SideOpen() ?? (Rng.Next(2) == 0 ? 1 : -1);
+                            Timeline($"walking to {(label == "" ? "a goal" : label)}: {npcIn.NpcName} stands in the way; round them on the {(sd > 0 ? "right" : "left")}");
+                            strafeKey = sd > 0 ? Inputs.Right : Inputs.Left; strafe = 1.2f; steerSide = sd; steerT = 1.5f; last = P.GlobalPosition; continue;
+                        }
                         fails++; Unsticks++;
                         if (fails == 2 && wantWay)
                         {   // stuck on the way: the cells just ahead toward the next turn are left out, and the way found again from here
@@ -223,7 +235,7 @@ public partial class AutoPlay
                     else if (moved > 1f) fails = 0;
                 }
             }
-            if (report) Issue("low", "goal_timeout", $"did not reach {(label == "" ? "a goal" : label)} within {timeout:0} s ({Flat(goal - P.GlobalPosition):0} m left)");
+            if (report) Issue("low", "goal_timeout", $"did not reach {(label == "" ? "a goal" : label)} within {timeout:0} s of walking{(fightT > 0 ? $" (+{fightT:0} s of fights on the way)" : "")} ({Flat(goal - P.GlobalPosition):0} m left{(Left < 2f ? ", the phase's time ran out" : "")})");
             return false;
         }
         finally { Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false); Hold(Inputs.Left, false); Hold(Inputs.Right, false); }
@@ -528,6 +540,20 @@ public partial class AutoPlay
                 if (space.IntersectRay(q).Count == 0) return Dungeon.Active ? spot + up * .5f : World.OnGround(spot.X, spot.Z, .6f);
             }
         return at + new Vector3(0, .6f, 1.5f);
+    }
+
+    /// <summary>A villager whose body is within 'len' metres straight ahead (knee or chest ray along the view's heading), or null.</summary>
+    Npc? NpcAhead(float len)
+    {
+        var space = P.GetWorld3D().DirectSpaceState; var fwd = new Vector3(-Mathf.Sin(Yaw), 0, -Mathf.Cos(Yaw));
+        var ex = new Godot.Collections.Array<Rid> { P.GetRid() };
+        foreach (float h in new[] { .5f, 1.1f })
+        {
+            var q = PhysicsRayQueryParameters3D.Create(P.GlobalPosition + Vector3.Up * h, P.GlobalPosition + Vector3.Up * h + fwd * len, uint.MaxValue, ex);
+            var hit = space.IntersectRay(q); if (hit.Count == 0) continue;
+            for (Node? n = hit["collider"].AsGodotObject() as Node; n != null; n = n.GetParent()) if (n is Npc npc) return npc;
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- finding targets

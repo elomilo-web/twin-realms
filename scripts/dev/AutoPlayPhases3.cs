@@ -267,7 +267,8 @@ public partial class AutoPlay
         foreach (float dist in new[] { 2f, 2.6f, 1.6f })
         {
             var at = P.GlobalPosition + fwd * dist; int x = Blocks.Cell(at.X), z = Blocks.Cell(at.Z), y0 = Blocks.Cell(P.GlobalPosition.Y + .2f);
-            for (int dy = -1; dy <= 2; dy++)
+            // the hero's own level first (round 23: the Jeweler's Table went one down into a dip at 2.6 m, and the crosshair never found it)
+            foreach (int dy in new[] { 0, 1, -1, 2 })
             {
                 int y = y0 + dy; if (a.Get(x, y, z) != 0 || a.Get(x, y - 1, z) == 0) continue;
                 BlockWorld.I.Change(x, y, z, id); return new Vector3I(x, y, z);
@@ -351,7 +352,20 @@ public partial class AutoPlay
     async Task AimAtBlock(Vector3I c, string what)
     {
         var at = Blocks.Centre(c.X, c.Y, c.Z);
-        for (int i = 0; i < 30; i++) { LookAtPoint(at); await Frame(); if (i >= 3 && P.Prompt.Contains("Use")) break; }
+        // a few points on the block (its middle, its top, a low one: a short table's middle can sit above its model), then a step closer
+        var pts = new[] { at, at + Vector3.Up * Blocks.Size * .35f, at - Vector3.Up * Blocks.Size * .3f };
+        bool On() => P.Prompt.Contains("Use") || P.BlockTarget is { } bt && bt.b == c;
+        for (int k = 0; k < 2; k++)
+        {
+            foreach (var pt in pts)
+            {
+                for (int i = 0; i < 10; i++) { LookAtPoint(pt); await Frame(); if (i >= 3 && On()) break; }
+                if (On()) break;
+            }
+            if (On()) break;
+            Timeline($"aim at the {what} block: the crosshair is not on it from {Flat(at - P.GlobalPosition):0.0} m ({(P.BlockTarget is { } t0 ? $"on block {t0.b}" : "on nothing")}); a step closer");
+            await StepToward(at, .5f, false);
+        }
         await Wait(.1f);
         Timeline($"aim at the {what} block: prompt '{P.Prompt}'");
     }

@@ -79,14 +79,38 @@ public partial class AutoPlay
             return true;
         }
         Timeline($"fight {name} (level {e.Level}, {e.Hp:0}/{e.MaxHp:0} hp) style {style}");
-        FightOn = true;
+        FightOn = true; Enemy? main = null;   // the main target while an add close by is fought first
         try
         {
             while (t < timeout)
             {
-                if (!IsInstanceValid(e) || e.Dead || e.Hp <= 0) break;
+                if (!IsInstanceValid(e) || e.IsQueuedForDeletion() || e.Dead || e.Hp <= 0)
+                {
+                    // an add fought first is down: back to the main target (round 23: Warchief Grukk's goblins)
+                    if (main != null && IsInstanceValid(main) && !main.IsQueuedForDeletion() && !main.Dead && main.Hp > 0)
+                    {
+                        e = main; main = null; name = e.Def.N; lastHp = e.DamageTaken; lastHit = t; approachStuck = 0; stuckStage = 0; approachBest = float.MaxValue;
+                        Timeline($"fight: the add is down; back to {name} ({e.Hp:0}/{e.MaxHp:0} hp)"); continue;
+                    }
+                    break;
+                }
                 if (!HasHero || P.Dead) { Timeline($"died fighting {name}"); return false; }
                 if (Ui.AnyOpen && Ui.InGame) Ui.I!.Close();
+                // the game refuses melee from the saddle ('Dismount to fight (T)', round 23: six wolf swings from horseback): get off first
+                if (P.Mounted)
+                {
+                    await TapA(Inputs.Mount); bool off = await Until(() => !HasHero || !P.Mounted, 2f, .05f);
+                    if (HasHero && P.Mounted) { P.ToggleMount(true); off = !P.Mounted; }
+                    Timeline($"fight {name}: the hero was riding; dismounted {(off ? "" : "(failed) ")}before fighting"); t += .3f; continue;
+                }
+                // a summoned add or a monster hunting the hero within 2.5 m: that one first, then the main target (round 23: the bot was
+                // 'pressed against' the goblins ringing Warchief Grukk, 3.8 m from his centre)
+                if (main == null && NearestFoe(2.5f, x => x != e && !x.IsQueuedForDeletion() && (x.Summoned || x.Hunting)) is { } add)
+                {
+                    Timeline($"fight {name}: {(add.Summoned ? "a summoned" : "a hunting")} {add.Def.N} is {(add.GlobalPosition - P.GlobalPosition).Length():0.0} m away; fighting it first");
+                    main = e; e = add; name = e.Def.N; lastHp = e.DamageTaken; lastHit = t; approachStuck = 0; stuckStage = 0; approachBest = float.MaxValue; pressedUntil = -1f;
+                    continue;
+                }
                 // full 3D distance (round 17: hero and pet under the world, the wolf 70 m above, read as '0.5 m' flat)
                 // distance to the foe's body, not its middle: a big boss (Barrow King, r 1.8 m) is touched at 2.2-2.7 m from its centre,
                 // beyond the 2.3 m reach (round 18: pushed into it 'past what stands between')
@@ -203,6 +227,8 @@ public partial class AutoPlay
             }
         }
         finally { FightOn = false; ReleaseAll(); if (locked && Targeting.Current != null) Targeting.Clear(); }
+        // time ran out while on an add: the result is about the main target
+        if (main != null && IsInstanceValid(main)) { e = main; name = e.Def.N; lastHp = e.DamageTaken; }
         // a freed foe only counts as killed if the hero had hurt it (round 20: the death phase's dev brute, cleaned up between phases,
         // was 'killed in 0 s at full hp' and raised kill_not_counted); never touch a freed foe's fields below
         bool freed = !IsInstanceValid(e);
