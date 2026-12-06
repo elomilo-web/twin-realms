@@ -87,6 +87,26 @@ public partial class AutoPlay : Node
         if (Game.Background) Game.SetBackground(false);   // the window never has focus: no background frame cap
         Player.BotKeys = HasHero;   // the hero reads the actions pressed by code (Player.cs: captured || BotKeys)
         DetectFrame(delta);
+        SpikeParts();
+    }
+
+    // ---------------------------------------------------------------- what ran in a slow frame
+    // The frame profiler (Prof.cs) times the game's systems all run long; the frame before this one is closed by ProfHud (last in the frame),
+    // so here its numbers are the previous frame's. A frame over 150 ms outside a loading screen gets its slowest systems in the timeline,
+    // with the share no script timer covered (layout, shader compiles, resource loads, GC) and the window that was open.
+    ulong _spLast; int _spN;
+    void SpikeParts()
+    {
+        if (!Prof.Bench) Prof.Bench = true;
+        ulong now = Time.GetTicksUsec(); double ms = _spLast == 0 ? 0 : (now - _spLast) / 1000.0; _spLast = now;
+        if (ms < 150 || LoadScreen.Busy || _spN >= 40) return;
+        _spN++;
+        var parts = new List<(string n, double ms, int calls)>(); double timed = 0;
+        for (int i = 0; i < Prof.Count; i++) { double m = Prof.Ms(i); if (m < .5) continue; parts.Add((Prof.Name(i), m, Prof.Calls(i))); if (!Prof.IsPart(i)) timed += m; }
+        parts.Sort((a, b) => b.ms.CompareTo(a.ms));
+        string top = string.Join(", ", parts.Take(6).Select(p => $"{p.n} {p.ms:0} ms x{p.calls}"));
+        string win = Ui.AnyOpen && Ui.I?.PanelName is { Length: > 0 } wn ? wn : Ui.AnyOpen ? "a window" : "none";
+        Timeline($"slow frame {ms:0} ms: scripts timed {timed:0} ms ({(top == "" ? "nothing timed" : top)}), untimed {Math.Max(0, ms - timed):0} ms (layout, shaders, loads, GC); window {win}; nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}");
     }
 
     public static void Say(string s) => GD.Print("[AUTOPLAY] " + s);

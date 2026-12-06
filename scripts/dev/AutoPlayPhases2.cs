@@ -140,12 +140,26 @@ public partial class AutoPlay
         await Wait(.6f); await Shot("mounted");
         foreach (var (mode, secs) in new[] { ("trot", 3f), ("gallop", 3f) })
         {
-            var p0 = P.GlobalPosition; MouseLook(Rng.Next(-600, 600), 0);
+            // ride along the longest clear line from here (no barrels, crates or walls within ~30 m), steering round anything met; the speed
+            // is measured only over the stretch with headway (round 6: a gallop into crates beside a house read 0 m/s)
+            var run = ClearRun(30f);
+            if (run == null) { Timeline($"riding ({mode}): no clear line from {Fmt(P.GlobalPosition)}; moving to other open ground"); await MoveTo(OpenGround(0, 9, 60f), 4f, 25f, label: "open ground to ride", report: false); run = ClearRun(30f); }
+            var goal = run ?? P.GlobalPosition + new Vector3(30, 0, 0);
+            for (int i = 0; i < 8; i++) { TurnToward(goal, .5f); await Wait(.03f); }
             Hold(Inputs.Forward, true); Hold(Inputs.Sprint, mode == "gallop");
-            for (float t = 0; t < secs; t += .1f) { await Wait(.1f); if (P.IsOnFloor() && BlockedAhead()) await TapA(Inputs.Jump); }
+            float moving = 0, dist = 0; var lastP = P.GlobalPosition; float still = 0;
+            for (float t = 0; t < secs + 1.5f && moving < secs; t += .1f)
+            {
+                TurnToward(goal, .4f);
+                await Wait(.1f);
+                if (P.IsOnFloor() && BlockedAhead()) await TapA(Inputs.Jump);
+                float step = Flat(P.GlobalPosition - lastP); lastP = P.GlobalPosition;
+                if (t > .6f) { if (step > .05f) { moving += .1f; dist += step; still = 0; } else still += .1f; }   // (after the start-up)
+                if (still >= .5f || TallAhead()) { var nr = ClearRun(25f); if (nr is { } nv) goal = nv; still = 0; }   // no headway: a new clear line
+            }
             Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
-            float sp = Flat(P.GlobalPosition - p0) / secs; Timeline($"riding ({mode}): {sp:0.0} m/s"); Did($"rode ({mode}) {sp:0.0} m/s");
-            if (sp < Feel.Run * .8f) Issue("medium", "mount_slow", $"riding ({mode}) at {sp:0.0} m/s, slower than running ({Feel.Run:0.0})");
+            float sp = moving > .5f ? dist / moving : 0f; Timeline($"riding ({mode}): {sp:0.0} m/s over {moving:0.0} s with headway"); Did($"rode ({mode}) {sp:0.0} m/s");
+            if (sp < Feel.Run * .8f) Issue("medium", "mount_slow", $"riding ({mode}) at {sp:0.0} m/s, slower than running ({Feel.Run:0.0})", shotOk: true);
         }
         float y0 = P.GlobalPosition.Y, top = y0; await TapA(Inputs.Jump); for (int i = 0; i < 12; i++) { await Wait(.05f); top = Mathf.Max(top, P.GlobalPosition.Y); }
         if (top - y0 < .3f) Issue("low", "mount_no_jump", "the horse did not jump");
@@ -162,7 +176,14 @@ public partial class AutoPlay
         if (ups.Count == 0) { Issue("low", "no_updraft", "no updraft in the world to ride"); return; }
         var me = P.GlobalPosition; var u = ups.OrderBy(x => x.GlobalPosition.DistanceSquaredTo(me)).First();
         Timeline($"updraft to {u.Target} at {Fmt(u.GlobalPosition)}, top {u.Top:0}");
-        await MoveTo(() => u.GlobalPosition, 1.2f, 60f, label: "the updraft to " + u.Target);
+        // come to the column's base from the side away from the island (the island's props, an obelisk, stand on the near side)
+        var isl0 = World.Pois.FirstOrDefault(p => p.Sky && p.Name == u.Target);
+        if (isl0 != null)
+        {
+            var away = (u.GlobalPosition - new Vector3(isl0.X, u.GlobalPosition.Y, isl0.Z)) with { Y = 0 };
+            if (away.LengthSquared() > .01f) { var pre = u.GlobalPosition + away.Normalized() * (u.Radius + 4f); await MoveTo(World.OnGround(pre.X, pre.Z, .6f), 2f, 45f, label: "the far side of the updraft to " + u.Target, report: false); }
+        }
+        await MoveTo(() => u.GlobalPosition, 1.2f, 30f, label: "the updraft to " + u.Target);
         await Wait(.3f);
         if (Flat(u.GlobalPosition - P.GlobalPosition) > u.Radius) { await Hop(u.GlobalPosition + Vector3.Up * .6f, "into the updraft column"); }
         bool rose = await Until(() => P.GlobalPosition.Y > u.Top - 3f, 25f);

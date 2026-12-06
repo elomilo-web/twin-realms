@@ -59,7 +59,21 @@ public partial class Ui : CanvasLayer
     void OnChanged() { if (_rebuild != null && _panel != null) _rebuild(); }
     public override void _ExitTree() { Game.Changed -= OnChanged; Net.OnlineChanged -= OnOnlineChanged; if (I == this) I = null; }
 
-    public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.Ui); Feel.Tick(); UpdateTick(); PadTick(delta); WarmIcons(); }
+    public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.Ui); Feel.Tick(); UpdateTick(); PadTick(delta); WarmIcons(); LaterTick(); }
+
+    // long lists built over a few frames: the first rows now, the rest queued and made ~4 ms a frame in order (a long shop list built in one
+    // frame made a 192 ms frame, autoplay round 6). A queued row whose list was freed (the window rebuilt or closed) is dropped.
+    readonly System.Collections.Generic.Queue<(Node box, Action make)> _later = new();
+    void Later(Node box, Action make) => _later.Enqueue((box, make));
+    void LaterTick()
+    {
+        if (_later.Count == 0) return; ulong t0 = Time.GetTicksUsec();
+        while (_later.Count > 0 && Time.GetTicksUsec() - t0 < 4000)
+        {
+            var (b, m) = _later.Dequeue();
+            if (IsInstanceValid(b) && b.IsInsideTree() && !b.IsQueuedForDeletion()) { try { m(); } catch (Exception e) { GD.PushWarning("[UI] a deferred row failed: " + e.Message); } }
+        }
+    }
 
     // the Skills window draws ~100 skill icons; loading every PNG on its first open stalled one frame for ~0.5 s (autoplay 2026-12-06).
     // In the world, idle frames load two icons each (and look up the missing ones once) so the first open finds them cached.

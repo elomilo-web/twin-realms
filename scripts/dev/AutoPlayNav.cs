@@ -75,6 +75,9 @@ public partial class AutoPlay
             else await Hop(World.OnGround(at.X, at.Z, .6f), "long trip to " + (label == "" ? "a goal" : label));
         }
         float t = 0, chk = 0; var last = P.GlobalPosition; int fails = 0; bool told = false; float strafe = 0; string strafeKey = ""; float steerT = 0; int steerSide = 1;
+        // on the block world (towns: streets, walls, doors) a way found over the block cells, followed turn by turn; found again when the
+        // goal moves away from its end (a walking NPC) or the hero gets stuck on it
+        List<Vector3>? way = null; int wi = 0; Vector3 wayGoal = goal; bool wantWay = !Dungeon.Active && Flat(goal - P.GlobalPosition) is > 5f and < 120f; float wayAgain = 0;
         try
         {
             while (t < timeout)
@@ -83,14 +86,32 @@ public partial class AutoPlay
                 goal = goalF(); var to = goal - P.GlobalPosition; float d = Dist(to);   // (3D when the goal is over 2 m above or below)
                 if (d < arrive) return true;
                 if (Ui.AnyOpen && Ui.InGame) { Ui.I!.Close(); }
-                // steer: in a dungeon along the game's own way through its cells (round walls, up stairs); a wall too tall to jump right
-                // ahead (a pillar) is walked round on the side that is open, like a player would, instead of pushing into it
+                if (wantWay && d > 3f && (way == null && wayAgain <= 0 || way != null && Flat(goal - wayGoal) > 3f))
+                {
+                    double w0 = Now; way = await BlockPath(P.GlobalPosition, goal, Mathf.Max(1f, arrive * .8f)); wi = 0; wayGoal = goal; t += (float)(Now - w0);
+                    if (way == null) wayAgain = 6f;   // none: straight steering for a while, then look again
+                }
+                if (wayAgain > 0) wayAgain -= .1f;
+                // steer: in a dungeon along the game's own way through its cells (round walls, up stairs); on the block world along the found
+                // way; a wall too tall to jump right ahead (a pillar) is walked round on the side that is open, like a player would
                 var steer = Dungeon.Active && d > 4f ? Dungeon.WayTo(P.GlobalPosition, goal) : goal;
-                if (P.IsOnFloor() && TallAhead() && SideOpen() is { } side) { steerSide = side; steerT = .9f; }
+                if (way != null)
+                {
+                    while (wi < way.Count - 1 && Flat(way[wi] - P.GlobalPosition) < .6f) wi++;
+                    // a later turn already closer: skip ahead (pushed past a corner)
+                    for (int k = wi + 1; k < Math.Min(way.Count, wi + 4); k++) if (Flat(way[k] - P.GlobalPosition) < Flat(way[wi] - P.GlobalPosition) - .3f) wi = k;
+                    if (wi < way.Count && Flat(way[wi] - P.GlobalPosition) > 4f && wi > 0 && DistToSeg(P.GlobalPosition, way[wi - 1], way[wi]) > 3f) { way = null; wayAgain = 0; }   // off the way: find it again
+                    else if (wi < way.Count) steer = way[wi];
+                }
+                if (way != null && P.IsOnFloor())
+                {
+                    var fdir = ((steer - P.GlobalPosition) with { Y = 0 }); if (fdir.LengthSquared() > .01f && BlockUse.DoorAhead(P.GlobalPosition, fdir.Normalized(), .9f) != null) await OpenDoorAhead(fdir.Normalized());
+                }
+                if (steerT <= 0 && P.IsOnFloor() && TallAhead() && SideOpen() is { } side) { steerSide = side; steerT = .9f; }   // (props are not in the block way: walked round too)
                 if (steerT > 0) { steerT -= .1f; var rgt = new Vector3(Mathf.Cos(Yaw), 0, -Mathf.Sin(Yaw)); steer = P.GlobalPosition + ((steer - P.GlobalPosition) with { Y = 0 }).Normalized() * 1.5f + rgt * steerSide * 2.5f; }
                 TurnToward(steer, 0.35f);
                 Hold(Inputs.Forward, true);
-                Hold(Inputs.Sprint, sprint && d > 10f && P.St > Game.D.MaxSt() * .25f);
+                Hold(Inputs.Sprint, sprint && d > 10f && P.St > Game.D.MaxSt() * .25f && (way == null || Flat(steer - P.GlobalPosition) > 3f));
                 if (strafe > 0) { strafe -= .1f; Hold(strafeKey, strafe > 0); }
                 // a step or a ledge right ahead at knee height: jump it like a player would
                 if (P.IsOnFloor() && BlockedAhead()) await TapA(Inputs.Jump);
@@ -101,10 +122,12 @@ public partial class AutoPlay
                     if (moved < .45f && !P.Busy && !LoadScreen.Busy)
                     {
                         fails++; Unsticks++;
+                        if (fails == 2 && wantWay) { way = null; wayAgain = 0; }   // stuck on the way: find it again from here
                         switch (fails % 4)
                         {
-                            case 1: await TapA(Inputs.Jump); break;
-                            case 2: strafeKey = Inputs.Left; strafe = .7f; await TapA(Inputs.Jump); break;
+                            // a second with no headway: a side-step (~1.5 m) toward the open side, through the nearest gap, then on again
+                            case 1: { int sd = SideOpen() ?? (Rng.Next(2) == 0 ? 1 : -1); strafeKey = sd > 0 ? Inputs.Right : Inputs.Left; strafe = .9f; steerSide = sd; steerT = 1.2f; Timeline($"no headway toward {(label == "" ? "a goal" : label)}: side-step {(sd > 0 ? "right" : "left")}"); break; }
+                            case 2: await TapA(Inputs.Jump); strafeKey = strafeKey == Inputs.Left ? Inputs.Right : Inputs.Left; strafe = 1.2f; break;
                             case 3: strafeKey = Inputs.Right; strafe = 1.2f; await TapA(Inputs.Jump); break;
                             default: Hold(Inputs.Forward, false); Hold(Inputs.Back, true); await Wait(.6f); Hold(Inputs.Back, false); MouseLook((Rng.Next(2) == 0 ? -1 : 1) * 700f, 0); await Wait(.4f); break;
                         }
@@ -127,14 +150,134 @@ public partial class AutoPlay
     }
     public Task<bool> MoveTo(Vector3 goal, float arrive = 1.6f, float timeout = 30f, bool sprint = true, bool shortcut = true, string label = "", bool report = true) => MoveTo(() => goal, arrive, timeout, sprint, shortcut, label, report);
 
-    /// <summary>A wall too tall to jump within a metre ahead: solid at knee and at head height (a pillar, a wall).</summary>
+    // ---------------------------------------------------------------- block-grid way finding (towns, walls, doors)
+    // A* over the block world's cells: a cell is standable with a solid floor under it and headroom for the hero above; a step goes to the
+    // next column at the same level, up as high as a jump clears, or down a short drop; doors (open or closed) count as passable and are
+    // opened with Interact on the way. Spread over frames (a few thousand cells a frame) so the search never makes a frame spike.
+    static float DistToSeg(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var p2 = new Vector2(p.X, p.Z); var a2 = new Vector2(a.X, a.Z); var ab = new Vector2(b.X, b.Z) - a2;
+        float k = ab.LengthSquared() < 1e-4f ? 0 : Mathf.Clamp((p2 - a2).Dot(ab) / ab.LengthSquared(), 0, 1);
+        return (p2 - (a2 + ab * k)).Length();
+    }
+    static bool Pass(byte id) => id == 0 || (id != 255 && (!Blocks.Def(id).Solid || BlockUse.IsDoor(id) || Blocks.Def(id).IsFluid));
+    static bool Floor(byte id) => id != 0 && id != 255 && !BlockUse.IsDoor(id) && (Blocks.Def(id).Solid || Blocks.Def(id).IsFluid);
+    static int HeroCells => Mathf.CeilToInt(1.75f / Blocks.Size);
+    static bool Standable(BlockArea a, int x, int y, int z)
+    {
+        if (!Floor(a.Get(x, y - 1, z))) return false;
+        for (int h = 0, n = HeroCells; h < n; h++) if (!Pass(a.Get(x, y + h, z))) return false;
+        return true;
+    }
+    static int? StandNear(BlockArea a, int x, int y, int z, int up, int down)
+    {
+        if (Standable(a, x, y, z)) return y;
+        for (int k = 1; k <= up; k++) if (Standable(a, x, y + k, z)) return y + k;
+        for (int k = 1; k <= down; k++) if (Standable(a, x, y - k, z)) return y - k;
+        return null;
+    }
+    /// <summary>A walkable way (world points, cell middles at foot height, straight runs merged) from 'from' to within 'near' metres of
+    /// 'to', or null when the block world has none within the search budget.</summary>
+    public async Task<List<Vector3>?> BlockPath(Vector3 from, Vector3 to, float near = 1.2f, int maxNodes = 60000)
+    {
+        if (BlockWorld.I?.Area is not { } a || Dungeon.Active) return null;
+        float s = Blocks.Size; int up = Mathf.Max(1, Mathf.FloorToInt(1.0f / s)), down = Mathf.CeilToInt(3f / s), H = HeroCells;
+        var c0 = Blocks.Cell(from + Vector3.Up * .05f);
+        if (StandNear(a, c0.X, c0.Y, c0.Z, 2, 2) is not { } y0) return null;
+        var start = new Vector3I(c0.X, y0, c0.Z); var goal = Blocks.Cell(to);
+        float nearC = Mathf.Max(near, s) / s, nearY = 2.2f / s;
+        float Hh(Vector3I c) { float dx = Mathf.Abs(c.X - goal.X), dz = Mathf.Abs(c.Z - goal.Z); return Mathf.Max(dx, dz) + .414f * Mathf.Min(dx, dz); }
+        var open = new PriorityQueue<Vector3I, float>(); var g = new Dictionary<Vector3I, float> { [start] = 0 }; var came = new Dictionary<Vector3I, Vector3I>();
+        open.Enqueue(start, Hh(start)); Vector3I? end = null; int n = 0;
+        while (open.Count > 0 && n < maxNodes)
+        {
+            var c = open.Dequeue(); n++;
+            if (n % 2500 == 0) await Frame();
+            float dxz = new Vector2(c.X - goal.X, c.Z - goal.Z).Length();
+            if (dxz <= nearC && Mathf.Abs(c.Y - goal.Y) <= nearY) { end = c; break; }
+            float gc = g[c];
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+            {
+                if (dx == 0 && dz == 0) continue;
+                bool diag = dx != 0 && dz != 0;
+                if (diag && (!Standable(a, c.X + dx, c.Y, c.Z) || !Standable(a, c.X, c.Y, c.Z + dz))) continue;   // no corner cutting
+                if (StandNear(a, c.X + dx, c.Y, c.Z + dz, diag ? 0 : up, diag ? 0 : down) is not { } ny) continue;
+                if (ny > c.Y) { bool head = true; for (int k = 0; k < ny - c.Y && head; k++) head = Pass(a.Get(c.X, c.Y + H + k, c.Z)); if (!head) continue; }   // room to jump up
+                if (ny < c.Y) { bool clear = true; for (int k = ny + H; k < c.Y + H && clear; k++) clear = Pass(a.Get(c.X + dx, k, c.Z + dz)); if (!clear) continue; }
+                var nc = new Vector3I(c.X + dx, ny, c.Z + dz);
+                float cost = (diag ? 1.414f : 1f) + (ny > c.Y ? .8f * (ny - c.Y) : 0f) + (ny < c.Y ? .3f * (c.Y - ny) : 0f);
+                if (Blocks.Def(a.Get(nc.X, nc.Y, nc.Z)) is { } bd && (bd.IsFluid || BlockUse.IsDoor(a.Get(nc.X, nc.Y, nc.Z)))) cost += bd.IsFluid ? 3f : 1f;
+                float ng = gc + cost;
+                if (g.TryGetValue(nc, out var old) && old <= ng) continue;
+                g[nc] = ng; came[nc] = c; open.Enqueue(nc, ng + Hh(nc));
+            }
+        }
+        if (end is not { } e) { Timeline($"way finding: no block path to ({to.X:0},{to.Y:0},{to.Z:0}) ({n} cells searched)"); return null; }
+        var cells = new List<Vector3I> { e }; while (came.TryGetValue(cells[^1], out var p)) cells.Add(p); cells.Reverse();
+        // keep the turns: drop cells on a straight, level run
+        var pts = new List<Vector3>();
+        for (int i = 1; i < cells.Count; i++)
+        {
+            bool last = i == cells.Count - 1;
+            if (!last) { var d1 = cells[i] - cells[i - 1]; var d2 = cells[i + 1] - cells[i]; if (d1 == d2 && d1.Y == 0) continue; }
+            var q = cells[i]; pts.Add(new Vector3((q.X + .5f) * s, q.Y * s, (q.Z + .5f) * s));
+        }
+        Timeline($"way finding: {cells.Count} cells, {pts.Count} turns to ({to.X:0},{to.Z:0}) ({n} searched)");
+        return pts;
+    }
+    /// <summary>A closed door right ahead on the way: face it and press Interact like a player; if that does not open it, open it directly
+    /// and note the miss.</summary>
+    async Task OpenDoorAhead(Vector3 dir)
+    {
+        if (BlockWorld.I?.Area is not { } a || BlockUse.DoorAhead(P.GlobalPosition, dir, .9f) is not { } door) return;
+        var at = Blocks.Centre(door) + Vector3.Up * Blocks.Size;
+        Hold(Inputs.Forward, false); for (int i = 0; i < 6; i++) { TurnToward(at, .5f); await Wait(.03f); } LookAtPoint(at); await Wait(.08f);
+        await TapA(Inputs.Use); await Wait(.35f);
+        if (!BlockUse.IsOpen(a.Get(door.X, door.Y, door.Z)))
+        {
+            if (BlockUse.UseDoor(a, door.X, door.Y, door.Z, BlockUse.Me, BlockUse.Admin) is { } why) Timeline($"door at ({door.X},{door.Y},{door.Z}): {why}");
+            else Issue("low", "door_use_miss", $"facing a closed door on the way, Interact did not open it; opened it directly", shotOk: true);
+            await Wait(.3f);
+        }
+        else Timeline("opened a door on the way");
+    }
+
+    /// <summary>Something too tall to jump within 1.5 m ahead, across the body's width (the middle and each shoulder): solid at knee and at
+    /// chest height on the same line (a pillar, an obelisk, a wall, a stack of crates). Shoulder rays catch the glancing hits a single middle
+    /// ray missed (round 6: a rune obelisk and a temple pillar met dead on).</summary>
     bool TallAhead()
     {
-        var space = P.GetWorld3D().DirectSpaceState; float yaw = Yaw; var fwd = new Vector3(-Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
+        var space = P.GetWorld3D().DirectSpaceState; float yaw = Yaw; var fwd = new Vector3(-Mathf.Sin(yaw), 0, -Mathf.Cos(yaw)); var rgt = new Vector3(-fwd.Z, 0, fwd.X);
         var ex = new Godot.Collections.Array<Rid> { P.GetRid() };
-        foreach (float h in new[] { .45f, 1.9f })
-            if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(P.GlobalPosition + Vector3.Up * h, P.GlobalPosition + Vector3.Up * h + fwd * 1.0f, 1, ex)).Count == 0) return false;
-        return true;
+        foreach (float side in new[] { 0f, -.4f, .4f })
+        {
+            bool all = true; var o = P.GlobalPosition + rgt * side;
+            foreach (float h in new[] { .45f, 1.25f })
+                if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(o + Vector3.Up * h, o + Vector3.Up * h + fwd * 1.5f, 1, ex)).Count == 0) { all = false; break; }
+            if (all) return true;
+        }
+        return false;
+    }
+    /// <summary>The far end of the longest clear, fairly level line from the hero (16 headings, knee and chest rays, len metres at most),
+    /// or null when none runs at least 60% of len.</summary>
+    Vector3? ClearRun(float len)
+    {
+        var space = P.GetWorld3D().DirectSpaceState; var ex = new Godot.Collections.Array<Rid> { P.GetRid() }; var me = P.GlobalPosition;
+        Vector3? best = null; float bestD = len * .6f; int k0 = Rng.Next(16);
+        for (int k = 0; k < 16; k++)
+        {
+            float a = (k0 + k) * Mathf.Tau / 16f; var dir = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)); float clear = len;
+            foreach (float h in new[] { .6f, 1.4f })
+            {
+                var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(me + Vector3.Up * h, me + Vector3.Up * h + dir * len, 1, ex));
+                if (hit.Count > 0) clear = Mathf.Min(clear, ((Vector3)hit["position"] - me).Length() - 1.5f);
+            }
+            if (clear <= bestD) continue;
+            var end = me + dir * clear; var g = World.OnGround(end.X, end.Z, 0f); var mid = World.OnGround(me.X + dir.X * clear * .5f, me.Z + dir.Z * clear * .5f, 0f);
+            if (Mathf.Abs(g.Y - me.Y) > clear * .25f || Mathf.Abs(mid.Y - me.Y) > clear * .2f) continue;   // a cliff or a lake bed: not a ride
+            bestD = clear; best = g + Vector3.Up * .5f;
+        }
+        return best;
     }
     /// <summary>Which way round a tall obstacle is open: +1 right, -1 left (probes 2.5 m at 45 and 80 degrees each side at chest height), or null.</summary>
     int? SideOpen()
@@ -168,6 +311,9 @@ public partial class AutoPlay
         bool got = await MoveTo(() => IsInstanceValid(thing) ? thing.GlobalPosition : P.GlobalPosition, arrive, timeout, label: label);
         if (!IsInstanceValid(thing)) return false;
         if (!got && Flat(thing.GlobalPosition - P.GlobalPosition) > 4f) { await Hop(ClearSpot(thing.GlobalPosition, 2f), "could not walk to " + label); }
+        if (IsInstanceValid(thing) && Dist(thing.GlobalPosition - P.GlobalPosition) > arrive + .4f)   // (a short-cut lands a little off: the last steps on foot)
+            await MoveTo(() => IsInstanceValid(thing) ? thing.GlobalPosition : P.GlobalPosition, arrive, 8f, shortcut: false, label: label, report: false);
+        if (!IsInstanceValid(thing)) return false;
         for (int k = 0; k < 4; k++)
         {
             if (!IsInstanceValid(thing)) return false;
@@ -190,6 +336,12 @@ public partial class AutoPlay
             await StepToward(thing.GlobalPosition, k % 2 == 0 ? .5f : .3f, k >= 2);
         }
         SetPitch(-.25f);
+        float far = Dist(thing.GlobalPosition - P.GlobalPosition);
+        if (far > 3.4f)   // (InteractFocus range, data default 3.4 m)
+        {   // out of Interact's reach: not a focus miss, and not used from where a player could not use it
+            Issue("medium", "interact_out_of_reach", $"could not get within reach of {label} ({far:0.0} m away after walking and a short-cut)", shotOk: true);
+            return false;
+        }
         Issue("medium", "interact_focus_miss", $"standing at {label} ({Flat(thing.GlobalPosition - P.GlobalPosition):0.0} m), facing it, Interact never picked it (focus: {(InteractFocus.Current?.Name ?? "nothing")}); used it directly", shotOk: true);
         if (thing is IInteractable it && it.CanInteract) { it.Interact(); return done == null || await Until(done, 3f); }
         return false;
@@ -236,8 +388,16 @@ public partial class AutoPlay
     public IEnumerable<Enemy> Foes(float within = 80f, Func<Enemy, bool>? f = null)
     {
         if (!HasHero) yield break; var me = P.GlobalPosition;
-        foreach (var e in Enemy.All) if (IsInstanceValid(e) && !e.Dead && e.Active && e.Visible && !e.Def.Flee && (f == null || f(e)) && e.GlobalPosition.DistanceTo(me) < within) yield return e;
+        foreach (var e in Enemy.All)
+        {
+            // a foe at 0 hp or below that is not dead: its kill was already paid (Enemy.Die ran) and its state was then set back to alive
+            // (thorns killing it during its own strike; the strike's end sets Recover). Noted once each, never chosen as a target.
+            if (IsInstanceValid(e) && !e.Dead && e.Hp <= 0 && e.Active && _zeroHp.Add(e.GetInstanceId()))
+                Issue("medium", "foe_alive_at_zero_hp", $"{e.Def.N} stands at {e.Hp:0}/{e.MaxHp:0} hp but is not dead (its kill already counted; set back to alive after dying, e.g. by thorns during its own strike)", shotOk: true);
+            if (IsInstanceValid(e) && !e.Dead && e.Hp > 0 && e.Active && e.Visible && !e.Def.Flee && (f == null || f(e)) && e.GlobalPosition.DistanceTo(me) < within) yield return e;
+        }
     }
+    readonly HashSet<ulong> _zeroHp = new();
     public Enemy? NearestFoe(float within = 80f, Func<Enemy, bool>? f = null) => Foes(within, f).OrderBy(e => e.GlobalPosition.DistanceSquaredTo(P.GlobalPosition)).FirstOrDefault();
     public T? NearestIn<T>(string group, Func<T, bool>? f = null, float within = 1e9f) where T : Node3D
     {

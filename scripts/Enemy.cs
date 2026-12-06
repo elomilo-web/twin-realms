@@ -1185,6 +1185,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                             BeginStrike(); break;
                         }
                     }
+                    if (Dead) break;   // a shot reflected back killed it
                     _state = State.Recover; _timer = Def.Cd * 0.6f;
                 }
                 break;
@@ -1192,6 +1193,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 _yaw = Mathf.LerpAngle(_yaw, yawToP, 1f - Mathf.Exp(-Tune.F("enemyAtk.strikeTurn", 2f) * dt));   // committed: it only partly tracks a dodge
                 if (!ranged) StrikeLunge(ref move, dist);   // a short step in on the blow (EnemyNav.cs)
                 _timer -= dt; StrikeTick(pl);
+                if (Dead) break;   // killed by its own blow (thorns, a reflect): Recover would raise it again at <= 0 hp (autoplay: a slime at -6/200)
                 if (_timer <= 0) { _state = State.Recover; _timer = Def.Cd * 0.6f; }
                 break;
             case State.Recover:

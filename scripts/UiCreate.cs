@@ -465,17 +465,32 @@ public partial class CreatorPreview : Control
     /// <summary>Show this hero (race, class, body, look and worn gear). now: build it this frame instead of after the short wait.</summary>
     public void Request(PlayerStats ps, bool now = false) { _want = ps; _dirty = true; if (now) _wait = 0; }
 
+    // the new hero is made over two frames (body this frame, hidden; clothes and the swap the next), so one rebuild never costs a whole
+    // stutter: building and dressing in one frame made 239 ms frames while the creator's tabs and random looks were clicked (autoplay round 6)
+    Avatar? _building; PlayerStats? _buildPs; Appearance? _buildAp;
     void Rebuild()
     {
         if (_want == null || !Avatar.Available || _turn == null) return;
         var ps = _want;
         try
         {
+            if (_building != null && IsInstanceValid(_building)) { _building.GetParent()?.RemoveChild(_building); _building.QueueFree(); }
             var ap = Races.Look(ps);
-            var av = new Avatar { Name = "Avatar" }; _turn.AddChild(av);
+            var av = new Avatar { Name = "Avatar", Visible = false }; _turn.AddChild(av);
             av.Build(ap, ps.Name);
+            _building = av; _buildPs = ps; _buildAp = ap;
+        }
+        catch (Exception e) { GD.PrintErr("[CREATOR] preview: " + e.Message); _building = null; }
+    }
+    void FinishBuild()
+    {
+        var av = _building; var ps = _buildPs; var ap = _buildAp; _building = null;
+        if (av == null || !IsInstanceValid(av) || ps == null || ap == null) return;
+        try
+        {
             av.Dress(s => ps.Eq.GetValueOrDefault(s), ps.WType(), Classes.Get(ps.Class).Tunic);
             if (_av != null && IsInstanceValid(_av)) { _av.GetParent()?.RemoveChild(_av); _av.QueueFree(); }   // the old one goes only once the new one stands
+            av.Visible = true;
             _av = av; _scale = ap.Height * ap.HeadScale; _headBone = av.Skel?.FindBone("Head") ?? -1; _headY = 1.56f * ap.Height;
             // chibi heroes: the head top is kaykit.height (x race and creator height; a bigger head adds a little), the face sits well below it
             _kay = av.IsKay; _crown = Avatar.KayHeight * ap.Height * (1f + (ap.HeadScale - 1f) * .35f);
@@ -503,7 +518,8 @@ public partial class CreatorPreview : Control
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if (_dirty) { _wait -= dt; if (_wait <= 0) { _dirty = false; _wait = .07f; Rebuild(); } }
+        if (_building != null) FinishBuild();   // (the frame after Rebuild)
+        else if (_dirty) { _wait -= dt; if (_wait <= 0) { _dirty = false; _wait = .07f; Rebuild(); } }
         if (!IsVisibleInTree() || _cam == null) return;
         if (Inputs.UsingPad)
         {

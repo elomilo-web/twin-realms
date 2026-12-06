@@ -23,12 +23,19 @@ public partial class AutoPlay
         if (!IsInstanceValid(e)) return true;
         string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.Hp, lastHit = 0; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
         float reach = RangedHero ? 9f : 2.3f; bool locked = false;
+        // a foe at 0 hp or below that is not dead: its kill was already paid (Enemy.Die ran) but its state was set back to alive afterwards
+        // (seen 2026-12-06: a Slime at -6/200 hp; thorns killed it during its own strike and the strike's end set it to Recover). Not a fight.
+        if (e.Hp <= 0 && !e.Dead)
+        {
+            Issue("medium", "foe_alive_at_zero_hp", $"{name} stands at {e.Hp:0}/{e.MaxHp:0} hp but is not dead (killed while striking, then set back to alive; its kill already counted)", shotOk: true);
+            return true;
+        }
         Timeline($"fight {name} (level {e.Level}, {e.Hp:0}/{e.MaxHp:0} hp) style {style}");
         try
         {
             while (t < timeout)
             {
-                if (!IsInstanceValid(e) || e.Dead) break;
+                if (!IsInstanceValid(e) || e.Dead || e.Hp <= 0) break;
                 if (!HasHero || P.Dead) { Timeline($"died fighting {name}"); return false; }
                 if (Ui.AnyOpen && Ui.InGame) Ui.I!.Close();
                 var to = e.GlobalPosition - P.GlobalPosition; float d = Flat(to);
@@ -63,7 +70,7 @@ public partial class AutoPlay
             }
         }
         finally { ReleaseAll(); if (locked && Targeting.Current != null) Targeting.Clear(); }
-        bool dead = !IsInstanceValid(e) || e.Dead;
+        bool dead = !IsInstanceValid(e) || e.Dead || e.Hp <= 0;
         if (dead) Kills++;
         Timeline($"fight {name}: {(dead ? "killed" : "not killed")} in {t:0} s, hero hp {myHp0:0} -> {(HasHero ? P.Hp : 0):0}, kills {kills0} -> {Game.D.Kills}");
         if (dead && Game.D.Kills <= kills0 && !e.Summoned) Issue("medium", "kill_not_counted", $"{name} died but the kill count did not go up");
