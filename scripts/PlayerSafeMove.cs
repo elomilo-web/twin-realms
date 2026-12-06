@@ -107,7 +107,10 @@ public partial class Player
         bool nothing = false;
         if (floorless && !deep && GetWorld3D()?.DirectSpaceState is { } space)
         {
-            var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * .5f, p + Vector3.Down * 80f, 1);
+            // all the way down to below bedrock (the safety floor boxes): stepping off a sky island ~115 m above the land is a real fall,
+            // not the void (autoplay round 5: an 80 m probe snapped a hero back to the island edge again and again)
+            float reach = Mathf.Max(80f, p.Y - (Blocks.MinY * Blocks.Size - 50f));
+            var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * .5f, p + Vector3.Down * reach, 1);
             q.Exclude = new Godot.Collections.Array<Rid> { GetRid() }; q.HitBackFaces = true;
             nothing = space.IntersectRay(q).Count == 0;
         }
