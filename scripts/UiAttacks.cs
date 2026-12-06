@@ -27,13 +27,15 @@ public partial class Ui
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 16); v.AddChild(cols);
 
         // ---- left: weapon classes
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(140, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f }; cols.AddChild(left);
+        var left = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f }; cols.AddChild(left);   // (250: "Colossal Hammer Forms  r5  (equipped)" fits; was 140 and cut them off)
         Header("Weapons", left);
         foreach (var t in Weapons.Types.Where(Attacks.HasStyle))
         {
             string tt = t; var bt = Attacks.Build(t);
-            var btn = Btn($"{Attacks.StyleName(t)}  r{bt.Rank}" + (d.WType() == t ? "  (equipped)" : ""), () => OpenAttacks(tt), true);
-            btn.Alignment = HorizontalAlignment.Left; btn.CustomMinimumSize = new Vector2(0, 34); btn.ClipText = true;
+            string full = $"{Attacks.StyleName(t)}  r{bt.Rank}" + (d.WType() == t ? "  (equipped)" : "");
+            var btn = Btn(full, () => OpenAttacks(tt), true);
+            btn.Alignment = HorizontalAlignment.Left; btn.CustomMinimumSize = new Vector2(0, 34); btn.TooltipText = full;
+            btn.AutowrapMode = TextServer.AutowrapMode.WordSmart;   // a long name wraps to a second line instead of being cut off
             btn.AddThemeColorOverride("font_color", t == w ? UiTheme.Highlight : d.WType() == t ? Colors.White : Dim);
             if (t == w) btn.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonHover, UiTheme.Highlight, 2, 10, 4, 0));
             left.AddChild(btn);

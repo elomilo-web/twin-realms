@@ -37,7 +37,23 @@ public partial class AutoPlay
     // ================================================================ create: the title screen and the creator, as a new player
     async Task PhaseCreate()
     {
-        if (!await Until(() => Ui.I != null && Ui.AnyOpen && Ui.I.PanelName == "title", 30f)) { Issue("critical", "title_missing", "the title screen did not show within 30 s"); await QuickStart(); return; }
+        // a normal launch opens the launcher first (Updater.cs: update check, patch notes, online login): its PLAY OFFLINE unlocks once the
+        // server answered or the 30 s check gave up; a player presses it to reach the title screen. (The bot used to wait for the title only.)
+        await Until(() => Ui.I != null && Ui.AnyOpen && Ui.I.PanelName is "title" or "launcher", 10f);
+        if (Ui.I?.PanelName == "launcher")
+        {
+            float tl = 0; Button? play = null;
+            while (tl < 45f && Ui.I.PanelName == "launcher") { play = FindButton(OpenPanel(), "PLAY OFFLINE"); if (play != null) break; await Wait(.25f); tl += .25f; }
+            Timeline($"launcher: PLAY OFFLINE ready after {tl:0.0} s (update check)");
+            if (tl > 10f) Issue("low", "launcher_slow", $"the launcher's update check kept PLAY OFFLINE locked for {tl:0} s");
+            await Shot("launcher"); if (OpenPanel() is { } lp) CheckText(lp, "launcher");
+            if (play != null) await Click(play, "launcher: play offline");
+            // the launcher sizes the window for itself and leaving it maximizes it: back to the bot's 1280x720 so the pictures and the
+            // on-screen checks match every run (a 648 px tall launcher window put the pause menu's last lines off screen)
+            await Wait(.3f);
+            if (DisplayServer.GetName() != "headless") { DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed); DisplayServer.WindowSetSize(new Vector2I(W, H)); }
+        }
+        if (!await Until(() => Ui.I != null && Ui.AnyOpen && Ui.I.PanelName == "title", 30f)) { Issue("critical", "title_missing", $"the title screen did not show within 30 s (screen: '{Ui.I?.PanelName}')"); await QuickStart(); return; }
         await Wait(1.2f); await Shot("title"); if (OpenPanel() is { } tp) CheckText(tp, "title");
         var create = FindButton(OpenPanel(), "Create a hero");
         if (create == null) { Issue("high", "ui_missing_button", "the title screen has no 'Create a hero' button on a fresh save"); await QuickStart(); return; }
@@ -300,7 +316,7 @@ public partial class AutoPlay
     // ================================================================ skills
     async Task PhaseSkills()
     {
-        var d = Game.D; var keepBar = (string[])d.Bar.Clone(); var keepW = d.Eq["weapon"];
+        var d = Game.D; var keepBar = (string[])d.Bar.Clone(); var keepW = d.Eq["weapon"]; var keepOff = d.Eq.GetValueOrDefault("shield");
         var spot = OpenGround(0, 9, 90f); await MoveTo(spot, 4f, 50f, label: "a practice field");
         var ids = d.Skills.Keys.Where(id => Skills.Get(id) is { } k && k.Kind != "resurrect").OrderBy(_ => Rng.Next()).ToList();
         var noEffect = new List<string>(); int done = 0, chans = 0;
@@ -315,10 +331,10 @@ public partial class AutoPlay
                 for (int i = 0; i < chunk.Count && Left > 20; i++)
                 {
                     string id = chunk[i]; var def = Skills.Get(id)!;
-                    bool bow = def.Tags.Contains("bow");
-                    if (bow && d.WType() != "bow") { d.Eq["weapon"] = new Item { Name = "Autoplay bow", Slot = "weapon", Wt = "bow", Dmg = keepW?.Dmg ?? 20, Two = true }; Game.Notify(); }
-                    else if (!bow && keepW?.Wt == "bow") { if (d.Eq["weapon"]?.Wt != "sword") { d.Eq["weapon"] = new Item { Name = "Autoplay sword", Slot = "weapon", Wt = "sword", Dmg = keepW.Dmg }; Game.Notify(); } }
-                    else if (!bow && d.Eq["weapon"] != keepW) { d.Eq["weapon"] = keepW; Game.Notify(); }
+                    // hold what the skill asks for, as a player would: a bow for "bow", a weapon in each hand for "dual", a caster weapon
+                    // (staff, wand, lute: data/weapons.json "caster") for spells (the caster rule, Proficiency.SpellBlock)
+                    SkillLoadout(def, keepW, keepOff);
+                    if (!P.WeaponTagOk(def, out var whyNot)) { Timeline($"skill {id}: skipped, the game says '{whyNot}' (an intended rule, not a bug)"); continue; }
                     if (dummy == null || !IsInstanceValid(dummy) || dummy.Dead) { dummy = SpawnFoe("brute", d.Level + 5, 6f); await Wait(.4f); }
                     dummy.Stun(20f);
                     for (int k = 0; k < 15; k++) { TurnToward(dummy.GlobalPosition, .4f); await Wait(.02f); }
@@ -350,12 +366,39 @@ public partial class AutoPlay
         }
         finally
         {
-            d.Bar = keepBar; d.Eq["weapon"] = keepW; Game.Notify(); Targeting.Clear();
+            d.Bar = keepBar; d.Eq["weapon"] = keepW; d.Eq["shield"] = keepOff; Game.Notify(); Targeting.Clear();
             if (dummy != null && IsInstanceValid(dummy)) dummy.QueueFree();
             foreach (var n in GetTree().GetNodesInGroup("projectiles")) n.QueueFree();
         }
         Did($"{done} skills cast ({chans} channelled), {noEffect.Count} without effect");
     }
+
+    /// <summary>The skills phase's weapons for one skill: a bow for "bow" skills; for "dual" skills a one-handed weapon in each hand (a wand
+    /// in the off hand when the skill is a spell that still needs a caster); a staff for other spells unless the hero may already cast
+    /// them; else the hero's own weapon and off hand.</summary>
+    void SkillLoadout(SkillDef def, Item? keepW, Item? keepOff)
+    {
+        var d = Game.D; int dmg = keepW?.Dmg ?? 20;
+        Item Make(string wt, bool two = false)
+        {
+            string key = wt + (two ? "2" : "");
+            if (!_loadoutItems.TryGetValue(key, out var it)) _loadoutItems[key] = it = new Item { Name = "Autoplay " + Weapons.Get(wt).Name.ToLowerInvariant(), Slot = "weapon", Wt = wt, Dmg = dmg, Two = two };
+            return it;
+        }
+        Item? main = keepW, off = keepOff;
+        bool spell = Proficiency.IsSpell(def) && !def.AnyWeapon;
+        if (def.Tags.Contains("bow")) { if (keepW?.Wt is not ("bow" or "crossbow")) { main = Make("bow", true); off = null; } }
+        else if (def.Tags.Contains("dual")) { main = Make("sword"); off = spell ? Make("wand") : (_loadoutItems.TryGetValue("sword_off", out var so) ? so : _loadoutItems["sword_off"] = new Item { Name = "Autoplay off-hand sword", Slot = "weapon", Wt = "sword", Dmg = dmg }); }
+        else if (spell)
+        {   // the hero's own weapon when it already lets the spell through (a caster, Magica Attunement, an Unbound Casting rune), else a staff
+            bool ownCaster = (keepW?.Wt is { } w && Weapons.Get(w).Caster) || (keepOff?.Wt is { } o && Weapons.Get(o).Caster);
+            bool freeCast = d.Eq.GetValueOrDefault("weapon") == keepW && d.Eq.GetValueOrDefault("shield") == keepOff && Proficiency.SpellBlock(def) == null;
+            if (!ownCaster && !freeCast) { main = Make("staff", true); off = null; }
+        }
+        if (d.Eq.GetValueOrDefault("weapon") == main && d.Eq.GetValueOrDefault("shield") == off) return;
+        d.Eq["weapon"] = main; d.Eq["shield"] = off; Game.Notify();
+    }
+    readonly Dictionary<string, Item> _loadoutItems = new();
 
     // ================================================================ build: dig, place, chop
     async Task PhaseBuild()

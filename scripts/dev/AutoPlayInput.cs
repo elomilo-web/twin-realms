@@ -124,7 +124,8 @@ public partial class AutoPlay
         }
         return b == null || fired;
     }
-    public static string ButtonText(BaseButton b) => b is Button bt ? (bt.Text ?? "").Replace("\n", " ").Trim() : b.Name.ToString();
+    /// <summary>A button's words; "" for a button already freed (menus rebuild their buttons when one is pressed).</summary>
+    public static string ButtonText(BaseButton? b) => b == null || !IsInstanceValid(b) ? "" : b is Button bt ? (bt.Text ?? "").Replace("\n", " ").Trim() : b.Name.ToString();
 
     /// <summary>Visible, enabled buttons under a node (the open menu), in tree order.</summary>
     public static List<Button> Buttons(Node? root)

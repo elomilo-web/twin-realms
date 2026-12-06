@@ -57,7 +57,17 @@ public partial class Ui : CanvasLayer
     void OnChanged() { if (_rebuild != null && _panel != null) _rebuild(); }
     public override void _ExitTree() { Game.Changed -= OnChanged; Net.OnlineChanged -= OnOnlineChanged; if (I == this) I = null; }
 
-    public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.Ui); Feel.Tick(); UpdateTick(); PadTick(delta); }   // PadTick: controller focus upkeep (UiPad.cs) // Ui always processes, so hit-stop always ends; UpdateTick: download progress (Updater.cs)
+    public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.Ui); Feel.Tick(); UpdateTick(); PadTick(delta); WarmIcons(); }
+
+    // the Skills window draws ~100 skill icons; loading every PNG on its first open stalled one frame for ~0.5 s (autoplay 2026-12-06).
+    // In the world, idle frames load two icons each (and look up the missing ones once) so the first open finds them cached.
+    System.Collections.Generic.Queue<SkillDef>? _iconWarm;
+    void WarmIcons()
+    {
+        if (!InGame || _iconWarm is { Count: 0 }) return;
+        _iconWarm ??= new(Skills.All.Where(k => !k.Crafted));
+        for (int n = 0; n < 2 && _iconWarm.Count > 0; n++) { var ic = Icons.ForSkill(_iconWarm.Dequeue()); if (ic.StartsWith("skill:")) SpellIcon.Tex(ic); }
+    }   // PadTick: controller focus upkeep (UiPad.cs) // Ui always processes, so hit-stop always ends; UpdateTick: download progress (Updater.cs)
 
     Label Lbl(string t, int size, Color? c = null, Node? parent = null)
     {
@@ -824,7 +834,7 @@ public partial class Ui : CanvasLayer
             var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); pc.AddChild(h);
             var ic = new Control { CustomMinimumSize = new Vector2(34, 34), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; ic.Draw += () => Icons.Draw(ic, icon, new Vector2(17, 17), 30); h.AddChild(ic);
             var nv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; nv.AddThemeConstantOverride("separation", -2); h.AddChild(nv);
-            Lbl(name, 16, col.Lightened(.3f), nv); var dd = Lbl(desc, 12, Dim, nv); dd.CustomMinimumSize = new Vector2(120, 0); dd.ClipText = true; dd.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            Lbl(name, 16, col.Lightened(.3f), nv); var dd = Lbl(desc, 12, Dim, nv); dd.CustomMinimumSize = new Vector2(120, 0); dd.AutowrapMode = TextServer.AutowrapMode.WordSmart;   // wraps (it was cut off with an ellipsis in a narrow window)
             var vl = Lbl(val.ToString(), 26, Colors.White, h); vl.CustomMinimumSize = new Vector2(44, 0); vl.HorizontalAlignment = HorizontalAlignment.Right; vl.VerticalAlignment = VerticalAlignment.Center;
             if (d.AttrPts < 1) return;
             var bv = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }; bv.AddThemeConstantOverride("separation", 2); h.AddChild(bv);   // side by side: stacked, the two buttons made every card 70 px tall

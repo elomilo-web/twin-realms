@@ -658,6 +658,37 @@ public static class IconArt
                 c.Sym(Spiral(1f), glow: .8f);
                 for (int k = 0; k < 12; k++) { var d = new Vector2(MathF.Cos(k * MathF.Tau / 12), MathF.Sin(k * MathF.Tau / 12)); g.Fill(S.Seg(d * .62f, d * (k % 3 == 0 ? .5f : .56f), .015f), e.Light with { A = .8f }); }
                 break;
+            // ---- dual-wield arts and spells (2026-12-06: the autoplay bot found these without a drawing)
+            case "twinstrike":   // two daggers crossing with a spark where they meet
+                c.Steel(S.X(Dagger(1f, D45), V(-.12f, 0))); c.Steel(S.X(Dagger(1f, -D45), V(.12f, 0)));
+                c.Sym(S.X(Spark4(.3f), V(0, -.3f)), new Color(1f, .95f, .7f), new Color(1, 1, 1)); break;
+            case "crossslash":   // an X of two slash trails over a sword
+                c.Sym(S.Taper(V(-.6f, -.6f), V(.6f, .6f), .06f, .01f), e.Light, e.Light, .6f); c.Sym(S.Taper(V(.6f, -.6f), V(-.6f, .6f), .06f, .01f), e.Light, e.Light, .6f);
+                c.Steel(S.X(Sword(.5f, 0), V(0, .1f))); break;
+            case "flurry":   // a fan of quick blade after-images
+                for (int k = 0; k < 4; k++) g.Fill(S.X(Dagger(.85f, -.5f + k * .33f), V(-.25f + k * .15f, .1f)), e.Light with { A = .2f + k * .12f });
+                c.Steel(S.X(Dagger(.85f, .5f), V(.3f, .05f))); break;
+            case "whirlingblades":   // two blades turning round a spiral
+                c.Sym(Spiral(1f), e.Light with { A = .75f }, glow: .4f);
+                c.Steel(S.X(Sword(.55f, D45), V(-.3f, .3f))); c.Steel(S.X(Sword(.55f, D45 + MathF.PI), V(.3f, -.3f))); break;
+            case "bladeguard":   // two crossed blades inside a guarding ring
+                c.Sym(S.Ring(Vector2.Zero, .58f, .04f), e.Light, e.Light, .5f);
+                c.Steel(Sword(.7f, D45)); c.Steel(Sword(.7f, -D45)); break;
+            case "riposte":   // a parrying blade turning a blow back: a curved arrow and a sword
+                c.Sym(S.U(S.Arc(V(0, .05f), .5f, .045f, 2.6f, 5.6f), S.X(S.P(0, -.12f, .14f, .1f, -.14f, .1f), V(-.45f, -.25f), 1, -.9f)), new Color(1f, .85f, .4f), glow: .5f);
+                c.Steel(Sword(.75f, D45)); break;
+            case "fireandfrost":   // a flame and a snowflake, one in each hand
+                c.Sym(S.X(Flame(.6f), V(-.28f, .05f)), new Color(1f, .45f, .1f), new Color(1f, .9f, .5f), .7f);
+                c.Sym(S.X(Snowflake(.55f), V(.3f, -.05f)), new Color(.55f, .85f, 1f), new Color(.95f, 1f, 1f), .7f); break;
+            case "elementalcross":   // fire and frost trails crossing in an X
+                c.Sym(S.Taper(V(-.62f, -.62f), V(.62f, .62f), .1f, .02f), new Color(1f, .45f, .1f), new Color(1f, .9f, .5f), .7f);
+                c.Sym(S.Taper(V(.62f, -.62f), V(-.62f, .62f), .1f, .02f), new Color(.5f, .85f, 1f), new Color(.95f, 1f, 1f), .7f);
+                c.Sym(S.Circle(Vector2.Zero, .14f), new Color(1, 1, 1), new Color(1, 1, 1)); break;
+            case "twinbolt":   // two lightning bolts side by side
+                c.Sym(S.X(Bolt(.8f), V(-.22f, 0)), glow: .6f); c.Sym(S.X(Bolt(.8f), V(.22f, .05f)), e.Light, glow: .6f); break;
+            case "spellweave":   // a blade wound with a magic thread
+                c.Steel(Sword(.8f, D45));
+                c.Sym(S.Polyline(.03f, V(-.55f, .25f), V(-.3f, -.05f), V(-.1f, .3f), V(.1f, -.15f), V(.3f, .15f), V(.5f, -.3f)), glow: .7f); break;
             default: return false;
         }
         return true;

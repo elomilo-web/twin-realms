@@ -28,7 +28,7 @@ public partial class Ui
             var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 6); pc.AddChild(h);
             var ic = new Control { CustomMinimumSize = new Vector2(22, 22), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; string icon = a.Icon;
             ic.Draw += () => Icons.Draw(ic, icon, new Vector2(11, 11), 20); h.AddChild(ic);
-            var nl = Lbl(a.Name, 14, a.Col.Lightened(.3f), h); nl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; nl.ClipText = true;
+            var nl = Lbl(a.Name, 14, a.Col.Lightened(.3f), h); nl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;   // (no ClipText: the name keeps its full width; "Endurance" was cut to 55 px)
             var vl = Lbl(val.ToString(), 18, Colors.White, h); vl.CustomMinimumSize = new Vector2(26, 0); vl.HorizontalAlignment = HorizontalAlignment.Right;
             if (d.AttrPts < 1) continue;
             var b = Btn("+1", () =>

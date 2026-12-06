@@ -194,6 +194,15 @@ public static class Proficiency
         var d = Game.D; if (HoldsCaster(d) || StatPipeline.Key("attune") > 0) return null;
         static bool Unbound(IEnumerable<string> sups) => sups.Any(s => Skills.Sup(s) is { } sp && sp.Num.GetValueOrDefault("anyWeapon") > 0);
         if ((d.Skills.TryGetValue(k.Id, out var st) && st.Sup != null && Unbound(st.Sup)) || Unbound(k.CardMods)) return null;   // Unbound Casting (a Skill Rune, or a crafted spell's card)
-        return "You need a caster weapon (or Magica Attunement)";
+        return $"{k.Name} is a spell: it needs a {CasterNames()} in hand (or Magica Attunement)";
+    }
+    static string? _casterNames;
+    /// <summary>The caster weapon names from data/weapons.json ("staff, wand or lute"), for the caster-rule message.</summary>
+    public static string CasterNames()
+    {
+        if (_casterNames != null) return _casterNames;
+        var n = Weapons.Types.Select(Weapons.Get).Where(w => w.Caster).Select(w => w.Name.ToLowerInvariant()).Distinct().ToList();
+        _casterNames = n.Count == 0 ? "caster weapon" : n.Count == 1 ? n[0] : string.Join(", ", n.Take(n.Count - 1)) + " or " + n[^1];
+        return _casterNames;
     }
 }

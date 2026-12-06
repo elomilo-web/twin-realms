@@ -52,12 +52,13 @@ public partial class AutoPlay
                 {
                     await Click(sb, "pause: settings"); await Wait(.5f);
                     if (Ui.I!.PanelName != "settings") Issue("high", "menu_failed_open", $"Settings from the pause menu opened '{Ui.I.PanelName}'");
-                    int n = 2;
                     foreach (var tab in new[] { "Audio", "Display", "Interface", "Game", "Controls", "Controller" })
                     {
                         var tb = FindButton(OpenPanel(), tab); if (tb == null) { Issue("low", "ui_missing_button", $"no '{tab}' tab in Settings"); continue; }
-                        await Click(tb, "settings tab " + tab); await Wait(.45f); n++;
-                        _menuClicks["settings > " + tab] = n - 1;
+                        await Click(tb, "settings tab " + tab); await Wait(.45f);
+                        // every tab sits in the one row on top of Settings: a player needs Esc, Settings, the tab = 3 presses for any of them.
+                        // (This counted the bot's own walk through the tabs one after another, so the last tab looked like 7.)
+                        _menuClicks["settings > " + tab] = 3;
                         if (!Ui.AnyOpen) { Issue("high", "menu_tab_closed", $"the settings tab '{tab}' closed the menu"); break; }
                         await Shot("settings_" + tab.ToLowerInvariant()); if (OpenPanel() is { } sp) CheckText(sp, "settings " + tab);
                     }
@@ -200,8 +201,9 @@ public partial class AutoPlay
             {
                 var bs = Buttons(OpenPanel()).Where(SafeButton).ToList(); if (bs.Count == 0) break;
                 var b = bs.FirstOrDefault(x => ButtonText(x).Contains("Shop", StringComparison.OrdinalIgnoreCase) || ButtonText(x).Contains("Trade", StringComparison.OrdinalIgnoreCase) || ButtonText(x).Contains("Buy", StringComparison.OrdinalIgnoreCase)) ?? bs[Rng.Next(bs.Count)];
-                string was = Ui.I!.PanelName; await Click(b, $"talk {n.NpcName}: {ButtonText(b)}"); await Wait(.5f);
-                Timeline($"talk {n.NpcName}: '{ButtonText(b)}' -> {(Ui.AnyOpen ? Ui.I.PanelName : "closed")}");
+                string was = Ui.I!.PanelName, bText = ButtonText(b);   // (read before the click: the dialog rebuilds and frees its buttons when one is pressed)
+                await Click(b, $"talk {n.NpcName}: {bText}"); await Wait(.5f);
+                Timeline($"talk {n.NpcName}: '{bText}' -> {(Ui.AnyOpen ? Ui.I.PanelName : "closed")}");
                 if (Ui.AnyOpen && Ui.I.PanelName != was) { await Shot("talk_" + Ui.I.PanelName); if (OpenPanel() is { } p2) CheckText(p2, Ui.I.PanelName); }
             }
             await CloseMenu("talk " + n.NpcName);
@@ -324,7 +326,22 @@ public partial class AutoPlay
         if (boss == null) { await Wait(2f); boss = Foes(5000f, e => e.Def.Boss && e.FromDungeon).FirstOrDefault(); }
         if (boss == null) { Issue("high", "lair_no_boss", "no boss in the lair"); return; }
         Timeline($"lair boss {boss.Def.N} level {boss.Level} hp {boss.Hp:0}, {Flat(boss.GlobalPosition - P.GlobalPosition):0} m away");
-        await MoveTo(() => IsInstanceValid(boss) ? boss.GlobalPosition : P.GlobalPosition, 14f, 60f, label: boss.Def.N);
+        // the boss stands far inside (900 m+ from the entry) behind packs of shades: walk a stretch (the path is part of the test), fighting
+        // shades that close in, then take a logged short-cut to the boss room; the old 60 s walk died to the shades before reaching her
+        double walkEnd = Now + 25;
+        while (Now < walkEnd && IsInstanceValid(boss) && !P.Dead && Flat(boss.GlobalPosition - P.GlobalPosition) > 16f)
+        {
+            var shade = NearestFoe(7f, x => !x.Def.Boss && x.FromDungeon);
+            if (shade != null) { await Fight(shade, 8f, "melee"); continue; }
+            await MoveTo(() => IsInstanceValid(boss) ? boss.GlobalPosition : P.GlobalPosition, 14f, 6f, label: boss.Def.N);
+        }
+        if (P.Dead) { _deaths++; Timeline("died on the way to the lair boss"); await Until(() => !P.Dead, 20f); }
+        if (IsInstanceValid(boss) && Dungeon.Active && Flat(boss.GlobalPosition - P.GlobalPosition) > 16f)
+        {
+            var bp = boss.GlobalPosition; var away = P.GlobalPosition - bp; away.Y = 0; away = away.LengthSquared() > .01f ? away.Normalized() : Vector3.Back;
+            await Hop(bp + away * 12f + Vector3.Up * 1.5f, $"to {boss.Def.N} ({Flat(bp - P.GlobalPosition):0} m through the lair)");
+            P.Hp = Game.D.MaxHp();
+        }
         await Until(() => !LairIntro.Active, 20f); await Shot("lair_boss");
         float hp0 = boss.Hp; double end = Now + Math.Max(20, Left - 15);
         while (Now < end && IsInstanceValid(boss) && !boss.Dead && Dungeon.Active)

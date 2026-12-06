@@ -24,7 +24,10 @@ public partial class Ui
         v.AddChild(new ColorRect { Color = gold with { A = .5f }, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore });
         v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10), MouseFilter = Control.MouseFilterEnum.Ignore });
 
-        // ---- entries: large text buttons, gold with a left marker on hover
+        // ---- entries: large text buttons, gold with a left marker on hover. They sit in a scroll box that takes the space left over, so on a
+        // short window the list scrolls and the hero summary at the bottom stays on screen (the bot found it running off a 648 px window)
+        var esc = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 120) }; v.AddChild(esc);
+        var ev = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ev.AddThemeConstantOverride("separation", 0); esc.AddChild(ev);
         Button Big(string t, Action a)
         {
             var b = Btn(t, a); b.Alignment = HorizontalAlignment.Left; b.CustomMinimumSize = new Vector2(0, 31);   // 15 entries + header + footer must fit 720 px (devloop #7)
@@ -34,9 +37,9 @@ public partial class Ui
             var none = Sb(Colors.Transparent, Colors.Transparent); var hov = Sb(gold, new Color(gold, .10f));
             b.AddThemeStyleboxOverride("normal", none); b.AddThemeStyleboxOverride("disabled", none); b.AddThemeStyleboxOverride("focus", none);
             b.AddThemeStyleboxOverride("hover", hov); b.AddThemeStyleboxOverride("pressed", hov);
-            v.AddChild(b); return b;
+            ev.AddChild(b); return b;
         }
-        void Note13(string t, Color? c = null) { var l = Row(v, t, c ?? Dim, 13); l.CustomMinimumSize = new Vector2(0, 0); l.AddThemeConstantOverride("line_spacing", 0); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; }
+        void Note13(string t, Color? c = null) { var l = Row(ev, t, c ?? Dim, 13); l.CustomMinimumSize = new Vector2(0, 0); l.AddThemeConstantOverride("line_spacing", 0); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; }
         Big("Resume", Close);
         Big("Save game", () => { Game.Save(); _savedAt = DateTime.Now.ToString("HH:mm"); Note("Game saved", Gold); OpenPause(); });
         if (_savedAt != "") Note13("   Saved at " + _savedAt);
@@ -68,8 +71,6 @@ public partial class Ui
             quit.AddThemeColorOverride("font_color", new Color(1f, .55f, .5f));
             Note13("   Your hero is saved first. Click again to quit, or Resume to stay.");
         }
-        v.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
-
         // ---- bottom: hero name, level, location
         string place = Dungeon.Active ? $"Dungeon, floor {Dungeon.Depth}" : Arenas.Active ? "Crimson Arena" : p != null ? HudCanvas.PlaceName(p.GlobalPosition) : "";
         v.AddChild(new ColorRect { Color = gold with { A = .5f }, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore });
