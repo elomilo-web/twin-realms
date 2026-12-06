@@ -110,12 +110,27 @@ public static class TreeChop
         if (BlockWorld.StandTop(t.Base.X, t.Base.Z, t.Base.Y + .05f) is not float top) return;   // (blocks not loaded there yet: again later)
         t.Settled = true;
         float dy = top + .05f - t.Base.Y;
-        if (Mathf.Abs(dy) < .1f || Mathf.Abs(dy) > Mathf.Min(3f, t.Height * .5f)) return;
-        t.Base = t.Base with { Y = top + .05f };
+        bool move = Mathf.Abs(dy) >= .1f && Mathf.Abs(dy) <= Mathf.Min(3f, t.Height * .5f);
+        if (move) t.Base = t.Base with { Y = top + .05f };
         // the trunk collider follows: on the smooth height it poked out of the blocks as a short post the hero got perched on (or hung over
         // a dip in them) right under the tree's crown (autoplay round 3: "not on the floor" under a tree, 2026-12-06)
-        if (t.Col != null && GodotObject.IsInstanceValid(t.Col) && t.Col.IsInsideTree())
-            t.Col.SetDeferred(Node3D.PropertyName.GlobalPosition, t.Col.GlobalPosition + Vector3.Up * dy);
+        if (t.Col == null || !GodotObject.IsInstanceValid(t.Col) || !t.Col.IsInsideTree()) return;
+        var cp = t.Col.GlobalPosition + Vector3.Up * (move ? dy : 0f);
+        // and reaches down to the lowest block step under its rim: the cylinder (wider than the trunk) stood on the step at the trunk's
+        // centre and hung out over a step or two lower on a hillside, a ceiling a hero fitted under, so a jump there rose 0.00 m
+        // (autoplay jump_failed under a tree, rounds 3, 4 and 12)
+        bool grow = false;
+        if (t.Col.Shape is CylinderShape3D cyl)
+        {
+            float bot = cp.Y - cyl.Height * .5f, tp = cp.Y + cyl.Height * .5f, low = bot, rr = cyl.Radius * .95f;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.Tau / 8f;
+                if (BlockWorld.StandTop(cp.X + Mathf.Cos(a) * rr, cp.Z + Mathf.Sin(a) * rr, bot) is float st && st < low && st > bot - 4f) low = st;
+            }
+            if (low < bot - .1f) { grow = true; cyl.SetDeferred(CylinderShape3D.PropertyName.Height, tp - low); cp.Y = (tp + low) * .5f; }
+        }
+        if (move || grow) t.Col.SetDeferred(Node3D.PropertyName.GlobalPosition, cp);
     }
     /// <summary>Settles the trees round a point (TreeField, twice a second round the hero): their feet and trunk colliders on the drawn blocks.</summary>
     internal static void SettleAround(Vector3 p, float r) { foreach (var _ in Near(p, r)) { } }

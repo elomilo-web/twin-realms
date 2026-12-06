@@ -680,6 +680,7 @@ public partial class Player : CharacterBody3D, IDamageable
         bool captured = Input.MouseMode == Input.MouseModeEnum.Captured || BotKeys;   // BotKeys: a quiet AnimeTool run presses keys by code
         var input = Input.GetVector(Inputs.Left, Inputs.Right, Inputs.Forward, Inputs.Back);
         float camYaw = Rig?.Yaw ?? 0f;
+        JumpPressSeen(captured);   // [JUMP] log: a press the jump code below never gets to (PlayerSafeMove.cs)
         var dir = new Vector3(input.X, 0, input.Y).Rotated(Vector3.Up, camYaw);
 
         // ---- hotkeys
@@ -814,7 +815,8 @@ public partial class Player : CharacterBody3D, IDamageable
             // frames could miss "just pressed" here; autoplay round 4 jump_failed again)
             bool jumpDown = captured && Input.IsActionPressed(Inputs.Jump), jumpEdge = jumpDown && !_jumpWasDown; _jumpWasDown = jumpDown;
             if (captured && Input.IsActionJustPressed(Inputs.Jump) || jumpEdge || DevJump) _jumpBuf = Tune.F("move.jumpBuffer", .15f);
-            if (_jumpBuf > 0 && JumpGround() && _atkT <= 0 && _stagger <= 0) { _jumpBuf = 0; v.Y = JumpVelocity * JumpMul * MountJumpMul; LifeJumped(); }   // F-25: jumping levels jump higher
+            if (_jumpBuf > 0 && JumpGround() && _atkT <= 0 && _stagger <= 0) { _jumpBuf = 0; v.Y = JumpVelocity * JumpMul * MountJumpMul; LifeJumped(); JumpFired(); }   // F-25: jumping levels jump higher
+            else if (_jumpBuf > 0) JumpHeld(_atkT > 0 ? "attacking" : _stagger > 0 ? "staggered" : NoGroundWhy());
             DevJump = false;
 
             // A-02: sprint = the sprint input held right now, in play (mouse captured), moving, not doing anything else, and not out of breath.
@@ -898,9 +900,11 @@ public partial class Player : CharacterBody3D, IDamageable
 
         float stepY0 = GlobalPosition.Y; bool stepFloor0 = IsOnFloor();
         Velocity = v; MoveAndSlide();
+        float movedY = GlobalPosition.Y;
         PerchTick(dt, stepY0);   // resting on an edge without "floor" (jumps still work from there), the jump buffer (PlayerSafeMove.cs)
         UnstickTick(dt);   // wedged inside a wall or the ground: lifted out to the nearest free spot (PlayerSafeMove.cs)
         VoidTick(dt);   // buried in blocks: onto the top; falling into the void: back to the last safe spot (PlayerSafeMove.cs)
+        JumpWatch(dt, movedY);   // [JUMP] log: why a press did nothing, what stopped a jump (PlayerSafeMove.cs)
         StepDown(stepY0, stepFloor0);   // a block walked off: the model eases down with the floor snap (PlayerBlocks.cs)
         LifeLayer(dt);   // lean, head, arms, lock-on twist, melee bend (HeroPose, PlayerCombat.cs)
         LifeTick(dt);   // F-25: walking, running, swimming, sneaking, creeping, climbing, riding and jumping XP from real movement (PlayerLife.cs)

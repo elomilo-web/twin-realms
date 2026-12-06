@@ -25,6 +25,46 @@ public partial class Player
         return (_airT < Tune.F("move.coyote", .12f) && Velocity.Y <= .5f) || _perchT >= .1f || Velocity.Y <= .5f && GroundNear();
     }
     bool _jumpWasDown;
+
+    // ---------------------------------------------------------------- [JUMP] log (autoplay jump_failed "rose 0.00 m", rounds 3, 4 and 12):
+    // a press that never made a jump says why ("[JUMP] refused: ..."), and a jump stopped in its first 0.3 s says by what ("[JUMP] blocked by")
+    bool _jlWas, _jumpPend; float _jumpPendT, _jumpWatchT, _jumpY0; string _jumpWhy = "";
+    void JumpPressSeen(bool captured)
+    {
+        bool down = Input.IsActionPressed(Inputs.Jump), edge = down && !_jlWas; _jlWas = down;
+        if (!edge && !Input.IsActionJustPressed(Inputs.Jump) && !DevJump) return;
+        if (_jumpPend) return;
+        _jumpPend = true; _jumpPendT = .3f;
+        if (!captured) { _jumpWhy = "not in play (the mouse is not captured)"; return; }
+        var s = new System.Collections.Generic.List<string>();
+        if (_rollT > 0) s.Add("rolling"); if (_bsT > 0) s.Add("back-stepping"); if (Flying) s.Add("flying"); if (_chOn) s.Add("channelling");
+        if (Mounted) s.Add("mounted"); if (Swimming) s.Add("swimming"); if (_onLadder) s.Add("on a ladder");
+        _jumpWhy = "the press never reached the jump code" + (s.Count > 0 ? " (" + string.Join(", ", s) + ")" : "");
+    }
+    void JumpHeld(string why) { if (_jumpPend) _jumpWhy = why; }
+    string NoGroundWhy() => $"no ground to jump from (floor {IsOnFloor()}, air {_airT:0.00} s, vy {Velocity.Y:0.0}, perched {_perchT:0.00} s, ground near {GroundNear()}, swim {Swimming}, fly {Flying}, ladder {_onLadder}, boat {InBoat != null})";
+    void JumpFired() { _jumpPend = false; _jumpWatchT = .3f; _jumpY0 = GlobalPosition.Y; }
+    void JumpWatch(float dt, float movedY)
+    {
+        if (_jumpPend)
+        {
+            _jumpPendT -= dt;
+            if (_jumpPendT <= 0 && _jumpBuf <= 0) { GD.Print($"[JUMP] refused: {_jumpWhy} at {GlobalPosition.X:0.0}, {GlobalPosition.Y:0.0}, {GlobalPosition.Z:0.0}"); _jumpPend = false; }
+        }
+        if (_jumpWatchT <= 0) return;
+        _jumpWatchT -= dt;
+        float rose = GlobalPosition.Y - _jumpY0;
+        if (Mathf.Abs(GlobalPosition.Y - movedY) > .05f)
+        { GD.Print($"[JUMP] moved by the safety code (perch / unstick / void) by {GlobalPosition.Y - movedY:0.00} m, {rose:0.00} m up so far"); _jumpWatchT = 0; return; }
+        for (int i = 0; i < GetSlideCollisionCount(); i++)
+        {
+            var c = GetSlideCollision(i); if (c.GetNormal().Y > -.3f) continue;
+            var who = c.GetCollider() as Node; string name = who == null ? "?" : who.GetParent() is Node par ? $"{par.Name}/{who.Name}" : who.Name.ToString();
+            GD.Print($"[JUMP] blocked by {name} (shape {c.GetColliderShapeIndex()}) at {c.GetPosition().X:0.0}, {c.GetPosition().Y:0.0}, {c.GetPosition().Z:0.0}, {rose:0.00} m up");
+            _jumpWatchT = 0; return;
+        }
+        if (Velocity.Y <= 0f && rose < .3f) { GD.Print($"[JUMP] stopped with no ceiling hit: vy {Velocity.Y:0.0}, {rose:0.00} m up, floor {IsOnFloor()}"); _jumpWatchT = 0; }
+    }
     /// <summary>Solid ground within 0.15 m under the feet (the body's capsule cast down): the floor test flickers on block edges, steps and
     /// trunk tops, and a jump pressed then did nothing (autoplay jump_failed "rose 0.00 m").</summary>
     bool GroundNear()
