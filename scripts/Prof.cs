@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
@@ -20,11 +20,13 @@ public static class Prof
     public static bool Bench, Overlay;
     static readonly List<string> _names = new();
     static long[] _acc = new long[64], _last = new long[64]; static int[] _calls = new int[64], _lastCalls = new int[64];
+    // allocated bytes (main thread) per scope: this frame, last frame, this minute (round 23: the steady hitches were gen-1 GC pauses)
+    static long[] _bytes = new long[64], _lastBytes = new long[64], _minBytes = new long[64];
     public static int Id(string name)
     {
         int i = _names.IndexOf(name); if (i >= 0) return i;
         _names.Add(name);
-        if (_names.Count > _acc.Length) { int n = _acc.Length * 2; Array.Resize(ref _acc, n); Array.Resize(ref _last, n); Array.Resize(ref _calls, n); Array.Resize(ref _lastCalls, n); }
+        if (_names.Count > _acc.Length) { int n = _acc.Length * 2; Array.Resize(ref _acc, n); Array.Resize(ref _last, n); Array.Resize(ref _calls, n); Array.Resize(ref _lastCalls, n); Array.Resize(ref _bytes, n); Array.Resize(ref _lastBytes, n); Array.Resize(ref _minBytes, n); }
         return _names.Count - 1;
     }
     // the big per-frame systems (wrapped where they run); new ones: Prof.Id("name") once in a static field
@@ -44,11 +46,13 @@ public static class Prof
 
     public readonly struct Sc : IDisposable
     {
-        readonly int _id; readonly long _t0;
-        internal Sc(int id, long t0) { _id = id; _t0 = t0; }
-        public void Dispose() { if (_t0 == 0) return; _acc[_id] += Stopwatch.GetTimestamp() - _t0; _calls[_id]++; }
+        readonly int _id; readonly long _t0, _b0;
+        internal Sc(int id, long t0, long b0) { _id = id; _t0 = t0; _b0 = b0; }
+        public void Dispose() { if (_t0 == 0) return; _acc[_id] += Stopwatch.GetTimestamp() - _t0; _calls[_id]++; _bytes[_id] += GC.GetAllocatedBytesForCurrentThread() - _b0; }
     }
-    public static Sc Scope(int id) => On ? new Sc(id, Stopwatch.GetTimestamp()) : default;
+    public static Sc Scope(int id) => On ? new Sc(id, Stopwatch.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread()) : default;
+    /// <summary>Bytes the system allocated (main thread) in the last closed frame.</summary>
+    public static long Bytes(int i) => _lastBytes[i];
 
     /// <summary>Closes the frame (ProfHud, last in the frame): the sums move to the "last frame" numbers and listeners (the bench) read them.</summary>
     public static event Action? FrameDone;
@@ -56,7 +60,35 @@ public static class Prof
     {
         int n = _names.Count;
         Array.Copy(_acc, _last, n); Array.Copy(_calls, _lastCalls, n); Array.Clear(_acc, 0, n); Array.Clear(_calls, 0, n);
+        Array.Copy(_bytes, _lastBytes, n); for (int i = 0; i < n; i++) _minBytes[i] += _bytes[i]; Array.Clear(_bytes, 0, n);
+        AllocMinute();
         FrameDone?.Invoke();
+    }
+
+    // once a minute: "[ALLOC] <scope> N MB/min" for the top allocating systems, the main thread's untimed share, other threads and GCs
+    static long _minT0, _minMain0, _minAll0; static int _minGen0, _minGen1, _minGen2;
+    static readonly List<int> _order = new();
+    static void AllocMinute()
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (_minT0 == 0) { AllocReset(now); return; }
+        double secs = (now - _minT0) / (double)Stopwatch.Frequency; if (secs < 60) return;
+        long main = GC.GetAllocatedBytesForCurrentThread() - _minMain0, all = GC.GetTotalAllocatedBytes(false) - _minAll0, scoped = 0;
+        int n = _names.Count; _order.Clear();
+        for (int i = 0; i < n; i++) { if (_minBytes[i] > 0) _order.Add(i); if (!IsPart(i)) scoped += _minBytes[i]; }
+        _order.Sort((a, b) => _minBytes[b].CompareTo(_minBytes[a]));
+        double k = 60.0 / secs / 1048576.0;
+        var sb = new StringBuilder();
+        sb.Append($"[ALLOC] {all * k:0.0} MB/min in all: main thread {main * k:0.0} (scoped {scoped * k:0.0}, untimed {(main - scoped) * k:0.0}), other threads {(all - main) * k:0.0}; GCs gen0 {GC.CollectionCount(0) - _minGen0}, gen1 {GC.CollectionCount(1) - _minGen1}, gen2 {GC.CollectionCount(2) - _minGen2}");
+        GD.Print(sb.ToString());
+        for (int j = 0; j < _order.Count && j < 10; j++) { int i = _order[j]; if (_minBytes[i] * k < .05) break; GD.Print($"[ALLOC] {_names[i]} {_minBytes[i] * k:0.0} MB/min"); }
+        AllocReset(now);
+    }
+    static void AllocReset(long now)
+    {
+        _minT0 = now; _minMain0 = GC.GetAllocatedBytesForCurrentThread(); _minAll0 = GC.GetTotalAllocatedBytes(false);
+        _minGen0 = GC.CollectionCount(0); _minGen1 = GC.CollectionCount(1); _minGen2 = GC.CollectionCount(2);
+        Array.Clear(_minBytes, 0, _names.Count);
     }
     public static int Count => _names.Count;
     public static string Name(int i) => _names[i];

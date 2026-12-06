@@ -264,9 +264,10 @@ public partial class BlockWorld : Node3D
         }
         return $"missing {n[0]}, filling {n[1]}, made {n[2]}, meshing {n[3]}, meshed {n[4]}, shown {n[5]}, out of bounds {n[6]}; structures ready {Structures.Ready}";
     }
+    static readonly (int, int)[] _sides = { (1, 0), (-1, 0), (0, 1), (0, -1) };
     static bool NeighboursMade(BlockArea a, BlockChunk c)
     {
-        foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+        foreach (var (dx, dz) in _sides)   // (a static array: this runs for every waiting chunk every frame; round 23 allocation cut)
         {
             if (!a.Gen.InBounds(c.Cx + dx, c.Cz + dz)) continue;
             if (!a.Chunks.TryGetValue(BlockArea.CKey(c.Cx + dx, c.Cz + dz), out var n) || n.State < 2) return false;
@@ -344,21 +345,25 @@ public partial class BlockWorld : Node3D
             }
         if (list != null) _lightBlocks[key] = list;
     }
+    readonly List<(Vector3I p, float d)> _lWant = new(); readonly List<long> _lKeys = new(); readonly HashSet<Vector3I> _lKeep = new(); readonly List<Vector3I> _lGone = new();
+    static readonly Comparison<(Vector3I p, float d)> _byD = (m, n) => m.d.CompareTo(n.d);
     void LightTick(BlockArea a, Vector3 pp, float dt)
     {
         _lightT -= dt; if (_lightT > 0) return; _lightT = .3f;
         using var _prof = Prof.Scope(Prof.BlocksLights);
-        var want = new List<(Vector3I p, float d)>();
-        foreach (var (k, list) in _lightBlocks.ToList())
+        // (cleared scratch lists, not new ones every look: round 23 allocation cut)
+        var want = _lWant; want.Clear(); _lKeys.Clear();
+        foreach (var (k, list) in _lightBlocks)
         {
-            if (!a.Chunks.TryGetValue(k, out var ch) || ch.State < 5) { _lightBlocks.Remove(k); continue; }
+            if (!a.Chunks.TryGetValue(k, out var ch) || ch.State < 5) { _lKeys.Add(k); continue; }
             foreach (var p in list) { if (Blocks.Def(a.Get(p.X, p.Y, p.Z)).LightRange <= 0) continue; want.Add((p, pp.DistanceSquaredTo(Blocks.W(p.X + .5f, p.Y, p.Z + .5f)))); }
         }
-        want.Sort((m, n) => m.d.CompareTo(n.d));
+        foreach (var k in _lKeys) _lightBlocks.Remove(k);
+        want.Sort(_byD);
         if (want.Count > MaxLights) want.RemoveRange(MaxLights, want.Count - MaxLights);
-        var keep = new HashSet<Vector3I>(want.Select(w => w.p));
-        foreach (var p in _lightNodes.Keys.ToList())
-            if (!keep.Contains(p)) { if (IsInstanceValid(_lightNodes[p])) _lightNodes[p].QueueFree(); _lightNodes.Remove(p); }
+        var keep = _lKeep; keep.Clear(); foreach (var w in want) keep.Add(w.p);
+        _lGone.Clear(); foreach (var p in _lightNodes.Keys) if (!keep.Contains(p)) _lGone.Add(p);
+        foreach (var p in _lGone) { if (IsInstanceValid(_lightNodes[p])) _lightNodes[p].QueueFree(); _lightNodes.Remove(p); }
         // each light flickers in energy and colour (Torch); only the nearest few also carry the small flame and smoke particles
         // new lights are made a few a look (data/perf.json lights.newPerLook), nearest first, and the next look comes sooner while some wait:
         // making all 24 torches (light, materials, particles) in one frame after a teleport or into a town was a 40 ms hitch

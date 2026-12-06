@@ -202,11 +202,14 @@ public partial class Player
     /// <summary>Usable as the "playing" test: the mouse captured, or the autoplay / AnimeTool bot pressing keys by code (BotKeys).</summary>
     public static bool InPlay => Input.MouseMode == Input.MouseModeEnum.Captured || BotKeys;
 
-    PhysicsShapeQueryParameters3D SafeQuery(Vector3 feet, Vector3 motion, bool core = false) => new()
+    // one query object reused (round 23 allocation cut: a new engine object and exclude array several times a second)
+    PhysicsShapeQueryParameters3D? _safeQ;
+    PhysicsShapeQueryParameters3D SafeQuery(Vector3 feet, Vector3 motion, bool core = false)
     {
-        Shape = core ? _coreCap : _safeCap, Transform = new Transform3D(Basis.Identity, feet + Vector3.Up * (core ? CoreLift : SafeLift)), Motion = motion,
-        CollisionMask = 1, Exclude = new Godot.Collections.Array<Rid> { GetRid() },
-    };
+        _safeQ ??= new PhysicsShapeQueryParameters3D { CollisionMask = 1, Exclude = new Godot.Collections.Array<Rid> { GetRid() } };
+        _safeQ.Shape = core ? _coreCap : _safeCap; _safeQ.Transform = new Transform3D(Basis.Identity, feet + Vector3.Up * (core ? CoreLift : SafeLift)); _safeQ.Motion = motion;
+        return _safeQ;
+    }
 
     /// <summary>True when the hero's body fits with its feet at <paramref name="feet"/> (no world geometry inside it).</summary>
     public bool Fits(Vector3 feet) => Free(feet, false);

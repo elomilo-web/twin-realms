@@ -9,6 +9,10 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        // round 23: the steady 50-70 ms hitches were gen-1 garbage collections. Sustained low latency keeps blocking full (gen-2)
+        // collections off while it can (background gen-2 instead); gen-0/1 still block, so allocations are cut where they happen (Prof [ALLOC])
+        try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; } catch (System.Exception) { }
+        GD.Print($"[GC] latency mode {System.Runtime.GCSettings.LatencyMode}, server {System.Runtime.GCSettings.IsServerGC}, concurrent {System.AppContext.GetData("System.GC.Concurrent") ?? "default (on)"}");
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--list-anims") >= 0) { Avatar.ListSources(); GetTree().Quit(); return; }
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--scaling-table") >= 0) { GD.Print(Progression.Table()); GetTree().Quit(); return; }   // tools: monster health/damage vs the reference hero (data/progression.json)
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--bake-anims") >= 0) { Avatar.Bake(); GetTree().Quit(); return; }   // tools: rebuild assets/models/anim/clips.res

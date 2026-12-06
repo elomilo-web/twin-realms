@@ -74,9 +74,25 @@ public partial class CameraRig : Node3D
         if (!SceneryShots.Wanted()) Input.MouseMode = Input.MouseModeEnum.Captured;   // the quiet scenery bot never takes the mouse
     }
 
-    public void ExcludeFromCollision(CollisionObject3D body) { _arm.AddExcludedObject(body.GetRid()); _armEx.Add(body.GetRid()); }
+    public void ExcludeFromCollision(CollisionObject3D body) { _arm.AddExcludedObject(body.GetRid()); _armEx.Add(body.GetRid()); _exDirty = true; }
     readonly Godot.Collections.Array<Rid> _armEx = new();
     static readonly SphereShape3D _offProbe = new() { Radius = .3f };
+    // round 23 (gen-1 GC hitches): the dozen physics queries a frame reuse two query objects (and cached probe spheres) instead of making
+    // new engine objects each time; every engine-object wrapper is finalizable, so each one lived through a gen-0 collection into gen 1
+    PhysicsShapeQueryParameters3D? _sq; PhysicsRayQueryParameters3D? _rq; bool _exDirty = true;
+    PhysicsShapeQueryParameters3D ShapeQ(Shape3D shape, Vector3 at, Vector3 motion)
+    {
+        _sq ??= new PhysicsShapeQueryParameters3D { CollisionMask = 1 };
+        if (_exDirty) { _sq.Exclude = _armEx; if (_rq != null) _rq.Exclude = _armEx; _exDirty = false; }
+        _sq.Shape = shape; _sq.Transform = new Transform3D(Basis.Identity, at); _sq.Motion = motion; return _sq;
+    }
+    PhysicsRayQueryParameters3D RayQ(Vector3 a, Vector3 b)
+    {
+        if (_rq == null) { _rq = new PhysicsRayQueryParameters3D { CollisionMask = 1, HitBackFaces = true, Exclude = _armEx }; }
+        if (_exDirty) { _rq.Exclude = _armEx; if (_sq != null) _sq.Exclude = _armEx; _exDirty = false; }
+        _rq.From = a; _rq.To = b; return _rq;
+    }
+    static SphereShape3D Sphere(float r) { if (!_inSph.TryGetValue(r, out var s)) _inSph[r] = s = new SphereShape3D { Radius = r }; return s; }
 
     /// <summary>How much of the over-the-shoulder offset fits before a wall: the arm starts there, so the camera never sits
     /// beside the hero inside a wall (an HOffset alone shifts the view after the collision check and looks through walls).</summary>
@@ -84,8 +100,7 @@ public partial class CameraRig : Node3D
     {
         var space = GetWorld3D()?.DirectSpaceState; if (space == null || want.LengthSquared() < 1e-6f) return want;
         var from = _pivot.GlobalTransform; var motion = from.Basis * want;
-        var q = new PhysicsShapeQueryParameters3D { Shape = _offProbe, Transform = new Transform3D(Basis.Identity, from.Origin), Motion = motion, CollisionMask = 1, Exclude = _armEx };
-        var r = space.CastMotion(q); float safe = r.Length > 0 ? r[0] : 1f;
+        var r = space.CastMotion(ShapeQ(_offProbe, from.Origin, motion)); float safe = r.Length > 0 ? r[0] : 1f;
         return want * Mathf.Clamp(safe, 0f, 1f);
     }
 
@@ -93,8 +108,7 @@ public partial class CameraRig : Node3D
     Vector3 Clear(Vector3 from, Vector3 to, float r)
     {
         var space = GetWorld3D()?.DirectSpaceState; var motion = to - from; if (space == null || motion.LengthSquared() < 1e-6f) return to;
-        var q = new PhysicsShapeQueryParameters3D { Shape = r == _offProbe.Radius ? _offProbe : new SphereShape3D { Radius = r }, Transform = new Transform3D(Basis.Identity, from), Motion = motion, CollisionMask = 1, Exclude = _armEx };
-        var res = space.CastMotion(q); float safe = res.Length > 0 ? res[0] : 1f;
+        var res = space.CastMotion(ShapeQ(r == _offProbe.Radius ? _offProbe : Sphere(r), from, motion)); float safe = res.Length > 0 ? res[0] : 1f;
         return safe >= 1f ? to : from + motion * Mathf.Clamp(safe, 0f, 1f);
     }
 
@@ -102,8 +116,7 @@ public partial class CameraRig : Node3D
     /// A ray also meets the back faces of the one-sided terrain and building meshes, which the arm's sphere cast passes through.</summary>
     bool SightClear(PhysicsDirectSpaceState3D space, Vector3 a, Vector3 b)
     {
-        var q = PhysicsRayQueryParameters3D.Create(a, b, 1, _armEx); q.HitBackFaces = true;
-        var hit = space.IntersectRay(q);
+        using var hit = space.IntersectRay(RayQ(a, b));
         if (hit.Count == 0) return true;
         if (hit["collider"].AsGodotObject() is CharacterBody3D or RigidBody3D) return true;   // a monster or a friend passing by: no jump in the view
         return ((Vector3)hit["position"]).DistanceTo(b) <= .4f;
@@ -141,10 +154,10 @@ public partial class CameraRig : Node3D
     bool InsideSolid(Vector3 p, float r)
     {
         if (GetWorld3D()?.DirectSpaceState is not { } space) return false;
-        if (!_inSph.TryGetValue(r, out var sph)) _inSph[r] = sph = new SphereShape3D { Radius = r };
-        var q = new PhysicsShapeQueryParameters3D { Shape = sph, Transform = new Transform3D(Basis.Identity, p), CollisionMask = 1, Exclude = _armEx };
-        foreach (var hit in space.IntersectShape(q, 4)) if (hit["collider"].AsGodotObject() is StaticBody3D) return true;
-        return false;
+        var hits = space.IntersectShape(ShapeQ(Sphere(r), p, Vector3.Zero), 4);
+        bool found = false;
+        foreach (var hit in hits) { if (!found && hit["collider"].AsGodotObject() is StaticBody3D) found = true; hit.Dispose(); }
+        return found;
     }
 
     /// <summary>
