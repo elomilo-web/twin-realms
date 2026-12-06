@@ -287,11 +287,33 @@ public static class ShadowPortal
         pl.Teleport(at, yaw);
         World.ForceRealm(ShadowRealm.RealmAt(at));
         Sfx.Play("portal", 1f, .7f);
-        _ = LoadScreen.Lift(() =>
+        ArriveBehindScreen(at, ensure);
+    }
+    /// <summary>
+    /// Behind the load screen: waits (10 s at most) for the hero's 3 x 3 chunks and the far portal's own chunk (BlockWorld streams at the
+    /// load-screen pace while the hero's ring is missing), builds or relights the far portal, then lifts the screen. The crossing used to lift
+    /// at once and the return portal came up to 20 s later, so a hero stepped out onto ground still streaming in (round 18).
+    /// </summary>
+    static async void ArriveBehindScreen(Vector3 at, Rec? ensure)
+    {
+        try
         {
-            _going = false; _cd = _cool;
-            if (ensure != null) _pending.Add((ensure, 0f));
-        }, .6f, 8f);
+            var w = BlockWorld.I; ulong t0 = Time.GetTicksMsec();
+            while (w != null && GodotObject.IsInstanceValid(w) && w.IsInsideTree() && (Time.GetTicksMsec() - t0) < 10000)
+            {
+                var pl = Player.Instance; var here = pl != null && GodotObject.IsInstanceValid(pl) ? pl.GlobalPosition : at;
+                if (w.ReadyAround(here, 1) && (ensure == null || w.ReadyAround(ensure.Mid, 0))) break;
+                await w.ToSignal(w.GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            if (ensure != null)
+            {
+                if (w != null && GodotObject.IsInstanceValid(w) && w.ReadyAround(ensure.Mid, 0)) BuildReturn(ensure);
+                else _pending.Add((ensure, 0f));   // (not in after 10 s: built by Tick once it is)
+            }
+            GD.Print($"[PORTAL] arrived: ground in after {(Time.GetTicksMsec() - t0) / 1000f:0.0} s");
+        }
+        catch (Exception e) { GD.PushWarning("[PORTAL] arrival: " + e.Message); if (ensure != null) _pending.Add((ensure, 0f)); }
+        await LoadScreen.Lift(() => { _going = false; _cd = _cool; }, .6f, 8f);
     }
     /// <summary>Builds a portal's frame and lights it if its blocks are not there (the first trip, or a broken return portal), with a brick
     /// landing in front and behind and the air cleared round it.</summary>

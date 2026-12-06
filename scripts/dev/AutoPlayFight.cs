@@ -65,7 +65,9 @@ public partial class AutoPlay
                 if (!HasHero || P.Dead) { Timeline($"died fighting {name}"); return false; }
                 if (Ui.AnyOpen && Ui.InGame) Ui.I!.Close();
                 // full 3D distance (round 17: hero and pet under the world, the wolf 70 m above, read as '0.5 m' flat)
-                var to = e.GlobalPosition - P.GlobalPosition; float d = to.Length();
+                // distance to the foe's body, not its middle: a big boss (Barrow King, r 1.8 m) is touched at 2.2-2.7 m from its centre,
+                // beyond the 2.3 m reach (round 18: pushed into it 'past what stands between')
+                var to = e.GlobalPosition - P.GlobalPosition; float d = Mathf.Max(0f, to.Length() - Mathf.Max(0f, e.Def.R * e.ScaleF() - .5f));
                 if (HeroUnderLand() is { } under)
                 {
                     Timeline($"fight {name}: the hero is {under:0} m under the land at {Fmt(P.GlobalPosition)} (foe {to.Y:+0;-0} m above): back to the surface, the fight not judged meanwhile");

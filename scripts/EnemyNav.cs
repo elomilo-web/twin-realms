@@ -43,14 +43,41 @@ public partial class Enemy
     {
         if (_grT < 0) _grT = GD.Randf();   // (spread over ticks)
         _grT -= dt; if (_grT > 0) return; _grT = 1f + GD.Randf() * .3f;
-        if (!IsOnFloor() || Dead) return;
-        var p = GlobalPosition; float land = World.GroundAt(p.X, p.Z), top = World.OnGround(p.X, p.Z).Y;
+        if (Dead) return;   // (on a floor or not: round 18's Town Guards hung in holes in the Oakhaven plaza, 6-13 m off the hero, with none)
+        var p = GlobalPosition;
+        // buried in full solid cubes at the feet and the chest (round 18: Oakhaven's Town Guards inside the plaza's raised cobbles, only
+        // their shadows showing: a chunk's collision is its outer faces, so a body inside solid blocks is neither pushed out nor drawn).
+        // Lifted to the first cell above with room for it, like the hero (PlayerSafeMove.cs)
+        if (BlockWorld.Enabled)
+        {
+            static bool Solid(Vector3 q) { byte id = BlockWorld.At(q); if (id == 0 || id == 255) return false; var d = Blocks.Def(id); return d.Solid && !d.IsFluid && d.Shape == ""; }
+            float chest = Mathf.Clamp(HeightM() * .6f, .5f, 1.4f);
+            if (Solid(p + Vector3.Up * .3f) && Solid(p + Vector3.Up * chest))
+            {
+                float c0 = Mathf.Floor(p.Y / Blocks.Size) * Blocks.Size, need = Mathf.Max(Blocks.Size, HeightM());
+                for (float up = Blocks.Size; up <= 40f; up += Blocks.Size)
+                {
+                    var q = new Vector3(p.X, c0 + up + .05f, p.Z); bool room = true;
+                    for (float h = .3f; h < need; h += Blocks.Size) if (Solid(q + Vector3.Up * h)) { room = false; break; }
+                    if (!room) continue;
+                    GD.Print($"[ENEMY] {Def.N} (level {Level}) was buried at ({p.X:0.0}, {p.Y:0.0}, {p.Z:0.0}): lifted {q.Y - p.Y:0.0} m to the first free cell");
+                    GlobalPosition = q; Velocity = Vector3.Zero; ResetPhysicsInterpolation(); return;
+                }
+            }
+        }
+        float land = World.GroundAt(p.X, p.Z), top = World.OnGround(p.X, p.Z).Y;
         if (p.Y > Mathf.Min(top, land) - 5f) return;
         Vector3? to = null;
         if (p.Y < top - 5f)
         {
+            // a cave has a real roof: solid collision over its head below the column's top. Air in the block data alone is not enough
+            // (a hole whose collision is missing reads as air too)
             byte b = BlockWorld.At(p + Vector3.Up * .5f);
-            if (b == 0) return;   // air round its body under blocks: a cave
+            if (b == 0)
+            {
+                var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * .5f, new Vector3(p.X, top + .5f, p.Z), 1); q.Exclude = SelfEx();
+                if (GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0) return;
+            }
             to = World.OnGround(p.X, p.Z, .3f);
         }
         else

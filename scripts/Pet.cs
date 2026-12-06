@@ -140,6 +140,16 @@ public partial class Pet : CharacterBody3D, IDamageable
             case "defensive":
                 if (want == null && PetWorld.HeroFoe is Enemy hf && Ok(hf)) want = hf;
                 if (want == null && _lastHitBy is Enemy lh && Ok(lh) && _hurtT < 10) want = lh;
+                if (want == null)
+                {   // a foe going for its master right now (hunting the hero close by), struck or not yet: round 18 found a pet standing 5 m
+                    // from a wolf attacking the idle hero, because no blow had registered (a /god hero takes none, a blow can miss)
+                    float best = PetDb.R("defendRange", 10);
+                    foreach (var e in Enemy.All)
+                    {
+                        if (!Ok(e) || e.Quarry != p) continue;
+                        float d = e.GlobalPosition.DistanceTo(hero); if (d < best) { best = d; want = e; }
+                    }
+                }
                 break;
         }
         if (S.Aggro != "passive" && want != null && (_foe == null || S.Aggro == "assist")) _foe = want;

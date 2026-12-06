@@ -309,7 +309,7 @@ public static class Crime
         foreach (var g in _guards)
         {
             if (!GodotObject.IsInstanceValid(g)) continue;
-            var e = new Enemy { Type = "townGuard", Level = Math.Max(1, Game.D.Level), AnyRealm = true, NoLeash = true, Position = g.GlobalPosition };
+            var e = new Enemy { Type = "townGuard", Level = Math.Max(1, Game.D.Level), AnyRealm = true, NoLeash = true, Position = World.OnGround(g.GlobalPosition.X, g.GlobalPosition.Z, .5f) };   // on the town's raised cobbles, not inside them (round 18: guards buried in the plaza, shadows only)
             p.GetParent().AddChild(e); _foes.Add(e); g.QueueFree();
         }
         _guards.Clear(); Game.Notify();

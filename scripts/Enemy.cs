@@ -562,6 +562,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public bool HasModel { get { EnsureBody(); return _mdl != null; } }
     /// <summary>Hunting a hero right now (chasing, winding up or recovering from a blow).</summary>
     public bool Hunting => _state == State.Chase || _state == State.Wind || _state == State.Recover || _state == State.Breath || _state == State.Strike;
+    /// <summary>Who it is hunting right now (the hero, a friend's hero or a pet), null when not hunting (Pet.cs: a pet defends its master).</summary>
+    public Node3D? Quarry => Hunting && _hero != null && IsInstanceValid(_hero) ? _hero : null;
     /// <summary>The model's clip from the AI state: attack through the wind-up (stretched to it), flinch, death, move or idle.</summary>
     float _blowHold;
     void AnimateModel()
@@ -1018,7 +1020,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
 
         var v = Velocity;
         if (!IsOnFloor()) v.Y -= _gravity * dt; else v.Y = 0;
-        if (Overworld && !Flier && !Puppet) { if (!IsOnFloor()) GroundGuard(ref v); else GroundRescueTick(dt); }   // no floor built under it yet, fell through, or standing far under the land (EnemyNav.cs)
+        if (Overworld && !Flier && !Puppet) { if (!IsOnFloor()) GroundGuard(ref v); GroundRescueTick(dt); }   // no floor built under it yet, fell through, or standing far under the land (EnemyNav.cs)
         if (_launch > 0) { v.Y = _launch; _launch = 0; }   // knock-up
 
         if (_recoilT > 0 || _body.Position != Vector3.Zero || _stepE.Off != 0)
