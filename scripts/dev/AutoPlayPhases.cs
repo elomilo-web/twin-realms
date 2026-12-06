@@ -100,6 +100,9 @@ public partial class AutoPlay
         await GroundReady(P.GlobalPosition, 25f); await Wait(1f);
         await Shot("world_start");
         var d = Game.D;
+        // the grants are the bot's own set-up, not play: the gear, the hero rebuilt in it, 100 skills and level 30 land in one frame (189 ms,
+        // round 7). The frame detector looks away for ~2 s (frames) so that is not reported as a game stutter.
+        Quiet(150);
         Admin.ApplyLocal("level", "30");
         d.HpPot += 40; d.MpPot += 40; d.Gold += 20000; d.Horse = true;
         foreach (var poi in World.Pois) if (!d.Disc.Contains(poi.Id)) d.Disc.Add(poi.Id);
@@ -118,6 +121,7 @@ public partial class AutoPlay
         Game.Notify(); P.Hp = d.MaxHp(); P.Mp = d.MaxMp(); P.St = d.MaxSt();
         Timeline($"granted: level {d.Level}, gear in every slot, {granted} skills, every tool tier, horse, {World.Pois.Count} places known, potions, gold");
         Did($"dev grants: level {d.Level}, {d.Skills.Count} skills, tools, horse, places");
+        Quiet(150); await Wait(1.5f);   // (the hero's model and HUD rebuild on the next frames)
     }
 
     // ================================================================ move
@@ -163,7 +167,7 @@ public partial class AutoPlay
             Did($"climbed {P.GlobalPosition.Y - y0:0.0} m toward higher ground ({(got ? "reached" : "not reached")})");
         }
         // swim: the nearest open lake, walk in, dive, come up, walk out
-        await Swim();
+        if (Left > 35) await Swim(); else Timeline($"swim skipped: {Left:0} s left in the phase");
         // roam: random points around, like a player looking about, until the phase's time is nearly up
         for (int i = 0; i < 4 && Left > 60; i++)
         {
@@ -198,7 +202,7 @@ public partial class AutoPlay
         var mid = new Vector3(lake.X + dirIn.X * lake.R * .4f, lake.Level, lake.Z + dirIn.Y * lake.R * .4f);
         bool swum = false;
         Hold(Inputs.Forward, true);
-        for (float t = 0; t < 25f && !swum; t += .1f) { TurnToward(mid, .3f); await Wait(.1f); swum = P.Swimming; }
+        for (float t = 0; t < Mathf.Min(25f, Left - 12f) && !swum; t += .1f) { TurnToward(mid, .3f); await Wait(.1f); swum = P.Swimming; }
         await Wait(1.2f); Hold(Inputs.Forward, false);
         if (!swum) { Issue("medium", "swim_never", $"walked toward the middle of {lake.Name} for 25 s and never swam (at {Fmt(P.GlobalPosition)})", shotOk: true); return; }
         await Shot("swimming");
@@ -212,7 +216,7 @@ public partial class AutoPlay
         Hold(Inputs.Forward, true);
         try
         {
-            while (st < 40f && outFor < .5f && HasHero && !P.Dead)
+            while (st < Mathf.Min(40f, Mathf.Max(5f, Left - 2f)) && outFor < .5f && HasHero && !P.Dead)
             {
                 TurnToward(bank, .3f); Hold(Inputs.Sprint, P.St > Game.D.MaxSt() * .3f);
                 await Wait(.1f); st += .1f;

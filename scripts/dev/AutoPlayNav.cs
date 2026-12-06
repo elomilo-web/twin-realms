@@ -74,10 +74,14 @@ public partial class AutoPlay
             if (goal.Y > World.OnGround(goal.X, goal.Z, 0f).Y + 6f) await Hop(SkyLanding(goal, dir), "long trip up to " + (label == "" ? "a goal" : label));
             else await Hop(World.OnGround(at.X, at.Z, .6f), "long trip to " + (label == "" ? "a goal" : label));
         }
+        timeout = Mathf.Min(timeout, Mathf.Max(2f, Left - 1f));   // never past the phase's own time (round 7: three phases overran on 40 s walks)
         float t = 0, chk = 0; var last = P.GlobalPosition; int fails = 0; bool told = false; float strafe = 0; string strafeKey = ""; float steerT = 0; int steerSide = 1;
         // on the block world (towns: streets, walls, doors) a way found over the block cells, followed turn by turn; found again when the
         // goal moves away from its end (a walking NPC) or the hero gets stuck on it
         List<Vector3>? way = null; int wi = 0; Vector3 wayGoal = goal; bool wantWay = !Dungeon.Active && Flat(goal - P.GlobalPosition) is > 5f and < 120f; float wayAgain = 0;
+        // cells the hero got stuck walking into are left out of the next way (a fence, a bench, a stall the block grid thinks open); a way
+        // found again and again without getting closer is given up for plain steering (round 7: the same 72-cell way found 9 times)
+        var avoid = new HashSet<Vector2I>(); int replans = 0; float dMark = Dist(goal - P.GlobalPosition);
         try
         {
             while (t < timeout)
@@ -88,7 +92,9 @@ public partial class AutoPlay
                 if (Ui.AnyOpen && Ui.InGame) { Ui.I!.Close(); }
                 if (wantWay && d > 3f && (way == null && wayAgain <= 0 || way != null && Flat(goal - wayGoal) > 3f))
                 {
-                    double w0 = Now; way = await BlockPath(P.GlobalPosition, goal, Mathf.Max(1f, arrive * .8f)); wi = 0; wayGoal = goal; t += (float)(Now - w0);
+                    if (d < dMark - 2f) { dMark = d; replans = 0; }
+                    if (++replans > 6) { wantWay = false; way = null; Timeline($"way finding: giving up the block way to {(label == "" ? "a goal" : label)} (found {replans - 1} times, no nearer than {dMark:0} m)"); }
+                    else { double w0 = Now; way = await BlockPath(P.GlobalPosition, goal, Mathf.Max(1f, arrive * .8f), avoid: avoid); wi = 0; wayGoal = goal; t += (float)(Now - w0); }
                     if (way == null) wayAgain = 6f;   // none: straight steering for a while, then look again
                 }
                 if (wayAgain > 0) wayAgain -= .1f;
@@ -122,7 +128,15 @@ public partial class AutoPlay
                     if (moved < .45f && !P.Busy && !LoadScreen.Busy)
                     {
                         fails++; Unsticks++;
-                        if (fails == 2 && wantWay) { way = null; wayAgain = 0; }   // stuck on the way: find it again from here
+                        if (fails == 2 && wantWay)
+                        {   // stuck on the way: the cells just ahead toward the next turn are left out, and the way found again from here
+                            if (way != null && wi < way.Count)
+                            {
+                                var here = Blocks.Cell(P.GlobalPosition); var ahead = (way[wi] - P.GlobalPosition) with { Y = 0 };
+                                if (ahead.LengthSquared() > .01f) { ahead = ahead.Normalized(); for (float k = Blocks.Size * .6f; k <= 1.6f; k += Blocks.Size * .5f) { var c = Blocks.Cell(P.GlobalPosition + ahead * k); if (c.X != here.X || c.Z != here.Z) avoid.Add(new Vector2I(c.X, c.Z)); } }
+                            }
+                            way = null; wayAgain = 0;
+                        }
                         switch (fails % 4)
                         {
                             // a second with no headway: a side-step (~1.5 m) toward the open side, through the nearest gap, then on again
@@ -178,7 +192,7 @@ public partial class AutoPlay
     }
     /// <summary>A walkable way (world points, cell middles at foot height, straight runs merged) from 'from' to within 'near' metres of
     /// 'to', or null when the block world has none within the search budget.</summary>
-    public async Task<List<Vector3>?> BlockPath(Vector3 from, Vector3 to, float near = 1.2f, int maxNodes = 60000)
+    public async Task<List<Vector3>?> BlockPath(Vector3 from, Vector3 to, float near = 1.2f, int maxNodes = 60000, HashSet<Vector2I>? avoid = null)
     {
         if (BlockWorld.I?.Area is not { } a || Dungeon.Active) return null;
         float s = Blocks.Size; int up = Mathf.Max(1, Mathf.FloorToInt(1.0f / s)), down = Mathf.CeilToInt(3f / s), H = HeroCells;
@@ -205,6 +219,7 @@ public partial class AutoPlay
                 if (ny > c.Y) { bool head = true; for (int k = 0; k < ny - c.Y && head; k++) head = Pass(a.Get(c.X, c.Y + H + k, c.Z)); if (!head) continue; }   // room to jump up
                 if (ny < c.Y) { bool clear = true; for (int k = ny + H; k < c.Y + H && clear; k++) clear = Pass(a.Get(c.X + dx, k, c.Z + dz)); if (!clear) continue; }
                 var nc = new Vector3I(c.X + dx, ny, c.Z + dz);
+                if (avoid != null && avoid.Contains(new Vector2I(nc.X, nc.Z))) continue;
                 float cost = (diag ? 1.414f : 1f) + (ny > c.Y ? .8f * (ny - c.Y) : 0f) + (ny < c.Y ? .3f * (c.Y - ny) : 0f);
                 if (Blocks.Def(a.Get(nc.X, nc.Y, nc.Z)) is { } bd && (bd.IsFluid || BlockUse.IsDoor(a.Get(nc.X, nc.Y, nc.Z)))) cost += bd.IsFluid ? 3f : 1f;
                 float ng = gc + cost;
@@ -230,13 +245,21 @@ public partial class AutoPlay
     async Task OpenDoorAhead(Vector3 dir)
     {
         if (BlockWorld.I?.Area is not { } a || BlockUse.DoorAhead(P.GlobalPosition, dir, .9f) is not { } door) return;
-        var at = Blocks.Centre(door) + Vector3.Up * Blocks.Size;
-        Hold(Inputs.Forward, false); for (int i = 0; i < 6; i++) { TurnToward(at, .5f); await Wait(.03f); } LookAtPoint(at); await Wait(.08f);
-        await TapA(Inputs.Use); await Wait(.35f);
+        Hold(Inputs.Forward, false);
+        string prompts = "";
+        // two tries, as a player would: the crosshair on the door's upper cell, then on its bottom cell
+        foreach (float up in new[] { Blocks.Size, 0f })
+        {
+            var at = Blocks.Centre(door) + Vector3.Up * up;
+            for (int i = 0; i < 6; i++) { TurnToward(at, .5f); await Wait(.03f); } LookAtPoint(at); await Wait(.1f);
+            prompts += (prompts == "" ? "" : " / ") + (P.Prompt == "" ? "no prompt" : $"'{P.Prompt}'") + $", focus {InteractFocus.Current?.Name ?? "nothing"}";
+            await TapA(Inputs.Use); await Wait(.35f);
+            if (BlockUse.IsOpen(a.Get(door.X, door.Y, door.Z))) break;
+        }
         if (!BlockUse.IsOpen(a.Get(door.X, door.Y, door.Z)))
         {
             if (BlockUse.UseDoor(a, door.X, door.Y, door.Z, BlockUse.Me, BlockUse.Admin) is { } why) Timeline($"door at ({door.X},{door.Y},{door.Z}): {why}");
-            else Issue("low", "door_use_miss", $"facing a closed door on the way, Interact did not open it; opened it directly", shotOk: true);
+            else Issue("low", "door_use_miss", $"facing a closed door {Flat(Blocks.Centre(door) - P.GlobalPosition):0.0} m away, Interact did not open it (prompt when pressed: {prompts}); opened it directly", shotOk: true);
             await Wait(.3f);
         }
         else Timeline("opened a door on the way");

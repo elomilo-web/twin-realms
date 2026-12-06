@@ -65,7 +65,7 @@ public static class InteractFocus
 
         // 1b. a person the hero faces, close by, wins over a thing (a stall's table, a crate, a gather node) that the crosshair lands on:
         // talking to the merchant behind her counter must not pick the counter (autoplay round 3, 2026-12-06)
-        if (best is not Npc && FacedNpc(p, head, face, hero) is { } np) { best = np; bestIt = (IInteractable)np; ByCrosshair = false; }
+        if (best is not Npc && FacedNpc(p, head, face, new Vector3(dir.X, 0, dir.Z), hero) is { } np) { best = np; bestIt = (IInteractable)np; ByCrosshair = false; }
 
         // 2. otherwise the smallest angle from the view direction (distance second)
         if (best == null)
@@ -101,17 +101,26 @@ public static class InteractFocus
     /// <summary>True when the last pick came from the crosshair ray (the thing under the reticle), not from the angle scoring.</summary>
     public static bool ByCrosshair { get; private set; }
 
-    /// <summary>The nearest talkable person within range that the hero faces (within 35 degrees, data/interact.json npcFaceAngle) and can see.</summary>
-    static Node3D? FacedNpc(Player p, Vector3 head, Vector3 face, Vector3 hero)
+    /// <summary>The nearest talkable person within range that the hero faces or looks at (within 35 degrees, data/interact.json npcFaceAngle;
+    /// wider when close: at 1.6 m a body is a wide target) and can see. Either the hero's facing or the camera's flat view direction counts:
+    /// a hero standing still keeps the facing of its last step while the camera turns to the person (autoplay round 7: a guard faced at
+    /// 1.6 m was never picked).</summary>
+    static Node3D? FacedNpc(Player p, Vector3 head, Vector3 face, Vector3 view, Vector3 hero)
     {
         Node3D? best = null; float bd = float.MaxValue;
         foreach (var n in p.GetTree().GetNodesInGroup("interact"))
         {
             if (n is not Npc npc || !npc.IsVisibleInTree() || !npc.CanInteract) continue;
             var at = npc.GlobalPosition; float d = at.DistanceTo(hero); if (d >= _range) continue;
-            var flat = new Vector3(at.X - hero.X, 0, at.Z - hero.Z);
-            if (flat.Length() > .05f && Mathf.RadToDeg(face.AngleTo(flat)) > _npcFace) continue;
-            if (_los && Blocked(p, head, npc)) continue;
+            var flat = new Vector3(at.X - hero.X, 0, at.Z - hero.Z); float fd = flat.Length();
+            float lim = _npcFace + (fd < 2.2f ? 20f : 0f);
+            if (fd > .05f)
+            {
+                float a = Mathf.RadToDeg(face.AngleTo(flat));
+                if (view.LengthSquared() > 1e-4f) a = Mathf.Min(a, Mathf.RadToDeg(view.AngleTo(flat)));
+                if (a > lim) continue;
+            }
+            if (_los && Blocked(p, head, npc, .7f)) continue;
             if (d < bd) { bd = d; best = npc; }
         }
         return best;
@@ -139,7 +148,8 @@ public static class InteractFocus
 
     /// <summary>True when a wall, block or other solid thing stands between the hero's head and the thing (two rays, low and high:
     /// either clear counts as seen, so a chest behind a low ledge still works). data/interact.json lineOfSight false turns it off.</summary>
-    static bool Blocked(Player p, Vector3 head, Node3D target)
+    /// <param name="near">how far short of the thing's middle a hit still counts as the thing (a person's body is wider than a chest's lid)</param>
+    static bool Blocked(Player p, Vector3 head, Node3D target, float near = .35f)
     {
         var space = p.GetWorld3D().DirectSpaceState; var ex = new Godot.Collections.Array<Rid> { p.GetRid() };
         foreach (float h in new[] { .5f, 1.1f })
@@ -148,7 +158,7 @@ public static class InteractFocus
             var q = PhysicsRayQueryParameters3D.Create(head, to); q.Exclude = ex;
             var hit = space.IntersectRay(q);
             if (hit.Count == 0) return false;
-            if (head.DistanceTo((Vector3)hit["position"]) >= head.DistanceTo(to) - .35f) return false;   // stopped at (or just short of) the thing itself
+            if (head.DistanceTo((Vector3)hit["position"]) >= head.DistanceTo(to) - near) return false;   // stopped at (or just short of) the thing itself
             for (Node? n = hit["collider"].As<GodotObject>() as Node; n != null; n = n.GetParent()) if (n == target) return false;   // the ray hit the thing
         }
         return true;

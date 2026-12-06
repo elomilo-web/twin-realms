@@ -59,7 +59,7 @@ public partial class Ui : CanvasLayer
     void OnChanged() { if (_rebuild != null && _panel != null) _rebuild(); }
     public override void _ExitTree() { Game.Changed -= OnChanged; Net.OnlineChanged -= OnOnlineChanged; if (I == this) I = null; }
 
-    public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.Ui); Feel.Tick(); UpdateTick(); PadTick(delta); WarmIcons(); LaterTick(); }
+    public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.Ui); Feel.Tick(); UpdateTick(); PadTick(delta); WarmIcons(); LaterTick(); WarmHeroTick(); }
 
     // long lists built over a few frames: the first rows now, the rest queued and made ~4 ms a frame in order (a long shop list built in one
     // frame made a 192 ms frame, autoplay round 6). A queued row whose list was freed (the window rebuilt or closed) is dropped.
@@ -1024,12 +1024,32 @@ public partial class Ui : CanvasLayer
             if (k.TryGetProperty("models", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.Object)
                 foreach (var p in m.EnumerateObject()) if (p.Value.ValueKind == System.Text.Json.JsonValueKind.String) paths.Add(p.Value.GetString() ?? "");
             if (k.TryGetProperty("raceParts", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.String) paths.Add(rp.GetString() ?? "");
-            int n = 0;
-            foreach (var path in paths)
-                if (path != "" && ResourceLoader.Exists(path) && !ResourceLoader.HasCached(path) && ResourceLoader.LoadThreadedRequest(path, "PackedScene", true) == Error.Ok) n++;
-            GD.Print($"[UI] warming {n} hero models in the background");
+            // one at a time (WarmHeroTick starts the next once the last is in): requested all at once they finished together and their
+            // main-thread wrap-up (scenes, meshes, materials made) landed in one 181 ms frame on the title screen (autoplay round 7)
+            _heroWarm.Clear();
+            foreach (var path in paths) if (path != "" && ResourceLoader.Exists(path) && !ResourceLoader.HasCached(path)) _heroWarm.Enqueue(path);
+            GD.Print($"[UI] warming {_heroWarm.Count} hero models in the background, one at a time");
         }
         catch (System.Exception e) { GD.PushWarning("[UI] hero model warm-up skipped: " + e.Message); }
+    }
+    static readonly System.Collections.Generic.Queue<string> _heroWarm = new(); static string _heroLoading = ""; static readonly List<Resource> _heroKeep = new();
+    /// <summary>Per frame: the hero model loading now, when done, is taken in (its wrap-up costs this frame only) and the next one starts.</summary>
+    static void WarmHeroTick()
+    {
+        if (_heroLoading != "")
+        {
+            var st = ResourceLoader.LoadThreadedGetStatus(_heroLoading);
+            if (st == ResourceLoader.ThreadLoadStatus.InProgress) return;
+            if (st == ResourceLoader.ThreadLoadStatus.Loaded && ResourceLoader.LoadThreadedGet(_heroLoading) is { } res) _heroKeep.Add(res);   // held, so the cache keeps it for the creator's GD.Load
+            _heroLoading = "";
+            return;   // the next one starts on a later frame
+        }
+        while (_heroWarm.Count > 0)
+        {
+            var p = _heroWarm.Dequeue();
+            if (ResourceLoader.HasCached(p)) continue;
+            if (ResourceLoader.LoadThreadedRequest(p, "PackedScene", true) == Error.Ok) { _heroLoading = p; return; }
+        }
     }
 
     /// <summary>Title = character select: three hero slots that live in the same save file. Pick one to play, host or join with; empty slots create a new hero.</summary>

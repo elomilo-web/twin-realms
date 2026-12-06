@@ -124,6 +124,19 @@ public partial class Player
         return BlockUse.IsDoor(id) || BlockUse.IsChest(id) || (ShadowGen.Frame != 0 && id == ShadowGen.Frame);
     }
 
+    /// <summary>
+    /// The aimed door / chest / frame outranks the thing InteractFocus picked by angle or facing, except a person standing nearer than
+    /// that block: NPCs have no collider, so the crosshair passes through a guard onto the door behind her, and the door then took Interact
+    /// from someone the hero faced at 1.6 m (autoplay round 7).
+    /// </summary>
+    bool BlockOutranks(Node3D? best)
+    {
+        if (!UsableBlockAimed()) return false;
+        if (best is not Npc || Aim() is not { } t) return true;
+        float blockD = (Blocks.Centre(t.b) - (GlobalPosition + Vector3.Up)).Length(), npcD = (best.GlobalPosition + Vector3.Up - (GlobalPosition + Vector3.Up)).Length();
+        return blockD < npcD - .3f;
+    }
+
     bool BlockUseInput(bool captured)
     {
         if (!captured || !BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
@@ -133,6 +146,7 @@ public partial class Player
         if (SteadBlockUse(a, t.b, t.n, id) is { } steadUsed) return steadUsed;   // A-24..A-27 (Stead.cs): crops, tilling, gates, stations, home and party chests
         if (ShadowPortal.BlockUse(this, a, t.b, id) is { } portalUsed) return portalUsed;   // 2026-12-05 (ShadowPortal.cs): light a Shadow Portal frame
         if (!door && !chest) return false;
+        if (InteractFocus.Current is Npc near && !BlockOutranks(near)) return false;   // a person nearer than the door takes the press (ScanInteract)
         var c = BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z); bool locked = BlockUse.Locked(a, c), may = BlockUse.MayOpen(a, c, BlockUse.Me, BlockUse.Admin);
         bool canLock = BuildMode && BlockUse.MayLock(a, c, BlockUse.Me, BlockUse.Admin);
         bool pick = !BuildMode && BlockUse.CanLockpick(c, this); int picks = Game.D.Mats.GetValueOrDefault(Lockpick.Item);   // F-25: someone else's lock
