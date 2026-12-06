@@ -32,7 +32,7 @@ public partial class Enemy
     /// or not stepping, or the whole body stopped (an idle one out of view, enemies.offViewStill). Checks of "is it animating" skip these.
     /// </summary>
     /// <summary>Dev checks (AutoPlayDetect): the AI state, the pose rate (1 every frame, n every n-th, 0 none, -1 not drawn) and the mixer mode.</summary>
-    public string LodDebug => $"state {_state}, pose every {_alEvery}{(_alManual ? " (manual)" : "")}, mixer {(_alAp == null ? "-" : IsInstanceValid(_alAp) ? (_alAp.Active ? (_alAp.IsPlaying() ? "playing " + _alAp.CurrentAnimation : "stopped") : "inactive") : "freed")}, body {(_bodyRun ? "runs" : "stopped")}";
+    public string LodDebug => $"state {_state}, pose every {_alEvery}{(_alManual ? " (manual)" : "")}, mixer {(_alAp == null ? "-" : IsInstanceValid(_alAp) ? (_alAp.Active ? (_alAp.IsPlaying() ? "playing " + _alAp.CurrentAnimation : "stopped") : "inactive") : "freed")}, body {(_bodyRun ? "runs" : "stopped")}, thought {ThinkAge} ticks ago{(_alAp != null && IsInstanceValid(_alAp) && _alAp.IsPlaying() ? $", clip at {_alAp.CurrentAnimationPosition:0.00}/{_alAp.CurrentAnimationLength:0.00} x{_alAp.SpeedScale:0.##}" : "")}";
     public bool PoseHeld => !_bodyRun || (_alManual && _alEvery <= 0) || _alFarSkip || (_cm != null && IsInstanceValid(_cm) && _cm.LodEvery <= 0);
 
     /// <summary>From _Ready of a monster in the registry: the one frame hook (all monsters are driven from it) is connected once.</summary>
@@ -57,8 +57,30 @@ public partial class Enemy
     /// <summary>Bodies that always animate at full rate (bosses and the own-brained bodies with their own clocks).</summary>
     bool AlExempt => Def.Boss || Scarletta || IsRaid || Duelist || IsShade || Proxy || IsDummy || PetBody;
 
+    // ---- stall watch (round 12: a Wraith stood 20 s in Recover with its Attack clip still "playing": its brain had stopped, not its pose)
+    ulong _physFrame; float _stallT; bool _stallTold;
+    /// <summary>Physics ticks since this monster last thought (0 = this tick).</summary>
+    public ulong ThinkAge => _physFrame == 0 ? 0 : Engine.GetPhysicsFrames() - _physFrame;
+    /// <summary>
+    /// Every drawn frame (from the frame hook, which runs whatever the monster's own processing is): a monster on show that has not thought
+    /// for 2 s with no Soul Cube holding it and no pool wait is logged once (with why); one left "being caught" by a cube that is gone is let go.
+    /// </summary>
+    void StallWatch(float dt)
+    {
+        if (Dead || PetBody || IsDummy || Puppet || !Active || !Visible || _physFrame == 0 || ThinkAge < 30) { _stallT = 0; return; }
+        _stallT += dt; if (_stallT < 2f) return; _stallT = 0;
+        if (_bodyWait || IsQueuedForDeletion()) return;   // paused on purpose
+        foreach (var n in GetTree().GetNodesInGroup("soulcubes")) if (n is SoulCube c && IsInstanceValid(c) && c.Target == this && !c.IsQueuedForDeletion()) return;   // a cube holds it
+        string why = $"physics {(IsPhysicsProcessing() ? "on" : "off")}, can process {CanProcess()}, mode {ProcessMode}, catch {CatchBusy}, state {_state}";
+        if (!_stallTold) { _stallTold = true; GD.PushWarning($"[ENEMY] {Def.N} (level {Level}) had not thought for {ThinkAge} physics ticks ({why}): started again"); }
+        // its cube was freed mid-catch (a hop, a zone change, the root cleared): let it go. Other stops (dev tools freezing foes for a
+        // picture, a fade-out) are on purpose and only logged
+        if (CatchBusy) { CatchBusy = false; Visible = true; CollisionLayer = 2; SetPhysicsProcess(true); }
+    }
+
     void AnimLod(bool on, float dt, Camera3D? cam, ulong f)
     {
+        StallWatch(dt);
         if (_alBody != _body || _mdlAp != null && _alAp != _mdlAp || _alAp != null && !IsInstanceValid(_alAp)) AlResolve();
         if (!on || AlExempt || cam == null)
         {

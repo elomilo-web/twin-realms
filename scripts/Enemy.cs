@@ -563,6 +563,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// <summary>Hunting a hero right now (chasing, winding up or recovering from a blow).</summary>
     public bool Hunting => _state == State.Chase || _state == State.Wind || _state == State.Recover || _state == State.Breath || _state == State.Strike;
     /// <summary>The model's clip from the AI state: attack through the wind-up (stretched to it), flinch, death, move or idle.</summary>
+    float _blowHold;
     void AnimateModel()
     {
         if (_cm != null) { AnimateCreature(); return; }   // procedural animals animate themselves from our state (EnemyCreature.cs)
@@ -578,9 +579,13 @@ public partial class Enemy : CharacterBody3D, IDamageable
         else if (_state == State.Stagger && _aHit != "") { want = _aHit; if (_aSerialHit != _hitSerial) { _aSerialHit = _hitSerial; restart = true; } }
         else
         {
-            if ((_aCur == _aAtk || _aCur == _aHit) && ap.IsPlaying() && ap.CurrentAnimationPosition < ap.CurrentAnimationLength * .95f && hs < .4f) return;   // let the blow play out
+            // let the blow play out, but never longer than the clip needs at its rate (+.4 s): a held blow that does not advance (a stalled
+            // mixer, a zero rate) stood a Wraith in its last Attack frame for 20 s (round 12); after it, idle (a ghost's hover) or the gait
+            bool blow = (_aCur == _aAtk || _aCur == _aHit) && ap.IsPlaying() && ap.CurrentAnimationPosition < ap.CurrentAnimationLength * .95f && hs < .4f;
+            _blowHold = blow ? _blowHold + dt : 0f;
+            if (blow && _blowHold < ap.CurrentAnimationLength / Mathf.Max(.25f, Mathf.Abs(ap.SpeedScale)) + .4f) return;
             if (moving) { want = gait; speed = gaitRate; }   // the rate keeps the feet on the ground: speed / the clip's natural speed
-            else want = _aIdle;
+            else want = _aIdle != "" ? _aIdle : _aMove;   // (no idle clip: the move loop rather than a held last attack frame)
         }
         if (want == "") return;
         if (want != _aCur || restart)
@@ -971,7 +976,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public override void _PhysicsProcess(double delta)
     {
         using var _prof = Prof.Scope(Prof.Enemies);   // frame profiler: all enemies summed (Prof.cs)
-        float dt = (float)delta;
+        float dt = (float)delta; _physFrame = Engine.GetPhysicsFrames();   // (the stall watch, EnemyLod.cs)
         if (PetBody) { PetBodyTick(dt); return; }
         if (IsDummy) { DummyTick(dt); return; }   // a training dummy: no AI, never dies (TrainingDummy.cs)
         // asleep for distance or the active cap (below): look again only every enemies.sleepCheck s (data/perf.json). The bench found ~300
@@ -1203,7 +1208,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 if (_timer <= 0) { _state = State.Recover; _timer = Def.Cd * 0.6f; }
                 break;
             case State.Recover:
-                _timer -= dt; if (_timer <= 0) { _state = State.Chase; _timer = Def.Cd * 0.4f; }
+                _timer = Mathf.Min(_timer, Mathf.Max(1.2f, Def.Cd * .6f)) - dt;   // (capped: no path may leave it standing here)
+                if (_timer <= 0) { _state = State.Chase; _timer = Def.Cd * 0.4f; }
                 break;
             case State.Stagger:
                 _stun -= dt; if (_stun <= 0) { _state = Def.Flee ? State.Flee : State.Chase; _timer = 0.3f; }

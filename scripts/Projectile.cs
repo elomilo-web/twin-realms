@@ -219,10 +219,16 @@ public partial class Projectile : Node3D
             foreach (var n in Enemy.All)
             {
                 if (n is not Enemy e || e.Dead || !e.Active || Hits.Contains(e)) continue;
-                var d = e.GlobalPosition - to; float dy = to.Y - e.GlobalPosition.Y;
+                // the whole step from -> to against the body's upright cylinder, not only where the step ends: a fast shot (or a long
+                // frame) stepped clean over a thin foe's cylinder, and one fired from inside a big body's reach began past its middle
+                var ep = e.GlobalPosition; var seg = to - from; float sl2 = seg.X * seg.X + seg.Z * seg.Z;
+                float k = sl2 < 1e-6f ? 1f : Mathf.Clamp(((ep.X - from.X) * seg.X + (ep.Z - from.Z) * seg.Z) / sl2, 0f, 1f);
+                var at = from + seg * k;
+                var d = ep - at; float dy = at.Y - ep.Y;
                 if (new Vector2(d.X, d.Z).Length() < e.Def.R * e.ScaleF() + 0.5f && dy > -0.3f && dy < e.HeightM() + 0.5f)
                 {
-                    if ((Pierce || PierceLeft > 0) && Aoe <= 0) { var ph = HitFor(to - Vel); ph.Knock = 1.5f; e.TakeHit(ph); Hits.Add(e); if (PierceLeft > 0) PierceLeft--; if (Calc != null) SpellFx.Skill(Calc.Def.Id, "hit", to); continue; }
+                    if ((Pierce || PierceLeft > 0) && Aoe <= 0) { var ph = HitFor(at - Vel); ph.Knock = 1.5f; e.TakeHit(ph); Hits.Add(e); if (PierceLeft > 0) PierceLeft--; if (Calc != null) SpellFx.Skill(Calc.Def.Id, "hit", at); continue; }
+                    to = at; GlobalPosition = at;   // (the burst and any blast go off at the body, not past it)
                     hitE = e; end = true; break;
                 }
             }

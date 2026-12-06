@@ -78,6 +78,7 @@ public partial class AutoPlay
                         string sk = so > 0 ? Inputs.Right : Inputs.Left; Hold(sk, true); await Wait(.5f); Hold(sk, false); t += .5f;
                     }
                     await Wait(.1f); t += .1f;
+                    lastHit = t;   // walking up is not 'attacking without damage' (round 12: a 46 m walk counted toward the 14 s)
                     // no headway toward the foe: escalate, never the same push for more than ~1.5 s (round 10: 30 s against a thin trunk)
                     float nd = IsInstanceValid(e) ? Flat(e.GlobalPosition - P.GlobalPosition) : 0f;
                     // headway is the hero's own: a foe walking up to a held hero shrank the distance and reset the escalation before
