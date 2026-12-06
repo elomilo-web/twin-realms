@@ -287,7 +287,15 @@ public partial class AutoPlay
         var q = new PhysicsShapeQueryParameters3D { Shape = new SphereShape3D { Radius = .06f }, Transform = new Transform3D(Basis.Identity, cp), CollisionMask = 1, Exclude = ex };
         if (space.IntersectShape(q, 1).Count > 0) { _camInT += dt; if (_camInT >= .75f) { Issue("medium", "camera_in_geometry", $"the camera is inside solid geometry at {Fmt(cp)}", shotOk: true); _camInT = -15f; } }
         else if (_camInT > 0) _camInT = 0; else if (_camInT < 0) _camInT += dt;
-        var chest = p.GlobalPosition + Vector3.Up * 1.2f; var r = space.IntersectRay(PhysicsRayQueryParameters3D.Create(cp, chest, 1, ex));
+        // the same test CameraRig.SightClear makes: a monster, a friend or a horse (character and rigid bodies) passing between is not a wall;
+        // those are stepped past (up to 4) and the ray asked again
+        var chest = p.GlobalPosition + Vector3.Up * 1.2f; var rex = new Godot.Collections.Array<Rid>(ex); Godot.Collections.Dictionary r = new();
+        for (int k = 0; k < 5; k++)
+        {
+            var rq = PhysicsRayQueryParameters3D.Create(cp, chest, 1, rex); rq.HitBackFaces = true; r = space.IntersectRay(rq);
+            if (r.Count > 0 && r["collider"].AsGodotObject() is CharacterBody3D or RigidBody3D && r["rid"].AsRid() is var rid) { rex.Add(rid); r = new(); continue; }
+            break;
+        }
         if (r.Count > 0 && ((Vector3)r["position"]).DistanceTo(chest) > .4f) { _camWallT += dt; if (_camWallT >= 1f) { Issue("medium", "camera_view_blocked", $"a wall stands between the camera and the hero for {_camWallT:0.0} s at {Fmt(p.GlobalPosition)}", shotOk: true); _camWallT = -15f; } }
         else if (_camWallT > 0) _camWallT = 0; else if (_camWallT < 0) _camWallT += dt;
         if (!Dungeon.Active && p.GlobalPosition.Y > World.GroundAt(p.GlobalPosition.X, p.GlobalPosition.Z) - 1f && cp.Y < World.GroundAt(cp.X, cp.Z) - .4f && cp.Y < Lands.WaterAt(cp.X, cp.Z) - .4f)

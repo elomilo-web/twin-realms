@@ -456,27 +456,57 @@ public partial class AutoPlay
         int SurfaceY(Vector3 at)
         {   // the top solid block of the column in the block world (World.OnGround is the terrain, not always the block surface)
             var cc = Blocks.Cell(at);
-            for (int y = cc.Y + 10; y > cc.Y - 12; y--) { byte id = a.Get(cc.X, y, cc.Z); if (id != 0 && id != 255) return id == Blocks.Water || id == Blocks.Lava ? int.MinValue : y; }
+            for (int y = cc.Y + 10; y > cc.Y - 12; y--)
+            {
+                byte id = a.Get(cc.X, y, cc.Z); if (id == 0 || id == 255) continue;
+                if (id == Blocks.Water || id == Blocks.Lava) return int.MinValue;
+                var def = Blocks.Def(id); string key = def.Key;
+                if (!def.Solid || key.Contains("leaf") || key.Contains("leaves") || key.Contains("log") || key.Contains("wood")) continue;   // a tree's crown or trunk is not the ground
+                return y;
+            }
             return int.MinValue;
         }
-        for (int ring = 0; ring < 4 && site == null; ring++)
-            for (int k = 0; k < 8 && site == null; k++)
-            {
-                float ang = k * Mathf.Tau / 8f + ring * .4f, r = 6f + ring * 8f;
-                var at = P.GlobalPosition + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * r;
-                if (!BlockWorld.I.ReadyAround(at, 0)) continue;
-                int s0 = SurfaceY(at); if (s0 == int.MinValue) continue;
-                bool ok = true;   // dry and level enough over the whole footprint (frame, room and the stand-in spot)
-                foreach (var (dx, dz) in new[] { (-1.5f, -2f), (1.5f, -2f), (-1.5f, 2f), (1.5f, 2f), (0f, 0f) })
+        // Blocks.M(y) is the bottom of block row y in metres, so the surface block's top is M(s0 + 1): only water standing above that top
+        // rules a spot out (the old test, water above M(s0) - 1, threw out every coast)
+        (Vector3 g, int surf)? Find()
+        {
+            for (int ring = 0; ring < 6; ring++)
+                for (int k = 0; k < 16; k++)
                 {
-                    int s = SurfaceY(at + new Vector3(dx, 0, dz));
-                    if (s == int.MinValue || Mathf.Abs(s - s0) > 2 || Lands.WaterAt(at.X + dx, at.Z + dz) > Blocks.M(s0) - 1f) { ok = false; break; }
+                    float ang = k * Mathf.Tau / 16f + ring * .2f, r = 6f + ring * 8.4f;   // out to ~48 m
+                    var at = P.GlobalPosition + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * r;
+                    if (!BlockWorld.I.ReadyAround(at, 0)) continue;
+                    int s0 = SurfaceY(at); if (s0 == int.MinValue) continue;
+                    bool ok = true;   // dry and level enough over the whole footprint (frame, room and the stand-in spot)
+                    foreach (var (dx, dz) in new[] { (-1.5f, -2f), (1.5f, -2f), (-1.5f, 2f), (1.5f, 2f), (0f, 0f) })
+                    {
+                        int s = SurfaceY(at + new Vector3(dx, 0, dz));
+                        if (s == int.MinValue || Mathf.Abs(s - s0) > 2 || Lands.WaterAt(at.X + dx, at.Z + dz) > Blocks.M(s0 + 1) - .2f) { ok = false; break; }
+                    }
+                    // away from people: Interact near an NPC talked to them instead (round 3) and the dialog stayed open
+                    if (ok && GetTree().GetNodesInGroup("npcs").OfType<Npc>().Any(n => IsInstanceValid(n) && n.GlobalPosition.DistanceTo(at) < 8f)) ok = false;
+                    if (ok) return (at, s0);
                 }
-                // away from people: Interact near an NPC talked to them instead (round 3) and the dialog stayed open
-                if (ok && GetTree().GetNodesInGroup("npcs").OfType<Npc>().Any(n => IsInstanceValid(n) && n.GlobalPosition.DistanceTo(at) < 8f)) ok = false;
-                if (ok) site = (at, s0);
+            return null;
+        }
+        site = Find();
+        if (site == null && Left > 40)
+        {   // none here: 40 m away from the water (the direction whose ground stands highest over it), then look again
+            var me = P.GlobalPosition; Vector3? best = null; float bestDry = float.MinValue;
+            for (int k = 0; k < 16; k++)
+            {
+                float ang = k * Mathf.Tau / 16f; float x = me.X + Mathf.Cos(ang) * 40f, z = me.Z + Mathf.Sin(ang) * 40f;
+                float gy = World.GroundAt(x, z), dry = gy - Lands.WaterAt(x, z);
+                if (dry > bestDry) { bestDry = dry; best = World.OnGround(x, z, .6f); }
             }
-        if (site == null) { Timeline("shadow portal: no dry, level ground within 30 m; skipped"); return; }
+            if (best is { } away)
+            {
+                Timeline($"shadow portal: no dry, level ground within 48 m; walking 40 m away from the water and looking again");
+                await MoveTo(away, 3f, Mathf.Min(30f, Left - 25f), label: "dry ground for the portal", report: false);
+                site = Find();
+            }
+        }
+        if (site == null) { Timeline("shadow portal: no dry, level ground within 48 m (and none 40 m inland); skipped"); return; }
         var g = site.Value.g; var c = Blocks.Cell(g); int x0 = c.X, y0 = site.Value.surf + 1, z0 = c.Z; g.Y = Blocks.M(y0);
         void Set(int x, int y, int z, byte id) => BlockWorld.I!.Change(x, y, z, id);
         for (int x = x0 - 2; x <= x0 + 3; x++) for (int z = z0 - 5; z <= z0 + 5; z++)
