@@ -373,12 +373,12 @@ public partial class World : Node3D
     /// Terrain collision in square tiles (tile = cells per side) instead of one shape, so the block world can switch off the tiles it
     /// covers (BlockWorld.SetCut). Same triangles as the drawn ground. verts are the (n+1) x (n+1) grid points.
     /// </summary>
-    public static void TileCollision(Node body, Vector3[] verts, int n, float x0, float z0, float cell, int tile)
+    public static void TileCollision(Node body, Vector3[] verts, int n, float x0, float z0, float cell, int tile, int from = 0, int to = int.MaxValue)
     {
-        int n1 = n + 1;
-        for (int tz = 0; tz < n; tz += tile)
-            for (int tx = 0; tx < n; tx += tile)
+        int n1 = n + 1, nt = (n + tile - 1) / tile;
+        for (int k = Math.Max(0, from); k < Math.Min(to, nt * nt); k++)   // (from..to: a piece of the tiles, row by row; Lands makes far lands' ground a piece at a time)
             {
+                int tz = k / nt * tile, tx = k % nt * tile;
                 int ex = Math.Min(tx + tile, n), ez = Math.Min(tz + tile, n); var faces = new List<Vector3>((ex - tx) * (ez - tz) * 6);
                 for (int iz = tz; iz < ez; iz++) for (int ix = tx; ix < ex; ix++)
                 {

@@ -322,7 +322,7 @@ public static class Lands
         {
             _rg = World.Rng((uint)(L.Seed * 7919 + 13));
             var lroot = new Node3D { Name = L.Id }; root.AddChild(lroot);
-            Terrain(L, lroot); Lap("terrain"); Water(L, lroot); Lap("water"); Vegetation(L, lroot, lateOk && L != start); Lap("vegetation");
+            Terrain(L, lroot, lateOk && L != start); Lap("terrain"); Water(L, lroot); Lap("water"); Vegetation(L, lroot, lateOk && L != start); Lap("vegetation");
             foreach (var p in L.Places) BuildPlace(L, p, lroot);
             Lap("places");
             RiverBridges(L, lroot);
@@ -341,6 +341,61 @@ public static class Lands
     }
 
     // ---------------------------------------------------------------- terrain
+    /// <summary>
+    /// A land's ground: mesh and 32 m collision tiles. For the land the hero starts in, now; for the others (2026-12-06 load time: terrain took
+    /// 2.1 s of "Charting the far lands") the vertex arrays are worked out on a worker thread at once, and the mesh and the collision tiles are
+    /// made after the world is shown, a piece at a time (LateBuild, nearest land first; up to 40 ms a frame behind a load screen). The block
+    /// world stands over the land wherever the hero is, and the bounds boxes under the world catch anything in the moments before.
+    /// </summary>
+    static void Terrain(Land L, Node3D parent, bool late)
+    {
+        if (!late || Net.Dedicated) { Terrain(L, parent); return; }
+        var data = Task.Run(() => TerrainArrays(L));
+        var body = new StaticBody3D { Name = "Terrain", CollisionLayer = 1 }; parent.AddChild(body);
+        var centre = new Vector3(L.X0 + L.Size * .5f, 0, L.Z0 + L.Size * .5f);
+        const int tile = 20; int nt = (L.N + tile - 1) / tile, per = Math.Max(1, (int)PerfCfg.F("lands.tilesPerPiece", 12)), all = nt * nt;
+        for (int a = 0; a < all; a += per)   // collision first: it is what something standing there needs
+        {
+            int a0 = a, b0 = Math.Min(all, a + per);
+            LateBuild.Add(centre, () => { if (GodotObject.IsInstanceValid(body)) World.TileCollision(body, data.Result.v, L.N, L.X0, L.Z0, L.Cell, tile, a0, b0); });
+        }
+        LateBuild.Add(centre, () =>
+        {
+            if (!GodotObject.IsInstanceValid(body)) return;
+            body.AddChild(new MeshInstance3D { Mesh = TerrainMesh(data.Result), MaterialOverride = TerrainMat(L.HasLook ? L.Look : null) });
+            BlockWorld.ReapplyCut();   // the new tiles: switched off where the block world stands
+        });
+    }
+    static (Vector3[] v, Vector3[] n, Color[] c, Vector2[] uv2, int[] idx) TerrainArrays(Land L)
+    {
+        int n1 = L.N + 1, V = n1 * n1;
+        var verts = new Vector3[V]; var norms = new Vector3[V]; var cols = new Color[V]; var uv2 = new Vector2[V];
+        Parallel.For(0, n1, iz =>
+        {
+            for (int ix = 0; ix < n1; ix++)
+            {
+                int i = iz * n1 + ix; float x = L.X0 + ix * L.Cell, z = L.Z0 + iz * L.Cell, h = L.H[i];
+                verts[i] = new Vector3(x, h, z);
+                float hl = L.H[iz * n1 + Math.Max(ix - 1, 0)], hr = L.H[iz * n1 + Math.Min(ix + 1, L.N)], hd = L.H[Math.Max(iz - 1, 0) * n1 + ix], hu = L.H[Math.Min(iz + 1, L.N) * n1 + ix];
+                var nrm = new Vector3(hl - hr, 2 * L.Cell, hd - hu).Normalized(); norms[i] = nrm;
+                var s = Surface(L, x, z, h, nrm.Y); cols[i] = new Color(s.road, s.sand, s.forest, s.snow); uv2[i] = new Vector2(s.rock, s.ash);
+            }
+        });
+        var idx = new int[L.N * L.N * 6]; int k = 0;
+        for (int iz = 0; iz < L.N; iz++) for (int ix = 0; ix < L.N; ix++)
+        {
+            int i0 = iz * n1 + ix, i1 = i0 + 1, i2 = i0 + n1, i3 = i2 + 1;
+            idx[k++] = i0; idx[k++] = i1; idx[k++] = i2; idx[k++] = i1; idx[k++] = i3; idx[k++] = i2;
+        }
+        return (verts, norms, cols, uv2, idx);
+    }
+    static ArrayMesh TerrainMesh((Vector3[] v, Vector3[] n, Color[] c, Vector2[] uv2, int[] idx) d)
+    {
+        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = d.v; arrays[(int)Mesh.ArrayType.Normal] = d.n; arrays[(int)Mesh.ArrayType.Color] = d.c;
+        arrays[(int)Mesh.ArrayType.TexUV2] = d.uv2; arrays[(int)Mesh.ArrayType.Index] = d.idx;
+        var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); return mesh;
+    }
     static void Terrain(Land L, Node3D parent)
     {
         int n1 = L.N + 1, V = n1 * n1;
@@ -1093,7 +1148,10 @@ public static class Lands
         // the base goes where the ground under the rim is dry and not too steep or high (highest such spot: the shortest ride)
         float bestA = 0, bestH = -1e9f;
         for (int i = 0; i < 24; i++) { float a = i / 24f * Mathf.Tau, e = EdgeR(s, a) + 3f; float x = s.X + Mathf.Cos(a) * e, z = s.Z + Mathf.Sin(a) * e, h = World.GroundAt(x, z); float sl = Mathf.Abs(World.GroundAt(x + 2, z) - World.GroundAt(x - 2, z)) + Mathf.Abs(World.GroundAt(x, z + 2) - World.GroundAt(x, z - 2)); if (h > 2f && h < 45f && sl < 2.5f && h > bestH) { bestH = h; bestA = a; } }
-        float ed = EdgeR(s, bestA) + 2.6f; var basePos = new Vector3(s.X + Mathf.Cos(bestA) * ed, World.GroundAt(s.X + Mathf.Cos(bestA) * ed, s.Z + Mathf.Sin(bestA) * ed), s.Z + Mathf.Sin(bestA) * ed);
+        // on the block ground (World.StandAt: the generator's 1 m columns), not the smooth height under it: the rune stones stood on the smooth
+        // height, their base slabs hanging over the block terraces at chest height, and a hero walking in got wedged between a slab and a step
+        // (autoplay round 5: hero_stuck_path 3 m short of the Lumen Aerie updraft)
+        float ed = EdgeR(s, bestA) + 2.6f; var basePos = new Vector3(s.X + Mathf.Cos(bestA) * ed, World.StandAt(s.X + Mathf.Cos(bestA) * ed, s.Z + Mathf.Sin(bestA) * ed), s.Z + Mathf.Sin(bestA) * ed);
         float rim = SkyTop(s, s.X + Mathf.Cos(bestA) * (ed - 5), s.Z + Mathf.Sin(bestA) * (ed - 5)); if (float.IsNaN(rim)) rim = s.Y;
         var up = new Updraft { Name = "Updraft_" + s.Id, Position = basePos, Top = rim + 3.5f, Radius = 3.8f, Target = s.Name }; g.AddChild(up);
         var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = new Color(.55f, .8f, 1f, .03f), CullMode = BaseMaterial3D.CullModeEnum.Disabled };
@@ -1102,7 +1160,13 @@ public static class Lands
         var pm = new ParticleProcessMaterial { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Ring, EmissionRingRadius = 3f, EmissionRingInnerRadius = .5f, EmissionRingHeight = .5f, EmissionRingAxis = Vector3.Up, Direction = Vector3.Up, Spread = 4, InitialVelocityMin = 14, InitialVelocityMax = 18, Gravity = Vector3.Zero, ScaleMin = .4f, ScaleMax = 1f };
         var quad = new QuadMesh { Size = new Vector2(.25f, 1.6f), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = new Color(.7f, .9f, 1f, .5f), BillboardMode = BaseMaterial3D.BillboardModeEnum.FixedY } };
         up.AddChild(new GpuParticles3D { Amount = 160, Lifetime = hgt / 16f, ProcessMaterial = pm, DrawPass1 = quad, VisibilityAabb = new Aabb(new Vector3(-6, 0, -6), new Vector3(12, hgt + 6, 12)) });
-        for (int i = 0; i < 3; i++) { float a = i / 3f * Mathf.Tau; K(up, "dungeon/rune_obelisk", new Vector3(Mathf.Cos(a) * 6.5f, 0, Mathf.Sin(a) * 6.5f), -a, 1.2f); }
+        for (int i = 0; i < 3; i++)
+        {
+            float a = i / 3f * Mathf.Tau, ox = Mathf.Cos(a) * 6.5f, oz = Mathf.Sin(a) * 6.5f;
+            // each on the highest block top under its footprint (no slab hanging over a step)
+            float top = -1e9f; foreach (var (dx, dz) in new[] { (0f, 0f), (1f, 0f), (-1f, 0f), (0f, 1f), (0f, -1f) }) top = Mathf.Max(top, World.StandAt(basePos.X + ox + dx, basePos.Z + oz + dz));
+            K(up, "dungeon/rune_obelisk", new Vector3(ox, top - basePos.Y, oz), -a, 1.2f);
+        }
         Label(up, "Updraft to " + s.Name, new Vector3(0, 5, 0), 60f);
     }
 

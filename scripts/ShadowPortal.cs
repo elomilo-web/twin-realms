@@ -210,6 +210,18 @@ public static class ShadowPortal
                     var c = Blocks.Cell(pp + o + Vector3.Up * h);
                     if (a.Get(c.X, c.Y, c.Z) == ShadowGen.Portal) { hitCell = c; goto found; }
                 }
+            // or standing right at a known lit portal's opening (within 0.9 m of its plane, inside its width and height): a hero held at the
+            // threshold (the floor's edge, a step, the frame's rim) never got his body's points into the portal's cells (round 5: the return
+            // portal in the Shadow Realm, "1.3 m from the spot inside")
+            foreach (var r in _all.Values)
+            {
+                if ((r.Mid - pp).LengthSquared() > 36f || a.Get(r.X, r.Y, r.Z) != ShadowGen.Portal) continue;
+                var u = new Vector3(r.U.X, 0, r.U.Z); var nn = new Vector3(r.N.X, 0, r.N.Z);
+                var l = pp - new Vector3(r.X, r.Y, r.Z) * Blocks.Size;
+                float along = l.Dot(u), across = l.Dot(nn) - .5f * Blocks.Size, up = l.Y;
+                if (along > .1f && along < r.W * Blocks.Size - .1f && Mathf.Abs(across) < .9f && up > -.6f && up < r.H * Blocks.Size - 1f)
+                { hitCell = new Vector3I(r.X, r.Y, r.Z); break; }
+            }
             found:
             if (hitCell is { } f)
             {
@@ -312,12 +324,13 @@ public static class ShadowPortal
         {
             top = 0; int bx = Blocks.Cell(x), bz = Blocks.Cell(z); var c = ShadowGen.Column(bx, bz);
             if (c.Lava || c.Wall || c.SpTop > c.Top || c.At != null || c.Crystal) return false;
+            if (c.IsTop > c.IsBot && c.IsBot < c.Top + 8) return false;   // (a floating island low overhead: the portal half inside it)
             if (o != null && new Vector2(x - o.X, z - o.Z).Length() < 34f) return false;   // not in Duskwatch itself
             top = c.Top;
             for (int dz = -3; dz <= 3; dz += 3) for (int dx = -3; dx <= 3; dx += 3)
             {
                 var e = ShadowGen.Column(bx + dx, bz + dz);
-                if (e.Lava || e.Wall || e.SpTop > e.Top || Math.Abs(e.Top - c.Top) > 1) return false;
+                if (e.Lava || e.Wall || e.SpTop > e.Top || Math.Abs(e.Top - c.Top) > 1 || e.At != null || e.IsTop > e.IsBot && e.IsBot < c.Top + 8) return false;
             }
             return true;
         }

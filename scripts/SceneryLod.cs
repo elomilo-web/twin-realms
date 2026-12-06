@@ -344,9 +344,24 @@ public static class SceneryLod
             int ver = 0;
             Enqueue(new Job { At = Centre, Work = () => MergeData(Shown(out ver)), Apply = d => Arrive(d, ver) });
         }
-        void Arrive(List<MSurf>? d, int ver)
+        /// <summary>Out of the scenario for now (the overworld hidden while the hero is in a dungeon or lair: Over.Visible = false). Setting the
+        /// mesh of a visibility parent then made the renderer complain ("dep_instance->array_index == -1", ~117 times in a lair), so changes wait.</summary>
+        internal bool Hidden
+        {
+            get
+            {
+                if (!GodotObject.IsInstanceValid(Node) || !Node.IsInsideTree()) return false;
+                if (Node.GetParent() is Node3D par && !par.IsVisibleInTree()) return true;
+                foreach (var n in Near) if (GodotObject.IsInstanceValid(n) && n.IsInsideTree() && !n.IsVisibleInTree()) return true;
+                return false;
+            }
+        }
+        internal (List<MSurf> d, int ver)? Waiting;
+        internal void Arrive(List<MSurf>? d, int ver)
         {
             if (!GodotObject.IsInstanceValid(Node) || d == null) return;   // (failed: the near models keep drawing to their own range)
+            if (Hidden) { Waiting = (d, ver); if (!_dirty.Contains(this)) _dirty.Add(this); return; }   // (placed by Flush once the land is shown again)
+            Waiting = null;
             Node.Mesh = ToMesh(d) ?? Empty; Node.Visible = true; Ready = true;
             if (Node.IsInsideTree())
                 foreach (var n in Near) if (GodotObject.IsInstanceValid(n) && n.IsInsideTree()) n.VisibilityParent = n.GetPathTo(Node);
@@ -386,7 +401,13 @@ public static class SceneryLod
     {
         if (_dirty.Count == 0) return;
         var d = _dirty.ToArray(); _dirty.Clear();
-        foreach (var fp in d) if (fp.Dirty) fp.Build();
+        foreach (var fp in d)
+        {
+            if (!GodotObject.IsInstanceValid(fp.Node)) continue;
+            if (fp.Hidden) { if (!_dirty.Contains(fp)) _dirty.Add(fp); continue; }   // the overworld is hidden (a dungeon, a lair): later
+            if (fp.Waiting is { } w) fp.Arrive(w.d, w.ver);
+            if (fp.Dirty) fp.Build();
+        }
     }
     /// <summary>Forgets far meshes whose vegetation was rebuilt or freed.</summary>
     public static void Prune()
