@@ -350,21 +350,72 @@ public static class Lands
     static void Terrain(Land L, Node3D parent, bool late)
     {
         if (!late || Net.Dedicated) { Terrain(L, parent); return; }
-        var data = Task.Run(() => TerrainArrays(L));
+        // the worker: the vertex arrays, every collision tile's faces and the mesh cut in squares (round 6: one whole-land mesh or 12 tiles in
+        // one piece took 20-100 ms on the main thread); the main thread only hands each finished array to the engine, one piece at a time
+        const int tile = 20; int sq = Math.Max(tile, (int)PerfCfg.F("lands.meshSquare", 64));
+        var data = Task.Run(() => TerrainPieces(L, tile, sq));
         var body = new StaticBody3D { Name = "Terrain", CollisionLayer = 1 }; parent.AddChild(body);
         var centre = new Vector3(L.X0 + L.Size * .5f, 0, L.Z0 + L.Size * .5f);
-        const int tile = 20; int nt = (L.N + tile - 1) / tile, per = Math.Max(1, (int)PerfCfg.F("lands.tilesPerPiece", 12)), all = nt * nt;
+        int nt = (L.N + tile - 1) / tile, per = Math.Max(1, (int)PerfCfg.F("lands.tilesPerPiece", 2)), all = nt * nt;
         for (int a = 0; a < all; a += per)   // collision first: it is what something standing there needs
         {
             int a0 = a, b0 = Math.Min(all, a + per);
-            LateBuild.Add(centre, () => { if (GodotObject.IsInstanceValid(body)) World.TileCollision(body, data.Result.v, L.N, L.X0, L.Z0, L.Cell, tile, a0, b0); });
+            LateBuild.Add(centre, () =>
+            {
+                if (!GodotObject.IsInstanceValid(body)) return;
+                var d = data.Result;
+                for (int k = a0; k < b0; k++)
+                {
+                    var (rect, faces) = d.tiles[k];
+                    var cs = new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = faces } }; body.AddChild(cs);
+                    BlockWorld.RegisterGroundTile(rect, cs);
+                }
+            }, "terrain: collision");
         }
-        LateBuild.Add(centre, () =>
+        int nm = (L.N + sq - 1) / sq; ShaderMaterial? mat = null;
+        for (int m = 0; m < nm * nm; m++)
         {
-            if (!GodotObject.IsInstanceValid(body)) return;
-            body.AddChild(new MeshInstance3D { Mesh = TerrainMesh(data.Result), MaterialOverride = TerrainMat(L.HasLook ? L.Look : null) });
-            BlockWorld.ReapplyCut();   // the new tiles: switched off where the block world stands
-        });
+            int m0 = m;
+            LateBuild.Add(centre, () =>
+            {
+                if (!GodotObject.IsInstanceValid(body)) return;
+                mat ??= TerrainMat(L.HasLook ? L.Look : null);
+                body.AddChild(new MeshInstance3D { Mesh = TerrainMesh(data.Result.meshes[m0]), MaterialOverride = mat });
+            }, "terrain: mesh");
+        }
+        LateBuild.Add(centre, BlockWorld.ReapplyCut, "terrain: cut");   // the new tiles: switched off where the block world stands
+    }
+    /// <summary>Worker thread: a land's collision tiles (rect, faces; row by row, as World.TileCollision) and its mesh in squares of sq cells.</summary>
+    static (List<(Rect2 r, Vector3[] f)> tiles, List<(Vector3[] v, Vector3[] n, Color[] c, Vector2[] uv2, int[] idx)> meshes) TerrainPieces(Land L, int tile, int sq)
+    {
+        var a = TerrainArrays(L); int n = L.N, n1 = n + 1, nt = (n + tile - 1) / tile;
+        var tiles = new List<(Rect2, Vector3[])>(nt * nt);
+        for (int k = 0; k < nt * nt; k++)
+        {
+            int tz = k / nt * tile, tx = k % nt * tile, ex = Math.Min(tx + tile, n), ez = Math.Min(tz + tile, n);
+            var f = new Vector3[(ex - tx) * (ez - tz) * 6]; int q = 0;
+            for (int iz = tz; iz < ez; iz++) for (int ix = tx; ix < ex; ix++)
+            {
+                int i0 = iz * n1 + ix, i1 = i0 + 1, i2 = i0 + n1, i3 = i2 + 1;
+                f[q++] = a.v[i0]; f[q++] = a.v[i1]; f[q++] = a.v[i2]; f[q++] = a.v[i1]; f[q++] = a.v[i3]; f[q++] = a.v[i2];
+            }
+            tiles.Add((new Rect2(L.X0 + tx * L.Cell, L.Z0 + tz * L.Cell, (ex - tx) * L.Cell, (ez - tz) * L.Cell), f));
+        }
+        int nm = (n + sq - 1) / sq; var meshes = new List<(Vector3[], Vector3[], Color[], Vector2[], int[])>(nm * nm);
+        for (int m = 0; m < nm * nm; m++)
+        {
+            int z0 = m / nm * sq, x0 = m % nm * sq, x1 = Math.Min(x0 + sq, n), z1 = Math.Min(z0 + sq, n), w = x1 - x0 + 1, h = z1 - z0 + 1;
+            var v = new Vector3[w * h]; var nn = new Vector3[w * h]; var c = new Color[w * h]; var u = new Vector2[w * h];
+            for (int iz = 0; iz < h; iz++) for (int ix = 0; ix < w; ix++) { int s = (z0 + iz) * n1 + x0 + ix, d = iz * w + ix; v[d] = a.v[s]; nn[d] = a.n[s]; c[d] = a.c[s]; u[d] = a.uv2[s]; }
+            var idx = new int[(w - 1) * (h - 1) * 6]; int k = 0;
+            for (int iz = 0; iz < h - 1; iz++) for (int ix = 0; ix < w - 1; ix++)
+            {
+                int i0 = iz * w + ix, i1 = i0 + 1, i2 = i0 + w, i3 = i2 + 1;
+                idx[k++] = i0; idx[k++] = i1; idx[k++] = i2; idx[k++] = i1; idx[k++] = i3; idx[k++] = i2;
+            }
+            meshes.Add((v, nn, c, u, idx));
+        }
+        return (tiles, meshes);
     }
     static (Vector3[] v, Vector3[] n, Color[] c, Vector2[] uv2, int[] idx) TerrainArrays(Land L)
     {
@@ -547,7 +598,7 @@ public static class Lands
                 col.AddChild(cs); if (tree) TreeChop.AddCollider(cs, at.X, at.Z, r);   // switched off while the tree is felled
             }
         }
-        void Commit()
+        void Commit(bool later)
         {
             if (!GodotObject.IsInstanceValid(parent) || World.I == null) return;
             SceneryLod.Begin();   // one batch per land: the far cells merge every tree and prop model (SceneryLod.cs)
@@ -561,12 +612,13 @@ public static class Lands
                     World.I!.Chunked(Flora.Windy(b.Leaf is { } lf && lf != Colors.White ? LeafTinted(b.M.Name, p.Mesh, lf) : p.Mesh), list, b.Col, 1800f, null, b.Tree ? TreeChop.Register : null);
                 }
             }
-            finally { SceneryLod.End(); }
+            finally { if (later) SceneryLod.EndLater(centre, "trees: nodes"); else SceneryLod.End(); }   // (later: the nodes a step a frame)
         }
-        if (!late) { Cols(0, cols.Count); Commit(); return; }
-        const int Step = 250;   // collider shapes per piece (the trunk colliders before the trees, which find theirs by position)
-        for (int a = 0; a < cols.Count; a += Step) { int a0 = a, b0 = Math.Min(cols.Count, a + Step); LateBuild.Add(centre, () => Cols(a0, b0)); }
-        LateBuild.Add(centre, Commit);
+        if (!late) { Cols(0, cols.Count); Commit(false); return; }
+        // round 6: 250 shapes a piece took 20-100 ms; 40 is a few ms (the trunk colliders before the trees, which find theirs by position)
+        int step = Math.Max(1, (int)PerfCfg.F("lands.collidersPerPiece", 40));
+        for (int a = 0; a < cols.Count; a += step) { int a0 = a, b0 = Math.Min(cols.Count, a + step); LateBuild.Add(centre, () => Cols(a0, b0), "trees: colliders"); }
+        LateBuild.Add(centre, () => Commit(true), "trees: batch");
     }
     static void Vegetation(Land L, Dictionary<string, Batch> batches, List<(float r, float h, Vector3 at, bool tree)> col)
     {

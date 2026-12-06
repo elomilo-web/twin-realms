@@ -183,7 +183,7 @@ public static class ShadowPortal
     }
 
     // ---------------------------------------------------------------- the tick (ShadowRealmNode)
-    static float _inT, _cd, _chkT; static bool _going;
+    static float _inT, _cd, _chkT, _whyT; static bool _going;
     /// <summary>A return portal waiting for its blocks to be loaded: (inside, the portal it leads back to).</summary>
     static readonly List<(Rec r, float wait)> _pending = new();
     internal static void Tick(float dt)
@@ -200,6 +200,9 @@ public static class ShadowPortal
             else _pending[i] = (r, wait + dt);
         }
         // standing in a portal
+        _whyT -= dt;
+        if ((_going || _cd > 0) && _whyT <= 0 && Holding(Blocks.Cell(pl.GlobalPosition + Vector3.Up * .2f)) != null)
+        { _whyT = 1f; GD.Print($"[PORTAL] in a portal but held: going {_going}, cooldown {_cd:0.0}, load screen {LoadScreen.Busy}"); }
         if (!_going && _cd <= 0 && !LoadScreen.Busy)
         {
             // the body, not only the feet's cell: any portal block the hero's body overlaps (its centre and its rim, at the feet and the chest)
@@ -219,8 +222,11 @@ public static class ShadowPortal
                 var u = new Vector3(r.U.X, 0, r.U.Z); var nn = new Vector3(r.N.X, 0, r.N.Z);
                 var l = pp - new Vector3(r.X, r.Y, r.Z) * Blocks.Size;
                 float along = l.Dot(u), across = l.Dot(nn) - .5f * Blocks.Size, up = l.Y;
-                if (along > .1f && along < r.W * Blocks.Size - .1f && Mathf.Abs(across) < .9f && up > -.6f && up < r.H * Blocks.Size - 1f)
+                if (along > .1f && along < r.W * Blocks.Size - .1f && Mathf.Abs(across) < 1f && up > -1.2f && up < r.H * Blocks.Size - 1f)
                 { hitCell = new Vector3I(r.X, r.Y, r.Z); break; }
+                // near but not counted: say why, once a second (autoplay rounds 5-6: "1.1 m from the spot inside" and no crossing)
+                if (Mathf.Abs(across) < 3f && _whyT <= 0)
+                { _whyT = 1f; GD.Print($"[PORTAL] near {r.Key} but not in it: along {along:0.00} of {r.W * Blocks.Size:0.0}, across {across:0.00}, up {up:0.00}, hero {pp}"); }
             }
             found:
             if (hitCell is { } f)

@@ -36,6 +36,8 @@ public static class SceneryLod
     public static SceneryBatch? Open;
     public static void Begin() { Open = On ? new SceneryBatch() : null; }
     public static void End() { var b = Open; Open = null; b?.Commit(); }
+    /// <summary>End, but the nodes made after the world is shown, a step a frame (LateBuild, nearest <paramref name="at"/> first).</summary>
+    public static void EndLater(Vector3 at, string kind) { var b = Open; Open = null; b?.CommitLater(at, kind); }
 
     // ---------------------------------------------------------------- far versions of meshes
     internal sealed class FarSurf { public Vector3[] V = null!; public Vector3[]? N; public Vector2[]? UV; public Color[]? C; public float[]? T; public int[] I = null!; public Material? Mat; }
@@ -298,7 +300,10 @@ public static class SceneryLod
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); double budget = PerfCfg.F("scenery.pumpMs", 3f) * System.Diagnostics.Stopwatch.Frequency / 1000.0;
         while (_done.TryDequeue(out var j))
         {
+            long a0 = System.Diagnostics.Stopwatch.GetTimestamp();
             try { j.Apply(j.Result); } catch (Exception e) { GD.PushWarning("[SCENERY] far mesh not placed: " + e.Message); }
+            double am = (System.Diagnostics.Stopwatch.GetTimestamp() - a0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (am > 25 && !LoadScreen.Busy) GD.Print($"[LATE] slow piece 'far mesh': {am:0} ms ({System.Linq.Enumerable.Sum(j.Result ?? new List<MSurf>(), s => s.V.Length)} vertices)");
             if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > budget) break;
         }
     }
@@ -444,7 +449,12 @@ public sealed class SceneryBatch
         _e.Add(new Entry { Mesh = mesh, Xf = list, Cols = cols, VisEnd = visEnd, Parent = parent, Each = each });
     }
 
-    public void Commit()
+    /// <summary>Everything now (the start land, the home island).</summary>
+    public void Commit() { var s = Steps(); while (s.MoveNext()) { } }
+    /// <summary>After the world is shown, a little a frame (LateBuild): one MultiMesh, a few nodes or a few dozen tree registrations a step.</summary>
+    public void CommitLater(Vector3 at, string kind) => LateBuild.AddSteps(at, kind, Steps());
+
+    IEnumerator<bool> Steps()
     {
         var (Cn, Cf, ratio, minPer, farOn, farBegin, shadowFar, fade, fadeM) = SceneryLod.Cfg();
         float H = World.Half;
@@ -473,7 +483,18 @@ public sealed class SceneryBatch
                 float C = gk.coarse ? Cf : Cn;
                 var centre = new Vector3(-H + (gk.x + .5f) * C, 0, -H + (gk.z + .5f) * C);
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = e.Cols != null, Mesh = e.Mesh, InstanceCount = idx.Count };
-                for (int j = 0; j < idx.Count; j++) { var t = e.Xf[idx[j]]; t.Origin -= centre; mm.SetInstanceTransform(j, t); if (e.Cols != null) mm.SetInstanceColor(j, e.Cols[idx[j]]); }
+                // one buffer for every instance (12 transform floats by rows, then 4 colour floats): two engine calls per instance were most of
+                // a land's commit time
+                int stride = e.Cols != null ? 16 : 12; var buf = new float[idx.Count * stride];
+                for (int j = 0; j < idx.Count; j++)
+                {
+                    var t = e.Xf[idx[j]]; var b = t.Basis; var o = t.Origin - centre; int q = j * stride;
+                    buf[q] = b.Row0.X; buf[q + 1] = b.Row0.Y; buf[q + 2] = b.Row0.Z; buf[q + 3] = o.X;
+                    buf[q + 4] = b.Row1.X; buf[q + 5] = b.Row1.Y; buf[q + 6] = b.Row1.Z; buf[q + 7] = o.Y;
+                    buf[q + 8] = b.Row2.X; buf[q + 9] = b.Row2.Y; buf[q + 10] = b.Row2.Z; buf[q + 11] = o.Z;
+                    if (e.Cols != null) { var c = e.Cols[idx[j]]; buf[q + 12] = c.R; buf[q + 13] = c.G; buf[q + 14] = c.B; buf[q + 15] = c.A; }
+                }
+                mm.Buffer = buf;
                 SceneryLod.FarPatch? fp = null;
                 if (part != null)
                 {
@@ -500,6 +521,7 @@ public sealed class SceneryBatch
                     nodes.Add((e.Parent, tw, fp, e.VisEnd + comp));
                 }
                 if (e.Each != null) calls.Add((e, mm, near, idx, centre));
+                yield return false;   // (one group's MultiMesh a step)
             }
         }
         // the far meshes first: the near MultiMeshes find them as their visibility parent when they enter the tree
@@ -513,16 +535,26 @@ public sealed class SceneryBatch
             };
             fp.Node.SetMeta("labSkip", true);   // World Lab picking: the near models are the real ones
             fp.Node.Visible = false;   // no mesh yet (BuildLater)
+            if (!GodotObject.IsInstanceValid(parent)) yield break;   // (the vegetation was rebuilt or freed meanwhile)
             parent.AddChild(fp.Node); World.Scenery.Add((fp.Node, visEnd));
         }
+        yield return false;
+        int kn = 0;
         foreach (var (parent, n, fp, reg) in nodes)
         {
+            if (!GodotObject.IsInstanceValid(parent)) yield break;
             parent.AddChild(n);
             fp?.Near.Add(n);
             if (reg > 0) World.Scenery.Add((n, reg));
+            if (++kn % 8 == 0) yield return false;
         }
+        kn = 0;
         foreach (var (e, mm, n, idx, centre) in calls)
-            for (int j = 0; j < idx.Count; j++) { var t = e.Xf[idx[j]]; e.Each!(mm, n, j, t, new Transform3D(t.Basis, t.Origin - centre)); }
+            for (int j = 0; j < idx.Count; j++)
+            {
+                var t = e.Xf[idx[j]]; e.Each!(mm, n, j, t, new Transform3D(t.Basis, t.Origin - centre));
+                if (++kn % 64 == 0) yield return false;
+            }
         foreach (var (_, fp) in patchOrder) fp.BuildLater();   // nearest the hero first, after the world is shown
         _e.Clear();
     }
@@ -535,23 +567,35 @@ public partial class SceneryFarPump : Node
 }
 
 /// <summary>
-/// World-build work that can wait until the world is shown (the far lands' trees and colliders, Lands.Vegetation): run a few milliseconds a
-/// frame (more while a load screen hides the frames), nearest the hero first, pieces of one place in the order they were added.
+/// World-build work that can wait until the world is shown (the far lands' ground, trees and colliders: Lands.Terrain, Lands.Vegetation).
+/// Run a few milliseconds a frame (lands.lateMs 3; lateMsIdle 10 while the hero stands still; lateMsLoading 40 behind a load screen), nearest
+/// the hero first, the pieces of one place in the order they were added. A piece is small (a few collider shapes, one terrain tile, one
+/// mesh) or a stepper that does a little per call (SceneryBatch.Steps). Each piece is timed by kind: the slow ones are logged ([LATE]).
 /// </summary>
 public static class LateBuild
 {
-    static readonly List<(Vector3 at, Action run)> _q = new();
+    sealed class Piece { public Vector3 At; public string Kind = ""; public Func<bool> Step = null!; }
+    static readonly List<Piece> _q = new();
+    static readonly Dictionary<string, (double worst, double total, int n)> _stats = new();
     public static int Count => _q.Count;
-    public static void Add(Vector3 at, Action run) { _q.Add((at, run)); SceneryLod.EnsurePump(); }
+    /// <summary>A one-call piece.</summary>
+    public static void Add(Vector3 at, Action run, string kind = "piece") => AddSteps(at, kind, () => { run(); return true; });
+    /// <summary>A piece called again (in later frames, within the budget) until it returns true.</summary>
+    public static void AddSteps(Vector3 at, string kind, Func<bool> step) { _q.Add(new Piece { At = at, Kind = kind, Step = step }); SceneryLod.EnsurePump(); }
+    /// <summary>A stepper over an enumerator (each MoveNext is one small step).</summary>
+    public static void AddSteps(Vector3 at, string kind, IEnumerator<bool> steps) => AddSteps(at, kind, () => !steps.MoveNext());
     /// <summary>Runs everything left now (a teleport straight into a land whose trees are not made yet).</summary>
     public static void Flush() { while (_q.Count > 0) RunNext(Vector3.Zero, false); }
     public static void Pump()
     {
         if (_q.Count == 0) return;
-        var pl = Player.Instance; var me = pl != null && GodotObject.IsInstanceValid(pl) && pl.IsInsideTree() ? pl.GlobalPosition : new Vector3(Game.D.PosX, 0, Game.D.PosZ);
-        double ms = LoadScreen.Busy ? PerfCfg.F("lands.lateMsLoading", 40f) : PerfCfg.F("lands.lateMs", 4f);
+        var pl = Player.Instance; bool ok = pl != null && GodotObject.IsInstanceValid(pl) && pl.IsInsideTree();
+        var me = ok ? pl!.GlobalPosition : new Vector3(Game.D.PosX, 0, Game.D.PosZ);
+        bool still = ok && pl!.Velocity.LengthSquared() < .09f;
+        double ms = LoadScreen.Busy ? PerfCfg.F("lands.lateMsLoading", 40f) : still ? PerfCfg.F("lands.lateMsIdle", 10f) : PerfCfg.F("lands.lateMs", 3f);
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); double budget = ms * System.Diagnostics.Stopwatch.Frequency / 1000.0;
         do RunNext(me, true); while (_q.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() - t0 < budget);
+        if (_q.Count == 0) Report();
     }
     static void RunNext(Vector3 me, bool nearest)
     {
@@ -559,9 +603,20 @@ public static class LateBuild
         if (nearest)
         {
             float bd = float.MaxValue;
-            for (int i = 0; i < _q.Count; i++) { var a = _q[i].at; float d = (a.X - me.X) * (a.X - me.X) + (a.Z - me.Z) * (a.Z - me.Z); if (d < bd - 1f) { bd = d; bi = i; } }
+            for (int i = 0; i < _q.Count; i++) { var a = _q[i].At; float d = (a.X - me.X) * (a.X - me.X) + (a.Z - me.Z) * (a.Z - me.Z); if (d < bd - 1f) { bd = d; bi = i; } }
         }
-        var run = _q[bi].run; _q.RemoveAt(bi);
-        try { run(); } catch (Exception e) { GD.PushWarning("[LANDS] late build piece failed: " + e.Message); }
+        var p = _q[bi]; bool done = true;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { done = p.Step(); } catch (Exception e) { GD.PushWarning("[LATE] piece '" + p.Kind + "' failed: " + e.Message); }
+        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var s = _stats.GetValueOrDefault(p.Kind); _stats[p.Kind] = (Math.Max(s.worst, ms), s.total + ms, s.n + 1);
+        if (ms > 25 && !LoadScreen.Busy) GD.Print($"[LATE] slow piece '{p.Kind}': {ms:0} ms");
+        if (done) _q.Remove(p);
+    }
+    static void Report()
+    {
+        if (_stats.Count == 0) return;
+        var l = new List<string>(); foreach (var (k, s) in _stats) l.Add($"{k} x{s.n} worst {s.worst:0.0} ms, total {s.total:0} ms");
+        GD.Print("[LATE] all built: " + string.Join("; ", l)); _stats.Clear();
     }
 }
