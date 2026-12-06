@@ -69,6 +69,10 @@ public partial class Player
     /// trunk tops, and a jump pressed then did nothing (autoplay jump_failed "rose 0.00 m").</summary>
     bool GroundNear()
     {
+        // the body's own shapes first (riding: the horse's wider body rests on block step corners, "not on the floor" with the hero's narrow
+        // capsule hanging over the gap; round 13 "[JUMP] refused: no ground ... air 0.97 s, vy -0.8" and mount_no_jump on a stepped trail)
+        var kc = new KinematicCollision3D();
+        if (TestMove(GlobalTransform, Vector3.Down * .25f, kc, .001f) && kc.GetNormal().Y > .2f) return true;
         if (GetWorld3D()?.DirectSpaceState is not { } space) return false;
         var q = SafeQuery(GlobalPosition, Vector3.Down * .25f);
         var r = space.CastMotion(q);
@@ -134,11 +138,19 @@ public partial class Player
         if (_buryT <= 0 && !Dungeon.Active && BlockWorld.Enabled)
         {
             _buryT = .25f;
-            static bool Solid(Vector3 q) { byte id = BlockWorld.At(q); return id != 0 && id != 255 && Blocks.Def(id).Solid; }
-            if (Solid(p + Vector3.Up * .5f) && Solid(p + Vector3.Up * 1.4f))
+            // round 13: the block data alone lifted heroes onto roofs in Oakhaven (an open door's cells, a jump's head in a ceiling block):
+            // now the body's core capsule must really be inside the world's colliders too, and the lift goes to the first free spot above
+            // (the first air gap: the room's floor, a cellar's), never the column's top
+            static bool Solid(Vector3 q) { byte id = BlockWorld.At(q); return id != 0 && id != 255 && Blocks.Def(id).Solid && !BlockUse.IsDoor(id); }
+            if (Velocity.Y <= .5f && Solid(p + Vector3.Up * .5f) && Solid(p + Vector3.Up * 1.4f) && !Free(p, true))
             {
-                float top = World.StandAt(p.X, p.Z);
-                if (top > p.Y + .4f && top < p.Y + 60f) { GD.Print($"[SAFE] buried at {p}: lifted to the ground top {top:0.0}"); Teleport(new Vector3(p.X, top + .1f, p.Z), Rotation.Y); return; }
+                float c0 = Mathf.Floor(p.Y / Blocks.Size) * Blocks.Size;
+                for (float up = Blocks.Size; up <= 40f; up += Blocks.Size)
+                {
+                    var q = new Vector3(p.X, c0 + up + .05f, p.Z);
+                    if (q.Y <= p.Y + .2f || Solid(q + Vector3.Up * .5f) || !Fits(q)) continue;
+                    GD.Print($"[SAFE] buried at {p}: lifted to the first free spot {q.Y:0.0}"); Teleport(q, Rotation.Y); return;
+                }
             }
         }
         // falling into the void
