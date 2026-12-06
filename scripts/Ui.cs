@@ -41,7 +41,9 @@ public partial class Ui : CanvasLayer
     static float _themeText = 1f;
 
     // ---------------------------------------------------------------- static helpers (safe before the UI exists)
-    public static void Note(string text, Color? col = null) { Flag.Event("note: " + text); I?.AddNote(text, col ?? Colors.White); }
+    public static void Note(string text, Color? col = null) { Flag.Event("note: " + text); LastNote = text; LastNoteMs = Time.GetTicksMsec(); I?.AddNote(text, col ?? Colors.White); }
+    /// <summary>The last note shown and when (ms): the test bots check that a refused action told the player why.</summary>
+    public static string LastNote = ""; public static ulong LastNoteMs;
     public static void Banner(string title, string sub = "") => I?.ShowBanner(title, sub);
     public static void Flash(Color c) => I?.DoFlash(c);
 

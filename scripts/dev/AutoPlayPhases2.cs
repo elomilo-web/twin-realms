@@ -320,6 +320,15 @@ public partial class AutoPlay
         foreach (var slot in PlayerStats.Slots) { if (slot == "weapon") continue; try { d.Eq[slot] = Items.Roll(d.Level, 3f, slot); } catch { } }
         string wt = d.WType(); for (int i = 0; i < 80; i++) { var w = Items.Roll(d.Level, 3f, "weapon"); if (w.Wt == wt) { d.Eq["weapon"] = w; break; } }
         d.HpPot += 30; Game.Notify(); P.Hp = d.MaxHp(); Timeline($"dev: hero raised to level {d.Level} with level gear for the lair");
+        // the gate stands on the Lumen Aerie sky island (~150 m up): a far or low hero takes a short-cut onto the island itself, at the spot
+        // the lair lets heroes out (Dungeon.LairReturn), not onto the ground below it
+        if (Flat(gate.GlobalPosition - P.GlobalPosition) > 140f || gate.GlobalPosition.Y - P.GlobalPosition.Y > 6f)
+        {
+            var s = Lands.SkyGet("lumen"); Vector3 spot;
+            if (s != null) { float y = Lands.SkyTop(s, s.X, s.Z + 7); if (float.IsNaN(y)) y = s.Y; spot = new Vector3(s.X, y + 1f, s.Z + 7); }
+            else spot = gate.GlobalPosition + new Vector3(0, 1f, 3f);
+            await Hop(spot, "onto the Lumen Aerie, to Scarletta's lair gate");
+        }
         if (!await UseThing(gate, "Scarletta's lair gate", () => Dungeon.Active && Dungeon.Key == Dungeon.ScarlettaLair, arrive: 2.2f, timeout: 60f)) { Issue("high", "lair_enter_failed", "Interact on the lair gate did not enter the lair", shotOk: true); return; }
         Quiet(90); await Until(() => !LoadScreen.Busy, 40f); await Wait(1f); await Shot("lair_in");
         var boss = await Task.FromResult(Foes(5000f, e => e.Def.Boss && e.FromDungeon).FirstOrDefault());
@@ -381,6 +390,7 @@ public partial class AutoPlay
                 else { await Shot("travelled_" + poi.Id); Did($"fast travel to {poi.Name} ({Now - t0:0.0} s)"); await GroundReady(P.GlobalPosition); }
             }
         }
+        if (!ShadowRealm.FreeShift) { await PortalRealm(); return; }
         // the realm shift (R) and back once its cooldown allows
         if (World.Realm != 0) World.ForceRealm(0);
         await Until(() => World.ShiftCd <= 0, 15f);
@@ -392,5 +402,80 @@ public partial class AutoPlay
         await TapA(Inputs.Realm);
         if (!await Until(() => World.Realm == 0, 4f)) { Issue("high", "realm_shift_back_failed", "the realm key did not shift back to the Light realm"); World.ForceRealm(0); }
         else { await Wait(1.5f); await Shot("light_realm"); Did("shifted back to the Light"); }
+    }
+
+    /// <summary>
+    /// The Shadow Realm without the free shift (data/shadow.json, ShadowRealm.FreeShift off): the realm key must only say how to get there
+    /// ("Build a Shadow Portal"), which is the rule, not a bug. Then the portal path: a 2 x 3 frame of Shadow Frame blocks is set in front of the
+    /// hero (a dev short-cut for the building), lit by aiming at it and pressing Interact with a Shadow Igniter, and walked into; on the far
+    /// side the hero walks back into the return portal.
+    /// </summary>
+    async Task PortalRealm()
+    {
+        if (World.Realm != 0 && ShadowRealm.RealmAt(P.GlobalPosition) == 0) World.ForceRealm(0);
+        ulong n0 = Ui.LastNoteMs; await TapA(Inputs.Realm); await Wait(.4f);
+        if (World.Realm != 0) Issue("high", "realm_free_shift", "the realm key shifted realms although the free shift is off");
+        else if (Ui.LastNoteMs == n0 || !Ui.LastNote.Contains("Portal")) Issue("medium", "realm_key_silent", $"the realm key did nothing and did not say how to reach the Shadow Realm (last note: '{Ui.LastNote}')", shotOk: true);
+        else { Timeline($"realm key: '{Ui.LastNote}' (the intended rule)"); Did("realm key tells the player to build a Shadow Portal"); }
+        if (ShadowGen.Frame == 0 || ShadowGen.Portal == 0 || BlockWorld.I?.Area is not { } a || Dungeon.Active) { Timeline("shadow portal: no frame blocks or no block area here; skipped"); return; }
+        // the frame: inside 2 wide x 3 tall along x, 6 blocks (3 m) in front of the hero, on the ground
+        float yaw = Yaw; var fwd = new Vector3(-Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
+        var g = World.OnGround(P.GlobalPosition.X + fwd.X * 3.5f, P.GlobalPosition.Z + fwd.Z * 3.5f, 0f);
+        var c = Blocks.Cell(g + Vector3.Up * .05f); int x0 = c.X, y0 = c.Y, z0 = c.Z;
+        if (!BlockWorld.I.ReadyAround(g, 1)) await GroundReady(g);
+        void Set(int x, int y, int z, byte id) => BlockWorld.I!.Change(x, y, z, id);
+        for (int x = x0 - 2; x <= x0 + 3; x++) for (int y = y0; y <= y0 + 4; y++) for (int z = z0 - 3; z <= z0 + 3; z++) Set(x, y, z, 0);   // room round it
+        for (int x = x0 - 1; x <= x0 + 2; x++) { Set(x, y0 - 1, z0, ShadowGen.Frame); Set(x, y0 + 3, z0, ShadowGen.Frame); }
+        for (int y = y0; y <= y0 + 2; y++) { Set(x0 - 1, y, z0, ShadowGen.Frame); Set(x0 + 2, y, z0, ShadowGen.Frame); }
+        Timeline($"shadow portal: dev short-cut set a 2x3 Shadow Frame at block ({x0},{y0},{z0})");
+        Game.D.Mats[ShadowPortal.Igniter] = Game.D.Mats.GetValueOrDefault(ShadowPortal.Igniter) + 1; Game.Notify();
+        // stand 2 m in front of it on the side the hero came from, aim at a side block and press Interact
+        var front = new Vector3((x0 + 1) * Blocks.Size, g.Y, (z0 + .5f) * Blocks.Size + Mathf.Sign(P.GlobalPosition.Z - (z0 + .5f) * Blocks.Size + 1e-3f) * 2f);
+        await MoveTo(front, .6f, 10f, shortcut: false, label: "the Shadow Portal frame");
+        var side = new Vector3((x0 - 1 + .5f) * Blocks.Size, (y0 + 1.5f) * Blocks.Size, (z0 + .5f) * Blocks.Size);
+        bool lit = false;
+        for (int k = 0; k < 4 && !lit; k++)
+        {
+            for (int i = 0; i < 6; i++) { TurnToward(side, .5f); await Wait(.03f); }
+            LookAtPoint(side); await Wait(.15f);
+            await TapA(Inputs.Use); await Wait(.3f);
+            lit = a.Get(x0, y0, z0) == ShadowGen.Portal;
+            if (!lit) side.Y += Blocks.Size * (k % 2 == 0 ? 1 : -2);
+        }
+        SetPitch(-.25f);
+        if (!lit) { Issue("medium", "portal_light_failed", $"Interact at the Shadow Frame with a Shadow Igniter did not light the portal (last note: '{Ui.LastNote}')", shotOk: true); return; }
+        await Shot("shadow_portal_lit"); Did("lit a Shadow Portal");
+        // walk in and wait for the crossing
+        var mid = new Vector3((x0 + 1) * Blocks.Size, g.Y, (z0 + .5f) * Blocks.Size);
+        Hold(Inputs.Forward, true);
+        bool crossed = false;
+        for (float t = 0; t < 10f && !crossed; t += .1f) { TurnToward(mid, .4f); if (Flat(mid - P.GlobalPosition) < .3f) Hold(Inputs.Forward, false); await Wait(.1f); crossed = LoadScreen.Busy || World.Realm == 1; }
+        Hold(Inputs.Forward, false);
+        Quiet(40); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f);
+        if (World.Realm != 1) { Issue("high", "portal_cross_failed", $"standing in the lit Shadow Portal did not take the hero to the Shadow Realm (realm {World.Realm})", shotOk: true); return; }
+        await Shot("shadow_realm"); Did("crossed into the Shadow Realm by the portal");
+        var e = NearestFoe(30f); if (e != null) await Fight(e, 15f, "mix");
+        // back: the return portal stands beside the landing spot
+        if (BlockWorld.I?.Area is { } b2 && FindBlock(b2, P.GlobalPosition, ShadowGen.Portal, 14) is { } rp)
+        {
+            var at = Blocks.Centre(rp); Hold(Inputs.Forward, true);
+            for (float t = 0; t < 12f && World.Realm == 1 && !LoadScreen.Busy; t += .1f) { TurnToward(at, .4f); await Wait(.1f); }
+            Hold(Inputs.Forward, false); Quiet(40); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f);
+            if (World.Realm == 1) Issue("medium", "portal_return_failed", "walking into the return portal did not bring the hero back to the Lands", shotOk: true);
+            else { await Shot("back_from_shadow"); Did("came back through the return portal"); }
+        }
+        else Issue("medium", "portal_return_missing", "no return portal within 7 m of where the hero landed in the Shadow Realm", shotOk: true);
+        if (World.Realm != 0) { await Hop(World.OnGround(0, 9, .6f), "home from the Shadow Realm"); }
+    }
+    /// <summary>The nearest block of one kind within r blocks of a point (block coordinates), or null.</summary>
+    static Vector3I? FindBlock(BlockArea a, Vector3 at, byte id, int r)
+    {
+        var c = Blocks.Cell(at); Vector3I? best = null; int bd = int.MaxValue;
+        for (int x = -r; x <= r; x++) for (int y = -4; y <= 6; y++) for (int z = -r; z <= r; z++)
+        {
+            if (a.Get(c.X + x, c.Y + y, c.Z + z) != id) continue;
+            int d = x * x + y * y + z * z; if (d < bd) { bd = d; best = new Vector3I(c.X + x, c.Y + y, c.Z + z); }
+        }
+        return best;
     }
 }

@@ -14,6 +14,21 @@ namespace TwinRealms;
 public partial class AutoPlay
 {
     public static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
+    /// <summary>The distance that counts for arriving: flat, or the full 3D distance when the goal is more than 2 m above or below (a gate
+    /// on a sky island straight above the hero is not "reached" by standing under it).</summary>
+    public static float Dist(Vector3 v) => Mathf.Abs(v.Y) > 2f ? v.Length() : Flat(v);
+    /// <summary>A landing spot beside a raised goal at its own height: a sky island's top (Lands.SkyTop) when the goal is on one, else just
+    /// in front of the goal and a little above it.</summary>
+    static Vector3 SkyLanding(Vector3 goal, Vector3 dir)
+    {
+        var at = goal - dir * 4f;
+        foreach (var s in Lands.Sky)
+        {
+            float top = Lands.SkyTop(s, at.X, at.Z);
+            if (!float.IsNaN(top) && Mathf.Abs(top - goal.Y) < 12f) return new Vector3(at.X, top + 1f, at.Z);
+        }
+        return at + Vector3.Up * 1f;
+    }
     public int Shortcuts, Unsticks;
 
     /// <summary>Teleports (a logged short-cut, used only for long trips a player would ride or fast-travel) and waits for the ground.</summary>
@@ -41,9 +56,12 @@ public partial class AutoPlay
         if (Targeting.Current != null) await TapA(Inputs.Unlock);
         var goal = goalF();
         if (shortcut && Flat(goal - P.GlobalPosition) > 140f && !Dungeon.Active)
-        {   // a long trip: the bot does not spend minutes walking across the map (a player would ride or fast-travel); it lands 25 m short
+        {   // a long trip: the bot does not spend minutes walking across the map (a player would ride or fast-travel); it lands 25 m short.
+            // A goal high above the ground below it (a sky island) gets a landing next to it at its own height, not on the ground underneath.
             var dir = (goal - P.GlobalPosition) with { Y = 0 }; dir = dir.Normalized();
-            var at = goal - dir * 25f; await Hop(World.OnGround(at.X, at.Z, .6f), "long trip to " + (label == "" ? "a goal" : label));
+            var at = goal - dir * 25f;
+            if (goal.Y > World.OnGround(goal.X, goal.Z, 0f).Y + 6f) await Hop(SkyLanding(goal, dir), "long trip up to " + (label == "" ? "a goal" : label));
+            else await Hop(World.OnGround(at.X, at.Z, .6f), "long trip to " + (label == "" ? "a goal" : label));
         }
         float t = 0, chk = 0; var last = P.GlobalPosition; int fails = 0; bool told = false; float strafe = 0; string strafeKey = "";
         try
@@ -51,7 +69,7 @@ public partial class AutoPlay
             while (t < timeout)
             {
                 if (!HasHero || P.Dead) return false;
-                goal = goalF(); var to = goal - P.GlobalPosition; float d = Flat(to);
+                goal = goalF(); var to = goal - P.GlobalPosition; float d = Dist(to);   // (3D when the goal is over 2 m above or below)
                 if (d < arrive) return true;
                 if (Ui.AnyOpen && Ui.InGame) { Ui.I!.Close(); }
                 TurnToward(goal, 0.35f);

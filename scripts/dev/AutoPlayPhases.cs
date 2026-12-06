@@ -206,8 +206,23 @@ public partial class AutoPlay
         if (under) await Shot("underwater"); else Issue("low", "dive_failed", "holding the dive key 1.6 s did not take the head under water");
         Hold(Inputs.Jump, true); await Wait(1.5f); Hold(Inputs.Jump, false);
         Did($"swam in {lake.Name}{(under ? ", dived" : "")}");
-        await MoveTo(World.OnGround(shore.X, shore.Y, .6f), 3f, 40f, label: "back to the shore");
-        if (P.Swimming) Issue("medium", "swim_cannot_leave", "could not swim back out of the lake", shotOk: true);
+        // back out as a player does: hold Forward toward the shore; the game climbs the hero out onto a bank up to 1.1 m above the water
+        // without a jump (the old way, MoveTo's jump-and-strafe unsticking, fought that)
+        var bank = World.OnGround(shore.X, shore.Y, .6f); float st = 0, outFor = 0;
+        Hold(Inputs.Forward, true);
+        try
+        {
+            while (st < 40f && outFor < .5f && HasHero && !P.Dead)
+            {
+                TurnToward(bank, .3f); Hold(Inputs.Sprint, P.St > Game.D.MaxSt() * .3f);
+                await Wait(.1f); st += .1f;
+                outFor = !P.Swimming && P.IsOnFloor() ? outFor + .1f : 0f;
+            }
+        }
+        finally { Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false); }
+        Timeline(P.Swimming ? $"swim out: still swimming after {st:0} s" : $"swam out onto the bank in {st:0.0} s");
+        if (P.Swimming) Issue("medium", "swim_cannot_leave", $"holding Forward toward the shore for {st:0} s did not climb out of {lake.Name} (at {Fmt(P.GlobalPosition)})", shotOk: true);
+        else await MoveTo(bank, 3f, 15f, label: "back to the shore");
     }
 
     // ================================================================ camera
@@ -458,9 +473,26 @@ public partial class AutoPlay
             await MoveTo(() => tree.Base, 1.9f, 30f, label: "a tree");
             if (slot is >= 1 and <= 9) { await Key(Godot.Key.Key1 + (slot - 1)); await Wait(.3f); }
             for (int k = 0; k < 10; k++) { TurnToward(tree.Base, .5f); await Wait(.03f); }
-            LookAtPoint(tree.Base + Vector3.Up * 1.1f); await Wait(.2f);
+            // aim until the game's own tree pick (P.TreeTarget, the crosshair ray) is this tree: a few heights, then a step closer
+            async Task<bool> Aim()
+            {
+                float[] hs = { 1.1f, .7f, 1.5f, .4f };
+                for (int k = 0; k < 8; k++)
+                {
+                    if (tree.Down) return true;
+                    LookAtPoint(tree.Base + Vector3.Up * hs[k % hs.Length]); await Wait(.12f);
+                    if (P.TreeTarget == tree) return true;
+                    if (k == 3) await StepToward(tree.Base, .3f, false);
+                }
+                return P.TreeTarget == tree;
+            }
+            if (!await Aim()) Timeline($"chop: the crosshair did not pick the tree (picked {(P.TreeTarget == null ? "nothing" : "another tree")}) at {Flat(tree.Base - P.GlobalPosition):0.0} m");
             float t = 0; Hold(Inputs.Attack, true);
-            while (t < 14f && !tree.Down) { await Wait(.1f); t += .1f; if ((int)(t * 10) % 20 == 0) LookAtPoint(tree.Base + Vector3.Up * 1.1f); }
+            while (t < 14f && !tree.Down)
+            {
+                await Wait(.1f); t += .1f;
+                if (P.TreeTarget != tree && !tree.Down) { Hold(Inputs.Attack, false); await Aim(); t += .5f; Hold(Inputs.Attack, true); }   // re-aim while the pick is off this tree
+            }
             Hold(Inputs.Attack, false);
             if (tree.Down) { felled++; Timeline($"felled a tree with a {ax.Name} in {t:0.0} s"); await Wait(1.5f); await Shot("tree_felled"); }
             else Issue("medium", "chop_failed", $"14 s of chopping with a {ax.Name} at a tree {Flat(tree.Base - P.GlobalPosition):0.0} m away did not fell it (hp share {TreeChop.HpShare(tree):0.00})", shotOk: true);

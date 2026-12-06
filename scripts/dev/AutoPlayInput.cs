@@ -74,12 +74,42 @@ public partial class AutoPlay
         if (Mathf.Abs(step) > 1e-4f) MouseLook(-step / Mathf.Max(1e-5f, rig.Sensitivity), 0);
         return Mathf.Abs(d - step);
     }
-    public float TurnToward(Vector3 at, float maxStep = 10f) { var d = at - P.GlobalPosition; return TurnTo(Util.YawTo(d.X, d.Z), maxStep); }
-    /// <summary>Pitch so the camera looks at a point (roughly: from the hero's head).</summary>
+    /// <summary>Turns so the crosshair's ray (the camera ray through the reticle, BlockAim.Ray: what digging, chopping and spell aim use)
+    /// points at a spot. Aiming from the hero's eye missed by ~1 m: the over-the-shoulder offset (and the lock-on side offset) move the
+    /// crosshair off the hero's line. Far targets (or no camera) fall back to the hero's own line.</summary>
+    public float TurnToward(Vector3 at, float maxStep = 10f)
+    {
+        if (CrossRay() is { } r && Flat(at - r.o) > .6f)
+        {
+            var w = at - r.o; float err = Mathf.AngleDifference(Util.YawTo(r.d.X, r.d.Z), Util.YawTo(w.X, w.Z));
+            return TurnTo(P.Rig!.Rotation.Y + err, maxStep);
+        }
+        var d = at - P.GlobalPosition; return TurnTo(Util.YawTo(d.X, d.Z), maxStep);
+    }
+    /// <summary>Pitch (and a small yaw fix) so the crosshair's ray goes through a point.</summary>
     public void LookAtPoint(Vector3 at)
     {
+        if (CrossRay() is not null)
+        {
+            TurnToward(at, .5f);
+            for (int i = 0; i < 3 && CrossRay() is { } r; i++)   // the camera sits on a boom: pitching moves the ray's origin, so a few passes
+            {
+                var w = at - r.o; float fw = new Vector2(w.X, w.Z).Length(), fd = new Vector2(r.d.X, r.d.Z).Length();
+                float dp = Mathf.Atan2(w.Y, Mathf.Max(.1f, fw)) - Mathf.Atan2(r.d.Y, Mathf.Max(1e-3f, fd));
+                if (Mathf.Abs(dp) < .005f) break;
+                SetPitch(Pitch + dp);
+            }
+            return;
+        }
         var from = P.GlobalPosition + Vector3.Up * 1.6f; var d = at - from; float flat = new Vector2(d.X, d.Z).Length();
         SetPitch(Mathf.Atan2(d.Y, Mathf.Max(.1f, flat)));
+    }
+    /// <summary>The camera ray through the reticle (origin, unit direction), as the game aims; null without a hero camera.</summary>
+    (Vector3 o, Vector3 d)? CrossRay()
+    {
+        if (!HasHero || P.Rig?.Camera is not { } cam || !IsInstanceValid(cam) || !cam.IsInsideTree()) return null;
+        var mid = BlockAim.Reticle(cam.GetViewport());
+        return (cam.ProjectRayOrigin(mid), cam.ProjectRayNormal(mid).Normalized());
     }
     public async Task Wheel(bool up, int n = 1)
     {
