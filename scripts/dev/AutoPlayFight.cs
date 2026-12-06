@@ -48,6 +48,11 @@ public partial class AutoPlay
                 {
                     Hold(Inputs.Forward, true); Hold(Inputs.Sprint, d > 8f && P.St > 25f);
                     if (P.IsOnFloor() && BlockedAhead()) await TapA(Inputs.Jump);
+                    // a tree trunk, a pillar or a wall between the hero and the foe: round it on the open side (round 8: held against a trunk 3 s)
+                    if (P.IsOnFloor() && d > 3f && TallAhead() && SideOpen() is { } so)
+                    {
+                        string sk = so > 0 ? Inputs.Right : Inputs.Left; Hold(sk, true); await Wait(.5f); Hold(sk, false); t += .5f;
+                    }
                     await Wait(.1f); t += .1f; continue;
                 }
                 Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);

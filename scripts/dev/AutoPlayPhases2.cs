@@ -535,17 +535,10 @@ public partial class AutoPlay
         if (Ui.AnyOpen) { string pn = Ui.I!.PanelName; Timeline($"shadow portal: a '{pn}' window opened while lighting; closing it"); await CloseMenu("after lighting the portal (" + pn + ")"); if (Ui.AnyOpen) Ui.I!.Close(); }
         if (!lit) { Issue("medium", "portal_light_failed", $"Interact at the Shadow Frame with a Shadow Igniter did not light the portal (last note: '{Ui.LastNote}')", shotOk: true); return; }
         await Shot("shadow_portal_lit"); Did("lit a Shadow Portal");
-        // walk in and wait for the crossing
-        // to 0.5 m past the frame's centre along its normal (from the side the hero stands on), then stand there: crossing needs 2 s inside,
-        // and the portal checks wait 4 s after the portal system resets, so up to 7 s of standing still in it
-        var mid = new Vector3((x0 + 1) * Blocks.Size, g.Y, (z0 + .5f) * Blocks.Size);
-        float nside = Mathf.Sign(mid.Z - P.GlobalPosition.Z + 1e-3f); var inside = mid + new Vector3(0, 0, nside * Mathf.Min(.5f, Blocks.Size * .3f));   // (kept inside the portal's own cell: ShadowPortal.Tick tests the cell at the hero's feet)
-        bool crossed = false;
-        Hold(Inputs.Forward, true);
-        for (float t = 0; t < 8f && !crossed && Flat(inside - P.GlobalPosition) > .3f; t += .1f) { TurnToward(inside, .4f); await Wait(.1f); crossed = LoadScreen.Busy || World.Realm == 1; }
-        Hold(Inputs.Forward, false);
-        for (float t = 0; t < 7f && !crossed; t += .1f) { await Wait(.1f); crossed = LoadScreen.Busy || World.Realm == 1; }
-        Timeline($"shadow portal: stood {Flat(inside - P.GlobalPosition):0.0} m from the spot inside; crossing {(crossed ? "started" : "did not start")}");
+        // walk in and wait for the crossing: the same way as the return trip, from the portal blocks the frame now holds (round 8: walking
+        // straight at a spot inside from where the hero stood went along the frame's plane into its side post)
+        if (FindBlock(a, g, ShadowGen.Portal, 4) is not { } op) { Issue("high", "portal_cross_failed", "the lit frame holds no portal blocks", shotOk: true); return; }
+        await ThroughPortal(a, op, "shadow portal", () => LoadScreen.Busy || World.Realm == 1);
         Quiet(40); await Landed("shadow portal crossing");
         if (World.Realm != 1) { Issue("high", "portal_cross_failed", $"standing in the lit Shadow Portal did not take the hero to the Shadow Realm (realm {World.Realm})", shotOk: true); return; }
         await Shot("shadow_realm"); Did("crossed into the Shadow Realm by the portal");
@@ -553,35 +546,48 @@ public partial class AutoPlay
         // back: the return portal stands beside the landing spot
         if (BlockWorld.I?.Area is { } b2 && FindBlock(b2, P.GlobalPosition, ShadowGen.Portal, 14) is { } rp)
         {
-            // read the frame: which way the portal blocks run (axis), their extent, so the centre and the normal are known
-            bool alongX = b2.Get(rp.X + 1, rp.Y, rp.Z) == ShadowGen.Portal || b2.Get(rp.X - 1, rp.Y, rp.Z) == ShadowGen.Portal;
-            var ax = alongX ? new Vector3I(1, 0, 0) : new Vector3I(0, 0, 1);
-            var lo = rp; var hi = rp;
-            for (int i = 0; i < 8 && b2.Get(lo.X - ax.X, lo.Y, lo.Z - ax.Z) == ShadowGen.Portal; i++) lo -= ax;
-            for (int i = 0; i < 8 && b2.Get(hi.X + ax.X, hi.Y, hi.Z + ax.Z) == ShadowGen.Portal; i++) hi += ax;
-            int yb = rp.Y; for (int i = 0; i < 8 && b2.Get(rp.X, yb - 1, rp.Z) == ShadowGen.Portal; i++) yb--;
-            float s = Blocks.Size;
-            var centre = new Vector3((lo.X + hi.X + 1) * .5f * s, yb * s, (lo.Z + hi.Z + 1) * .5f * s);
-            var nrm = alongX ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
-            float rside = Mathf.Sign((P.GlobalPosition - centre).Dot(nrm) + 1e-3f);
-            var outside = centre + nrm * rside * 2f;
-            var rin = centre - nrm * rside * Mathf.Min(.4f, s * .3f);   // 0.3-0.4 m past the centre, kept inside the portal's own cell
-            Timeline($"return portal: frame along {(alongX ? "x" : "z")}, centre ({centre.X:0.0},{centre.Y:0.0},{centre.Z:0.0}), lining up 2 m out on the {(rside > 0 ? "+" : "-")} side");
-            await MoveTo(() => outside, .5f, 10f, shortcut: false, label: "in front of the return portal", report: false);
-            bool back = LoadScreen.Busy || World.Realm != 1;
-            Hold(Inputs.Forward, true);
-            for (float t = 0; t < 6f && !back && Flat(rin - P.GlobalPosition) > .2f; t += .1f) { TurnToward(rin, .4f); await Wait(.1f); back = LoadScreen.Busy || World.Realm != 1; }
-            Hold(Inputs.Forward, false);
-            Timeline($"return portal: standing {Flat(rin - P.GlobalPosition):0.0} m from the spot inside, waiting still");
-            for (float t = 0; t < 7f && !back; t += .1f) { await Wait(.1f); back = LoadScreen.Busy || World.Realm != 1; }
+            await ThroughPortal(b2, rp, "return portal", () => LoadScreen.Busy || World.Realm != 1);
             Quiet(40); await Landed("return portal crossing");
-            if (World.Realm == 1) Issue("medium", "portal_return_failed", $"standing in the return portal ({Flat(rin - P.GlobalPosition):0.0} m from its inside spot, 7 s) did not bring the hero back to the Lands", shotOk: true);
+            if (World.Realm == 1) Issue("medium", "portal_return_failed", "standing in the return portal (7 s) did not bring the hero back to the Lands", shotOk: true);
             else { await Shot("back_from_shadow"); Did("came back through the return portal"); }
         }
         else Issue("medium", "portal_return_missing", "no return portal within 7 m of where the hero landed in the Shadow Realm", shotOk: true);
         if (World.Realm != 0) { await Hop(World.OnGround(0, 9, .6f), "home from the Shadow Realm"); }
     }
-    /// <summary>The nearest block of one kind within r blocks of a point (block coordinates), or null.</summary>
+    /// <summary>
+    /// Through a portal like a player: read its frame from the portal blocks (which way they run, their extent: the opening's centre and its
+    /// normal), go to 2 m out from the centre along the normal on the hero's side (a short hop there when the walk does not line up), face
+    /// the opening, walk to 0.3 m past the centre and stand still up to 7 s. Logs the axis, centre and normal and where the hero stopped.
+    /// </summary>
+    async Task<bool> ThroughPortal(BlockArea a, Vector3I rp, string what, Func<bool> crossed)
+    {
+        byte pid = ShadowGen.Portal;
+        bool alongX = a.Get(rp.X + 1, rp.Y, rp.Z) == pid || a.Get(rp.X - 1, rp.Y, rp.Z) == pid;
+        var ax = alongX ? new Vector3I(1, 0, 0) : new Vector3I(0, 0, 1);
+        var lo = rp; var hi = rp;
+        for (int i = 0; i < 12 && a.Get(lo.X - ax.X, lo.Y, lo.Z - ax.Z) == pid; i++) lo -= ax;
+        for (int i = 0; i < 12 && a.Get(hi.X + ax.X, hi.Y, hi.Z + ax.Z) == pid; i++) hi += ax;
+        int yb = rp.Y; for (int i = 0; i < 12 && a.Get(rp.X, yb - 1, rp.Z) == pid; i++) yb--;
+        float s = Blocks.Size;
+        var centre = new Vector3((lo.X + hi.X + 1) * .5f * s, yb * s, (lo.Z + hi.Z + 1) * .5f * s);
+        var nrm = alongX ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
+        float side = Mathf.Sign((P.GlobalPosition - centre).Dot(nrm) + 1e-3f);
+        var outside = centre + nrm * side * 2f; var rin = centre - nrm * side * Mathf.Min(.3f, s * .3f);
+        Timeline($"{what}: opening blocks ({lo.X},{yb},{lo.Z})..({hi.X},{yb},{hi.Z}) along {(alongX ? "x" : "z")}, centre ({centre.X:0.0},{centre.Y:0.0},{centre.Z:0.0}), normal {(side > 0 ? "+" : "-")}{(alongX ? "z" : "x")}; lining up 2 m out at ({outside.X:0.0},{outside.Z:0.0})");
+        if (crossed()) return true;
+        await MoveTo(() => outside, .4f, 10f, shortcut: false, label: "in front of the " + what, report: false);
+        if (!crossed() && Flat(outside - P.GlobalPosition) > .6f) await Hop(outside + Vector3.Up * .3f, $"lining up 2 m in front of the {what} (the walk stopped {Flat(outside - P.GlobalPosition):0.0} m off)");
+        for (int i = 0; i < 10; i++) { TurnToward(rin, .6f); await Wait(.03f); }
+        bool done = crossed();
+        Hold(Inputs.Forward, true);
+        for (float t = 0; t < 5f && !done && Flat(rin - P.GlobalPosition) > .15f; t += .05f) { TurnToward(rin, .5f); await Wait(.05f); done = crossed(); }
+        Hold(Inputs.Forward, false);
+        var off = P.GlobalPosition - centre;
+        Timeline($"{what}: stopped {Flat(rin - P.GlobalPosition):0.00} m from the spot inside (along {off.Dot(new Vector3(ax.X, 0, ax.Z)):0.00} m, across {off.Dot(nrm):0.00} m from the centre); waiting still");
+        for (float t = 0; t < 7f && !done; t += .1f) { await Wait(.1f); done = crossed(); }
+        Timeline($"{what}: crossing {(done ? "started" : "did not start")}");
+        return done;
+    }    /// <summary>The nearest block of one kind within r blocks of a point (block coordinates), or null.</summary>
     static Vector3I? FindBlock(BlockArea a, Vector3 at, byte id, int r)
     {
         var c = Blocks.Cell(at); Vector3I? best = null; int bd = int.MaxValue;

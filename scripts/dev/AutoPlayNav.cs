@@ -82,6 +82,7 @@ public partial class AutoPlay
         // cells the hero got stuck walking into are left out of the next way (a fence, a bench, a stall the block grid thinks open); a way
         // found again and again without getting closer is given up for plain steering (round 7: the same 72-cell way found 9 times)
         var avoid = new HashSet<Vector2I>(); int replans = 0; float dMark = Dist(goal - P.GlobalPosition);
+        int wpIdx = -1; float wpBest = 0, wpT = 0, gBest = dMark, gT = 0;
         try
         {
             while (t < timeout)
@@ -108,6 +109,33 @@ public partial class AutoPlay
                     for (int k = wi + 1; k < Math.Min(way.Count, wi + 4); k++) if (Flat(way[k] - P.GlobalPosition) < Flat(way[wi] - P.GlobalPosition) - .3f) wi = k;
                     if (wi < way.Count && Flat(way[wi] - P.GlobalPosition) > 4f && wi > 0 && DistToSeg(P.GlobalPosition, way[wi - 1], way[wi]) > 3f) { way = null; wayAgain = 0; }   // off the way: find it again
                     else if (wi < way.Count) steer = way[wi];
+                    // the next turn not getting nearer for 4 s while the hero still moves (pacing against a ledge it cannot climb, circling a
+                    // post, bumping a fence the grid thinks open; round 8: 35 s with the way in hand and no metre gained): its cells are left
+                    // out and the way found again
+                    if (way != null && wi < way.Count)
+                    {
+                        float dw = Flat(way[wi] - P.GlobalPosition);
+                        if (wi != wpIdx) { wpIdx = wi; wpBest = dw; wpT = 0; }
+                        else if (dw < wpBest - .3f) { wpBest = dw; wpT = 0; }
+                        else if ((wpT += .1f) > 4f)
+                        {
+                            var here = Blocks.Cell(P.GlobalPosition); var ahead = (way[wi] - P.GlobalPosition) with { Y = 0 };
+                            if (ahead.LengthSquared() > .01f) { ahead = ahead.Normalized(); for (float k = Blocks.Size * .6f; k <= 1.6f; k += Blocks.Size * .5f) { var c = Blocks.Cell(P.GlobalPosition + ahead * k); if (c.X != here.X || c.Z != here.Z) avoid.Add(new Vector2I(c.X, c.Z)); } }
+                            var wc = Blocks.Cell(way[wi]); avoid.Add(new Vector2I(wc.X, wc.Z));
+                            Timeline($"way: no nearer to turn {wi + 1}/{way.Count} ({dw:0.0} m) in 4 s; leaving it out and finding the way again");
+                            way = null; wayAgain = 0; wpIdx = -1;
+                        }
+                    }
+                }
+                // the goal itself not getting nearer for 15 s: count it as stuck (the short-cut below comes sooner)
+                if (d < gBest - 1.5f) { gBest = d; gT = 0; } else if ((gT += .1f) > 15f)
+                {
+                    gT = 0; gBest = d; Timeline($"no nearer to {(label == "" ? "a goal" : label)} in 15 s ({d:0} m left)");
+                    if (shortcut && !Dungeon.Active)
+                    {
+                        var hd = to with { Y = 0 }; hd = hd.LengthSquared() > .01f ? hd.Normalized() : Vector3.Forward;
+                        await Hop(World.OnGround(goal.X - hd.X * 3f, goal.Z - hd.Z * 3f, .6f), $"no nearer to {(label == "" ? "a goal" : label)} in 15 s"); way = null; wayAgain = 0; last = P.GlobalPosition; continue;
+                    }
                 }
                 if (way != null && P.IsOnFloor())
                 {

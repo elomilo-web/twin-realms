@@ -131,6 +131,7 @@ public partial class AutoPlay
     public async Task<bool> Click(Control c, string why = "")
     {
         if (!IsInstanceValid(c) || !c.IsVisibleInTree()) return false;
+        LastClick = (c is Button cb ? $"'{cb.Text}'" : c.Name.ToString()) + $" at {Now:0.0} s";   // (named in slow-frame lines)
         // a player scrolls a list to the entry before clicking it: bring the control into view in every scroll box above it
         bool scrolled = false;
         for (var n = c.GetParent(); n != null; n = n.GetParent()) if (n is ScrollContainer sc) { sc.EnsureControlVisible(c); scrolled = true; }

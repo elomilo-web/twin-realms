@@ -61,6 +61,24 @@ public partial class Ui : CanvasLayer
 
     public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.Ui); Feel.Tick(); UpdateTick(); PadTick(delta); WarmIcons(); LaterTick(); WarmHeroTick(); }
 
+    // ---------------------------------------------------------------- one-off work timings (for the autoplay's slow-frame lines)
+    // Window builds and other one-off work note their time here (2 ms and up); the autoplay reads and clears the list each frame, so a
+    // slow frame names what was built in it (round 8: a 181 ms frame on the title/creator that no per-frame profiler scope covered).
+    static readonly System.Text.StringBuilder _work = new();
+    public readonly struct WorkScope : IDisposable
+    {
+        readonly string _n; readonly long _t0;
+        internal WorkScope(string n) { _n = n; _t0 = System.Diagnostics.Stopwatch.GetTimestamp(); }
+        public void Dispose()
+        {
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - _t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (ms >= 2 && _work.Length < 600) _work.Append(_work.Length > 0 ? ", " : "").Append(_n).Append(' ').Append(ms.ToString("0")).Append(" ms");
+        }
+    }
+    public static WorkScope Work(string name) => new(name);
+    /// <summary>The one-off work noted since the last call (and clears it).</summary>
+    public static string TakeWork() { var s = _work.ToString(); _work.Clear(); return s; }
+
     // long lists built over a few frames: the first rows now, the rest queued and made ~4 ms a frame in order (a long shop list built in one
     // frame made a 192 ms frame, autoplay round 6). A queued row whose list was freed (the window rebuilt or closed) is dropped.
     readonly System.Collections.Generic.Queue<(Node box, Action make)> _later = new();
@@ -1040,6 +1058,7 @@ public partial class Ui : CanvasLayer
         {
             var st = ResourceLoader.LoadThreadedGetStatus(_heroLoading);
             if (st == ResourceLoader.ThreadLoadStatus.InProgress) return;
+            using var _w = Work("hero model taken in " + _heroLoading.GetFile());
             if (st == ResourceLoader.ThreadLoadStatus.Loaded && ResourceLoader.LoadThreadedGet(_heroLoading) is { } res) _heroKeep.Add(res);   // held, so the cache keeps it for the creator's GD.Load
             _heroLoading = "";
             return;   // the next one starts on a later frame
@@ -1055,6 +1074,7 @@ public partial class Ui : CanvasLayer
     /// <summary>Title = character select: three hero slots that live in the same save file. Pick one to play, host or join with; empty slots create a new hero.</summary>
     public void ShowTitle()
     {
+        using var _w = Work("ShowTitle");
         InGame = false; Input.MouseMode = Input.MouseModeEnum.Visible;
         if (!_slotInit) { _slotInit = true; Game.Slot = Game.File().Last; WarmHeroModels(); }
         var v = Frame("title", "TWIN REALMS", new Vector2(1060, 640), ShowTitle);

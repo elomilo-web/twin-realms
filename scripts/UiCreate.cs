@@ -151,7 +151,8 @@ public partial class Ui
     /// <summary>New hero for the selected slot: race, class, body, face, hair, skin and name, with a live preview.</summary>
     public void ShowCreate()
     {
-        InGame = false; Input.MouseMode = Input.MouseModeEnum.Visible; Creator.Init();
+        using var _w = Work("ShowCreate");
+        InGame = false; Input.MouseMode = Input.MouseModeEnum.Visible; { using var _ci = Work("Creator.Init"); Creator.Init(); }
         if (_pickLook.V == 0) _pickLook = Creator.Fresh();
         bool kc = Creator.Kc;
         if (!CrTabs.Any(t => t.id == _crTab)) _crTab = "origin";
@@ -435,6 +436,7 @@ public partial class CreatorPreview : Control
 
     public override void _Ready()
     {
+        using var _w = Ui.Work("CreatorPreview setup");
         MouseFilter = MouseFilterEnum.Stop; ClipContents = true; MouseDefaultCursorShape = CursorShape.Drag;
         Yaw = P("startYaw", .35f);
         var c = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; c.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(c);
@@ -471,7 +473,7 @@ public partial class CreatorPreview : Control
     void Rebuild()
     {
         if (_want == null || !Avatar.Available || _turn == null) return;
-        var ps = _want;
+        var ps = _want; using var _w = Ui.Work("preview hero build");
         try
         {
             if (_building != null && IsInstanceValid(_building)) { _building.GetParent()?.RemoveChild(_building); _building.QueueFree(); }
@@ -486,6 +488,7 @@ public partial class CreatorPreview : Control
     {
         var av = _building; var ps = _buildPs; var ap = _buildAp; _building = null;
         if (av == null || !IsInstanceValid(av) || ps == null || ap == null) return;
+        using var _w = Ui.Work("preview hero dress");
         try
         {
             av.Dress(s => ps.Eq.GetValueOrDefault(s), ps.WType(), Classes.Get(ps.Class).Tunic);
