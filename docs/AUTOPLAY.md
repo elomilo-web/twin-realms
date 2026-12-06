@@ -38,6 +38,16 @@ Directly: `godot --path . -- --autoplay[=seed] [--autoplay-minutes=N] [--autopla
 | dungeon | nearest dungeon door, fight through to the boss, descend pad, exit pad |
 | lair | Scarletta's lair gate (hero raised to level 60 with level gear), the boss fight |
 | travel | fast travel from the map, realm shift and back |
+| inventory | the pack by its own clicks: take off and put back every worn slot (stats change, nothing duplicates or vanishes), swap weapons, Sort, drop by right-click, step away and pick it up, sell one item at the merchant |
+| craft | every station with a recipe list (hand, crafting table, smithing, jeweler, alchemy, rune): its block set beside the hero and opened by Interact, one recipe picked in the book with granted materials and made; cooking at a cooking station. Checks the materials paid and the result arrived |
+| quest | an open kill quest from its giver's dialog: Accept, the journal shows it, kill what it asks, Report and Claim reward (gold, xp, item) |
+| fish | the nearest lake shore: rod out, cast, strike on the bite, reel (holds while the fish is right of the zone), the catch arrives; a boat put on the water by Interact, boarded, rowed 30 m, left |
+| pet | a weakened wolf caught with a Soul Cube (throw key), the pet comes out, follows a 15 m walk and hurts a wolf attacking the idle hero |
+| save | pause > Save game > Quit to title (twice), Play on the hero's card; level, xp, gold, pack, worn gear, skills, hotbar, quests, home storage, materials, pets and position (within 4 m) must be as saved |
+
+The hero's class and race come from the seed (`classes[seed % n]`, races by `seed / n`), so the classes rotate over runs and every
+class's skills get tested. The end of `report.txt` has a `== COVERAGE` list: each phase ran or skipped, and per feature whether it
+ran and why not. "Quit to title" reloads the main scene: the bot node lives under the tree's root, so it plays on through the reload.
 
 Without `create` in the run, a hero is made straight through the new-game hook. After entering the world the bot applies dev grants
 (level 30, gear in every slot, all skills, every tool tier, horse, every place known, potions, gold), so every feature is in reach.
@@ -60,6 +70,12 @@ The bot uses its own save and settings (`user://autoplay_save*.json`, `user://au
 - Features: `jump_failed`, `sneak_failed`, `swim_never`, `dive_failed`, `lockon_failed`, `first_person_failed`, `dig_failed`,
   `place_failed`, `chop_failed`, `mount_failed`, `updraft_failed`, `sky_island_missed`, `interact_no_effect`, `interact_focus_miss`,
   `no_respawn`, `dungeon_enter_failed`, `descend_failed`, `lair_enter_failed`, `travel_failed`, `realm_shift_failed`, and others.
+- Round 16: `unequip_failed`, `equip_failed`, `item_duplicated`, `item_vanished`, `gear_no_stat_change`, `weapon_swap_failed`,
+  `drop_not_picked_up`, `sell_failed`, `sell_wrong_gold`, `station_use_failed`, `craft_button_disabled`, `craft_cost_wrong`,
+  `craft_no_result`, `cook_no_result`, `quest_not_offered`, `quest_not_in_journal`, `quest_turn_in_failed`, `quest_reward_*`,
+  `rod_not_out`, `fish_catch_nothing`, `boat_place_failed`, `boat_board_failed`, `boat_leave_failed`, `cube_throw_failed`,
+  `pet_not_out`, `pet_not_following`, `pet_not_fighting`, `quit_to_title_failed`, `save_slot_missing`, `save_load_mismatch`,
+  `save_load_position`, `creator_pick_lost`.
 - Bot: `phase_watchdog` (a phase overran its budget and was stopped), `phase_threw`, `goal_timeout`.
 
 ## How it plays
@@ -78,7 +94,10 @@ The bot uses its own save and settings (`user://autoplay_save*.json`, `user://au
 ## Not covered / limits
 
 - Real mouse motion for the camera (rig math instead), and the mouse-capture path itself.
-- Crafting recipes are only opened and clicked about in the menus phase, not worked through.
+- Crafting makes one recipe per station with granted materials (gathering them is the loot phase's); the forge designer and
+  Spellcraft are not worked through.
+- Fishing: the rod and its cast/reel read the mouse capture (Fishing.cs), not `Player.BotKeys`, so with the mouse free the bot drives
+  the rod by code (Toggle / Cast / StartReel / DevHold) and says so in the timeline and the coverage list.
 - Multiplayer, the online login, the launcher/updater.
 - Dev grants and short-cut teleports skip natural progression; level-gating and long walks are not tested.
 - Map fast travel calls the map's own travel action rather than clicking the exact spot on the map.

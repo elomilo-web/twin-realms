@@ -128,7 +128,7 @@ public partial class AutoPlay
     /// press is pressed by its signal instead and the miss is noted. Never clicks outside a menu: an in-game click with no menu open would
     /// make the camera take the mouse.
     /// </summary>
-    public async Task<bool> Click(Control c, string why = "")
+    public async Task<bool> Click(Control c, string why = "", bool right = false)
     {
         if (!IsInstanceValid(c) || !c.IsVisibleInTree()) return false;
         LastClick = (c is Button cb ? $"'{cb.Text}'" : c.Name.ToString()) + $" at {Now:0.0} s";   // (named in slow-frame lines)
@@ -144,9 +144,10 @@ public partial class AutoPlay
             var win = GetTree().Root.GetFinalTransform() * vpPos;
             Input.ParseInputEvent(new InputEventMouseMotion { Position = win, GlobalPosition = win });
             await Wait(.03f);
-            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = win, GlobalPosition = win, ButtonMask = MouseButtonMask.Left });
+            var btn = right ? MouseButton.Right : MouseButton.Left;   // (right: the pack's drop click on an item cell)
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = btn, Pressed = true, Position = win, GlobalPosition = win, ButtonMask = right ? MouseButtonMask.Right : MouseButtonMask.Left });
             await Wait(.05f);
-            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = win, GlobalPosition = win });
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = btn, Pressed = false, Position = win, GlobalPosition = win });
             Clicks++;
             await Wait(.08f);
         }

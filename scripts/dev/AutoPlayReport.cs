@@ -20,6 +20,12 @@ public partial class AutoPlay
     }
     void WriteTimelineFile() { try { System.IO.File.WriteAllText(Dir + "timeline.txt", _timeline.ToString()); } catch { } }
 
+    // ---- coverage: which features ran and which were skipped (and why), listed at the end of report.txt
+    readonly List<(string feat, string how)> _coverage = new();
+    readonly List<string> _phaseNames = new();
+    /// <summary>Notes a feature as tested ("ran: ...") or not ("skipped: why").</summary>
+    public void Cover(string feature, string how) { _coverage.Add((feature, how)); Timeline($"coverage: {feature}: {how}"); }
+
     void WriteIssues()
     {
         try
@@ -75,6 +81,10 @@ public partial class AutoPlay
         r.AppendLine();
         r.AppendLine("== SUGGESTED IMPROVEMENTS (heuristics, to look at by eye)");
         foreach (var s in Suggestions()) r.AppendLine("- " + s);
+        r.AppendLine();
+        r.AppendLine("== COVERAGE (what ran, what was skipped)");
+        foreach (var name in _phaseNames) r.AppendLine($"phase {name}: {(_done.Contains(name) ? "ran" : "skipped")}");
+        foreach (var (feat, how) in _coverage) r.AppendLine($"  {feat}: {how}");
         try { System.IO.File.WriteAllText(Dir + "report.txt", r.ToString()); } catch (Exception e) { GD.PrintErr("[AUTOPLAY] writing report.txt failed: " + e.Message); }
     }
     static string Cut(string s, int n) => s.Length > n ? s[..n] + "..." : s;

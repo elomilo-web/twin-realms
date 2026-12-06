@@ -246,7 +246,7 @@ public partial class Fishing : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta; var pl = Player.Instance; if (pl == null) return;
-        bool captured = Input.MouseMode == Input.MouseModeEnum.Captured;
+        bool captured = Player.InPlay;   // mouse captured, or the autoplay bot's keys
         // (an instrument in hand: 7 is a note key, Instruments.cs; build mode: 7 is a hotbar slot, the rod is a slot of its own there)
         if (captured && !Instruments.Busy && !Player.BuildMode && Input.IsActionJustPressed(RodAction)) Toggle();
         bool bar = Player.BuildMode && BarRod;

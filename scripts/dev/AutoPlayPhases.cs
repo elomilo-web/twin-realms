@@ -32,6 +32,23 @@ public partial class AutoPlay
         _phases.Add(new("dungeon", "enter a dungeon by its door, fight down the layers to the boss, descend, leave", 220, PhaseDungeon));
         _phases.Add(new("lair", "Scarletta's lair by its gate (hero raised to a fitting level and gear), fight the boss", 150, PhaseLair));
         _phases.Add(new("travel", "fast travel from the map, realm shift and back", 70, PhaseTravel));
+        // round 16: what players do that the bot never touched (AutoPlayPhases3.cs)
+        _phases.Add(new("inventory", "the pack: unequip and re-equip each slot, swap weapons, drop and pick up, sort, sell one item", 110, PhaseInventory));
+        _phases.Add(new("craft", "every crafting station (hand, table, smith, jeweler, alchemy, rune) and cooking: one recipe each with granted materials", 110, PhaseCraft));
+        _phases.Add(new("quest", "accept a kill quest from its giver, do it, turn it in for the reward; the journal shows it", 100, PhaseQuest));
+        _phases.Add(new("fish", "fishing (cast, bite, reel, catch), a boat on the water (place, board, row 30 m, get out)", 100, PhaseFishBoat));
+        _phases.Add(new("pet", "catch a monster with a Soul Cube; the pet follows and fights", 90, PhasePet));
+        _phases.Add(new("save", "save, quit to title, play the slot again: everything the hero had must be back", 90, PhaseSave));
+        _phaseNames.Clear(); _phaseNames.AddRange(_phases.Select(p => p.Name));
+    }
+
+    /// <summary>Class and race for this run from the seed: every class (and race) comes round over the runs, so their skills all get tested.</summary>
+    (string cls, string race) SeedHero()
+    {
+        var cls = Classes.All.Select(c => c.Id).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var races = Races.All.Select(r => r.Id).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        int s = Math.Abs(SeedArg);
+        return (cls[s % cls.Count], races[(s / cls.Count) % races.Count]);
     }
 
     // ================================================================ create: the title screen and the creator, as a new player
@@ -69,6 +86,10 @@ public partial class AutoPlay
             await Shot("creator_tab" + tab); if (OpenPanel() is { } p) CheckText(p, "creator tab " + tab);
         }
         Did("creator: random hero, every tab seen");
+        // the class and race from the seed (the creator's own pick for them, as the class and race buttons set it), so the classes rotate
+        // over the runs; the looks stay the dice's
+        var (wantCls, wantRace) = SeedHero(); Ui.DevPick(wantRace, wantCls);
+        Timeline($"class rotation: seed {SeedArg} -> {wantRace} {wantCls}");
         double t0 = Now;
         var go = FindButton(OpenPanel(), "Begin the journey");
         if (go != null) await Click(go, "creator: begin"); else await Key(Godot.Key.Enter);
@@ -77,6 +98,8 @@ public partial class AutoPlay
         float load = (float)(Now - t0); NoteLoad(load); Timeline($"world entered in {load:0.0} s; slowest steps: {LoadScreen.LastBreakdown}");   // (LoadScreen step timings)
         if (load > 30) Issue("medium", "slow_load", $"entering the world took {load:0} s");
         Did($"entered the world as a {Game.D.Race} {Game.D.Class} ({load:0.0} s)");
+        if (Game.D.Class != wantCls || Game.D.Race != wantRace) Issue("medium", "creator_pick_lost", $"the creator was set to a {wantRace} {wantCls} but the hero entered as a {Game.D.Race} {Game.D.Class}");
+        Cover("class rotation", $"ran: {Game.D.Race} {Game.D.Class} (seed {SeedArg})");
         await AfterWorld();
     }
 
@@ -86,8 +109,9 @@ public partial class AutoPlay
         if (HasHero) { await AfterWorld(); return; }
         await Until(() => Ui.I != null && Ui.OnNew != null, 30f);
         Ui.I?.Close(); Input.MouseMode = Input.MouseModeEnum.Visible;
-        var cls = Classes.All.ToList(); var races = Races.All.ToList();
-        Ui.OnNew?.Invoke(cls[Rng.Next(cls.Count)].Id, "Autoplay", races[Rng.Next(races.Count)].Id);
+        var (cls, race) = SeedHero();   // the class rotation (seed -> class and race)
+        Ui.OnNew?.Invoke(cls, "Autoplay", race);
+        Cover("class rotation", $"ran: {race} {cls} (seed {SeedArg}, quick start)");
         if (!await Until(() => HasHero, 60f)) { Issue("critical", "world_never_built", "no hero 60 s after starting a new game"); return; }
         await Until(() => !LoadScreen.Busy, 60f);
         await AfterWorld();

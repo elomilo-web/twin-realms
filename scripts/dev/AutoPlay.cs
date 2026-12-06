@@ -33,16 +33,22 @@ public partial class AutoPlay : Node
     public static void Boot(Node main)
     {
         Game.SavePath = "user://autoplay_save.json"; Game.SetPath = "user://autoplay_settings.json";
-        try
-        {   // a fresh save: every hero slot empty, so the bot creates its hero on the title screen like a new player
-            string dir = ProjectSettings.GlobalizePath("user://");
-            foreach (var f in System.IO.Directory.GetFiles(dir, "autoplay_save*")) System.IO.File.Delete(f);
-        }
-        catch (Exception e) { GD.PrintErr("[AUTOPLAY] could not clear the old save: " + e.Message); }
+        // "Quit to title" reloads the main scene and Main boots again: the bot lives under the tree's root (not the scene), so it plays on
+        // through the reload (the save phase), and the second boot neither clears the save nor starts a second bot
+        bool again = I != null && IsInstanceValid(I);
+        if (!again)
+            try
+            {   // a fresh save: every hero slot empty, so the bot creates its hero on the title screen like a new player
+                string dir = ProjectSettings.GlobalizePath("user://");
+                foreach (var f in System.IO.Directory.GetFiles(dir, "autoplay_save*")) System.IO.File.Delete(f);
+            }
+            catch (Exception e) { GD.PrintErr("[AUTOPLAY] could not clear the old save: " + e.Message); }
         Game.Set = new Settings { Master = 0 }; Inputs.ResetAll(false); Sfx.ApplyVolumes();
         if (DisplayServer.GetName() != "headless") { DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed); DisplayServer.WindowSetSize(new Vector2I(W, H)); }
         Game.ApplyDisplay();
-        main.AddChild(new AutoPlay { Name = "AutoPlay" });
+        if (again) { Say("main scene reloaded (quit to title): the bot plays on"); return; }
+        var bot = new AutoPlay { Name = "AutoPlay" }; I = bot;   // (I set now: Main's _Ready may run again before the deferred add)
+        main.GetTree().Root.CallDeferred(Node.MethodName.AddChild, bot);   // (the root is busy adding the scene during Main._Ready)
     }
 
     // ---------------------------------------------------------------- run state

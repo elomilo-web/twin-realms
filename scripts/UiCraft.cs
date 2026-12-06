@@ -171,6 +171,11 @@ public partial class Ui
         OpenStation(st, tab);
     }
 
+    /// <summary>For the autoplay bot (scripts/dev/AutoPlayPhases3.cs): the recipes of one list as the station window shows them, by title,
+    /// with their cost, button word and why one is blocked. Read only: nothing is crafted.</summary>
+    public List<(string Title, Dictionary<string, int> Cost, string Btn, string? Blocked)> DevRecipes(string tab)
+        => CraftRecs(tab, out _, out _).Select(r => (r.Title, new Dictionary<string, int>(r.Cost), r.Btn, r.Blocked)).ToList();
+
     /// <summary>The recipes of one list (tab): blocks, gear, elem, sets, gems, pots; "hand" = the hand subset of blocks.</summary>
     List<CraftRec> CraftRecs(string tab, out string intro, out string empty)
     {
