@@ -546,6 +546,18 @@ CLIPS["TR_Guard_Shield"] = (2.4, [
 ], True)
 
 
+# Levitating while a spell channels (2026-12-05: "a levitate animation that plays when players are channeling spells"): the game lifts
+# the whole body off the ground; the clip is the floating pose. The left leg hangs nearly straight, the right knee bends with the foot back (round 3: both bent read as a squat), the chest
+# opened and arched a little back, both arms spread low and out with the hands open, the weapon held upright; a slow rise and sink.
+LEV = {"pel": (0.0, 0.0, 0.97), "pyaw": 0, "cyaw": 0, "hyaw": 0, "lean": -7.0, "side": 0.0, "footL": (-0.08, 0.03, 4, 0.06), "footR": (0.09, -0.20, 14, 0.24),   # round 2: the pelvis was low (0.85): a squat, not a hover
+       "grip": (0.50, 0.10, -0.24), "blade": (0.18, 0.15, 0.97), "lhand": (-0.50, 0.10, -0.24), "lcurl": 0.15,
+       "poleR": (0.6, -0.5, -0.6), "poleL": (-0.6, -0.5, -0.6)}
+CLIPS["TR_Levitate"] = (3.0, [
+    K1(0.0, LEV),
+    K1(0.5, LEV, pel=(0.0, 0.0, 0.982), lean=-9.0, grip=(0.52, 0.11, -0.18), lhand=(-0.52, 0.11, -0.18), footL=(-0.08, 0.04, 6, 0.07), footR=(0.09, -0.18, 18, 0.26)),
+    K1(1.0, LEV),
+], True)
+
 def build_all(only=None):
     out = {}
     for name, (secs, keys, loop) in CLIPS.items():
