@@ -125,6 +125,17 @@ public partial class AutoPlay
     }
 
     // ================================================================ move
+    /// <summary>Why a held move key may rightly not move the hero now (a swing, a stagger, a stun, a hunting monster within 6 m), else null.</summary>
+    string? MoveExcuse()
+    {
+        if (!HasHero) return "no hero";
+        if (P.Staggered) return "staggered";
+        if (P.Busy) return "attacking or casting";
+        if (P.Statuses.Stunned) return "stunned";
+        var near = NearestFoe(6f, e => e.Hunting);
+        return near != null ? $"{near.Def.N} hunting {Flat(near.GlobalPosition - P.GlobalPosition):0.0} m away" : null;
+    }
+
     async Task PhaseMove()
     {
         var start = OpenGround(P.GlobalPosition.X, P.GlobalPosition.Z, 40f);
@@ -151,13 +162,29 @@ public partial class AutoPlay
             float sp = timeOn > .5f ? dist / timeOn : Flat(P.GlobalPosition - p0) / secs;
             bool level = yMax - yMin <= 1.5f && line != null;
             Timeline($"{mode}: {sp:0.0} m/s over {timeOn:0.0} s on clear floor{(level ? "" : $" (not judged: {(line == null ? "no clear line" : $"rose/fell {yMax - yMin:0.0} m")})")}, stamina {st0:0} -> {P.St:0}"); Did($"{mode} {sp:0.0} m/s");
-            if (Flat(P.GlobalPosition - p0) < secs) Issue("high", "move_no_progress", $"{mode} for {secs} s moved the hero only {Flat(P.GlobalPosition - p0):0.0} m", shotOk: true);
+            if (Flat(P.GlobalPosition - p0) < secs && MoveExcuse() is { } why) Timeline($"{mode}: short run not judged ({why})");
+            else if (Flat(P.GlobalPosition - p0) < secs) Issue("high", "move_no_progress", $"{mode} for {secs} s moved the hero only {Flat(P.GlobalPosition - p0):0.0} m", shotOk: true);
             if (mode == "sprint" && level && sp < Feel.Run * .9f) Issue("medium", "sprint_slow", $"sprinting at {sp:0.0} m/s on clear level floor, under the run speed {Feel.Run:0.0}");
             if (mode == "sprint" && P.St >= st0 - .5f && st0 > 5) Issue("low", "sprint_no_stamina", "sprinting 3 s used no stamina");
             await Wait(.4f);
         }
         // strafe and back-pedal, each a moment
-        foreach (var k in new[] { Inputs.Left, Inputs.Right, Inputs.Back }) { var p0 = P.GlobalPosition; await TapA(k, .9f); if (Flat(P.GlobalPosition - p0) < .5f) Issue("medium", "move_no_progress", $"holding {k} 0.9 s did not move the hero"); }
+        // a step under attack is not judged: a swing or a stagger holds the hero still by design (round 13 shot 0014: a wolf mid-swing);
+        // such a step is tried again (up to 3 times), then skipped with a timeline line
+        foreach (var k in new[] { Inputs.Left, Inputs.Right, Inputs.Back })
+        {
+            for (int tries = 0; tries < 3; tries++)
+            {
+                var p0 = P.GlobalPosition; float hp0 = P.Hp; string? excuse = MoveExcuse();
+                Hold(k, true);
+                for (float t = 0; t < .9f; t += .05f) { await Wait(.05f); excuse ??= MoveExcuse(); }
+                Hold(k, false);
+                if (P.Hp < hp0 - .5f) excuse ??= "the hero took damage";
+                if (Flat(P.GlobalPosition - p0) >= .5f) break;
+                if (excuse == null) { Issue("medium", "move_no_progress", $"holding {k} 0.9 s did not move the hero"); break; }
+                Timeline($"holding {k}: not judged ({excuse}){(tries < 2 ? ", again" : ", skipped")}"); await Wait(.6f);
+            }
+        }
         // jumps: standing and running
         for (int i = 0; i < 3; i++)
         {
