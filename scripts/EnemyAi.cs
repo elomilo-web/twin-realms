@@ -83,6 +83,18 @@ public partial class Enemy
         return w.LengthSquared() > .04f ? w.Normalized() : toP.Normalized();
     }
     float _cdLosT; bool _cdLos = true;
+    float _strSide, _strT, _strStuck;
+    /// <summary>A shooter in range circles the hero (sideways); pinned against a wall (its real speed near nothing) it turns the other
+    /// way, and it switches now and then anyway, so it never stands pressed into a wall.</summary>
+    Vector3 RangedStrafe(Vector3 toP, float dt)
+    {
+        if (_strSide == 0) { _strSide = GetInstanceId() % 2 == 0 ? 1 : -1; _strT = 2.5f + GD.Randf() * 2f; }
+        var real = GetRealVelocity(); float hs = new Vector2(real.X, real.Z).Length();
+        _strStuck = hs < Def.Spd * .1f ? _strStuck + dt : 0;
+        _strT -= dt;
+        if (_strStuck > .5f || _strT <= 0) { _strSide = -_strSide; _strStuck = 0; _strT = 2.5f + GD.Randf() * 2f; }
+        return new Vector3(-toP.Z, 0, toP.X).Normalized() * _strSide;
+    }
     /// <summary>A clear line from this monster to the hero (walls only, layer 1), looked at every ~0.3 s.</summary>
     bool ChaseSees(Node3D pl)
     {

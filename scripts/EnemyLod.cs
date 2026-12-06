@@ -31,6 +31,8 @@ public partial class Enemy
     /// The body's pose is held on purpose right now: out of the picture (tier 0), not drawn (-1), a procedural animal past its far version
     /// or not stepping, or the whole body stopped (an idle one out of view, enemies.offViewStill). Checks of "is it animating" skip these.
     /// </summary>
+    /// <summary>Dev checks (AutoPlayDetect): the AI state, the pose rate (1 every frame, n every n-th, 0 none, -1 not drawn) and the mixer mode.</summary>
+    public string LodDebug => $"state {_state}, pose every {_alEvery}{(_alManual ? " (manual)" : "")}, mixer {(_alAp == null ? "-" : IsInstanceValid(_alAp) ? (_alAp.Active ? (_alAp.IsPlaying() ? "playing " + _alAp.CurrentAnimation : "stopped") : "inactive") : "freed")}, body {(_bodyRun ? "runs" : "stopped")}";
     public bool PoseHeld => !_bodyRun || (_alManual && _alEvery <= 0) || _alFarSkip || (_cm != null && IsInstanceValid(_cm) && _cm.LodEvery <= 0);
 
     /// <summary>From _Ready of a monster in the registry: the one frame hook (all monsters are driven from it) is connected once.</summary>
@@ -122,6 +124,8 @@ public partial class Enemy
         _alFarSkip = _cm != null && IsInstanceValid(_cm) && _cm.FarAt > 0 && d > _cm.FarAt + PerfCfg.F("monsterLod.farMeshFade", 6f);
         // a blow under way is posed every frame: the strike's hitbox follows the blade, the jaws or the head bone (EnemyStrike.cs)
         if (_state is State.Wind or State.Strike or State.Recover or State.Breath) { _alFarSkip = false; return 1; }
+        // a hunter near the camera is posed every frame, in the picture or not (it may step into view, or strike, at any moment)
+        if (Hunting && d < PerfCfg.F("monsterLod.huntNear", 20f)) { _alFarSkip = false; return 1; }
         int far = Mathf.Max(1, (int)PerfCfg.F("monsterLod.farEvery", 4f));
         if (d > 4f && PerfCfg.On("monsterLod.offScreen", true))
         {

@@ -351,7 +351,7 @@ public partial class AutoPlay
                 if (dist > 4.5f && Now - m.MovedAt > 5 && !m.Told && !e.Def.Boss && !e.PoseHeld)
                 {
                     var pose = e.PoseSample(); bool still = m.Pose != null && PoseDiff(m.Pose, pose) < 1e-4f; m.Pose = pose; m.PosePos = pos;
-                    if (still) { m.Told = true; Issue("medium", "monster_frozen", $"{nm} is hunting the hero {dist:0} m away but has not moved or animated for {Now - m.MovedAt:0} s", shotOk: true); }
+                    if (still) { m.Told = true; Issue("medium", "monster_frozen", $"{nm} is hunting the hero {dist:0} m away but has not moved or animated for {Now - m.MovedAt:0} s ({e.LodDebug}, clip '{e.GaitClip}')", shotOk: true); }
                 }
                 // never arrives: hunting 14 s, still far, no closer for 10 s (stuck on a wall, a slope, water)
                 if (dist > 6f && Now - m.HuntSince > 14 && Now - m.BestAt > 10 && !m.ToldFar)
