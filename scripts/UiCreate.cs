@@ -410,7 +410,10 @@ public partial class Ui
         Bar("Reset", "Back to the race's own look", () => { _pickLook = Creator.Fresh(); ShowCreate(); });
         Bar(_crGear ? "Outfit: class" : "Outfit: none", $"Show the class's starting outfit and weapon, or plain clothes ({(pad ? "X" : "G")})", CrGear);
         bar.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
-        var hint = Lbl(pad ? "RS turn  LT/RT zoom  LB/RB tabs  Start begin" : "Drag or Q/E turn  Wheel or +/- zoom  PgUp/PgDn tabs", 13, Dim, bar); hint.VerticalAlignment = VerticalAlignment.Center;
+        // the key hint sits on its own line just above the buttons, right-aligned: at the end of the button row it ran off the right edge
+        var hint = Lbl(pad ? "RS turn  LT/RT zoom  LB/RB tabs  Start begin" : "Drag or Q/E turn  Wheel or +/- zoom  PgUp/PgDn tabs", 13, Dim, area);
+        hint.AnchorLeft = 0; hint.AnchorRight = 1; hint.AnchorTop = 1; hint.AnchorBottom = 1; hint.OffsetLeft = 12; hint.OffsetRight = -14; hint.OffsetTop = -66; hint.OffsetBottom = -46;
+        hint.HorizontalAlignment = HorizontalAlignment.Right; hint.MouseFilter = Control.MouseFilterEnum.Ignore;
         _crPrev.Request(CrStats(), keep == null);
         if (keep == null) _crPrev.ZoomTo = CrZoomFor(_crTab);
     }

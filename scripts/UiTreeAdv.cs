@@ -36,7 +36,7 @@ public partial class Ui
             msg = can.Count > 0 ? "Open to you: " + string.Join(", ", can) + ". Others open with their base path's keystone or " + TreeDb.AdvArmNodes + " of its nodes."
                 : $"No path is open yet: take a base path's keystone, or {TreeDb.AdvArmNodes} of its nodes, and its advanced form opens."; col = can.Count > 0 ? Gold : new Color(1f, .75f, .5f);
         }
-        var l = Lbl(msg, 13, col, row); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.ClipText = true; l.VerticalAlignment = VerticalAlignment.Center; l.TooltipText = msg;
+        var l = Lbl(msg, 13, col, row); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(200, 0); l.VerticalAlignment = VerticalAlignment.Center; l.TooltipText = msg;
     }
 
     /// <summary>Extra lines on a node's hover card: branch and advanced headings, and why a locked advanced path is shut.</summary>

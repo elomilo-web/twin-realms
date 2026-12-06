@@ -337,13 +337,15 @@ public partial class AutoPlay
         Timeline($"lair boss {boss.Def.N} level {boss.Level} hp {boss.Hp:0}, {Flat(boss.GlobalPosition - P.GlobalPosition):0} m away");
         // the boss stands far inside (900 m+ from the entry) behind packs of shades: walk a stretch (the path is part of the test), fighting
         // shades that close in, then take a logged short-cut to the boss room; the old 60 s walk died to the shades before reaching her
-        double walkEnd = Now + 25;
+        // (a sample of the walk only: 12 s, no goal_timeout for the slices; the boss is ~860 m in, so the short-cut below does the rest)
+        double walkEnd = Now + 12;
         while (Now < walkEnd && IsInstanceValid(boss) && !P.Dead && Flat(boss.GlobalPosition - P.GlobalPosition) > 16f)
         {
             var shade = NearestFoe(7f, x => !x.Def.Boss && x.FromDungeon);
-            if (shade != null) { await Fight(shade, 8f, "melee"); continue; }
-            await MoveTo(() => IsInstanceValid(boss) ? boss.GlobalPosition : P.GlobalPosition, 14f, 6f, label: boss.Def.N);
+            if (shade != null) { await Fight(shade, 6f, "melee"); continue; }
+            await MoveTo(() => IsInstanceValid(boss) ? boss.GlobalPosition : P.GlobalPosition, 14f, 4f, label: boss.Def.N, report: false);
         }
+        Timeline($"lair: walked {12 - Math.Max(0, walkEnd - Now):0} s toward {boss.Def.N}, {(IsInstanceValid(boss) ? Flat(boss.GlobalPosition - P.GlobalPosition) : 0):0} m left");
         if (P.Dead) { _deaths++; Timeline("died on the way to the lair boss"); await Until(() => !P.Dead, 20f); }
         if (IsInstanceValid(boss) && Dungeon.Active && Flat(boss.GlobalPosition - P.GlobalPosition) > 16f)
         {
@@ -418,20 +420,45 @@ public partial class AutoPlay
         else if (Ui.LastNoteMs == n0 || !Ui.LastNote.Contains("Portal")) Issue("medium", "realm_key_silent", $"the realm key did nothing and did not say how to reach the Shadow Realm (last note: '{Ui.LastNote}')", shotOk: true);
         else { Timeline($"realm key: '{Ui.LastNote}' (the intended rule)"); Did("realm key tells the player to build a Shadow Portal"); }
         if (ShadowGen.Frame == 0 || ShadowGen.Portal == 0 || BlockWorld.I?.Area is not { } a || Dungeon.Active) { Timeline("shadow portal: no frame blocks or no block area here; skipped"); return; }
-        // the frame: inside 2 wide x 3 tall along x, 6 blocks (3 m) in front of the hero, on the ground
-        float yaw = Yaw; var fwd = new Vector3(-Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
-        var g = World.OnGround(P.GlobalPosition.X + fwd.X * 3.5f, P.GlobalPosition.Z + fwd.Z * 3.5f, 0f);
-        var c = Blocks.Cell(g + Vector3.Up * .05f); int x0 = c.X, y0 = c.Y, z0 = c.Z;
-        if (!BlockWorld.I.ReadyAround(g, 1)) await GroundReady(g);
+        // the frame: a ring of Shadow Frame blocks (4 wide x 5 tall) round an empty 2 x 3 opening, along x, on dry ground. Round 2 built it
+        // beside Witchglass Pond: water flowed into the opening (BlockSim wakes the fluids), so the game rightly saw no empty space.
+        (Vector3 g, int surf)? site = null;
+        int SurfaceY(Vector3 at)
+        {   // the top solid block of the column in the block world (World.OnGround is the terrain, not always the block surface)
+            var cc = Blocks.Cell(at);
+            for (int y = cc.Y + 10; y > cc.Y - 12; y--) { byte id = a.Get(cc.X, y, cc.Z); if (id != 0 && id != 255) return id == Blocks.Water || id == Blocks.Lava ? int.MinValue : y; }
+            return int.MinValue;
+        }
+        for (int ring = 0; ring < 4 && site == null; ring++)
+            for (int k = 0; k < 8 && site == null; k++)
+            {
+                float ang = k * Mathf.Tau / 8f + ring * .4f, r = 6f + ring * 8f;
+                var at = P.GlobalPosition + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * r;
+                if (!BlockWorld.I.ReadyAround(at, 0)) continue;
+                int s0 = SurfaceY(at); if (s0 == int.MinValue) continue;
+                bool ok = true;   // dry and level enough over the whole footprint (frame, room and the stand-in spot)
+                foreach (var (dx, dz) in new[] { (-1.5f, -2f), (1.5f, -2f), (-1.5f, 2f), (1.5f, 2f), (0f, 0f) })
+                {
+                    int s = SurfaceY(at + new Vector3(dx, 0, dz));
+                    if (s == int.MinValue || Mathf.Abs(s - s0) > 2 || Lands.WaterAt(at.X + dx, at.Z + dz) > Blocks.M(s0) - 1f) { ok = false; break; }
+                }
+                if (ok) site = (at, s0);
+            }
+        if (site == null) { Timeline("shadow portal: no dry, level ground within 30 m; skipped"); return; }
+        var g = site.Value.g; var c = Blocks.Cell(g); int x0 = c.X, y0 = site.Value.surf + 1, z0 = c.Z; g.Y = Blocks.M(y0);
         void Set(int x, int y, int z, byte id) => BlockWorld.I!.Change(x, y, z, id);
-        for (int x = x0 - 2; x <= x0 + 3; x++) for (int y = y0; y <= y0 + 4; y++) for (int z = z0 - 3; z <= z0 + 3; z++) Set(x, y, z, 0);   // room round it
-        for (int x = x0 - 1; x <= x0 + 2; x++) { Set(x, y0 - 1, z0, ShadowGen.Frame); Set(x, y0 + 3, z0, ShadowGen.Frame); }
-        for (int y = y0; y <= y0 + 2; y++) { Set(x0 - 1, y, z0, ShadowGen.Frame); Set(x0 + 2, y, z0, ShadowGen.Frame); }
-        Timeline($"shadow portal: dev short-cut set a 2x3 Shadow Frame at block ({x0},{y0},{z0})");
+        for (int x = x0 - 2; x <= x0 + 3; x++) for (int z = z0 - 5; z <= z0 + 5; z++)
+        {
+            for (int y = y0; y <= y0 + 5; y++) Set(x, y, z, 0);   // room round it and the walk in on both sides
+            Set(x, y0 - 1, z, Blocks.Stone != 0 ? Blocks.Stone : ShadowGen.Frame);   // a dry, level floor
+        }
+        for (int x = x0 - 1; x <= x0 + 2; x++) { Set(x, y0 - 1, z0, ShadowGen.Frame); Set(x, y0 + 3, z0, ShadowGen.Frame); }   // bottom and top of the ring
+        for (int y = y0; y <= y0 + 2; y++) { Set(x0 - 1, y, z0, ShadowGen.Frame); Set(x0 + 2, y, z0, ShadowGen.Frame); }      // its sides: the opening x0..x0+1, y0..y0+2
+        Timeline($"shadow portal: dev short-cut set a 4x5 Shadow Frame round a 2x3 opening at block ({x0},{y0},{z0}), {Flat(g - P.GlobalPosition):0} m away");
         Game.D.Mats[ShadowPortal.Igniter] = Game.D.Mats.GetValueOrDefault(ShadowPortal.Igniter) + 1; Game.Notify();
-        // stand 2 m in front of it on the side the hero came from, aim at a side block and press Interact
+        // stand 2 m in front of it on the side the hero comes from, aim at a side block and press Interact
         var front = new Vector3((x0 + 1) * Blocks.Size, g.Y, (z0 + .5f) * Blocks.Size + Mathf.Sign(P.GlobalPosition.Z - (z0 + .5f) * Blocks.Size + 1e-3f) * 2f);
-        await MoveTo(front, .6f, 10f, shortcut: false, label: "the Shadow Portal frame");
+        if (!await MoveTo(front, .6f, 15f, shortcut: false, label: "the Shadow Portal frame")) await Hop(front + Vector3.Up * .3f, "to the front of the Shadow Portal frame");
         var side = new Vector3((x0 - 1 + .5f) * Blocks.Size, (y0 + 1.5f) * Blocks.Size, (z0 + .5f) * Blocks.Size);
         bool lit = false;
         for (int k = 0; k < 4 && !lit; k++)

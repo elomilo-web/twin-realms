@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -50,7 +51,7 @@ public partial class LoadScreen : CanvasLayer
         // garbage collection that frees the dropped materials runs before the screen lifts (LiftLoop: Settle)
         if (!s._want) { Enemy.PoolFlush(); MatCache.Clear(); }
         s._settle = true;
-        s._gen++; s._want = true; s._shownAt = Time.GetTicksMsec();
+        s._gen++; s._want = true; s._shownAt = Time.GetTicksMsec(); _steps.Clear(); _step = ""; Step("showing the screen");
         s._title.Text = Spaced(title.ToUpper()); s._sub.Text = subtitle.ToUpper(); s._sub.Visible = subtitle != "";
         s._target = s._shown = 0f; s._stage.Text = ""; s._pct.Text = "";
         s._bgMat.SetShaderParameter("art", art); s._bgMat.SetShaderParameter("has_art", art != null);
@@ -65,13 +66,32 @@ public partial class LoadScreen : CanvasLayer
     {
         var s = I; if (s == null || !IsInstanceValid(s) || !s._want) return;
         s._target = Mathf.Clamp(Mathf.Max(p, s._target), 0f, 1f);
-        if (stage != null) s._stage.Text = stage.ToUpper();
+        if (stage != null) { Step(stage); s._stage.Text = stage.ToUpper(); }
         s._pct.Text = Mathf.RoundToInt(s._target * 100) + "%";
     }
     /// <summary>Lifts the screen (fading out .4 s unless fade is false), unfreezes the hero and runs the queued "after" callbacks.</summary>
+    // ---- where a load's time goes: each named step's time until the next one ("ground" = waiting for the block chunks round the hero).
+    // Printed when the screen lifts and kept in LastBreakdown (the autoplay bot writes it to its timeline).
+    static readonly List<(string step, ulong ms)> _steps = new(); static string _step = ""; static ulong _stepAt;
+    /// <summary>The last load's slowest steps, e.g. "ground 7.9 s, Planting the forests 2.1 s, ...".</summary>
+    public static string LastBreakdown = "";
+    static void Step(string name)
+    {
+        ulong now = Time.GetTicksMsec();
+        if (_step != "") _steps.Add((_step, now - _stepAt));
+        _step = name; _stepAt = now;
+    }
+    static void EndSteps()
+    {
+        Step(""); if (_steps.Count == 0) return;
+        var top = _steps.GroupBy(x => x.step).Select(g => (g.Key, ms: g.Sum(x => (long)x.ms))).OrderByDescending(x => x.ms).Take(5);
+        LastBreakdown = string.Join(", ", top.Select(x => $"{x.Key} {x.ms / 1000f:0.0} s"));
+        GD.Print("[LOAD] slowest steps: " + LastBreakdown); _steps.Clear(); _step = "";
+    }
+
     public static void Hide(bool fade = true)
     {
-        var s = I;
+        var s = I; EndSteps();
         if (s != null && IsInstanceValid(s)) { s._gen++; s._want = false; if (!fade) { s._alpha = 0f; s.Apply(); } }
         Player.Frozen = false;
         RunAfter();
@@ -128,6 +148,7 @@ public partial class LoadScreen : CanvasLayer
     {
         float from = _target; ulong t0 = Time.GetTicksMsec(); bool timedOut = false;
         if (_stage.Text == "") _stage.Text = "SHAPING THE GROUND";
+        Step("ground (block chunks round the hero)");
         while (true)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -142,7 +163,7 @@ public partial class LoadScreen : CanvasLayer
         if (_settle)
         {   // the owner allows longer loads: let the area left finish freeing (queued frees run at frame end), then collect the garbage so
             // every material no longer drawn is freed now and not mid-play, and give it a frame or two to settle before the screen lifts
-            _settle = false; SetProgress(Mathf.Max(_target, .98f), "Settling the dust");
+            _settle = false; SetProgress(Mathf.Max(_target, .98f), "Settling the dust (MatCache.Settle)");
             for (int f = 0; f < 2; f++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(this) || gen != _gen || !_want) return; }
             ulong g0 = Time.GetTicksMsec(); MatCache.Settle(false);
             for (int f = 0; f < 2; f++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(this) || gen != _gen || !_want) return; }

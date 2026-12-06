@@ -161,6 +161,7 @@ public partial class Ui
         var bh = new HBoxContainer(); bh.AddThemeConstantOverride("separation", 14); bp.AddChild(bh);
         var sv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center }; sv.AddThemeConstantOverride("separation", 6); bh.AddChild(sv);
         _lnStatus = Lbl("", 15, Colors.White, sv); _lnStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _lnStatus.MaxLinesVisible = 2; _lnStatus.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _lnStatus.MouseFilter = Control.MouseFilterEnum.Stop;   // a long error grew the bottom card off a short window; the full text is its tooltip (the login card says it too)
         _lnBar = new ProgressBar { MinValue = 0, MaxValue = 100, CustomMinimumSize = new Vector2(0, 20), ShowPercentage = true }; sv.AddChild(_lnBar);
         _lnBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(.03f, .02f, .02f, .9f), new Color(.45f, .36f, .18f), 1, 2, 2));
         _lnBar.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(.72f, .52f, .16f), new Color(.9f, .72f, .3f), 0, 2, 2));
@@ -198,7 +199,7 @@ public partial class Ui
         if (ready) { _lnBar.Indeterminate = false; _lnBar.Value = 100; }
     }
 
-    void Status(string text, Color? c = null) { if (_lnStatus == null) return; _lnStatus.Text = text; _lnStatus.AddThemeColorOverride("font_color", c ?? Colors.White); }
+    void Status(string text, Color? c = null) { if (_lnStatus == null) return; _lnStatus.Text = text; _lnStatus.TooltipText = text; _lnStatus.AddThemeColorOverride("font_color", c ?? Colors.White); }
 
     // ================================================================== version check and update
     void StartCheck()

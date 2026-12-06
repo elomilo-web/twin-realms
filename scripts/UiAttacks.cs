@@ -27,8 +27,11 @@ public partial class Ui
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 16); v.AddChild(cols);
 
         // ---- left: weapon classes
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f }; cols.AddChild(left);   // (250: "Colossal Hammer Forms  r5  (equipped)" fits; was 140 and cut them off)
-        Header("Weapons", left);
+        var leftCol = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f }; cols.AddChild(leftCol);   // (250: "Colossal Hammer Forms  r5  (equipped)" fits; was 140 and cut them off)
+        Header("Weapons", leftCol);
+        // the weapon classes scroll: two dozen of them ran past the window's bottom, where a click could not reach them (autoplay: 'Lash Forms', 'Carve')
+        var leftScroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; leftCol.AddChild(leftScroll);
+        var left = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; leftScroll.AddChild(left);
         foreach (var t in Weapons.Types.Where(Attacks.HasStyle))
         {
             string tt = t; var bt = Attacks.Build(t);

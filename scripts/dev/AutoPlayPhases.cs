@@ -74,7 +74,7 @@ public partial class AutoPlay
         if (go != null) await Click(go, "creator: begin"); else await Key(Godot.Key.Enter);
         if (!await Until(() => HasHero, 60f)) { Issue("critical", "world_never_built", "no hero 60 s after 'Begin the journey'"); return; }
         await Until(() => !LoadScreen.Busy, 60f);
-        float load = (float)(Now - t0); NoteLoad(load); Timeline($"world entered in {load:0.0} s");
+        float load = (float)(Now - t0); NoteLoad(load); Timeline($"world entered in {load:0.0} s; slowest steps: {LoadScreen.LastBreakdown}");   // (LoadScreen step timings)
         if (load > 30) Issue("medium", "slow_load", $"entering the world took {load:0} s");
         Did($"entered the world as a {Game.D.Race} {Game.D.Class} ({load:0.0} s)");
         await AfterWorld();
@@ -264,13 +264,13 @@ public partial class AutoPlay
         Did("lock-on, cycle, release");
         foreach (var e in foes) if (IsInstanceValid(e) && _spawned.Contains(e)) e.QueueFree();
         // in town beside the houses: the camera swung round close to walls (where it clips)
-        if (World.GetPoi("village") is { } v)
+        if (World.GetPoi("village") is { } v && Left > 25)
         {
-            await MoveTo(World.TravelPoint(v), 3f, 40f, label: "the village");
-            for (int k = 0; k < 3; k++)
+            await MoveTo(World.TravelPoint(v), 3f, Mathf.Clamp(Left - 20f, 8f, 40f), label: "the village");
+            for (int k = 0; k < 3 && Left > 12; k++)   // (paced on the phase's time: this walk ran the camera phase into its watchdog)
             {
                 float a = (float)Rng.NextDouble() * Mathf.Tau; var to = World.OnGround(v.X + Mathf.Cos(a) * v.R * .5f, v.Z + Mathf.Sin(a) * v.R * .5f, .6f);
-                await MoveTo(to, 2f, 20f, shortcut: false, label: "between the houses");
+                await MoveTo(to, 2f, Mathf.Clamp(Left - 10f, 4f, 15f), shortcut: false, label: "between the houses");
                 for (int i = 0; i < 30; i++) { MouseLook(90f, (float)Math.Sin(i * .4) * 10f); await Wait(.05f); }
                 await Wheel(false, 10); for (int i = 0; i < 20; i++) { MouseLook(90f, 0); await Wait(.05f); } await Wheel(true, 10);
             }
@@ -294,13 +294,14 @@ public partial class AutoPlay
             if (e == null || Rng.NextDouble() < .3) e = SpawnFoe(types[fights % types.Length], Math.Max(1, Game.D.Level - 3 + Rng.Next(5)), 10f + Rng.Next(8));
             await Wait(.5f);
             string type = e.Type;
-            if (fights % 3 == 1 && e.Unaware) { await TryBackstab(e); if (IsInstanceValid(e) && !e.Dead) await Fight(e, 30f, "melee"); }
-            else await Fight(e, 35f, fights % 2 == 0 ? "melee" : "mix");
+            float fightFor = Mathf.Clamp(Left - 15f, 8f, 35f);   // (each fight fits in what the phase has left, with room for the loot)
+            if (fights % 3 == 1 && e.Unaware && Left > 50) { await TryBackstab(e); if (IsInstanceValid(e) && !e.Dead) await Fight(e, Mathf.Clamp(Left - 15f, 8f, 30f), "melee"); }
+            else await Fight(e, fightFor, fights % 2 == 0 ? "melee" : "mix");
             if (!IsInstanceValid(e) || e.Dead) typesKilled.Add(type);
-            fights++; await PickUpLoot(12f);
+            fights++; if (Left > 12) await PickUpLoot(12f);
             if (!HasHero) return;
             if (P.Dead) { _deaths++; Timeline("died in the melee phase"); await Until(() => !P.Dead, 15f); await Wait(2f); }
-            if (fights >= 7) break;
+            if (fights >= 7 || Left < 40) break;
         }
         Did($"{fights} fights, {Game.D.Kills - kills0} kills ({string.Join(",", typesKilled)})");
         if (quest != null)
@@ -356,6 +357,7 @@ public partial class AutoPlay
                     Targeting.Set(dummy);
                     if (P.Mp < d.MaxMp() * .3f) { await TapA(Inputs.PotMp); if (P.Mp < d.MaxMp() * .3f) P.Mp = d.MaxMp(); }
                     // a player waits for the cooldown before pressing (a skill granted with one running)
+                    if (P.CdOf(id) > Mathf.Min(8f, Left - 18f)) { Timeline($"skill {id}: cooldown {P.CdOf(id):0} s, skipped for time"); continue; }
                     await Until(() => P.CdOf(id) <= 0, 8f);
                     float mp0 = P.Mp, st0 = P.St, hp0 = dummy.Hp, php = P.Hp;
                     bool chan = SpellChannel.Can(def) && Rng.NextDouble() < .6;
@@ -371,7 +373,7 @@ public partial class AutoPlay
                     else await TapA("spell" + (i + 1));
                     SkillCasts++; NoteCast(id);
                     var c = Skills.Compute(id);
-                    await Wait(Mathf.Clamp(c.Cast + def.Delay, .2f, 3f) + .7f + (def.Kind is "mark" or "vortex" ? def.Dur : 0f));
+                    await Wait(Mathf.Min(Mathf.Clamp(c.Cast + def.Delay, .2f, 3f) + .7f + (def.Kind is "mark" or "vortex" ? Mathf.Min(def.Dur, 6f) : 0f), Mathf.Max(1f, Left - 6f)));
                     bool did = P.Mp < mp0 - .5f || P.St < st0 - .5f || P.CdOf(id) > 0 || (IsInstanceValid(dummy) && dummy.Hp < hp0) || !IsInstanceValid(dummy) || P.Hp > php + 1 || P.Buffs.Count > 0;
                     if (!did) { noEffect.Add(id); Issue("medium", "skill_no_effect", $"skill {id} ({def.Kind}) pressed from the hotbar: no mana or stamina spent, no cooldown, no damage", shotOk: true); }
                     done++;

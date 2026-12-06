@@ -30,14 +30,14 @@ public partial class Ui
         var ev = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ev.AddThemeConstantOverride("separation", 0); esc.AddChild(ev);
         Button Big(string t, Action a)
         {
-            var b = Btn(t, a); b.Alignment = HorizontalAlignment.Left; b.CustomMinimumSize = new Vector2(0, 31);   // 15 entries + header + footer must fit 720 px (devloop #7)
-            b.AddThemeFontSizeOverride("font_size", 19);
+            var b = Btn(t, a); b.Alignment = HorizontalAlignment.Left; b.CustomMinimumSize = new Vector2(0, 27);   // 16 entries + header + footer must fit 720 px (devloop #7; at 31 px the last entries, Settings among them, sat below the scroll box's view)
+            b.AddThemeFontSizeOverride("font_size", 18);
             b.AddThemeColorOverride("font_color", parch); b.AddThemeColorOverride("font_hover_color", gold); b.AddThemeColorOverride("font_pressed_color", UiTheme.Highlight); b.AddThemeColorOverride("font_disabled_color", new Color(.45f, .42f, .36f));
-            StyleBoxFlat Sb(Color mark, Color bg) => new() { BgColor = bg, BorderColor = mark, BorderWidthLeft = 2, ContentMarginLeft = 16, ContentMarginRight = 8, ContentMarginTop = 2, ContentMarginBottom = 2 };
+            StyleBoxFlat Sb(Color mark, Color bg) => new() { BgColor = bg, BorderColor = mark, BorderWidthLeft = 2, ContentMarginLeft = 16, ContentMarginRight = 8, ContentMarginTop = 1, ContentMarginBottom = 1 };
             var none = Sb(Colors.Transparent, Colors.Transparent); var hov = Sb(gold, new Color(gold, .10f));
             b.AddThemeStyleboxOverride("normal", none); b.AddThemeStyleboxOverride("disabled", none); b.AddThemeStyleboxOverride("focus", none);
             b.AddThemeStyleboxOverride("hover", hov); b.AddThemeStyleboxOverride("pressed", hov);
-            ev.AddChild(b); return b;
+            ev.AddChild(b); b.FocusEntered += () => esc.EnsureControlVisible(b); return b;   // keyboard / pad focus scrolls the entry into view
         }
         void Note13(string t, Color? c = null) { var l = Row(ev, t, c ?? Dim, 13); l.CustomMinimumSize = new Vector2(0, 0); l.AddThemeConstantOverride("line_spacing", 0); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; }
         Big("Resume", Close);

@@ -119,10 +119,17 @@ public partial class AutoPlay
         try
         {
             // circle round it at arm's length, eight points, until the prompt shows
+            // the points follow the foe as it wanders (a fixed point was left behind by a grazing boar: goal_timeout x7 in round 2), the
+            // walk stops as soon as the prompt shows, and a point not reached in 4 s is just the next try (no issue: the foe moved)
             for (int k = 0; k < 10 && IsInstanceValid(e) && !e.Dead; k++)
             {
-                float a = (float)(k * Mathf.Tau / 8f) + e.Rotation.Y; var at = e.GlobalPosition + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 1.6f;
-                await MoveTo(at, .5f, 6f, sprint: false, shortcut: false, label: "behind " + e.Def.N);
+                if (!e.Unaware) { Timeline($"backstab on {e.Def.N}: it noticed the hero"); break; }
+                float off = (float)(k * Mathf.Tau / 8f);
+                Vector3 Spot() { if (!IsInstanceValid(e)) return P.GlobalPosition; float a = off + e.Rotation.Y; return e.GlobalPosition + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 1.6f; }
+                double until = Now + 4;
+                while (Now < until && IsInstanceValid(e) && P.BackstabPrompt == "" && Flat(Spot() - P.GlobalPosition) > .6f)
+                    await MoveTo(Spot, .6f, .5f, sprint: false, shortcut: false, label: "behind " + e.Def.N, report: false);
+                if (!IsInstanceValid(e)) break;
                 TurnToward(e.GlobalPosition, 3f); await Wait(.2f);
                 if (P.BackstabPrompt != "")
                 {

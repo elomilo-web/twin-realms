@@ -100,7 +100,12 @@ public partial class AutoPlay : Node
     }
     async Task Delay(float s) => await ToSignal(GetTree().CreateTimer(Mathf.Max(0.001f, s), true, false, true), SceneTreeTimer.SignalName.Timeout);
     public async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (Stale) throw new PhaseAbort("cancelled"); }
-    public float Left => (float)(_deadline - Now);
+    /// <summary>Seconds left for the running phase (its watchdog budget) or the whole run, whichever ends first. The phases pace their
+    /// loops on this; it used to be the whole run's time only, so the loops ran on past their phase's budget into the watchdog.</summary>
+    public float Left => (float)(Math.Min(_deadline, _phaseEnd) - Now);
+    /// <summary>Seconds left for the whole run.</summary>
+    public float RunLeft => (float)(_deadline - Now);
+    double _phaseEnd = double.MaxValue;
     /// <summary>Waits until cond holds (true) or the time runs out (false).</summary>
     public async Task<bool> Until(Func<bool> cond, float timeout, float step = .1f)
     {
@@ -133,10 +138,10 @@ public partial class AutoPlay : Node
         float budgetSum = list.Sum(p => p.Budget);
         foreach (var ph in list)
         {
-            if (Left < 20) { Timeline($"time limit: skipping {ph.Name}"); Issue("info", "autoplay_skipped", $"phase {ph.Name} skipped: the global time limit ran out"); continue; }
+            if (RunLeft < 20) { Timeline($"time limit: skipping {ph.Name}"); Issue("info", "autoplay_skipped", $"phase {ph.Name} skipped: the global time limit ran out"); continue; }
             if (ph.Name != "create" && ph.Name != "start" && !HasHero) { Issue("critical", "no_hero", $"phase {ph.Name} skipped: no hero in the world"); continue; }
             // the remaining time shared out over the remaining phases by their budgets
-            float rest = list.SkipWhile(p => p != ph).Sum(p => p.Budget), share = Mathf.Max(30f, (Left - 15f) * ph.Budget / Mathf.Max(1f, rest));
+            float rest = list.SkipWhile(p => p != ph).Sum(p => p.Budget), share = Mathf.Max(30f, (RunLeft - 15f) * ph.Budget / Mathf.Max(1f, rest));
             await RunPhase(ph with { Budget = Mathf.Min(ph.Budget * 1.5f, share) });
         }
     }
@@ -145,7 +150,7 @@ public partial class AutoPlay : Node
     {
         _phase = ph.Name; _cancel = false; Say($"--- phase {ph.Name} ({ph.Budget:0} s): {ph.What}"); Timeline($"--- phase {ph.Name}: {ph.What} (budget {ph.Budget:0} s)");
         BeginPhaseStats(ph.Name, ph.What);
-        Task t; _gen++; _myGen.Value = _gen;
+        Task t; _gen++; _myGen.Value = _gen; _phaseEnd = Now + ph.Budget - 3;   // (3 s spare for the phase's own wrap-up)
         try { t = ph.Fn(); } catch (Exception e) { t = Task.FromException(e); }
         var limit = Delay(ph.Budget);
         var first = await Task.WhenAny(t, limit);
@@ -158,7 +163,7 @@ public partial class AutoPlay : Node
         }
         if (t.IsFaulted && t.Exception?.InnerException is { } ex && ex is not PhaseAbort)
             Issue("critical", "phase_threw", $"phase {ph.Name} threw {ex.GetType().Name}: {ex.Message}", bt: ex.ToString());
-        _cancel = false;
+        _cancel = false; _phaseEnd = double.MaxValue;
         try { await Cleanup(); } catch (Exception e) { Issue("high", "cleanup_threw", $"cleanup after {ph.Name} threw: {e.Message}", bt: e.ToString()); }
         EndPhaseStats();
         _done.Add(ph.Name); WriteIssues();   // issues.json is kept current: a run killed from outside still leaves its findings

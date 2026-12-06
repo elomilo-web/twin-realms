@@ -131,6 +131,10 @@ public partial class AutoPlay
     public async Task<bool> Click(Control c, string why = "")
     {
         if (!IsInstanceValid(c) || !c.IsVisibleInTree()) return false;
+        // a player scrolls a list to the entry before clicking it: bring the control into view in every scroll box above it
+        bool scrolled = false;
+        for (var n = c.GetParent(); n != null; n = n.GetParent()) if (n is ScrollContainer sc) { sc.EnsureControlVisible(c); scrolled = true; }
+        if (scrolled) { await Wait(.06f); if (!IsInstanceValid(c) || !c.IsVisibleInTree()) return false; }
         bool fired = false; Action onPress = () => fired = true;
         var b = c as BaseButton; if (b != null) b.Pressed += onPress;
         try

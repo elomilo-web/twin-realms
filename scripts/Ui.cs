@@ -995,11 +995,34 @@ public partial class Ui : CanvasLayer
     static string _pickClass = "warrior", _pickRace = "human", _pickName = "Hero", _pickBody = "male";
     static bool _slotInit; static int _confirmDelete = -1;
 
+    /// <summary>
+    /// While the title screen is up, the chibi hero models (data/avatar.json kaykit.models and raceParts) load on background threads, so
+    /// the creator's first preview and the hero in the world find them loaded: loading them on the spot made a 285 ms frame when the
+    /// creator opened (autoplay 2026-12-06). A later GD.Load of the same path waits for (or reuses) the threaded load.
+    /// </summary>
+    static void WarmHeroModels()
+    {
+        try
+        {
+            using var doc = JsonUtil.Load("res://data/avatar.json");
+            if (!doc.RootElement.TryGetProperty("kaykit", out var k) || k.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+            var paths = new System.Collections.Generic.HashSet<string>();
+            if (k.TryGetProperty("models", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.Object)
+                foreach (var p in m.EnumerateObject()) if (p.Value.ValueKind == System.Text.Json.JsonValueKind.String) paths.Add(p.Value.GetString() ?? "");
+            if (k.TryGetProperty("raceParts", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.String) paths.Add(rp.GetString() ?? "");
+            int n = 0;
+            foreach (var path in paths)
+                if (path != "" && ResourceLoader.Exists(path) && !ResourceLoader.HasCached(path) && ResourceLoader.LoadThreadedRequest(path, "PackedScene", true) == Error.Ok) n++;
+            GD.Print($"[UI] warming {n} hero models in the background");
+        }
+        catch (System.Exception e) { GD.PushWarning("[UI] hero model warm-up skipped: " + e.Message); }
+    }
+
     /// <summary>Title = character select: three hero slots that live in the same save file. Pick one to play, host or join with; empty slots create a new hero.</summary>
     public void ShowTitle()
     {
         InGame = false; Input.MouseMode = Input.MouseModeEnum.Visible;
-        if (!_slotInit) { _slotInit = true; Game.Slot = Game.File().Last; }
+        if (!_slotInit) { _slotInit = true; Game.Slot = Game.File().Last; WarmHeroModels(); }
         var v = Frame("title", "TWIN REALMS", new Vector2(1060, 640), ShowTitle);
         Row(v, "Two worlds. One hero. Press R to cross between Light and Shadow.", Dim, 15);
         var top = new HBoxContainer(); v.AddChild(top); top.AddThemeConstantOverride("separation", 8);

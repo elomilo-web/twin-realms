@@ -50,7 +50,7 @@ public partial class AutoPlay
     /// Walks (runs, sprints when far) to a goal with the move keys. Every second it checks progress; stuck, it tries a jump, a strafe with a
     /// jump each way, backing off and turning; six failed tries in a row: a short-cut teleport (if allowed) or giving up. Returns arrived.
     /// </summary>
-    public async Task<bool> MoveTo(Func<Vector3> goalF, float arrive = 1.6f, float timeout = 30f, bool sprint = true, bool shortcut = true, string label = "")
+    public async Task<bool> MoveTo(Func<Vector3> goalF, float arrive = 1.6f, float timeout = 30f, bool sprint = true, bool shortcut = true, string label = "", bool report = true)
     {
         if (!HasHero || P.Dead) return false;
         if (Targeting.Current != null) await TapA(Inputs.Unlock);
@@ -63,7 +63,7 @@ public partial class AutoPlay
             if (goal.Y > World.OnGround(goal.X, goal.Z, 0f).Y + 6f) await Hop(SkyLanding(goal, dir), "long trip up to " + (label == "" ? "a goal" : label));
             else await Hop(World.OnGround(at.X, at.Z, .6f), "long trip to " + (label == "" ? "a goal" : label));
         }
-        float t = 0, chk = 0; var last = P.GlobalPosition; int fails = 0; bool told = false; float strafe = 0; string strafeKey = "";
+        float t = 0, chk = 0; var last = P.GlobalPosition; int fails = 0; bool told = false; float strafe = 0; string strafeKey = ""; float steerT = 0; int steerSide = 1;
         try
         {
             while (t < timeout)
@@ -72,7 +72,12 @@ public partial class AutoPlay
                 goal = goalF(); var to = goal - P.GlobalPosition; float d = Dist(to);   // (3D when the goal is over 2 m above or below)
                 if (d < arrive) return true;
                 if (Ui.AnyOpen && Ui.InGame) { Ui.I!.Close(); }
-                TurnToward(goal, 0.35f);
+                // steer: in a dungeon along the game's own way through its cells (round walls, up stairs); a wall too tall to jump right
+                // ahead (a pillar) is walked round on the side that is open, like a player would, instead of pushing into it
+                var steer = Dungeon.Active && d > 4f ? Dungeon.WayTo(P.GlobalPosition, goal) : goal;
+                if (P.IsOnFloor() && TallAhead() && SideOpen() is { } side) { steerSide = side; steerT = .9f; }
+                if (steerT > 0) { steerT -= .1f; var rgt = new Vector3(Mathf.Cos(Yaw), 0, -Mathf.Sin(Yaw)); steer = P.GlobalPosition + ((steer - P.GlobalPosition) with { Y = 0 }).Normalized() * 1.5f + rgt * steerSide * 2.5f; }
+                TurnToward(steer, 0.35f);
                 Hold(Inputs.Forward, true);
                 Hold(Inputs.Sprint, sprint && d > 10f && P.St > Game.D.MaxSt() * .25f);
                 if (strafe > 0) { strafe -= .1f; Hold(strafeKey, strafe > 0); }
@@ -104,12 +109,32 @@ public partial class AutoPlay
                     else if (moved > 1f) fails = 0;
                 }
             }
-            Issue("low", "goal_timeout", $"did not reach {(label == "" ? "a goal" : label)} within {timeout:0} s ({Flat(goal - P.GlobalPosition):0} m left)");
+            if (report) Issue("low", "goal_timeout", $"did not reach {(label == "" ? "a goal" : label)} within {timeout:0} s ({Flat(goal - P.GlobalPosition):0} m left)");
             return false;
         }
         finally { Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false); Hold(Inputs.Left, false); Hold(Inputs.Right, false); }
     }
-    public Task<bool> MoveTo(Vector3 goal, float arrive = 1.6f, float timeout = 30f, bool sprint = true, bool shortcut = true, string label = "") => MoveTo(() => goal, arrive, timeout, sprint, shortcut, label);
+    public Task<bool> MoveTo(Vector3 goal, float arrive = 1.6f, float timeout = 30f, bool sprint = true, bool shortcut = true, string label = "", bool report = true) => MoveTo(() => goal, arrive, timeout, sprint, shortcut, label, report);
+
+    /// <summary>A wall too tall to jump within a metre ahead: solid at knee and at head height (a pillar, a wall).</summary>
+    bool TallAhead()
+    {
+        var space = P.GetWorld3D().DirectSpaceState; float yaw = Yaw; var fwd = new Vector3(-Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
+        var ex = new Godot.Collections.Array<Rid> { P.GetRid() };
+        foreach (float h in new[] { .45f, 1.9f })
+            if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(P.GlobalPosition + Vector3.Up * h, P.GlobalPosition + Vector3.Up * h + fwd * 1.0f, 1, ex)).Count == 0) return false;
+        return true;
+    }
+    /// <summary>Which way round a tall obstacle is open: +1 right, -1 left (probes 2.5 m at 45 and 80 degrees each side at chest height), or null.</summary>
+    int? SideOpen()
+    {
+        var space = P.GetWorld3D().DirectSpaceState; float yaw = Yaw; var ex = new Godot.Collections.Array<Rid> { P.GetRid() };
+        var from = P.GlobalPosition + Vector3.Up * 1f;
+        bool Open(float a) { float y = yaw + a; var dir = new Vector3(-Mathf.Sin(y), 0, -Mathf.Cos(y)); return space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + dir * 2.5f, 1, ex)).Count == 0; }
+        int first = Rng.Next(2) == 0 ? 1 : -1;
+        foreach (float a in new[] { .8f, 1.4f }) foreach (int s in new[] { first, -first }) if (Open(-s * a)) return s;   // (yaw grows to the left: right is -a)
+        return null;
+    }
 
     /// <summary>Something solid at knee height within a metre ahead (along the camera's forward) but free at head height: a step to jump.</summary>
     bool BlockedAhead()
@@ -135,8 +160,11 @@ public partial class AutoPlay
         for (int k = 0; k < 4; k++)
         {
             if (!IsInstanceValid(thing)) return false;
-            for (int i = 0; i < 8; i++) { TurnToward(thing.GlobalPosition, .5f); await Wait(.03f); }
-            LookAtPoint(thing.GlobalPosition + Vector3.Up * .6f); await Wait(.15f);
+            // the reticle's ray onto the thing's own middle (its mesh bounds), a few passes as the camera settles: aiming over a low node
+            // let the ray land on a berry bush behind it (round 2, shot 0123)
+            var aim = AimPoint(thing);
+            for (int i = 0; i < 8; i++) { TurnToward(aim, .5f); await Wait(.03f); }
+            for (int i = 0; i < 3; i++) { LookAtPoint(aim); await Wait(.08f); }
             var foc = InteractFocus.Current;
             bool mine = foc != null && (foc == thing || thing.IsAncestorOf(foc) || foc.IsAncestorOf(thing));
             if (mine)
@@ -154,6 +182,24 @@ public partial class AutoPlay
         Issue("medium", "interact_focus_miss", $"standing at {label} ({Flat(thing.GlobalPosition - P.GlobalPosition):0.0} m), facing it, Interact never picked it (focus: {(InteractFocus.Current?.Name ?? "nothing")}); used it directly", shotOk: true);
         if (thing is IInteractable it && it.CanInteract) { it.Interact(); return done == null || await Until(done, 3f); }
         return false;
+    }
+    /// <summary>The middle of a thing's visible meshes (world space), else its origin plus 0.4 m.</summary>
+    static Vector3 AimPoint(Node3D thing)
+    {
+        Aabb? box = null;
+        void Walk(Node n, int depth)
+        {
+            if (depth > 4) return;
+            foreach (var c in n.GetChildren())
+            {
+                if (c is VisualInstance3D vi && vi.IsVisibleInTree()) { var b = vi.GlobalTransform * vi.GetAabb(); box = box is { } bb ? bb.Merge(b) : b; }
+                Walk(c, depth + 1);
+            }
+        }
+        if (thing is VisualInstance3D self) box = self.GlobalTransform * self.GetAabb();
+        Walk(thing, 0);
+        if (box is { } bx && bx.Size.Length() is > .05f and < 12f) return bx.GetCenter();
+        return thing.GlobalPosition + Vector3.Up * .4f;
     }
     async Task StepToward(Vector3 at, float secs, bool side)
     {
