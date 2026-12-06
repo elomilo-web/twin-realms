@@ -100,22 +100,27 @@ public partial class AutoPlay : Node
     // The frame profiler (Prof.cs) times the game's systems all run long; the frame before this one is closed by ProfHud (last in the frame),
     // so here its numbers are the previous frame's. A frame over 150 ms outside a loading screen gets its slowest systems in the timeline,
     // with the share no script timer covered (layout, shader compiles, resource loads, GC) and the window that was open.
-    ulong _spLast; int _spN; string _workPrev = "";
+    ulong _spLast; int _spN; string _workPrev = ""; int _gcPrev1 = -1, _gcPrev2 = -1;
     public string LastClick = "";
     void SpikeParts()
     {
         if (!Prof.Bench) Prof.Bench = true;
+        HitchFrame();
         ulong now = Time.GetTicksUsec(); double ms = _spLast == 0 ? 0 : (now - _spLast) / 1000.0; _spLast = now;
         // one-off work (window builds, model take-ins: Ui.Work) noted over this frame and the one before (which of the two ran first in the
         // frame depends on the node order)
         string w = Ui.TakeWork(), work = (_workPrev + (_workPrev != "" && w != "" ? "; " : "") + w); _workPrev = w;
-        // the first seconds (title, creator) are logged from 50 ms: the round 7-8 181 ms frame at 2.4 s was never covered by a scope
-        bool early = Now < 6;
-        if (ms < (early ? 50 : 150) || LoadScreen.Busy || _spN >= 40) return;
-        _spN++;
+        int g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2); bool gcHere = g1 != _gcPrev1 || g2 != _gcPrev2; bool gc2Here = g2 != _gcPrev2; _gcPrev1 = g1; _gcPrev2 = g2;
+        if (ms < 50 || LoadScreen.Busy || Engine.GetProcessFrames() - _shotFrame < 3) return;
+        // every frame over 50 ms (round 22): its top 3 scopes and the untimed share, kept per phase for the '== HITCHES' table
         var parts = new List<(string n, double ms, int calls)>(); double timed = 0;
         for (int i = 0; i < Prof.Count; i++) { double m = Prof.Ms(i); if (m < .5) continue; parts.Add((Prof.Name(i), m, Prof.Calls(i))); if (!Prof.IsPart(i)) timed += m; }
         parts.Sort((a, b) => b.ms.CompareTo(a.ms));
+        NoteHitch(ms, parts, timed, gcHere, gc2Here);
+        // the timeline line: frames over 150 ms, and in the first seconds (title, creator) from 50 ms (the round 7-8 181 ms frame at 2.4 s)
+        bool early = Now < 6;
+        if (ms < (early ? 50 : 150) || _spN >= 40) return;
+        _spN++;
         string top = string.Join(", ", parts.Take(6).Select(p => $"{p.n} {p.ms:0} ms x{p.calls}"));
         string win = Ui.AnyOpen && Ui.I?.PanelName is { Length: > 0 } wn ? wn : Ui.AnyOpen ? "a window" : "none";
         Timeline($"slow frame {ms:0} ms: scripts timed {timed:0} ms ({(top == "" ? "nothing timed" : top)}), untimed {Math.Max(0, ms - timed):0} ms (layout, shaders, loads, GC); window {win}; nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}; one-off work: {(work == "" ? "none noted" : work)}; last click {(LastClick == "" ? "none" : LastClick)}; draw calls {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0}, video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB");

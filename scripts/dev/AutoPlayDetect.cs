@@ -169,9 +169,23 @@ public partial class AutoPlay
         // leaks: what one phase left behind (the dungeon and lair phases free their floor on the way out, so their numbers should fall back)
         if (p.Orphans1 - p.Orphans0 > 300) Issue("medium", "leak_orphans", $"phase {p.Name}: orphan nodes {p.Orphans0} -> {p.Orphans1} (nodes made and never freed or added)");
         bool lateNow = LateBuild.Count > 0 || SceneryLod.Pending > 0;   // the far lands still building (they come in after the world shows): not a leak
-        if (p.Nodes1 - p.Nodes0 > 4000 && p.Name is not ("create" or "start") && !lateNow && !_lateAtStart) Issue("low", "leak_nodes", $"phase {p.Name}: nodes {p.Nodes0} -> {p.Nodes1}");
-        if (p.Resources1 - p.Resources0 > 3000 && p.Name is not ("create" or "start")) Issue("low", "leak_resources", $"phase {p.Name}: resources (meshes, materials, textures) {p.Resources0} -> {p.Resources1}");
-        if (p.Mem1 - p.Mem0 > 300 && p.Name is not ("create" or "start")) Issue("low", "leak_memory", $"phase {p.Name}: engine memory {p.Mem0:0} -> {p.Mem1:0} MB");
+        // nodes, resources and memory swing with where the hero is (24k-30k nodes, ~950 MB: round 22), so one phase's rise is not a leak.
+        // A leak: the same place (phase ends within 120 m of each other, same realm, out of dungeons) seen 3+ times, rising every time
+        if (p.Name is not ("create" or "start") && HasHero && !Dungeon.Active && !lateNow)
+        {
+            var here = P.GlobalPosition; int realm = World.Realm;
+            _placeSamples.Add((here, realm, p.Nodes1, p.Resources1, p.Mem1, p.Name));
+            var same = _placeSamples.Where(s => s.realm == realm && Flat(s.at - here) < 120f).ToList();
+            if (same.Count >= 3)
+            {
+                var last = same.TakeLast(3).ToList();
+                bool Rising(Func<(Vector3 at, int realm, long nodes, long res, double mem, string ph), double> f, double min) => f(last[0]) < f(last[1]) && f(last[1]) < f(last[2]) && f(last[2]) - f(last[0]) > min;
+                string where = $"near {Fmt(here)}, phases {string.Join(", ", last.Select(s => s.ph))}";
+                if (Rising(s => s.nodes, 4000)) Issue("low", "leak_nodes", $"nodes rose each of the last 3 times here ({where}): {string.Join(" -> ", last.Select(s => s.nodes))}");
+                if (Rising(s => s.res, 3000)) Issue("low", "leak_resources", $"resources (meshes, materials, textures) rose each of the last 3 times here ({where}): {string.Join(" -> ", last.Select(s => s.res))}");
+                if (Rising(s => s.mem, 300)) Issue("low", "leak_memory", $"engine memory rose each of the last 3 times here ({where}): {string.Join(" -> ", last.Select(s => s.mem.ToString("0")))} MB");
+            }
+        }
         if (_itemsAtStart != null && HasHero)
         {
             var now = ItemSet(); var gone = _itemsAtStart.Where(i => !now.Contains(i)).ToList();
@@ -181,6 +195,7 @@ public partial class AutoPlay
         Say($"phase {p.Name}: {p.Fps:0} fps, worst frame {p.WorstMs:0} ms, {p.Spikes50} frames over 50 ms");
     }
     bool _lateAtStart;
+    readonly List<(Vector3 at, int realm, long nodes, long res, double mem, string ph)> _placeSamples = new();
     /// <summary>A solid block within 1.5 m under a point (a floor to stand on: caves, spawner rooms).</summary>
     static bool SolidBelow(Vector3 p)
     {

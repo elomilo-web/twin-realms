@@ -85,6 +85,7 @@ public partial class AutoPlay
         r.AppendLine("== COVERAGE (what ran, what was skipped)");
         foreach (var name in _phaseNames) r.AppendLine($"phase {name}: {(_done.Contains(name) ? "ran" : "skipped")}");
         foreach (var (feat, how) in _coverage) r.AppendLine($"  {feat}: {how}");
+        HitchReport(r);
         try { System.IO.File.WriteAllText(Dir + "report.txt", r.ToString()); } catch (Exception e) { GD.PrintErr("[AUTOPLAY] writing report.txt failed: " + e.Message); }
     }
     static string Cut(string s, int n) => s.Length > n ? s[..n] + "..." : s;

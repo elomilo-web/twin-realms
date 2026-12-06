@@ -594,7 +594,8 @@ public sealed class SceneryBatch
 /// <summary>Hands the far meshes the worker finished to the scene, a few milliseconds a frame (SceneryLod.Pump). Under the World.</summary>
 public partial class SceneryFarPump : Node
 {
-    public override void _Process(double delta) { SceneryLod.Pump(); LateBuild.Pump(); }
+    public override void _Process(double delta) { using (Prof.Scope(LodId)) SceneryLod.Pump(); using (Prof.Scope(LateId)) LateBuild.Pump(); }
+    static readonly int LodId = Prof.Id("scenery_lod"), LateId = Prof.Id("late_build");   // timed for the autoplay hitch table
 }
 
 /// <summary>
