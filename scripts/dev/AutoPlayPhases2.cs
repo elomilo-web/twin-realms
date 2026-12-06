@@ -73,8 +73,12 @@ public partial class AutoPlay
     async Task<bool> OpenByKey(string name, string action)
     {
         if (Ui.AnyOpen) await CloseMenu("before " + name);
+        // a panel that shut itself as Esc was pressed turns that Esc into 'open the pause menu' (round 29: the map key then found the pause
+        // menu up after the lair): look again before pressing the key
+        if (Ui.AnyOpen) { await Wait(.3f); await CloseMenu("before " + name + " (again)"); }
         await TapA(action);
         bool ok = await Until(() => Ui.AnyOpen, 1.5f, .05f);
+        if (ok && name != "pause" && Ui.I!.PanelName == "pause") { Timeline($"menu {name}: the pause menu was up instead; closing it and pressing the key again"); await CloseMenu("pause before " + name); await TapA(action); ok = await Until(() => Ui.AnyOpen, 1.5f, .05f); }
         if (!ok) { Issue("high", "menu_failed_open", $"the {name} key ({Inputs.KeyOf(action)}) did not open a menu", shotOk: true); return false; }
         await Wait(.45f);   // the open animation
         _menuClicks[name] = 1;

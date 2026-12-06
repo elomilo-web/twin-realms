@@ -399,8 +399,8 @@ public partial class CameraRig : Node3D
         KeepHeroInSight();
         // a wall or trunk pushed the camera into the hero's head (autoplay 2026-12-06: a hat filled a third of the screen): stop drawing the
         // hero then, as first person does (the shadow stays); hysteresis so it does not flicker at the edge
-        if (_camLen < .75f && !_jammed) { _jammed = true; _cam.CullMask = AllLayers & ~HeadLayer & ~FpLayer; }
-        else if (_camLen > 1.05f && _jammed) { _jammed = false; _cam.CullMask = AllLayers & ~FpLayer; }
+        if (_camLen < .55f && !_jammed) { _jammed = true; _cam.CullMask = AllLayers & ~HeadLayer & ~FpLayer; }   // (.75 hid the hero beside a house wall too eagerly)
+        else if (_camLen > .85f && _jammed) { _jammed = false; _cam.CullMask = AllLayers & ~FpLayer; }
         _camPos = _cam.Position; _camSet = true;
         _cam.HOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.X;
         _cam.VOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.Y + _bob;

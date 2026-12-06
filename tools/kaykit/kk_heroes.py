@@ -998,7 +998,8 @@ def race_parts(c):
     # read as stuck-on orange balls in the creator close-up)
     R["Race_Extra_drakeling"] = [tag(ball("scale", V(s * x, fy + y, z), r, scale_m, scale=(1.2, .28, .72)), "Head")
                                  for s in (1, -1) for (x, y, z, r) in ((.355, .022, 1.685, .037), (.378, .03, 1.638, .032), (.396, .042, 1.595, .026))]
-    R["Race_Extra_shadowkin"] = [tag(ball("mark", V(0, fy + .005, 1.9), .05, mat("ShadowMark", "c08cff", .3, emit=1.5), scale=(1, .3, 1.4)), "Head")]
+    # forehead mark: a small violet diamond (2026-12-06: the big round one, glowing at 1.5, bloomed to a pale pink droplet in the creator)
+    R["Race_Extra_shadowkin"] = [tag(box("mark", V(0, fy + .002, 1.838), (.048, .018, .048), mat("ShadowMark", "8a4dff", .3, emit=0.55), bevel=.008, rot=Q("Y", math.pi / 4)), "Head")]
     R["Race_Extra_tidekin"] = [tag(box("gill", V(s * .44, -.1, 1.46 + dz), (.02, .12, .02), c["black"], bevel=0), "Head") for s in (1, -1) for dz in (0, .05)]
     return R
 
