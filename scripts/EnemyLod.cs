@@ -67,12 +67,13 @@ public partial class Enemy
     /// </summary>
     void StallWatch(float dt)
     {
-        if (Dead || PetBody || IsDummy || Puppet || !Active || !Visible || _physFrame == 0 || ThinkAge < 30) { _stallT = 0; return; }
+        // !CanProcess / !IsVisibleInTree: the whole overworld is paused and hidden while in a dungeon or lair (round 13: ~90 false reports)
+        if (Dead || PetBody || IsDummy || Puppet || !Active || !IsVisibleInTree() || !CanProcess() || _physFrame == 0 || ThinkAge < 30) { _stallT = 0; return; }
         _stallT += dt; if (_stallT < 2f) return; _stallT = 0;
         if (_bodyWait || IsQueuedForDeletion()) return;   // paused on purpose
         foreach (var n in GetTree().GetNodesInGroup("soulcubes")) if (n is SoulCube c && IsInstanceValid(c) && c.Target == this && !c.IsQueuedForDeletion()) return;   // a cube holds it
         string why = $"physics {(IsPhysicsProcessing() ? "on" : "off")}, can process {CanProcess()}, mode {ProcessMode}, catch {CatchBusy}, state {_state}";
-        if (!_stallTold) { _stallTold = true; GD.PushWarning($"[ENEMY] {Def.N} (level {Level}) had not thought for {ThinkAge} physics ticks ({why}): started again"); }
+        if (!_stallTold) { _stallTold = true; GD.PushWarning($"[ENEMY] {Def.N} (level {Level}) had not thought for {ThinkAge} physics ticks ({why}){(CatchBusy ? ": released from a lost Soul Cube" : "")}"); }
         // its cube was freed mid-catch (a hop, a zone change, the root cleared): let it go. Other stops (dev tools freezing foes for a
         // picture, a fade-out) are on purpose and only logged
         if (CatchBusy) { CatchBusy = false; Visible = true; CollisionLayer = 2; SetPhysicsProcess(true); }
