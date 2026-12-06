@@ -392,6 +392,7 @@ void fragment(){
           Sun.LightVolumetricFogEnergy = LF("sunShafts", 1.2f) + LF("godraysEnergy", 2f) * gr; }
         ShadowRealm.Look(_env, _sky, Sun, RealmT);   // 2026-12-05: the Shadow Realm's own sky, fog and light (data/shadow.json look)
         Underwater.Env(_env);   // the camera under water: thick blue fog (Water.cs, F-20)
+        DevLook.Apply(_env, Sun);   // 2026-12-06: the dev colour panel's grade (/look, F7; data/look.json "grade") over the finished look
         if (force || Mathf.Abs(RealmT - _lastRealmT) > 0.001f)
         {
             _lastRealmT = RealmT; _terrMat.SetShaderParameter("realm_t", RealmT);

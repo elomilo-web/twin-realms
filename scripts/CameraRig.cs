@@ -33,6 +33,24 @@ public partial class CameraRig : Node3D
     public bool Sprinting; float _spr, _bob;
     Vector3 _lead, _lastTp; float _lockB, _camLen = -1f; Node3D? _interpFor;
     Vector3 _frame; float _frameDist, _framePitch, _flickX, _switchT; double _flickT0, _flickCool;
+    // 2026-12-06 (the owner: "moving up blocks still creates a clipping of the camera effect, it needs smoothness on the camera"): the
+    // look point's height has its own critically damped follow (camera.stepSmooth on the ground, camera.airSmooth in a jump or fall),
+    // and for a moment after a block step the arm's collision eases in instead of snapping (camera.stepInTime)
+    float _hy, _hyV, _fpY, _fpYV, _stepHold; bool _hySet, _fpYSet;
+    /// <summary>A critically damped follow (no overshoot) reaching the goal in about <paramref name="smooth"/> s; allocation-free.</summary>
+    static float Damp(float cur, float goal, ref float vel, float smooth, float dt)
+    {
+        smooth = Mathf.Max(.0001f, smooth); float w = 2f / smooth, x = w * dt, e = 1f / (1f + x + .48f * x * x + .235f * x * x * x);
+        float ch = cur - goal, tmp = (vel + w * ch) * dt; vel = (vel - w * tmp) * e;
+        return goal + (ch + tmp) * e;
+    }
+    /// <summary>The look height smoothing time now: on the ground or just after a block step the spring, in the air (a jump, a fall) nearly direct.</summary>
+    float StepSmooth(float dt)
+    {
+        if (Target is Player sp && Mathf.Abs(sp.StepLift) > .01f) _stepHold = Tune.F("camera.stepHold", .35f); else _stepHold = Mathf.Max(0, _stepHold - dt);
+        bool ground = Target is CharacterBody3D cb && cb.IsOnFloor() && !(Target is Player { Flying: true });
+        return ground || _stepHold > 0 ? Tune.F("camera.stepSmooth", .15f) : Tune.F("camera.airSmooth", .03f);
+    }
     public void StepBob() { if (Sprinting && Game.Set.Shake > 0) _bob = .03f * (Player.BuildMode ? Mathf.Clamp(Tune.F("camera.buildBobMul", .15f), 0f, 1f) : 1f); }   // mining mode: much less
 
     public Camera3D Camera => _cam;
@@ -247,7 +265,12 @@ public partial class CameraRig : Node3D
         // horizontal: follow tightly (a lag would pull the camera back into the head); vertical: softer, so steps only bob it a little
         _fpRel = new Vector3(Mathf.Lerp(_fpRel.X, rel.X, 1f - Mathf.Exp(-30f * dt)), Mathf.Lerp(_fpRel.Y, rel.Y, 1f - Mathf.Exp(-9f * dt)), Mathf.Lerp(_fpRel.Z, rel.Z, 1f - Mathf.Exp(-30f * dt)));
         var fwd = new Vector3(-Mathf.Sin(Rotation.Y), 0, -Mathf.Cos(Rotation.Y));
-        GlobalPosition = tp + _fpRel + fwd * Tune.F("camera.fpEyeFwd", .16f);   // (the hero's body is not drawn in first person, FpGear.cs)
+        var eye = tp + _fpRel + fwd * Tune.F("camera.fpEyeFwd", .16f);
+        // 2026-12-06: the eye's world height on its own spring too (block steps glide; jumps stay direct): camera.fpStepSmooth
+        if (!_fpYSet || Mathf.Abs(eye.Y - _fpY) > 3f) { _fpY = eye.Y; _fpYV = 0; _fpYSet = true; }
+        float sm = StepSmooth(dt); if (sm > Tune.F("camera.airSmooth", .03f)) sm = Tune.F("camera.fpStepSmooth", .12f);
+        _fpY = Damp(_fpY, eye.Y, ref _fpYV, sm, dt); eye.Y = _fpY;
+        GlobalPosition = eye;   // (the hero's body is not drawn in first person, FpGear.cs)
         _pivot.Rotation = new Vector3(_pitch, 0, 0);
     }
 
@@ -342,6 +365,9 @@ public partial class CameraRig : Node3D
             _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f * Player.HeroScale : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
             float stepY = Target is Player stepP ? -stepP.StepLift : 0f;   // a block step: the view rises with the eased model, not with the body's jump up
             var head = tp + new Vector3(0, (Target is Player vhp ? vhp.ViewH : 1.6f) + _sneakY + stepY, 0);   // (ViewH: a creature form's or a mount's height, Shapeshift.cs)
+            // the height on its own spring (block steps up and down glide; a teleport or respawn snaps)
+            if (!_hySet || Mathf.Abs(head.Y - _hy) > 3f) { _hy = head.Y; _hyV = 0; _hySet = true; }
+            _hy = Damp(_hy, head.Y, ref _hyV, StepSmooth(dt), dt); head.Y = _hy;
             // under a low eave or ceiling the head point itself can sit inside it, and every cast that starts there (the clear check
             // below, FitShoulder, the arm) passes out through it: the camera ended up in a roof (autoplay round 14 camera_in_geometry,
             // Oakhaven). Start from the chest then: the hero's body fits there.
@@ -389,7 +415,10 @@ public partial class CameraRig : Node3D
         // collision smoothing: pull in instantly, ease back out over ~0.35 s (camera local Z, applied after the arm's own placement)
         float hit = _arm.GetHitLength();
         _sightHold = Mathf.Max(0f, _sightHold - (float)delta);
-        if (_camLen < 0f || hit < _camLen) _camLen = hit; else if (_sightHold <= 0f) _camLen = Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / .35f));   // (held in a moment after KeepHeroInSight pulled it in: no in-out flutter)
+        // just after a block step the arm brushes the block stepped onto (or off): ease in quickly instead of snapping in and out
+        if (_camLen < 0f) _camLen = hit;
+        else if (hit < _camLen) _camLen = _stepHold > 0 && _camLen - hit < Tune.F("camera.stepInMax", 1.5f) ? Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / Mathf.Max(.01f, Tune.F("camera.stepInTime", .1f)))) : hit;
+        else if (_sightHold <= 0f) _camLen = Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / .35f));   // (held in a moment after KeepHeroInSight pulled it in: no in-out flutter)
         _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, _camLen);
         // locked on: swing well out to the side so the hero sits off-centre and the target stays clear beside them (camera.lockSide)
         float shoulderX = .35f * (1f - sE) * (1f - _lockB) + Tune.F("camera.lockSide", 1.1f) * _lockB;

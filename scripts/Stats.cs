@@ -31,12 +31,13 @@ public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
     // A-14: Wisdom (healing, mana regeneration, buff duration), Agility (move and attack speed, roll cost, evasion), Luck (crits, drops,
     // status resistance), Endurance (stamina, block, gear wear). What a point gives is data (data/stats.json "attributes"); older saves load with 5.
     public int Wis = 5, Agi = 5, Lck = 5, End = 5;
+    public int Wil = 5, Per = 5, Cha = 5, Fth = 5;   // 2026-12-06: Willpower, Perception, Charisma, Faith (data/stats.json "attributes"); older saves load with 5
     /// <summary>Points in an attribute by id ("str", "dex", "vit", "mag", "wis", "agi", "lck", "end").</summary>
-    public int AttrOf(string id) => id switch { "str" => Str, "dex" => Dex, "vit" => Vit, "mag" => Mag, "wis" => Wis, "agi" => Agi, "lck" => Lck, "end" => End, _ => 0 };
+    public int AttrOf(string id) => id switch { "str" => Str, "dex" => Dex, "vit" => Vit, "mag" => Mag, "wis" => Wis, "agi" => Agi, "lck" => Lck, "end" => End, "wil" => Wil, "per" => Per, "cha" => Cha, "fth" => Fth, _ => 0 };
     /// <summary>Adds points to an attribute by id (race and class starting bonuses, the character window).</summary>
     public void AddAttr(string id, int n)
     {
-        switch (id) { case "str": Str += n; break; case "dex": Dex += n; break; case "vit": Vit += n; break; case "mag": Mag += n; break; case "wis": Wis += n; break; case "agi": Agi += n; break; case "lck": Lck += n; break; case "end": End += n; break; }
+        switch (id) { case "str": Str += n; break; case "dex": Dex += n; break; case "vit": Vit += n; break; case "mag": Mag += n; break; case "wis": Wis += n; break; case "agi": Agi += n; break; case "lck": Lck += n; break; case "end": End += n; break; case "wil": Wil += n; break; case "per": Per += n; break; case "cha": Cha += n; break; case "fth": Fth += n; break; }
     }
     public int HpPot = 3, MpPot = 2, BestWave = 0, BestDuel = 0, Deepest = 0;
     public int Valor = 0, GachaPity = 0;   // arena valor points (data/valor.json) and pulls since the last epic
@@ -49,6 +50,8 @@ public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
     public Dictionary<string, Item?> Eq = new() { ["weapon"] = null, ["armor"] = null, ["shield"] = null, ["trinket"] = null };
     public List<Item> Inv = new();
     public List<int> Tree = new();
+    /// <summary>2026-12-06: tree points paid per taken node when not 1 (unlinked 2, unlinked end node 4); TreeDb.PaidFor reads it, a refund gives it back.</summary>
+    public Dictionary<int, int> TreePaid = new();
     public Dictionary<string, QuestState> Quests = new();
     public List<string> Disc = new() { "village" };
     public Dictionary<string, int> Mats = new();   // gathered materials and disassembly scraps by id (data/gather.json); older saves load with an empty bag
@@ -154,7 +157,7 @@ public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
         // never loses experience: a negative gain or an xpP below -100% used to subtract (F-02); xpP is capped at -90% (data/stats.json "*P")
         Xp = Math.Max(0, Xp) + Math.Max(0, (int)Math.Round(n * (1 + StatPipeline.Key("xpP") / 100f))); int up = 0;
         // per level (data/progression.json): attribute points, skill points (Skills menu, RankPts) and skill tree points (SkillPts)
-        while (Xp >= XpNeed()) { Xp -= XpNeed(); Level++; AttrPts += Progression.AttrPerLevel; SkillPts += Progression.TreePerLevel; RankPts += Progression.RankPerLevel; up++; }
+        while (Xp >= XpNeed()) { Xp -= XpNeed(); Level++; AttrPts += Progression.AttrPerLevel; AttrRefund.Grow(this); SkillPts += Progression.TreePerLevel; RankPts += Progression.RankPerLevel; up++; }
         return up;
     }
 }

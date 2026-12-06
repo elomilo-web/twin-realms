@@ -7,7 +7,7 @@
     "build": { "min": 0.9, "max": 1.14, "headKeep": 0.7 },
     "shoulders": { "min": 0.8, "max": 1.22 },
     "legs": { "min": 0.94, "max": 1.06 },
-    "head": { "min": 0.93, "max": 1.08 }
+    "head": { "min": 0.93, "max": 1.026, "_maxWas": "1.08 until 2026-12-06 (the owner: reduce max head size by 5%)" }
   },
 
   "_faceHelp": "The head has no blend shapes, so the face is SCULPTED: body vertices near a landmark are moved in the bind pose (real geometry; the painted brows and lips move with the skin). landmarks = [x, y, z] in metres from the point midway between the eyes at the front of the eyeballs (+x = out to each side, mirrored; x = 0 is a single point on the centre line; +y up; +z forward). 'eye' is measured from the eye mesh and is not listed. An op: { at: landmark, r: radius of the soft falloff in metres, move: [out, up, forward] metres, scale: number or [x, y, z] about the landmark, rot: degrees in the face plane (positive lifts the outer end) }. A face entry may add 'head': [x, y, z] (scale of the whole head, hair and helmets with it). Eyeballs move and grow rigidly with the 'eye' landmark and the lids are kept outside them. Measured on both bodies (profile from the eyes: nose tip -40 mm, lips -66 mm, chin -100 mm; brow ridge +22 mm).",
@@ -110,7 +110,7 @@
     "height": { "min": 0.9, "max": 1.1 },
     "build": { "min": 0.88, "max": 1.15, "headKeep": 0.7 },
     "legs": { "min": 0.86, "max": 1.16 },
-    "head": { "min": 0.9, "max": 1.12 }
+    "head": { "min": 0.9, "max": 1.064, "_maxWas": "1.12 until 2026-12-06 (the owner: reduce max head size by 5%)" }
   },
   "kcFace": [
     { "n": "Round", "head": [1, 1, 1] },

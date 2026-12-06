@@ -340,10 +340,17 @@ public partial class Ui
         // 2026-12-06 (the owner: "forge not updating doneness when viewing"): the open window runs the furnace 4 times a second and
         // updates the timers and the bar in place; when a slot's contents change (a batch done, the fire out) it rebuilds
         var snap = (f.In, f.InN, f.Fuel, f.FuelN, f.Out, f.OutN);
-        var tick = new Timer { WaitTime = .25, Autostart = true, ProcessCallback = Timer.TimerProcessCallback.Idle }; v.AddChild(tick);
+        // The real cause (2026-12-06 play test, "forge is not loading progress while watching it in menu"): an open menu pauses the tree
+        // (solo), and the furnace runs on Game.D.Played, which Main adds to only while the tree runs; so the furnace stood still while you
+        // watched. Now, while paused, the window moves the furnace's own clock back by the real time that passed, and it smelts as if
+        // unpaused (Played and everything else stay paused). The timer always processes.
+        ulong lastMs = Time.GetTicksMsec();
+        var tick = new Timer { WaitTime = .25, Autostart = true, ProcessCallback = Timer.TimerProcessCallback.Idle, ProcessMode = ProcessModeEnum.Always }; v.AddChild(tick);
         tick.Timeout += () =>
         {
+            ulong nowMs = Time.GetTicksMsec(); float real = Mathf.Clamp((nowMs - lastMs) / 1000f, 0f, 2f); lastMs = nowMs;
             if (!GodotObject.IsInstanceValid(v) || PanelName != "forge") return;
+            if (GetTree().Paused) f.T -= real;
             Stations.ForgeRun(f);
             if ((f.In, f.InN, f.Fuel, f.FuelN, f.Out, f.OutN) != snap) { Re(); return; }
             Stations.Smelts.TryGetValue(f.In, out var cs2);

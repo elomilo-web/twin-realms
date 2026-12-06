@@ -13,7 +13,7 @@ namespace TwinRealms;
 public partial class Ui
 {
     /// <summary>What this hero's race and class start an attribute at (5 + their bonuses).</summary>
-    static int BaseAttr(PlayerStats d, string id) => StatPipeline.AttrBase + Classes.Get(d.Class).Attr.GetValueOrDefault(id) + Races.Get(d.Race).Attr.GetValueOrDefault(id);
+    static int BaseAttr(PlayerStats d, string id) => AttrRefund.Base(d, id);   // (2026-12-06: + class growth so far)
 
     void ExtraAttrRows(Control mid)
     {
@@ -36,7 +36,12 @@ public partial class Ui
                 int n = Math.Min(Input.IsKeyPressed(Key.Shift) ? 5 : 1, d.AttrPts); if (n <= 0) return;
                 d.AttrPts -= n; d.AddAttr(a.Id, n); Game.Notify();
             }, true);
-            b.CustomMinimumSize = new Vector2(34, 0); b.AddThemeColorOverride("font_color", UiTheme.Highlight); h.AddChild(b);
+            b.CustomMinimumSize = new Vector2(34, 0); b.AddThemeColorOverride("font_color", UiTheme.Highlight); h.AddChild(b); AttrButtonPreview(b, a.Id, 1);
+            if (d.AttrPts >= 5)
+            {
+                var b5 = Btn("+5", () => { int n = Math.Min(5, d.AttrPts); if (n <= 0) return; d.AttrPts -= n; d.AddAttr(a.Id, n); Game.Notify(); }, true);
+                b5.CustomMinimumSize = new Vector2(34, 0); b5.AddThemeColorOverride("font_color", UiTheme.Highlight); h.AddChild(b5); AttrButtonPreview(b5, a.Id, 5);
+            }
         }
     }
 
@@ -54,8 +59,15 @@ public partial class Ui
 
     // ---- 2026-12-06 (the owner's play test): the attribute preview column. Hover an attribute (or click it to keep it) and the right
     // column lists exactly which derived stats one more point changes, before -> after, measured on the real stat pipeline.
-    static string _attrSel = "";
+    static string _attrSel = "", _attrLast = "str"; static int _attrLastN = 1;
     VBoxContainer? _attrPrevBox;
+    /// <summary>The +1 / +5 buttons preview what they would do (hover or keyboard focus); the row under them never sees that hover.</summary>
+    void AttrButtonPreview(Button b, string id, int n)
+    {
+        b.MouseEntered += () => ShowAttrPreview(id, n);
+        b.FocusEntered += () => ShowAttrPreview(id, n);
+        b.TooltipText = $"Spend {n} point{(n == 1 ? "" : "s")}: the column on the right shows what changes";
+    }
     static readonly (string n, Func<PlayerStats, float> f, string fmt)[] PrevStats =
     {
         ("Health", d => d.MaxHp(), "0"), ("Mana", d => d.MaxMp(), "0"), ("Stamina", d => d.MaxSt(), "0"),
@@ -67,6 +79,9 @@ public partial class Ui
         ("Healing done %", d => Game.TS["healP"], "0.0"), ("Healing received %", d => Game.TS["healIn"], "0.0"), ("Block %", d => Game.TS["block"], "0.0"),
         ("Tenacity %", d => Game.TS["tenacity"], "0.0"), ("Luck", d => Game.TS["luck"], "0.0"), ("Gold found %", d => Game.TS["goldP"], "0.0"),
         ("Buff duration %", d => Game.TS["buffDurP"], "0.0"), ("Roll stamina cost %", d => Game.TS["rollCostP"], "0.0"), ("Gear wear %", d => Game.TS["wearP"], "0.0"),
+        ("Cast speed %", d => Game.TS["castSpd"], "0.0"), ("Ranged damage %", d => Game.TS["rangedP"], "0.0"), ("Armor pen %", d => Game.TS["armorPenP"], "0.0"),
+        ("Holy damage %", d => Game.TS["holyP"], "0.0"), ("Shadow resist %", d => Game.TS["res_shadow"], "0.0"), ("Shop prices %", d => Game.TS["buyCost"], "0.0"),
+        ("Sell prices %", d => Game.TS["sellP"], "0.0"), ("Pet and summon damage %", d => Game.TS["cls_minionP"], "0.0"), ("Taming chance %", d => Game.TS["tameP"], "0.0"),
     };
     static readonly Dictionary<string, (string n, string d, Color c)> ClassicAttrs = new()
     {
@@ -96,10 +111,10 @@ public partial class Ui
     /// <summary>The Character window's right-hand preview column (filled by ShowAttrPreview).</summary>
     Control AttrPreviewColumn()
     {
-        var col = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0) }; col.AddThemeConstantOverride("separation", 1);
-        Lbl("ONE MORE POINT", 13, UiTheme.Highlight, col); col.AddChild(new HSeparator());
+        var col = new VBoxContainer { CustomMinimumSize = new Vector2(280, 0) }; col.AddThemeConstantOverride("separation", 1);
+        Lbl("ATTRIBUTE PREVIEW", 13, UiTheme.Highlight, col); col.AddChild(new HSeparator());
         _attrPrevBox = new VBoxContainer(); _attrPrevBox.AddThemeConstantOverride("separation", 0); col.AddChild(_attrPrevBox);
-        ShowAttrPreview(_attrSel == "" ? "str" : _attrSel);
+        ShowAttrPreview(_attrSel != "" ? _attrSel : _attrLast, _attrSel != "" ? 1 : _attrLastN);   // the last preview stays up (also after spending reopens the window)
         return col;
     }
     /// <summary>Hovering a row previews it; a click keeps it selected (shown when the mouse leaves).</summary>
@@ -107,22 +122,25 @@ public partial class Ui
     {
         pc.MouseFilter = Control.MouseFilterEnum.Pass;
         pc.MouseEntered += () => ShowAttrPreview(id);
-        pc.MouseExited += () => ShowAttrPreview(_attrSel == "" ? id : _attrSel);
+        pc.MouseExited += () => { if (_attrSel != "" && _attrSel != id) ShowAttrPreview(_attrSel); };   // otherwise the last preview stays
         pc.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { _attrSel = id; ShowAttrPreview(id); } };
     }
-    void ShowAttrPreview(string id)
+    void ShowAttrPreview(string id, int n = 1)
     {
-        var box = _attrPrevBox; if (box == null || !IsInstanceValid(box)) return;
-        foreach (var c in box.GetChildren()) c.QueueFree();
+        var box = _attrPrevBox; if (box == null || !IsInstanceValid(box) || Game.D == null) return;
+        string key = $"{id}:{n}:{Game.D.AttrOf(id)}:{Game.D.AttrPts}:{_attrSel}";
+        if (box.GetChildCount() > 0 && box.HasMeta("shown") && box.GetMeta("shown").AsString() == key) return;   // already showing this
+        _attrLast = id; _attrLastN = n; box.SetMeta("shown", key);
+        foreach (var c in box.GetChildren()) { box.RemoveChild(c); c.QueueFree(); }
         var d = Game.D; var (name, desc, col) = AttrInfo(id); int cur = d.AttrOf(id);
-        Lbl($"{name}  {cur} -> {cur + 1}" + (_attrSel == id ? "  (selected)" : ""), 15, col.Lightened(.3f), box);
-        var dl = Lbl(desc, 11, Dim, box); dl.AutowrapMode = TextServer.AutowrapMode.WordSmart; dl.CustomMinimumSize = new Vector2(240, 0);
-        var rows = AttrDelta(d, id);
+        Lbl($"{name}  {cur} -> {cur + n}  (+{n})" + (_attrSel == id ? "  selected" : ""), 15, col.Lightened(.3f), box);
+        var dl = Lbl(desc, 11, Dim, box); dl.AutowrapMode = TextServer.AutowrapMode.WordSmart; dl.CustomMinimumSize = new Vector2(270, 0);
+        var rows = AttrDelta(d, id, n);
         if (rows.Count == 0) { Lbl("No change to your stats", 12, Dim, box); return; }
         var g = new GridContainer { Columns = 2 }; g.AddThemeConstantOverride("h_separation", 8); g.AddThemeConstantOverride("v_separation", 0); box.AddChild(g);
-        foreach (var (n, a, b, fmt) in rows)
+        foreach (var (rn, a, b, fmt) in rows)
         {
-            Lbl(n, 12, Dim, g).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            Lbl(rn, 12, Dim, g).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             float dv = b - a; var l = Lbl($"{a.ToString(fmt)} -> {b.ToString(fmt)} ({(dv > 0 ? "+" : "")}{dv.ToString(fmt)})", 12, dv > 0 ? new Color("7ee08a") : new Color("ff6a5a"), g);
             l.HorizontalAlignment = HorizontalAlignment.Right;
         }

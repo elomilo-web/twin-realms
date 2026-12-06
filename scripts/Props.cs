@@ -1,4 +1,4 @@
-using Godot;
+﻿using Godot;
 
 namespace TwinRealms;
 
@@ -209,7 +209,7 @@ public partial class Npc : Node3D, IInteractable
     public void Die() { Gone = true; GoneAt = NpcSocial.Clock; KnockDown(1e9f); }
     /// <summary>Villagers' size (2026-12-06, the owner: "scale player model and npcs down by 20 percent"): data/tuning.json game.scale.npc;
     /// the model, the body capsule, the name plate and the hit body follow it.</summary>
-    public static float ModelScale => Mathf.Clamp(Tune.F("scale.npc", .8f), .4f, 1.5f);
+    public static float ModelScale => Mathf.Clamp(Tune.F("scale.npc", .72f), .4f, 1.5f);
     public override void _Ready()
     {
         AddToGroup("interact"); AddToGroup("npcs");

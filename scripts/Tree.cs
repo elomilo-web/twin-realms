@@ -68,7 +68,7 @@ public static class TreeDb
         foreach (var w in new[] { "sword", "katana", "greatsword", "axe", "mace", "dagger", "spear", "bow", "wand", "staff",
             "rapier", "scimitar", "halberd", "warhammer", "flail", "scythe", "claws", "greataxe", "whip", "crossbow", "javelin", "kunai",
             "colossal", "colossalaxe", "colossalhammer", "pan", "broom", "ladder", "door", "anchor", "lamppost", "fish", "chair", "cittern", "torch", "spade", "pitchfork" }) k.Add(w + "P");   // (A-11 weapon types, A-35 colossal and unexpected ones)
-        foreach (var a in new[] { "wis", "agi", "lck", "end", "buffDurP", "rollCostP", "wearP" }) k.Add(a);   // A-14 attributes and their new keys
+        foreach (var a in new[] { "wis", "agi", "lck", "end", "buffDurP", "rollCostP", "wearP", "wil", "per", "cha", "fth", "buyCost", "sellP", "tameP" }) k.Add(a);   // A-14 attributes and their new keys
         foreach (var a in Player.ClassKeys) k.Add(a);   // 2026-12-06 class resources, minions and forms (PlayerSkillsClass.cs)
         return k;
     }
@@ -178,34 +178,61 @@ public static class TreeDb
     }
 
     /// <summary>
-    /// A node can be taken when it touches a taken node or your class start. Your own start is free and never taken; another class's
-    /// start costs a point and gives nothing (no stats, no effects): it is the toll a hybrid pays to build on across the centre.
+    /// 2026-12-06 (owner: "let the player take skill nodes at any point, they do not need to be connected, but unconnected nodes cost 2
+    /// skill points instead of 1, and end nodes cost 4 skill points if unconnected"). Any node can be taken: 1 point when it touches a
+    /// taken node or your class start (an advanced gate counts as linked), else 2, or 4 for an END node (a keystone, a Mastery, or any
+    /// node with a single link). The points paid are kept per node (PlayerStats.TreePaid; missing = 1, so old saves need no change) and
+    /// a refund gives back exactly that. Linking an unlinked node later does NOT give the extra back (the tooltip says so).
+    /// Your own start is free and never taken; another class's start costs points and gives nothing (no stats, no effects).
+    /// Advanced nodes still need their path open (A-15: the gate's conditions) unless the gate is taken.
     /// </summary>
-    public static bool CanAlloc(TreeNode n, HashSet<int> tree, int pts, int start)
+    public static bool CanAlloc(TreeNode n, HashSet<int> tree, int pts, int start) => AllocWhy(n, tree, start) == "" && pts >= CostOf(n, tree, start);
+    /// <summary>Why a node cannot be taken at any price ("" = it can).</summary>
+    public static string AllocWhy(TreeNode n, HashSet<int> tree, int start)
     {
-        if (n.Id == start || tree.Contains(n.Id) || pts <= 0) return false;
-        if (n.Layer == 1 && n.Type == "gate") return PathOf(n) is { } p && PathOpen(p, tree, out _);   // A-15: an advanced path begins at its gate
+        if (n.Id == start) return "Your class start is already yours";
+        if (tree.Contains(n.Id)) return "Already taken";
+        if (PathOf(n) is { } p && !tree.Contains(p.Root) && !PathOpen(p, tree, out var why)) return $"{p.Name} is locked. {why}";
+        return "";
+    }
+    /// <summary>The node touches your tree (a taken node or your start); an advanced gate is its path's entry, so it always counts as linked.</summary>
+    public static bool Linked(TreeNode n, HashSet<int> tree, int start)
+    {
+        if (n.Layer == 1 && n.Type == "gate") return true;
         foreach (var a in n.Adj) if (a == start || tree.Contains(a)) return true;
         return false;
     }
+    /// <summary>An end node: a keystone, a Mastery, or a node with a single link (it costs 4 when taken unlinked).</summary>
+    public static bool IsEnd(TreeNode n) => n.Type == "key" || n.Adj.Count <= 1 || n.Name.EndsWith(" Mastery");
+    /// <summary>What taking n costs now: 1 linked, 2 unlinked, 4 an unlinked end node.</summary>
+    public static int CostOf(TreeNode n, HashSet<int> tree, int start) => Linked(n, tree, start) ? 1 : IsEnd(n) ? 4 : 2;
+    /// <summary>What a taken node cost (and gives back on a refund).</summary>
+    public static int PaidFor(PlayerStats d, int id) => d.TreePaid != null && d.TreePaid.TryGetValue(id, out var c) && c > 0 ? c : 1;
+    /// <summary>Every point the hero has in the tree (both layers).</summary>
+    public static int PaidTotal(PlayerStats d) { int s = 0; foreach (var id in d.Tree) s += PaidFor(d, id); return s; }
+    /// <summary>Take a node at its current cost (false: it cannot be taken or is too dear).</summary>
+    public static bool Alloc(PlayerStats d, TreeNode n, int start)
+    {
+        var set = new HashSet<int>(d.Tree); if (!CanAlloc(n, set, d.SkillPts, start)) return false;
+        int c = CostOf(n, set, start); d.Tree.Add(n.Id); d.SkillPts -= c; d.TreePaid ??= new();
+        if (c != 1) d.TreePaid[n.Id] = c; else d.TreePaid.Remove(n.Id);
+        return true;
+    }
+    /// <summary>Refund a taken node: gives back exactly what it cost.</summary>
+    public static bool Dealloc(PlayerStats d, TreeNode n, int start)
+    {
+        if (DeallocWhy(n, new HashSet<int>(d.Tree), start) != "") return false;
+        d.SkillPts += PaidFor(d, n.Id); d.Tree.Remove(n.Id); d.TreePaid?.Remove(n.Id); return true;
+    }
 
-    /// <summary>A node can be refunded when everything else you took still connects back to your class start (advanced nodes: to
-    /// their path's gate), and the advanced nodes you keep still have what opened them (A-15).</summary>
+    /// <summary>A node can be refunded at any time (2026-12-06: nodes no longer need to connect), as long as the advanced nodes you keep
+    /// still have what opened them (A-15).</summary>
     public static bool CanDealloc(TreeNode n, HashSet<int> tree, int start) => DeallocWhy(n, tree, start) == "";
     /// <summary>Why a taken node cannot be refunded ("" = it can).</summary>
     public static string DeallocWhy(TreeNode n, HashSet<int> tree, int start)
     {
         if (!tree.Contains(n.Id)) return "Not taken";
         var rest = new HashSet<int>(tree); rest.Remove(n.Id);
-        var seen = new HashSet<int>(); var q = new Stack<int>(); if (Get(start) != null) q.Push(start);
-        foreach (var p in Paths.Values) if (rest.Contains(p.Root) && seen.Add(p.Root)) q.Push(p.Root);
-        while (q.Count > 0)
-        {
-            var c = q.Pop();
-            foreach (var a in Nodes[c].Adj) if (rest.Contains(a) && seen.Add(a)) q.Push(a);
-        }
-        int live = 0; foreach (var id in rest) if (Get(id) != null) live++;   // (ids no layout has any more are ignored)
-        if (seen.Count != live) return n.Layer == 1 ? "Refund the nodes further along this path first: everything must stay connected to its gate" : "Refund the nodes further out first: everything you take must stay connected to your start";
         if (n.Layer == 0 && Invested(rest, 1) > 0)
         {
             if (Invested(rest, 0) < AdvPoints) return $"Your advanced nodes need {AdvPoints} points in the base tree: refund those first";
@@ -239,7 +266,7 @@ public static class TreeDb
             "formDurP" => $"+{s(v)}% form duration", "formCdr" => $"-{s(v)}% form cooldown",
             _ when k.StartsWith("form_") => $"Learn the {Forms.NameOf(k[5..])} form (Skills menu: put it on your hotbar)",
             "str" => $"+{s(v)} Strength", "dex" => $"+{s(v)} Dexterity", "vit" => $"+{s(v)} Vitality", "mag" => $"+{s(v)} Magic",
-            "wis" => $"+{s(v)} Wisdom", "agi" => $"+{s(v)} Agility", "lck" => $"+{s(v)} Luck", "end" => $"+{s(v)} Endurance",   // A-14
+            "wis" => $"+{s(v)} Wisdom", "agi" => $"+{s(v)} Agility", "lck" => $"+{s(v)} Luck", "end" => $"+{s(v)} Endurance", "wil" => $"+{s(v)} Willpower", "per" => $"+{s(v)} Perception", "cha" => $"+{s(v)} Charisma", "fth" => $"+{s(v)} Faith", "buyCost" => $"{s(v)}% shop prices", "sellP" => $"+{s(v)}% sell prices", "tameP" => $"+{s(v)}% taming chance",   // A-14
             "cls_resGain" => $"+{s(v)}% class resource gained (Blood, Rage, Ki, Heat ...)", "cls_resP" => $"+{s(v)}% stronger class resource bonus",
             "cls_resMax" => $"+{s(v)} maximum class resource", "cls_minionCap" => $"+{s(v)} minion{(v > 1 ? "s" : "")} at once", "cls_minionP" => $"+{s(v)}% minion damage",
             "cls_formDur" => $"+{s(v)}% class form duration", "cls_formP" => $"+{s(v)}% class form bonuses",

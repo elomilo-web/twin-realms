@@ -28,8 +28,8 @@
  },
  "items": {
   "_help": "like data/blocks.json 'items': things made at the crafting table that are not blocks (kept in the materials bag)",
-  "bucket_wood":  { "n": "Wooden Bucket", "sub": "Carries water (not lava) and milk: Interact on a water source to fill it, on a block to pour it, on a cow or goat to milk it", "out": 1, "cost": { "planks": 3 } },
-  "bucket_iron":  { "n": "Iron Bucket", "sub": "Carries water, lava and milk: Interact on a source to fill it, on a block to pour it, on a cow or goat to milk it", "out": 1, "cost": { "ironbar": 3 } },
+  "bucket_wood":  { "n": "Wooden Bucket", "sub": "Carries water (not lava) and milk. Put it on a build slot and hold it: Interact on a water source fills it, on a block pours it; Interact on a cow or goat milks it", "out": 1, "cost": { "planks": 3 } },
+  "bucket_iron":  { "n": "Iron Bucket", "sub": "Carries water, lava and milk. Put it on a build slot and hold it: Interact on a source fills it, on a block pours it; Interact on a cow or goat milks it", "out": 1, "cost": { "ironbar": 3 } },
   "compost":      { "n": "Rich Compost", "sub": "Fertilizer: Interact on a growing crop to speed it along (data/farm.json fertilizers)", "out": 2, "cost": { "leaves": 3, "dirt": 1 } },
   "growth_tonic": { "n": "Growth Tonic", "sub": "Strong fertilizer: a growing crop jumps most of the way to ripe", "out": 2, "cost": { "compost": 2, "bloodroot": 1, "sunleaf": 1 } }
  }

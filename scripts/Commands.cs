@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -199,7 +199,8 @@ public static class Commands
         });
         AdminCommands.RegisterAll();
         DevMenu.RegisterCommands();   // /dev and /tune: the dev menu (scripts/dev/DevMenu.cs)
-        LabPick.RegisterCommands();   // /lab: pick & edit in the world, asset gallery (scripts/dev/LabPick.cs, AssetGallery.cs)
+        LabPick.RegisterCommands();
+        LookPanel.RegisterCommands();   // /look and F7: the live world colour panel (scripts/dev/LookPanel.cs)   // /lab: pick & edit in the world, asset gallery (scripts/dev/LabPick.cs, AssetGallery.cs)
     }
 }
 

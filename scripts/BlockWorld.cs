@@ -76,6 +76,7 @@ public partial class BlockWorld : Node3D
             _slots[Blocks.AccentSlot(d.Id)] = Blocks.AccentMaterial(d);
         }
         Blocks.RefreshTints();
+        BlockPlants.Reset(); BlockPlants.Load();   // the grass plants (models + data) before any chunk is meshed
         BlockAtlas.Build();   // every tile face into one texture array + 2 shared materials (data/perf.json blocks.atlas; the per-face materials above stay for icons, previews, falling blocks)
     }
     public override void _ExitTree() { if (I == this) I = null; SetCut(null); }
@@ -167,7 +168,7 @@ public partial class BlockWorld : Node3D
     {
         if (InDungeonArea || _foreign) return false;
         Store(Game.D); DropArea(); _over = null; Area = null; _center = (int.MinValue, 0);
-        Blocks.Reload(); Blocks.ResetLooks(); LavaLook.Reset(); _lavaGrid = -1; TuftMat = null; _gravN = -1; _fallMesh.Clear();
+        Blocks.Reload(); Blocks.ResetLooks(); LavaLook.Reset(); BlockPlants.Reset(); _lavaGrid = -1; TuftMat = null; _gravN = -1; _fallMesh.Clear();
         _radius = Blocks.Radius; _perFrame = (int)Blocks.F("world.meshPerFrame", 2);
         MakeSlots();
         return true;
@@ -249,6 +250,7 @@ public partial class BlockWorld : Node3D
         }
         if (Blocks.HasLights) LightTick(a, p.GlobalPosition, (float)delta);
         LavaLightTick(a, p.GlobalPosition, (float)delta);
+        BlockPlants.Mat?.SetShaderParameter("now", BlockPlants.Now);   // the plants' grow-in clock
         MineSites.Tick(a, (float)delta, overworld);   // 2026-12-05: monster spawners near a hero (host / single player)
         _tick -= (float)delta;
         if (_tick <= 0) { _tick = Blocks.F("world.tick", .25f); if (!Net.IsClient) { FluidTick(a); FireTick(a, Blocks.F("world.tick", .25f)); GrassTick(a, p.GlobalPosition, Blocks.F("world.tick", .25f)); } else GravityTick(a); StatusTick(Blocks.F("world.tick", .25f)); FlushNet(a); }
@@ -299,43 +301,34 @@ public partial class BlockWorld : Node3D
         c.Node.Mesh = mesh.GetSurfaceCount() > 0 ? mesh : null;
         if (c.Body == null || !IsInstanceValid(c.Body)) { c.Body = new StaticBody3D { CollisionLayer = 1 }; c.Shape = new CollisionShape3D(); c.Body.AddChild(c.Shape); AddChild(c.Body); c.Body.SetMeta("blocks", true); }
         foreach (var ch in c.Node.GetChildren()) if (ch is MultiMeshInstance3D) ch.QueueFree();
-        // (TuftMat: a copy of Flora.GrassMat with vox_cut = 0, made on first use)
-        if (md.Tufts.Count > 0 && Flora.GrassMesh != null && Flora.GrassMat != null && Game.Set.Grass > 0f)
+        // 2026-12-06: chibi grass plants (BlockPlants): one MultiMesh per model, transform + colour (size shade) + custom (born time)
+        BlockPlants.Load();
+        if (md.Tufts.Count > 0 && BlockPlants.On && BlockPlants.Mat != null)
         {
-            float gs = Game.Set.Grass; var ts = new List<Transform3D>(); var tcs = new List<Color>();
-            var cam = GetViewport().GetCamera3D();   // full density within ~2 chunks of the camera, half beyond, capped per chunk
-            if (cam != null) { var cc = c.Node.ToGlobal(new Vector3((c.Cx + .5f) * c.S * Blocks.Size, cam.GlobalPosition.Y, (c.Cz + .5f) * c.S * Blocks.Size)); if (cc.DistanceTo(cam.GlobalPosition) > Tune.F("blocks.tuftFullM", 40f)) gs *= .5f; }
-            for (int i = 0; i < md.Tufts.Count && ts.Count < 600; i++) if (md.TuftKeep[i] < gs) { ts.Add(md.Tufts[i]); tcs.Add(md.TuftCols[i]); }
-            _tuftTotal += ts.Count; if (++_tuftChunks % 40 == 0) GD.Print($"[tufts] {_tuftTotal} instances built over {_tuftChunks} chunk builds");
-            if (ts.Count > 0)
+            int nk = BlockPlants.Meshes.Length, cap = (int)Blocks.F("grass.plants.maxPerChunk", 500);
+            for (int kind = 0; kind < nk; kind++)
             {
-                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = Flora.GrassMesh, InstanceCount = ts.Count };
-                // one buffer for all instances (12 transform floats by rows + 4 colour floats each): two engine calls per tuft made a chunk
-                // with 600 tufts cost 1200 crossings into the engine
-                var buf = new float[ts.Count * 16];
-                for (int i = 0; i < ts.Count; i++)
+                if (BlockPlants.Meshes[kind] is not { } pm) continue;
+                int cnt = 0; for (int i = 0; i < md.Tufts.Count && cnt < cap; i++) if ((int)md.TuftCols[i].R == kind) cnt++;
+                if (cnt == 0) continue;
+                var buf = new float[cnt * 20]; int o = 0, made = 0;
+                for (int i = 0; i < md.Tufts.Count && made < cnt; i++)
                 {
-                    var t = ts[i]; var b = t.Basis; int o = i * 16; Color cl = tcs[i];
-                    buf[o] = b.Row0.X; buf[o + 1] = b.Row0.Y; buf[o + 2] = b.Row0.Z; buf[o + 3] = t.Origin.X;
-                    buf[o + 4] = b.Row1.X; buf[o + 5] = b.Row1.Y; buf[o + 6] = b.Row1.Z; buf[o + 7] = t.Origin.Y;
-                    buf[o + 8] = b.Row2.X; buf[o + 9] = b.Row2.Y; buf[o + 10] = b.Row2.Z; buf[o + 11] = t.Origin.Z;
-                    buf[o + 12] = cl.R; buf[o + 13] = cl.G; buf[o + 14] = cl.B; buf[o + 15] = cl.A;
+                    var tc = md.TuftCols[i]; if ((int)tc.R != kind) continue;
+                    var tt = md.Tufts[i]; var b = tt.Basis;
+                    buf[o] = b.Row0.X; buf[o + 1] = b.Row0.Y; buf[o + 2] = b.Row0.Z; buf[o + 3] = tt.Origin.X;
+                    buf[o + 4] = b.Row1.X; buf[o + 5] = b.Row1.Y; buf[o + 6] = b.Row1.Z; buf[o + 7] = tt.Origin.Y;
+                    buf[o + 8] = b.Row2.X; buf[o + 9] = b.Row2.Y; buf[o + 10] = b.Row2.Z; buf[o + 11] = tt.Origin.Z;
+                    buf[o + 12] = tc.B; buf[o + 13] = tc.B; buf[o + 14] = tc.B; buf[o + 15] = 1f;
+                    buf[o + 16] = tc.G; buf[o + 17] = 0; buf[o + 18] = 0; buf[o + 19] = 0;
+                    o += 20; made++;
                 }
+                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = pm, InstanceCount = made };
                 mm.Buffer = buf;
-                if (TuftMat == null)
-                {
-                    TuftMat = (ShaderMaterial)Flora.GrassMat.Duplicate(); TuftMat.SetShaderParameter("vox_cut", 0f);   // the field grass hides itself inside the block square; tufts must not
-                    // 2026-12-06: the roots take the painted grass block's colour (blocks.json grass.tuft, darkened by grass.tuftRoot) instead of
-                    // the photo ground texture times look.json grass_tint, so tufts match the block they stand on
-                    var (ak, ac) = Blocks.KkAccentOf(Blocks.Id("grass"));
-                    var root = (ak == 3 ? ac : new Color("4cb838")) * Blocks.F("grass.tuftRoot", .7f);
-                    var white = Image.CreateEmpty(1, 1, false, Image.Format.Rgb8); white.Fill(Colors.White);
-                    TuftMat.SetShaderParameter("ground_tex", ImageTexture.CreateFromImage(white)); TuftMat.SetShaderParameter("ground_tint", new Color(root.R, root.G, root.B));
-                }
-                c.Node.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = TuftMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 45f, VisibilityRangeEndMargin = 6f });
+                float far = BlockPlants.Range;
+                c.Node.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = BlockPlants.Mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = far + c.S * Blocks.Size * .75f, VisibilityRangeEndMargin = 6f });
             }
-        }
-        c.Shape!.Shape = md.Faces.Length > 0 ? new ConcavePolygonShape3D { Data = md.Faces, BackfaceCollision = true } : null;   // block walls are only their faces: solid from both sides, so nothing slips through from behind
+        }        c.Shape!.Shape = md.Faces.Length > 0 ? new ConcavePolygonShape3D { Data = md.Faces, BackfaceCollision = true } : null;   // block walls are only their faces: solid from both sides, so nothing slips through from behind
         c.MeshedVersion = md.Version; c.State = 5;
         ScanLights(c);
         MineSites.Shown(a, c);   // 2026-12-05: generated loot chests (boats, mineshafts, spawner rooms) fill for this hero

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -183,7 +183,7 @@ public partial class BlockWorld
                     {
                         byte id = c.Id[c.Index(x - cx * S, y, z - cz * S)]; if (id == 0) { above = 0; continue; }
                         hits++;
-                        if (id == dirt && above == 0 && _grassRng.NextDouble() < chance && GrassBeside(a, x, y, z, grass)) Change(x, y, z, grass);
+                        if (id == dirt && above == 0 && _grassRng.NextDouble() < chance && GrassBeside(a, x, y, z, grass)) { BlockPlants.Sprout(x, y, z); Change(x, y, z, grass); }
                         else if (id == grass && above != 0 && _grassRng.NextDouble() < die && Smothers(above) && a.Diff.ContainsKey(BlockArea.BKey(x, y + 1, z))) Change(x, y, z, dirt);
                         above = id;
                     }

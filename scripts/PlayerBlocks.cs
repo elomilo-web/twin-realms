@@ -207,6 +207,8 @@ public partial class Player
         if (plMat != "") ItemPlace.BarHold(plMat); else ItemPlace.BarRelease();
         // the fishing rod slot: Attack casts and reels (Fishing.cs), nothing is dug or placed
         if (rodSlot) { HideBlockFx(); _digT = 0; _swingCd = 0; _bTarget = null; _plDig = null; SwingPose(false); return; }
+        // the bucket slot (2026-12-06): fill and pour, nothing is dug or placed
+        if (slotRaw == BuilderBox.BucketKey) { HideBlockFx(); _digT = 0; _swingCd = 0; _bTarget = null; _plDig = null; SwingPose(_swingT > 0); BucketInput(captured || ForcedTarget != null); return; }
         if (DesignInput(dt, captured)) { _digT = 0; _swingCd = 0; SwingPose(false); return; }   // A-28 (BuildLibrary.cs): placing a saved design replaces dig / place
         if (captured && !lockUsed && plMat == "" && Input.IsActionJustPressed(Inputs.BlockRotate)) { _rot = (byte)((_rot + 1) % 3); Ui.Note("Placing along " + (_rot == 0 ? "up" : _rot == 1 ? "east-west" : "north-south"), Ui.Dim); }
         _placeCd = Mathf.Max(0, _placeCd - dt); _placeRep -= dt;
@@ -241,6 +243,13 @@ public partial class Player
         if (dig && id != 0 && id != 255)
         {
             if (t.b != _digAt) { _digAt = t.b; _digT = 0; }
+            // 2026-12-06: a grass plant on the aimed top comes off first (BlockPlants: a quick swing, sometimes a seed), then the block digs
+            if (t.n.Y > 0 && BlockPlants.Has(a, t.b))
+            {
+                FaceBlockAim(); _digT += dt; DigSwing(dt, null);
+                if (_digT >= BlockPlants.CutTime) { BlockPlants.Cut(a, t.b, _bHit); _digT = 0; }
+                return;
+            }
             var def = Blocks.Def(id); var held = Held; float till = TillTime(a, t.b);   // a hoe on soil tills it (PlayerTools.cs)
             float need = !float.IsInfinity(till) ? till : ToolDb.DigTime(def, held) * (BlockWorld.I.Frozen(t.b.X, t.b.Y, t.b.Z) ? .5f : 1f) / DigMul(def);   // what is held (ToolDb); F-24: mining / woodcutting levels dig faster
             bool locked = BlockUse.Protects(a, t.b.X, t.b.Y, t.b.Z) && !BlockUse.MayOpen(a, BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z), BlockUse.Me, BlockUse.Admin);
@@ -335,6 +344,7 @@ public partial class Player
     string? SlotModel(string raw)
     {
         if (raw == BuilderBox.RodKey) return BuilderBox.RodReach ? "code:rod" : ToolDb.HeldModel(ToolDb.Hand);
+        if (raw == BuilderBox.BucketKey) return Buckets.Owned && PlacedItems.ForItem("bucket") != null ? HeldLook.Tool("pl:bucket") : ToolDb.HeldModel(ToolDb.Hand);   // the bucket model in the hand
         if (BuilderBox.IsToolKey(raw)) return ToolDb.HeldModel(Held);
         string k = HeldLook.Key(raw);
         return k != "" ? HeldLook.Tool(k) : ToolDb.HeldModel(ToolDb.Hand);
@@ -481,9 +491,38 @@ public partial class Player
             if (BuilderBox.Count(BuilderBox.MatOf(b[i])) <= 0) b[i] = "";                                  // a block or furniture: none left anywhere
         }
         if (Game.D.HeldTool != BarToolsSeeded) SeedTools();
+        bool bk = Buckets.Owned; if (bk && !_bucketHad) BarAddTool(BuilderBox.BucketKey); _bucketHad = bk;   // a first bucket (made, bought, or on load): onto a free slot
         foreach (var k in Owned()) { if (b.Contains(k) || b.Contains("*" + k)) continue; int e = b.IndexOf(""); if (e < 0) break; b[e] = k; }
     }
     const string BarToolsSeeded = "#bar";
+    bool _bucketHad;
+    /// <summary>
+    /// The bucket in hand (the build hotbar's bucket slot, 2026-12-06: the owner, "to collect fluids with buckets they need to be in hand"):
+    /// Use or Attack on a still water or lava source fills an empty bucket (the source becomes air: Buckets.Fill), on the face of an aimed
+    /// block pours a full one there (Buckets.Pour, through the block change and the fluid sim). Nothing happens from the pack or by itself.
+    /// </summary>
+    void BucketInput(bool act)
+    {
+        if (Dead || Mounted || BlockWorld.I?.Area is not { } a) return;
+        bool mine = Prompt == ""; string key = "[" + Inputs.KeyOf(Inputs.Use) + "] ";
+        bool press = act && mine && (Input.IsActionJustPressed(Inputs.Use) || Input.IsActionJustPressed(Inputs.Attack));
+        void Swung() { _swingT = .28f; _swingSerial++; FaceBlockAim(); }
+        if (Buckets.HasEmpty && Buckets.SourceAim(this) is { } c && Buckets.FillPrompt(a, c) is { } fp)
+        {
+            bool can = fp.StartsWith("Fill");
+            if (mine) Prompt = can ? key + fp : fp;
+            if (can && press) { Buckets.Fill(a, c); Swung(); _barRefresh = 0; }
+            return;
+        }
+        string full = Buckets.Full;
+        if (full != "" && AimNow() is { } an && Buckets.PourPrompt(a, an.b, an.n) is { } pp)
+        {
+            if (mine) Prompt = key + pp;
+            if (press) { Buckets.Pour(a, an.b, an.n); Swung(); _barRefresh = 0; }
+            return;
+        }
+        if (mine) Prompt = full != "" ? GatherDb.Mat(full).Name + ": aim at a block to pour it" : Buckets.HasEmpty ? "Bucket: aim at a still water or lava source to fill it" : "";
+    }
     /// <summary>Once per hero (PlayerStats.HeldTool marks it): the best pickaxe, axe, shovel and hoe and the fishing rod onto free slots, from slot 9 leftwards.</summary>
     void SeedTools()
     {
@@ -748,6 +787,12 @@ public partial class BuildHotbar : Control
                 var mod = BuilderBox.RodReach ? Colors.White : new Color(1, 1, 1, .4f);
                 ItemPreview.Draw(this, "", "fishing_rod", r.Grow(-r.Size.X * .14f), mod.A);
                 if (ItemPreview.LabelsOn) { int nf = Mathf.Max(9, fs - 2); Txt(font, new Vector2(r.Position.X - gap * .5f, r.End.Y + nf + 1), ShortName("Fishing Rod", r.Size.X + gap, nf, font), nf, on ? Gold : UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, r.Size.X + gap); }
+            }
+            else if (k == BuilderBox.BucketKey && Buckets.Shown is { Length: > 0 } bk)
+            {   // the bucket slot (2026-12-06): the bucket Use pours (a full one) or fills, with how many buckets in all
+                ItemPreview.Draw(this, "mat:" + bk, GatherDb.Mat(bk).Name, r.Grow(-r.Size.X * .14f));
+                Txt(font, new Vector2(r.Position.X, r.End.Y - 4), Buckets.Count.ToString(), fs, Colors.White, HorizontalAlignment.Right, r.Size.X - 5);
+                if (ItemPreview.LabelsOn) { int nf = Mathf.Max(9, fs - 2); Txt(font, new Vector2(r.Position.X - gap * .5f, r.End.Y + nf + 1), ShortName(GatherDb.Mat(bk).Name, r.Size.X + gap, nf, font), nf, on ? Gold : UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, r.Size.X + gap); }
             }
             else if (k.StartsWith("tool:") && BuilderBox.ToolItem(k, out bool inBox) is { } ti)
             {   // a tool item (2026-12-05): its picture, durability bar, name; dim while it is in the Builder's Box out of reach

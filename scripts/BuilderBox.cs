@@ -60,8 +60,12 @@ public static class BuilderBox
 
     // ---------------------------------------------------------------- life tools (2026-12-05): tool items and the fishing rod
     public const string RodKey = "rod";
+    /// <summary>2026-12-06 (the owner: "to collect fluids with buckets they need to be in hand"): the bucket slot. While it is the chosen
+    /// build slot the hero holds a bucket: Use / Attack on a water or lava source fills an empty one, on a block face pours a full one
+    /// (PlayerBlocks.BucketInput). Buckets stay pack materials (data/gather.json); the slot stands for all of them.</summary>
+    public const string BucketKey = "bucket";
     public static List<Item> BoxTools => Game.D.BoxTools ??= new();
-    public static bool IsToolKey(string k) => k == RodKey || k.StartsWith("tool:");
+    public static bool IsToolKey(string k) => k == RodKey || k == BucketKey || k.StartsWith("tool:");
     public static string ToolKey(Item it) { if (it.Uid == 0) it.Uid = ToolDb.NewUid(Game.D); return "tool:" + it.Uid; }
     /// <summary>The tool item of a "tool:&lt;uid&gt;" key: in the pack, else in the box (inBox; reachable or not); null = gone.</summary>
     public static Item? ToolItem(string k, out bool inBox)
@@ -77,7 +81,7 @@ public static class BuilderBox
     /// <summary>The rod can be used: it is owned (it lives in the Builder's Box's tool inventory, always with the hero).</summary>
     public static bool RodReach => RodOwned;
     /// <summary>A tool slot's thing still exists (broken tools too: they can be repaired).</summary>
-    public static bool ToolExists(string k) => k == RodKey ? RodOwned : ToolItem(k, out _) != null;
+    public static bool ToolExists(string k) => k == RodKey ? RodOwned : k == BucketKey ? Buckets.Owned : ToolItem(k, out _) != null;
     /// <summary>Moves a tool item from the pack into the box (tools never go back into the pack).</summary>
     public static bool MoveTool(Item it, bool toBox)
     {
@@ -150,6 +154,7 @@ public static class BuilderBox
     {
         string k = Unpin(raw);
         if (k == RodKey) return "Fishing Rod";
+        if (k == BucketKey) return Buckets.Shown is { Length: > 0 } bk ? GatherDb.Mat(bk).Name : "Bucket";
         if (k.StartsWith("tool:")) return ToolItem(k, out _)?.Name ?? "";
         if (IsPlKey(k)) return PlacedItems.ForItem(k[3..])?.Name ?? GatherDb.Mat(k[3..]).Name;
         if (Blocks.Exists(k)) return Blocks.Def(Blocks.Id(k)).Name;
@@ -198,6 +203,7 @@ public partial class Ui
             var cell = new ItemSlot { CustomMinimumSize = new Vector2(52, 52), Selected = i == sel, Label = false, Empty = (i + 1).ToString() };
             if (mat != "") { cell.IconId = "pv:mat:" + mat; cell.Caption = BuilderBox.NameOf(raw); cell.Count = BuilderBox.Have(mat); cell.Tint = GatherDb.Mat(mat).Col; }
             else if (raw == BuilderBox.RodKey) { cell.IconId = "fishing_rod"; cell.Caption = "Fishing Rod"; cell.Count = d.Rod + d.BoxRod; cell.Tint = UiTheme.Highlight; }
+            else if (raw == BuilderBox.BucketKey && Buckets.Shown is { Length: > 0 } bk) { cell.IconId = "pv:mat:" + bk; cell.Caption = GatherDb.Mat(bk).Name; cell.Count = Buckets.Count; cell.Tint = GatherDb.Mat(bk).Col; }
             else if (BuilderBox.ToolItem(raw, out _) is { } ti) cell.Item = ti;
             else if (raw != "") cell.Caption = BuilderBox.NameOf(raw);
             cell.TooltipText = $"Slot {i + 1}: " + (raw == "" ? "empty" : BuilderBox.NameOf(raw)) + (pad ? $"\n{aName}: choose this slot   {yName}: clear it" : "\nClick: choose this slot   Right-click: clear it");
@@ -259,6 +265,14 @@ public partial class Ui
                 if (right) { BuilderBox.AssignTool(BuilderBox.RodKey, sel); Re(); return; }
                 _bbTool = _bbTool == -1 ? 0 : -1; Sfx.Play("click"); Re();
             };
+            tg.AddChild(cell);
+        }
+        if (Buckets.Shown is { Length: > 0 } bkt && Match("Bucket", "bucket"))
+        {   // the buckets (2026-12-06): used only from a build slot (in hand); click or right-click puts them on the chosen slot
+            nt++;
+            var cell = new ItemSlot { IconId = "pv:mat:" + bkt, Caption = GatherDb.Mat(bkt).Name, Count = Buckets.Count, Tint = GatherDb.Mat(bkt).Col, CustomMinimumSize = new Vector2(Cell, Cell) };
+            cell.TooltipText = $"Buckets: {Buckets.Describe}\nClick or right-click: put them on build slot {sel + 1}. With that slot chosen, {Inputs.KeyOf(Inputs.Use)} on a water or lava source fills an empty bucket, on a block pours a full one.";
+            cell.Clicked += _ => { HideTip(); BuilderBox.AssignTool(BuilderBox.BucketKey, sel); Re(); };
             tg.AddChild(cell);
         }
         for (; nt < 17; nt++) tg.AddChild(new ItemSlot { CustomMinimumSize = new Vector2(Cell, Cell) });

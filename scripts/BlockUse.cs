@@ -345,6 +345,7 @@ public static class BlockStep
 /// lava) takes a water or lava source block under the reticle (Interact; the block goes, the bucket is full: "bucket_wood_water",
 /// "bucket_water", "bucket_lava"); a full one pours its source back onto the face of an aimed block (Interact in mining mode where the
 /// block has no other use), and the bucket is empty again. Cows and goats fill nothing: milking keeps the bucket and gives milk (Ranch.cs).
+/// 2026-12-06: used only in hand, from the build hotbar's bucket slot (BuilderBox.BucketKey, PlayerBlocks.BucketInput); never from the pack.
 /// The usual edit rules apply (dungeons, arena, town zones, the online server's no-dig rule).
 /// </summary>
 public static class Buckets
@@ -352,6 +353,17 @@ public static class Buckets
     public const string Wood = "bucket_wood", Iron = "bucket_iron", WoodWater = "bucket_wood_water", Water = "bucket_water", Lava = "bucket_lava";
     static Dictionary<string, int> M => Game.D.Mats;
     public static bool HasEmpty => M.GetValueOrDefault(Wood) > 0 || M.GetValueOrDefault(Iron) > 0;
+    static readonly string[] All = { Wood, Iron, WoodWater, Water, Lava };
+    /// <summary>Any bucket at all, empty or full (the build hotbar's bucket slot stays while true).</summary>
+    public static bool Owned => All.Any(k => M.GetValueOrDefault(k) > 0);
+    /// <summary>A bucket is in hand: build mode with the build hotbar's bucket slot chosen (filling, pouring and milking need it).</summary>
+    public static bool InHand => Player.BuildMode && Player.Instance is { } p && p.HotbarKeys is { } ks && p.HotbarSel >= 0 && p.HotbarSel < ks.Count && ks[p.HotbarSel] == BuilderBox.BucketKey;
+    /// <summary>How many buckets, empty and full.</summary>
+    public static int Count => All.Sum(k => M.GetValueOrDefault(k));
+    /// <summary>The bucket the slot shows in hand: a full one first (what Use pours), else an empty one (iron before wood); "" = none.</summary>
+    public static string Shown => Full != "" ? Full : M.GetValueOrDefault(Iron) > 0 ? Iron : M.GetValueOrDefault(Wood) > 0 ? Wood : "";
+    /// <summary>"2 Iron Bucket, 1 Bucket of Water" for tooltips.</summary>
+    public static string Describe => string.Join(", ", All.Where(k => M.GetValueOrDefault(k) > 0).Select(k => $"{M[k]} {GatherDb.Mat(k).Name}"));
     /// <summary>The full bucket that would be poured (water before lava), or "".</summary>
     public static string Full => M.GetValueOrDefault(WoodWater) > 0 ? WoodWater : M.GetValueOrDefault(Water) > 0 ? Water : M.GetValueOrDefault(Lava) > 0 ? Lava : "";
     static void Swap(string from, string to) { var m = M; m[from] = m.GetValueOrDefault(from) - 1; if (m[from] <= 0) m.Remove(from); m[to] = m.GetValueOrDefault(to) + 1; }

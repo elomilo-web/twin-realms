@@ -157,9 +157,10 @@ public static class Game
             if (d == null) return false;
             D = d; TreeDb.Load();
             D.GainXp(0);   // the levelling curve changed: settle any experience already past the next level
-            if (D.TreeVer < TreeDb.Version && Progression.TreeRecount) { D.SkillPts = Progression.TreeStart + Races.Get(D.Race).Pts + Math.Max(0, D.Level - 1) * Progression.TreePerLevel; D.Tree.Clear(); D.TreeVer = TreeDb.Version; TreeRefunded = true; }   // 2026-12-06 (owner: 'level up should give 1 skill tree point'): the tree is rebuilt and the points recounted at the new rate
-            if (D.TreeVer < TreeDb.Version) { D.SkillPts += D.Tree.Count + Progression.TreeRetro(D.TreeVer, D.Level); D.Tree.Clear(); D.TreeVer = TreeDb.Version; TreeRefunded = true; }   // the tree was rebuilt: refund every point (base and advanced nodes share D.Tree); A-15: plus the points the new per-level rate would have given
+            if (D.TreeVer < TreeDb.Version && Progression.TreeRecount) { D.SkillPts = Progression.TreeStart + Races.Get(D.Race).Pts + Math.Max(0, D.Level - 1) * Progression.TreePerLevel; D.Tree.Clear(); D.TreePaid?.Clear(); D.TreeVer = TreeDb.Version; TreeRefunded = true; }   // 2026-12-06 (owner: 'level up should give 1 skill tree point'): the tree is rebuilt and the points recounted at the new rate
+            if (D.TreeVer < TreeDb.Version) { D.SkillPts += TreeDb.PaidTotal(D) + Progression.TreeRetro(D.TreeVer, D.Level); D.Tree.Clear(); D.TreePaid?.Clear(); D.TreeVer = TreeDb.Version; TreeRefunded = true; }   // the tree was rebuilt: refund every point (base and advanced nodes share D.Tree); A-15: plus the points the new per-level rate would have given
             D.Tree.RemoveAll(id => TreeDb.Get(id) == null);   // (an id no layout has: dropped, never a crash)
+            D.TreePaid ??= new(); foreach (var k in new List<int>(D.TreePaid.Keys)) if (!D.Tree.Contains(k)) D.TreePaid.Remove(k);   // 2026-12-06: prices of nodes no longer held (older saves have none: every node cost 1)
             BlockWorld.CheckGrid(D);   // block changes saved on another block size are dropped (half-size blocks, 2026-12-04)
             ToolDb.Ensure(D);   // 2026-12-05: the owned tool tiers of before become pack items once (Tools.cs)
             Proficiency.LoadNote = Proficiency.Settle(D);   // 2026-12-05: worn gear the class cannot use goes to the pack / home storage (Proficiency.cs)

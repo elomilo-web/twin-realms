@@ -338,7 +338,7 @@ public partial class Player
         if (_nsT > 0 && (_nsT -= dt) <= 0 && _nsLight != null && IsInstanceValid(_nsLight)) _nsLight.Visible = false;
         Farm.Tick(dt); Ranch.Tick(this, dt);
         HungerTick(dt);   // PlayerHunger.cs
-        TrampleTick(); BucketFillInput(captured);
+        TrampleTick();   // (buckets: only from the build hotbar's bucket slot now, PlayerBlocks.BucketInput)
         DesignTick(dt, captured);
     }
     float _fallVy; bool _wasFloorT;
@@ -350,14 +350,6 @@ public partial class Player
         else if (!_wasFloorT && _fallVy < 0 && BlockWorld.Enabled && BlockWorld.I?.Area is { } a && a.Key == "overworld" && !Dead)
         { var f = GlobalPosition + Vector3.Down * .1f; Farm.Landed(a, Blocks.Cell(f.X), Blocks.Cell(f.Y), Blocks.Cell(f.Z), -_fallVy); }
         if (floor) _fallVy = 0; _wasFloorT = floor;
-    }
-    /// <summary>An empty bucket and a water or lava source under the reticle: Interact fills it (Buckets in BlockUse.cs).</summary>
-    void BucketFillInput(bool captured)
-    {
-        if (!captured || Dead || Prompt != "" || !Buckets.HasEmpty || !BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return;
-        if (Buckets.SourceAim(this) is not { } c || Buckets.FillPrompt(a, c) is not { } p) return;
-        bool can = p.StartsWith("Fill"); Prompt = can ? "[" + Inputs.KeyOf(Inputs.Use) + "] " + p : p;
-        if (can && Input.IsActionJustPressed(Inputs.Use)) Buckets.Fill(a, c);
     }
 
     /// <summary>
@@ -384,7 +376,6 @@ public partial class Player
             else act = () => Ui.I?.OpenStation(st);
         }
         else if (BuildMode && Farm.CanTill(a, b)) { p = key + "Till the soil"; act = () => Farm.Till(a, b); }
-        else if (BuildMode && !BlockUse.IsDoor(id) && !BlockUse.IsChest(id) && Buckets.PourPrompt(a, b, n) is { } pour) { p = key + pour; act = () => Buckets.Pour(a, b, n); }   // a full bucket (BlockUse.cs Buckets)
         else return null;
         bool mine = Prompt == ""; if (mine) Prompt = p;
         if (mine && act != null && Input.IsActionJustPressed(Inputs.Use)) act();

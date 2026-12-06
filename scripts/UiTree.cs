@@ -92,7 +92,7 @@ public partial class TreeView : Control, IPadFocus
                 if (cp.X < -cr || cp.Y < -cr || cp.X > Size.X + cr || cp.Y > Size.Y + cr) continue;
                 DrawCircle(cp, cr, cl.Col with { A = cl.Core ? .07f : .045f }); DrawArc(cp, cr, 0, Mathf.Tau, 64, cl.Col with { A = cl.Core ? .55f : .35f }, cl.Core ? 2.5f : 1.5f);
             }
-        var onPath = _path != null ? new HashSet<int>(_path) : new HashSet<int>();
+        var onPath = _path != null && Input.IsKeyPressed(Key.Shift) ? new HashSet<int>(_path) : new HashSet<int>();   // the linked route shows while Shift is held (Shift+click takes it)
         bool afford = _path != null && _path.Count <= d.SkillPts;
         var pathCol = afford ? new Color(.45f, 1f, .6f) : new Color(1f, .55f, .45f);
         // advanced layer: which paths are open (their gate can be taken or is taken); the rest are drawn dim
@@ -110,6 +110,7 @@ public partial class TreeView : Control, IPadFocus
         {
             var p = ToScreen(n); if (p.X < -40 || p.Y < -40 || p.X > Size.X + 40 || p.Y > Size.Y + 40) continue;
             bool on = alloc.Contains(n.Id); bool can = TreeDb.CanAlloc(n, set, d.SkillPts, _start); float r = Rad(n);
+            int cost = can ? TreeDb.CostOf(n, set, _start) : 0; if (cost > 1) can = false;   // 2026-12-06: only linked (1-point) nodes pulse gold; unlinked ones get a quiet ring in their price colour below
             var gold = new Color(.8f, .62f, .26f); bool hov = _hover == n.Id; bool isStart = Big(n); bool dim = shut != null && shut.Contains(n.Arm);
             float pulse = .65f + .35f * Mathf.Sin((float)Time.GetTicksMsec() / 1000f * 2.1f), k = r + 4;
             if (on) { DrawCircle(p, r + 8, gold with { A = .10f }); DrawCircle(p, r + 5, gold with { A = .16f }); }
@@ -124,6 +125,7 @@ public partial class TreeView : Control, IPadFocus
             }
             else { DrawCircle(p, r + 2, ring); DrawCircle(p, r, isStart ? fill : on ? fill : new Color(.07f, .07f, .08f)); if (isStart || (on && n.Type != "small")) DrawCircle(p, r * .55f, on ? n.Col.Lerp(gold, .5f) : n.Col.Darkened(dim ? .8f : .55f)); }
             if (n.Type == "gate" && dim) { DrawRect(new Rect2(p + new Vector2(-r * .32f, -r * .05f), new Vector2(r * .64f, r * .46f)), new Color(.55f, .52f, .5f)); DrawArc(p + new Vector2(0, -r * .05f), r * .22f, Mathf.Pi, Mathf.Tau, 10, new Color(.55f, .52f, .5f), 2f); }   // a padlock: this path is still shut
+            if (cost > 1 && !on) DrawArc(p, r + 3, 0, Mathf.Tau, 16, CostCol(cost) with { A = hov ? 1f : .45f }, hov ? 2f : 1.2f);
             if (onPath.Contains(n.Id)) DrawArc(p, r + 4, 0, Mathf.Tau, 20, pathCol, 2f);
             if (_match.Contains(n.Id)) { DrawArc(p, r + 7, 0, Mathf.Tau, 24, new Color(.35f, .95f, 1f), 2.5f); DrawArc(p, r + 11, 0, Mathf.Tau, 24, new Color(.35f, .95f, 1f, .35f), 2f); }
             if (n.Type == "start" && n.Id == _start) DrawArc(p, r + 7, 0, Mathf.Tau, 32, UiTheme.Highlight, 2.5f);
@@ -212,24 +214,47 @@ public partial class TreeView : Control, IPadFocus
         if (TreeDb.PathOf(n) is not { } p || Game.D.Tree.Contains(p.Root)) return "";
         return TreeDb.PathOpen(p, Game.D.Tree, out var why) ? "" : why;
     }
+    /// <summary>2026-12-06: a click takes just that node, linked or not (1 / 2 / 4 points: TreeDb.CostOf). Shift+click takes the linked
+    /// path to it instead (1 point a node), the old way.</summary>
     void Take(int id)
     {
-        var d = Game.D; var path = PathTo(id);
-        if (path == null || path.Count == 0)
+        var d = Game.D; if (TreeDb.Get(id) is not { } n || n.Layer != Layer) return; var set = new HashSet<int>(d.Tree);
+        string why = TreeDb.AllocWhy(n, set, _start);
+        if (why != "") { if (!d.Tree.Contains(id) && id != _start) Ui.Note(why, new Color(1f, .6f, .5f)); Sfx.Play("click"); return; }
+        if (Input.IsKeyPressed(Key.Shift) && PathTo(id) is { Count: > 1 } path)
         {
-            if (TreeDb.Get(id) is { } ln && !d.Tree.Contains(id) && LockedWhy(ln) is { Length: > 0 } why) Ui.Note($"{TreeDb.PathOf(ln)!.Name} is locked. {why}.", new Color(1f, .6f, .5f));
-            Sfx.Play("click"); return;
+            if (path.Count > d.SkillPts) { Ui.Note($"That path takes {path.Count} skill tree points; you have {d.SkillPts}", new Color(1f, .6f, .5f)); Sfx.Play("click"); return; }
+            foreach (var pid in path) if (!TreeDb.Alloc(d, TreeDb.Nodes[pid], _start)) break;
         }
-        if (path.Count > d.SkillPts) { Ui.Note($"That path takes {path.Count} skill tree points; you have {d.SkillPts}", new Color(1f, .6f, .5f)); Sfx.Play("click"); return; }
-        foreach (var pid in path) { var set = new HashSet<int>(d.Tree); var pn = TreeDb.Nodes[pid]; if (!TreeDb.CanAlloc(pn, set, d.SkillPts, _start)) break; d.Tree.Add(pid); d.SkillPts--; }
+        else
+        {
+            int c = TreeDb.CostOf(n, set, _start);
+            if (c > d.SkillPts) { Ui.Note($"That node costs {c} skill tree point{(c == 1 ? "" : "s")}; you have {d.SkillPts}", new Color(1f, .6f, .5f)); Sfx.Play("click"); return; }
+            TreeDb.Alloc(d, n, _start);
+        }
         Sfx.Play("level"); _path = null; PadKeep = id; Changed?.Invoke();
     }
     void Refund(int id)
     {
-        var n = TreeDb.Nodes[id]; var set = new HashSet<int>(Game.D.Tree); if (!set.Contains(id)) return;
+        var d = Game.D; var n = TreeDb.Nodes[id]; var set = new HashSet<int>(d.Tree); if (!set.Contains(id)) return;
         string why = TreeDb.DeallocWhy(n, set, _start);
-        if (why == "") { Game.D.Tree.Remove(id); Game.D.SkillPts++; Sfx.Play("click"); PadKeep = id; Changed?.Invoke(); }
+        if (why == "") { TreeDb.Dealloc(d, n, _start); Sfx.Play("click"); PadKeep = id; Changed?.Invoke(); }
         else Ui.Note(why, new Color(1f, .6f, .5f));
+    }
+    /// <summary>Colours of the price: linked 1 (green), unlinked 2 (blue), unlinked end node 4 (violet).</summary>
+    public static Color CostCol(int c) => c <= 1 ? new Color(.45f, 1f, .6f) : c == 2 ? new Color(.45f, .7f, 1f) : new Color(.85f, .5f, 1f);
+    /// <summary>The node card's price line (2026-12-06): what taking it costs now, or what it cost and gives back.</summary>
+    public (string, Color) CostLine(int id)
+    {
+        var d = Game.D; var n = TreeDb.Nodes[id]; var set = new HashSet<int>(d.Tree);
+        if (d.Tree.Contains(id)) { int p = TreeDb.PaidFor(d, id); return ($"Taken ({p} point{(p == 1 ? "" : "s")}). Right click to refund all {p}.", UiTheme.Accent); }
+        string why = TreeDb.AllocWhy(n, set, _start); if (why != "") return (why, new Color(1f, .6f, .5f));
+        int c = TreeDb.CostOf(n, set, _start); bool ok = c <= d.SkillPts;
+        string s = c == 1 ? "Click to take: 1 point (linked to your tree)"
+            : $"Click to take: {c} points ({(c == 4 ? "an end node not linked to your tree" : "not linked to your tree")}; linked nodes cost 1). Linking it later does not give the extra back.";
+        if (!ok) s += $" You have {d.SkillPts}.";
+        if (c > 1 && PathTo(id) is { Count: > 1 } path) s += $"\nShift+click: take the linked path to it instead, {path.Count} points.";
+        return (s, ok ? CostCol(c) : new Color(1f, .6f, .5f));
     }
 
     // ---- controller: a node cursor. D-pad / left stick step to the node in that direction (linked nodes first), A takes it (or the path

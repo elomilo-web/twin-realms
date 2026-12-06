@@ -212,7 +212,7 @@ public static class Creator
         if (lk == null || lk.V == 0) return;
         float build = Factor("build", lk.Build, .9f, 1.14f);
         ap.Height *= Factor("height", lk.Height, .93f, 1.07f); ap.Bulk *= build;
-        ap.HeadScale *= Factor("head", lk.Head, .93f, 1.08f);
+        ap.HeadScale *= Factor("head", lk.Head, .93f, 1.026f);   // (max -5% on 2026-12-06: data/creator.json body/kcBody head.max; old saves at the top get the new top)
         ap.Shoulders = Factor("shoulders", lk.Shoulders, .8f, 1.22f); ap.Legs = Factor("legs", lk.Legs, Kc ? .86f : .94f, Kc ? 1.16f : 1.06f);
         // a broad build widens the whole body (like the race's bulk); most of that is taken back off the head
         float keep = Mathf.Clamp(Section(Kc ? "kcBody" : "body") is { } b && b.TryGetProperty("build", out var be) ? JsonUtil.F(be, "headKeep", .7f) : .7f, 0f, 1f);

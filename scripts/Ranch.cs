@@ -154,10 +154,12 @@ public static class Ranch
         var mats = Game.D.Mats; bool food = k.Food != "" && mats.GetValueOrDefault(k.Food) > 0, led = _led.ContainsKey(best); var rec = Rec(best.AnimalId);
         string key = "[" + Inputs.KeyOf(Inputs.Use) + "] ", name = char.ToUpper(best.Kind[0]) + best.Kind[1..], fn = GatherDb.Mat(k.Food).Name; Action? act = null; string text;
         int ready = rec != null && k.Produce != "" && !rec.Baby ? Math.Min(k.Max, (int)((now - rec.ProdT) / k.Every)) : 0;
+        bool milkable = k.Milk && !best.Baby && Buckets.HasEmpty && now - _milked.GetValueOrDefault(best.Body.GetInstanceId(), -99999f) > R("milk.every", 240f);
         if (led) { text = key + "Stop leading the " + best.Kind; act = () => StopLead(best, tag, now); }
         else if (ready > 0) { text = key + $"Collect {ready} {GatherDb.Mat(k.Produce).Name}"; act = () => { rec!.ProdT = now; GatherDb.Give(k.Produce, ready, best.Body.GlobalPosition); LifeSkills.Award(Farm.Skill, Farm.N("xp.collect", 4)); Sfx.Play("pickup", .7f); }; }
-        else if (k.Milk && !best.Baby && Buckets.HasEmpty && now - _milked.GetValueOrDefault(best.Body.GetInstanceId(), -99999f) > R("milk.every", 240f))
-        {   // milking with an empty bucket (kept): any grown cow or goat, wild or yours
+        else if (milkable && !Buckets.InHand && !food) text = $"Hold a bucket to milk the {best.Kind}";   // 2026-12-06: milk is a fluid too: the bucket slot in hand
+        else if (milkable && Buckets.InHand)
+        {   // milking with an empty bucket (kept) in hand: any grown cow or goat, wild or yours
             text = key + $"Milk the {best.Kind}"; ulong bid = best.Body.GetInstanceId();
             act = () =>
             {
@@ -168,6 +170,7 @@ public static class Ranch
         else if (rec != null && food && !rec.Baby && now - rec.BreedT > R("breedCooldown", 600f) && now - rec.LoveT > R("loveTime", 60f)) { text = key + $"Feed {fn} (breed)"; act = () => Feed(best, rec, k, now, tag); }
         else if (food) { text = key + $"Lead the {best.Kind} ({fn})"; act = () => { _led[best] = now + R("leadTime", 60f); best.SetHome(null, null); best.Lead(p); Ui.Note($"The {best.Kind} follows you: walk it into a fenced pen and close the gate", Ui.Dim); }; }
         else text = rec != null ? $"{name} (yours){(rec.Baby ? ", young" : k.Produce != "" ? ", nothing to collect yet" : "")}" : $"{name}: carry {fn} to lead it";
+        if (milkable && !Buckets.InHand && food) text += "   (hold a bucket to milk)";
         p.Prompt = text;
         if (act != null && Input.IsActionJustPressed(Inputs.Use)) act();
     }

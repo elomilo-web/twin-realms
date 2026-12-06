@@ -763,7 +763,7 @@ public partial class Ui : CanvasLayer
 
     // ---------------------------------------------------------------- character
     public void OpenCharacter() => OpenCharacterPanel();
-    const float CharW = 1300, CharH = 520;   // (2026-12-06: wider for the attribute preview column and taller for the regen rows, UiAttrs.cs)   // F-41: the Character window's three tabs share one size (was 1120 x 620, and All bonuses a 620 x 600 window of its own)
+    const float CharW = 1440, CharH = 580;   // (2026-12-06: wider for the attribute preview column and taller for the regen rows, UiAttrs.cs)   // F-41: the Character window's three tabs share one size (was 1120 x 620, and All bonuses a 620 x 600 window of its own)
     /// <summary>What one attribute point gives, measured: the derived stats before and after ten extra points, divided by ten.</summary>
     static string PerPoint(Action<int> add)
     {
@@ -776,10 +776,7 @@ public partial class Ui : CanvasLayer
     /// <summary>Attributes a new hero of this race and class starts with (Game.NewGame): 5 each plus the class's and race's bonuses.</summary>
     static (int str, int dex, int vit, int mag) BaseAttributes(PlayerStats d)
     {
-        int s = 5, x = 5, v = 5, m = 5;
-        void Add(Dictionary<string, int> a) { foreach (var kv in a) switch (kv.Key) { case "str": s += kv.Value; break; case "dex": x += kv.Value; break; case "vit": v += kv.Value; break; case "mag": m += kv.Value; break; } }
-        Add(Classes.Get(d.Class).Attr); Add(Races.Get(d.Race).Attr);
-        return (s, x, v, m);
+        return (AttrRefund.Base(d, "str"), AttrRefund.Base(d, "dex"), AttrRefund.Base(d, "vit"), AttrRefund.Base(d, "mag"));   // (2026-12-06: 5 + class + race + class growth so far)
     }
     void OpenCharacterPanel()
     {
@@ -880,7 +877,7 @@ public partial class Ui : CanvasLayer
                 if (k == 5 && d.AttrPts < 5) continue;
                 int kk = k; var b = Btn("+" + k, () => { int n = Math.Min(kk, d.AttrPts); if (n <= 0) return; d.AttrPts -= n; add(n); Game.Notify(); }, true);
                 b.CustomMinimumSize = new Vector2(40, UiTheme.CtlH); b.AddThemeColorOverride("font_color", gold); bv.AddChild(b);
-                if (k == 1) { b.MouseEntered += () => Preview(add, true); b.MouseExited += () => Preview(add, false); var tw = b.CreateTween().SetLoops(); tw.TweenProperty(b, "modulate:a", .65f, .8f); tw.TweenProperty(b, "modulate:a", 1f, .8f); }
+                AttrButtonPreview(b, id, kk); if (k == 1) { b.MouseEntered += () => Preview(add, true); b.MouseExited += () => Preview(add, false); var tw = b.CreateTween().SetLoops(); tw.TweenProperty(b, "modulate:a", .65f, .8f); tw.TweenProperty(b, "modulate:a", 1f, .8f); }
             }
         }
         Attr("str", "Strength", "Melee damage and heavy weapons", "sword", d.Str, n => d.Str += n, new Color("ff7a5a")); Attr("dex", "Dexterity", "Bows, attack speed and crits", "bow", d.Dex, n => d.Dex += n, new Color("7ee08a"));
@@ -950,6 +947,7 @@ public partial class Ui : CanvasLayer
         var v = Frame("tree", "Skill Tree", new Vector2(1120, 640), OpenTree); HideInfo(); var d = Game.D;
         var hb = new HBoxContainer(); v.AddChild(hb); hb.AddThemeConstantOverride("separation", 8);
         Chip(hb, $"Tree points  {d.SkillPts}", d.SkillPts > 0);
+        var price = Lbl("Linked 1  /  unlinked 2  /  unlinked end 4", 12, UiTheme.Dim, hb); price.TooltipText = "Any node can be taken. A node touching your tree costs 1 point; one that does not costs 2, or 4 for an end node (keystone, Mastery, or a dead end). Shift+click takes the linked path instead. A refund gives back what you paid."; price.MouseFilter = Control.MouseFilterEnum.Stop;
         var search = new LineEdit { Text = _treeSearch, PlaceholderText = "Find a bonus: crit, fire, mana...", CustomMinimumSize = new Vector2(240, 30), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; hb.AddChild(search);
         var found = Lbl("", 14, Gold, hb); found.CustomMinimumSize = new Vector2(70, 0);
         TreeView? tvRef = null;
@@ -978,8 +976,7 @@ public partial class Ui : CanvasLayer
             if (n.Type == "start") lines.Add((myStart ? "You start here" : $"{Classes.Get(n.Arm).Name} start. Costs a point and gives no stats: it lets a hybrid build on through it, and teaches the class's weapons and armour.", UiTheme.Dim, 12));
             if (n.Layer == 0 && (n.Type == "start" ? Proficiency.StartText(n.Arm) : n.Type == "branch" ? Proficiency.NodeText(n.Arm) : "") is { Length: > 0 } prof) lines.Add((prof, new Color(.95f, .8f, .55f), 12));   // gear proficiency (Proficiency.cs, data/classes.json)
             if (myStart) { }
-            else if (d.Tree.Contains(id)) lines.Add(("Taken. Right click to refund.", UiTheme.Accent, 12));
-            else { var path = tv.PathTo(id); if (path == null) lines.Add(("Cannot be reached", new Color(1f, .6f, .5f), 12)); else lines.Add((path.Count == 1 ? "Click to take (1 point)" : $"Click to take the path: {path.Count} points" + (path.Count > d.SkillPts ? $" (you have {d.SkillPts})" : ""), path.Count <= d.SkillPts ? new Color(.45f, 1f, .6f) : new Color(1f, .6f, .5f), 12)); }
+            else { var (cl, cc) = tv.CostLine(id); lines.Add((cl, cc, 12)); }   // 2026-12-06: any node can be taken; linked 1, unlinked 2, unlinked end node 4 (TreeDb.CostOf)
             Info(at, n.Name == "" ? "Passive" : n.Name, n.Type == "key" ? new Color(1f, .85f, .5f) : Colors.White, lines, 270);
         };
         // ---- right: what your tree gives you now

@@ -353,9 +353,13 @@ public partial class Bot : Node
             var save = Game.D; Game.NewGame("mage", "Bot", "elf"); var md = Game.D; int st = TreeDb.StartFor("mage"); md.SkillPts = 10;
             var first = TreeDb.Get(TreeDb.Nodes[st].Adj.Find(a => TreeDb.Nodes[a].Type != "start"))!; var far = TreeDb.Get(TreeDb.StartFor("warrior") + 3)!;
             bool canFirst = TreeDb.CanAlloc(first, new HashSet<int>(md.Tree), md.SkillPts, st), canFar = TreeDb.CanAlloc(far, new HashSet<int>(md.Tree), md.SkillPts, st);
+            int farCost = TreeDb.CostOf(far, new HashSet<int>(md.Tree), st), firstCost = TreeDb.CostOf(first, new HashSet<int>(md.Tree), st);
+            int pts0 = md.SkillPts; bool tookFar = TreeDb.Alloc(md, far, st); int paidFar = pts0 - md.SkillPts;
             md.Tree.Add(first.Id); var second = TreeDb.Get(first.Adj.Find(a => a != st && !md.Tree.Contains(a) && TreeDb.Nodes[a].Type != "start"))!; md.Tree.Add(second.Id);
             bool refundFirst = TreeDb.CanDealloc(first, new HashSet<int>(md.Tree), st), refundSecond = TreeDb.CanDealloc(second, new HashSet<int>(md.Tree), st);
-            Check("tree grows from the class start and refunds keep it connected", canFirst && !canFar && !refundFirst && refundSecond, $"first {canFirst}, far {canFar}, refund first {refundFirst}, refund leaf {refundSecond}");
+            int pts1 = md.SkillPts; TreeDb.Dealloc(md, far, st); bool exact = md.SkillPts - pts1 == paidFar;
+            var endN = TreeDb.Nodes.Find(x => x.Layer == 0 && x.Type == "key")!; int endCost = TreeDb.CostOf(endN, new HashSet<int>(), st);
+            Check("any node can be taken: linked 1, unlinked 2, unlinked end 4; refunds give back what was paid", canFirst && canFar && firstCost == 1 && (farCost == 2 || farCost == 4) && tookFar && paidFar == farCost && exact && refundFirst && refundSecond && endCost == 4, $"first {canFirst}/{firstCost}, far {canFar}/{farCost} paid {paidFar}, refund exact {exact}, end {endCost}");
             // hybrids: another class's start can be taken (1 point, no stats) once next to your path; your own start never
             var ws = TreeDb.Nodes[TreeDb.StartFor("warrior")]; var wsNext = new HashSet<int> { ws.Adj[0] };
             bool bridge = TreeDb.CanAlloc(ws, wsNext, 1, st) && ws.Mods.Count == 0 && !TreeDb.CanAlloc(TreeDb.Nodes[st], new HashSet<int> { TreeDb.Nodes[st].Adj[0] }, 1, st);

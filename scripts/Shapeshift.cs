@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -293,7 +293,7 @@ public static class MountSeat
 public partial class Player
 {
     /// <summary>The camera's look height above the feet and extra arm length (CameraRig): the body's size while transformed or riding.</summary>
-    public float ViewH { get; private set; } = 1.6f * .8f;   // (_Ready: 1.6 x HeroScale)
+    public float ViewH { get; private set; } = 1.6f * .72f;   // (_Ready: 1.6 x HeroScale)
     public float ViewExtra { get; private set; }
     /// <summary>The shapeshift bar's title and its change-back keys (composed once a second / on shifting, not every frame).</summary>
     public string ShapeHead { get; private set; } = ""; public string ShapeBackKeys { get; private set; } = "";
@@ -321,7 +321,7 @@ public partial class Player
     /// game.scale.hero (0.8). The drawn model (HeroRig and the Avatar under it), the body capsule, the hurt box, the camera's look height,
     /// the first-person eye (the head bone), the rider's seat and friends' copies all follow it. Villagers: game.scale.npc (Npc.ModelScale).
     /// </summary>
-    public static float HeroScale => Mathf.Clamp(Tune.F("scale.hero", .8f), .4f, 1.5f);
+    public static float HeroScale => Mathf.Clamp(Tune.F("scale.hero", .72f), .4f, 1.5f);
     /// <summary>The hero's body capsule on foot: 1.8 x 0.4 at scale 1.</summary>
     public static float HeroH => 1.8f * HeroScale;
     public static float HeroR => Mathf.Max(.25f, .4f * HeroScale);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -275,18 +275,14 @@ public static class BlockMesher
                         continue;
                     }
                     var lip = Lip(id); var acc = Blocks.KkAccentOf(id); bool kkLip = acc.kind == 1;
-                    if (def.Tufts > 0f && At(x, y + 1, z) == 0 && r3 < Blocks.Size * Blocks.Size * 1.0001f)   // tufts are metre-sized clumps: about the same count per square metre at any block size
+                    // 2026-12-06: chibi grass plants (BlockPlants, models from tools/kaykit/kk_grass.py) instead of the old blade tufts:
+                    // one per chosen block top (a hash of the block), TuftCols = (model, born time, size shade, 0)
+                    if (def.Tufts > 0f && At(x, y + 1, z) == 0 && r3 < Blocks.Size * Blocks.Size * 1.0001f && BlockPlants.Pick(x, y, z, def.Tufts, out int pk, out float p0, out float p1, out float p2, out float p3))
                     {
-                        var tc = lip ?? (acc.kind == 3 ? acc.col : new Color(.5f, .8f, .35f)); uint th = h;   // KayKit tile look: kind 3 = tuft colour only
-                        float Tf() { th = th * 1664525u + 1013904223u; return (th >> 8 & 0xffff) / 65535f; }
-                        int cnt = Mathf.Max(1, Mathf.RoundToInt(def.Tufts * (1 + (int)(r1 * 1.99f))));   // GrassMesh is a multi-blade clump: 1-2 per block is plenty
-                        for (int t = 0; t < cnt; t++)
-                        {
-                            float sc = .6f + Tf() * .5f;
-                            var basis = Basis.FromEuler(new Vector3(0, Tf() * Mathf.Tau, 0)).Scaled(new Vector3(sc, sc * (.85f + Tf() * .3f), sc));
-                            d.Tufts.Add(new Transform3D(basis, new Vector3(x + .1f + Tf() * .8f, y + 1f - .02f, z + .1f + Tf() * .8f)));
-                            float v = .85f + Tf() * .3f; d.TuftCols.Add(new Color(tc.R * v, tc.G * v, tc.B * v)); d.TuftKeep.Add(Tf());
-                        }
+                        float sc = .8f + p1 * .45f;
+                        var basis = Basis.FromEuler(new Vector3(0, p0 * Mathf.Tau, 0)).Scaled(new Vector3(sc, sc * (.9f + p3 * .2f), sc));
+                        d.Tufts.Add(new Transform3D(basis, new Vector3(x + .3f + p2 * .4f, y + 1f - .02f, z + .3f + p3 * .4f)));
+                        d.TuftCols.Add(new Color(pk, BlockPlants.BornOf(x, y, z), .9f + p1 * .2f, 0f)); d.TuftKeep.Add(0f);
                     }
                     int open = 0;   // faces drawn (KayKit ore flecks sit on these)
                     for (int f = 0; f < 6; f++)

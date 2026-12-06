@@ -30,7 +30,7 @@ public static class Affixes
         // fortune
         ("xpP", 3, 8, .08f), ("goldP", 6, 15, .2f), ("luck", 4, 10, .12f),
         // A-14: attribute points (they count like points spent on that attribute; data/stats.json "attributes"), buff duration, gear wear
-        ("wis", 1, 3, .06f), ("agi", 1, 3, .06f), ("lck", 1, 3, .06f), ("end", 1, 3, .06f), ("buffDurP", 5, 10, .12f), ("wearP", -20, -10, -.1f),
+        ("wis", 1, 3, .06f), ("agi", 1, 3, .06f), ("lck", 1, 3, .06f), ("end", 1, 3, .06f), ("wil", 1, 3, .06f), ("per", 1, 3, .06f), ("cha", 1, 3, .06f), ("fth", 1, 3, .06f), ("buffDurP", 5, 10, .12f), ("wearP", -20, -10, -.1f),
     };
 
     /// <summary>How many bonus stats an item of this rarity rolls: epic 2-4, legendary 3-5 (none below epic).</summary>
@@ -54,7 +54,7 @@ public static class Affixes
     }
     /// <summary>Flat stats round to whole numbers; percentages to one decimal.</summary>
     // (2026-12-05 number scale: health, armor, magic resist and health regen x0.4; armor and magic resist now keep one decimal)
-    public static float Round(string key, float v) => key is "hp" or "mp" or "st" or "wis" or "agi" or "lck" or "end" ? Mathf.Round(v) : key == "moveFlat" ? Mathf.Round(v * 100f) / 100f : Mathf.Round(v * 10f) / 10f;
+    public static float Round(string key, float v) => key is "hp" or "mp" or "st" or "wis" or "agi" or "lck" or "end" or "wil" or "per" or "cha" or "fth" ? Mathf.Round(v) : key == "moveFlat" ? Mathf.Round(v * 100f) / 100f : Mathf.Round(v * 10f) / 10f;
 
     /// <summary>Each smith hone (+1 to +10) raises the item's base stats and bonus stats by this share.</summary>
     public const float HonePer = .08f;
