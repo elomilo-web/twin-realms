@@ -7,8 +7,14 @@ namespace TwinRealms;
 /// <summary>A chunk's finished mesh: one surface per material, plus the faces for its collision shape. Built off the main thread.</summary>
 public sealed class BlockMeshData
 {
-    public sealed class Surf { public readonly List<Vector3> V = new(), N = new(); public readonly List<Color> C = new(); public readonly List<int> I = new(); }
-    public readonly Dictionary<int, Surf> Surfs = new();   // key = material slot (BlockMesher.Slot)
+    public sealed class Surf
+    {
+        public readonly List<Vector3> V = new(), N = new(); public readonly List<Color> C = new(); public readonly List<int> I = new();
+        // a shared texture-array surface (BlockAtlas): UV2.x = each vertex's look index; Cur = the look of the vertices being added now
+        public bool Atlas; public float Cur; public readonly List<Vector2> U2 = new();
+        public void Pad() { while (U2.Count < V.Count) U2.Add(new Vector2(Cur, 0)); }
+    }
+    public readonly Dictionary<int, Surf> Surfs = new();   // key = material slot (BlockMesher.Slot), or BlockAtlas.KeyOpaque / KeyBlend
     public Vector3[] Faces = Array.Empty<Vector3>();
     public int Version;
     public readonly List<Transform3D> Tufts = new(); public readonly List<Color> TuftCols = new(); public readonly List<float> TuftKeep = new();   // grass tufts on top faces (keep = 0..1 hash, compared with Game.Set.Grass)
@@ -81,7 +87,15 @@ public static class BlockMesher
         }
         byte MetaAt(int x, int y, int z) { int lx = x - x0, lz = z - z0; return lx >= 0 && lz >= 0 && lx < S && lz < S && y >= c.MinY && y < c.MinY + c.H ? c.Meta[c.Index(lx, y, lz)] : a.GetMeta(x, y, z); }
         bool Opaque(int x, int y, int z) { var b = At(x, y, z); return b < defs.Count && defs[b].Opaque; }
-        BlockMeshData.Surf Surf(int slot) { if (!d.Surfs.TryGetValue(slot, out var s)) d.Surfs[slot] = s = new BlockMeshData.Surf(); return s; }
+        var slotLook = BlockAtlas.SlotLook; var slotBlend = BlockAtlas.SlotBlend;   // texture array on (data/perf.json blocks.atlas): tile faces share 1-2 surfaces
+        BlockMeshData.Surf Surf(int slot)
+        {
+            int look = slotLook != null && slotBlend != null && slot >= 0 && slot < slotLook.Length ? slotLook[slot] : -1;
+            int key = look < 0 ? slot : slotBlend![slot] ? BlockAtlas.KeyBlend : BlockAtlas.KeyOpaque;
+            if (!d.Surfs.TryGetValue(key, out var s)) d.Surfs[key] = s = new BlockMeshData.Surf { Atlas = look >= 0 };
+            if (s.Atlas) { s.Pad(); s.Cur = look; }   // the vertices so far keep their look; the ones added next take this one
+            return s;
+        }
 
         for (int y = c.MinY; y < yTop; y++)
             for (int lz = 0; lz < S; lz++)
@@ -359,6 +373,7 @@ public static class BlockMesher
                         }
                     }
                 }
+        foreach (var sf in d.Surfs.Values) if (sf.Atlas) sf.Pad();
         // everything above is built in block units; the world is Blocks.Size metres per block
         float bsz = Blocks.Size;
         if (bsz != 1f)

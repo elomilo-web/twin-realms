@@ -353,6 +353,7 @@ public static class Blocks
     // { "top" / "side" / "bottom" / "all": tile name, "from": a pack block (its "<from>.<face>" tiles), "tint", "alpha", "glow", "tuft": tuft colour }.
     static bool _tilesTried; static Image? _tileImg; static JsonElement _tileMap; static int _tileCell = 64;
     static readonly Dictionary<string, ImageTexture?> _tileTex = new();
+    static readonly Dictionary<string, Image> _tileImgs = new();
     static readonly Dictionary<string, Color> _tileAvg = new();
     static bool KkAtlasMode => _kk is { } k && JsonUtil.S(k, "mode", "flat") == "atlas";
     /// <summary>The block's tile entry (kaykit.tiles.&lt;key&gt;) in the tile look, else null. Safe on worker threads (reads data only).</summary>
@@ -393,12 +394,40 @@ public static class Blocks
             for (int y = 0; y < c; y += 4) for (int x = 0; x < c; x += 4) { var px = reg.GetPixel(x, y); r += px.R; g += px.G; bl += px.B; n++; }
             avg = n > 0 ? new Color(r / n, g / n, bl / n) : Colors.White; _tileAvg["|" + name] = avg;
             reg.GenerateMipmaps();
-            t = ImageTexture.CreateFromImage(reg);
+            t = ImageTexture.CreateFromImage(reg); _tileImgs[name] = reg;   // the image too: BlockAtlas lays the same tiles into one texture array
         }
         else GD.PushWarning("[BLOCKS] no KayKit block tile '" + name + "' in the atlas");
         _tileTex[name] = t; return t;
     }
     /// <summary>The tile name for one face: its own key, else "all", else "&lt;from&gt;.&lt;face&gt;", else the side's.</summary>
+    /// <summary>A KayKit tile face for the block texture array (BlockAtlas): the tile's image (with mipmaps) and the numbers its own
+    /// material (KkTile) is made from. Null where Material() would not give a tile material (water, the flat or old look, a missing tile).</summary>
+    public sealed record TileFace(string Tile, Image Img, Color Tint, float Alpha, float Rough, float Glow, bool Blend);
+    public static TileFace? TileFaceOf(BlockDef b, Face f)
+    {
+        if (b.Fluid == "water") return null;
+        var m = b.Mat; if (m.ValueKind != JsonValueKind.Object) return null;
+        string fk = f == Face.Top ? "top" : f == Face.Bottom ? "bottom" : "side";
+        if (m.TryGetProperty(fk, out var sub) || (f != Face.Side && m.TryGetProperty("side", out sub))) m = sub;
+        if (KkTileSpec(b) is not { } s || !KkTilesLoad() || _kk is not { } k) return null;
+        if (!KkTileParams(k, s, fk, m, out var name, out var tint, out var alpha, out var rough, out var glow, out var blend)) return null;
+        if (KkTileTex(name, out _) == null || !_tileImgs.TryGetValue(name, out var img)) return null;
+        return new TileFace(name, img, tint, alpha, rough, glow, blend);
+    }
+    /// <summary>The numbers of one tile face (shared by KkTile and TileFaceOf, so the texture array draws exactly what the material did).</summary>
+    static bool KkTileParams(JsonElement k, JsonElement s, string fk, JsonElement old, out string name, out Color tint, out float alpha, out float rough, out float glow, out bool blend)
+    {
+        name = KkTileName(s, fk);
+        bool hasOld = old.ValueKind == JsonValueKind.Object;
+        float oldAlpha = hasOld ? JsonUtil.F(old, "alpha", 1f) : 1f;
+        alpha = s.TryGetProperty("alpha", out var al) && al.ValueKind == JsonValueKind.Number ? al.GetSingle() : oldAlpha;
+        tint = s.TryGetProperty("tint", out var ti) && ti.ValueKind == JsonValueKind.String ? Color.FromHtml(ti.GetString() ?? "#ffffff") : Colors.White;
+        rough = JsonUtil.F(k, "rough", .85f);
+        if (hasOld && old.TryGetProperty("rough", out var ro) && ro.ValueKind == JsonValueKind.Number) rough = ro.GetSingle();
+        blend = alpha < .999f || oldAlpha < .999f;
+        glow = s.TryGetProperty("glow", out var gl) && gl.ValueKind == JsonValueKind.Number ? gl.GetSingle() : (hasOld ? JsonUtil.F(old, "glow", 0f) : 0f) * JsonUtil.F(k, "glowMul", .5f);
+        return name != "";
+    }
     static string KkTileName(JsonElement s, string fk)
     {
         if (s.TryGetProperty(fk, out var v) && v.ValueKind == JsonValueKind.String) return v.GetString() ?? "";
@@ -413,22 +442,16 @@ public static class Blocks
         if (!KkTilesLoad() || _kk is not { } k) return null;
         string key = "kt|" + b.Key + "|" + fk;
         if (_mats.TryGetValue(key, out var have)) return have;
-        string name = KkTileName(s, fk); if (name == "" || KkTileTex(name, out var avg) is not { } tex) return null;
-        bool hasOld = old.ValueKind == JsonValueKind.Object;
-        float oldAlpha = hasOld ? JsonUtil.F(old, "alpha", 1f) : 1f;
-        float alpha = s.TryGetProperty("alpha", out var al) && al.ValueKind == JsonValueKind.Number ? al.GetSingle() : oldAlpha;
-        var tint = s.TryGetProperty("tint", out var ti) && ti.ValueKind == JsonValueKind.String ? Color.FromHtml(ti.GetString() ?? "#ffffff") : Colors.White;
+        if (!KkTileParams(k, s, fk, old, out var name, out var tint, out var alpha, out var rough, out var glow, out var blend) || KkTileTex(name, out var avg) is not { } tex) return null;
         float inv = 1f / Mathf.Max(.01f, Size);
         var mat = new StandardMaterial3D
         {
             AlbedoTexture = tex, AlbedoColor = new Color(tint, alpha), VertexColorUseAsAlbedo = true,   // vertex colours = the mesher's face light and corner shade
             TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps,
             Uv1Triplanar = true, Uv1WorldTriplanar = true, Uv1TriplanarSharpness = 40f, Uv1Scale = new Vector3(inv, inv, inv),
-            Roughness = JsonUtil.F(k, "rough", .85f),
+            Roughness = rough,
         };
-        if (hasOld && old.TryGetProperty("rough", out var ro) && ro.ValueKind == JsonValueKind.Number) mat.Roughness = ro.GetSingle();
-        if (alpha < .999f || oldAlpha < .999f) { mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha; mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }
-        float glow = s.TryGetProperty("glow", out var gl) && gl.ValueKind == JsonValueKind.Number ? gl.GetSingle() : (hasOld ? JsonUtil.F(old, "glow", 0f) : 0f) * JsonUtil.F(k, "glowMul", .5f);
+        if (blend) { mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha; mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }
         if (glow > 0) { mat.EmissionEnabled = true; mat.EmissionTexture = tex; mat.Emission = tint; mat.EmissionEnergyMultiplier = glow; }   // the tile glows itself (bright parts most)
         World.Track(mat);
         if (fk == "side") _tileAvg[b.Key] = new Color(avg * tint, 1f);

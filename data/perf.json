@@ -44,7 +44,9 @@
   },
   "blocks": {
     "_help": "Block chunks put into the scene (BlockWorld.cs; blocks.json world.meshPerFrame = most per frame). commitBudgetMs: after this many milliseconds of commits in a frame the next chunk waits for the next frame (the first always goes in; 0 = no budget).",
-    "commitBudgetMs": 5
+    "commitBudgetMs": 5,
+    "_help_atlas": "atlas: true = every KayKit tile face of a chunk draws through one shared shader over one Texture2DArray (BlockAtlas.cs), so a chunk has 1-2 surfaces (opaque, see-through) plus water instead of one per block face kind; false = the old one material per block face. Read when the block world starts or the World Lab rebuilds it.",
+    "atlas": true
   },
   "flora": {
     "_help": "Plants streamed round the camera (Flora.cs FloraField). nearBudgetMs: milliseconds a frame may spend building plant chunks while the camera's own chunk is missing (after a teleport); budgetMs: otherwise. A chunk is only started when the usual chunk fits in what is left (the first always runs).",
@@ -99,10 +101,10 @@
     "offViewStill": true
   },
   "pool": {
-    "_help": "Monster bodies reused (scripts/EnemyPool.cs). on: false = every body built at spawn and freed at death (the old way; all of the below off). A monster freed after its death dissolve hands its body (a .glb model, a procedural animal or a dressed character model), reset, to a pool for its exact look (type, model file, realm, size, tint); the next spawn of that look takes it instead of building one. perType: bodies kept per look; max: kept in all (past either the body is freed). buildsPerFrame: most new bodies built in one frame across the game (0 = no cap); a spawn past it waits a frame or more hidden and paused, oldest first. Bosses with their own bodies, dummies, pets, duel stand-ins and the host's puppets never take part.",
+    "_help": "Monster bodies reused (scripts/EnemyPool.cs). on: false = every body built at spawn and freed at death (the old way; all of the below off). A monster freed after its death dissolve hands its body (a .glb model, a procedural animal or a dressed character model), reset, to a pool for its exact look (type, model file, realm, size, tint); the next spawn of that look takes it instead of building one. perType: bodies kept per look; max: kept in all (past either the body is freed). Every area change (loading screens, dungeon / lair in or out, teleports) frees all kept bodies (MatCache.Settle), and bodies now share their materials (MatCache), so the caps were lowered from 8 / 64. buildsPerFrame: most new bodies built in one frame across the game (0 = no cap); a spawn past it waits a frame or more hidden and paused, oldest first. Bosses with their own bodies, dummies, pets, duel stand-ins and the host's puppets never take part.",
     "on": true,
-    "perType": 8,
-    "max": 64,
+    "perType": 4,
+    "max": 32,
     "buildsPerFrame": 3
   }
 }

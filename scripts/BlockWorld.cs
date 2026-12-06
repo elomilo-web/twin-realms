@@ -71,6 +71,7 @@ public partial class BlockWorld : Node3D
             _slots[Blocks.AccentSlot(d.Id)] = Blocks.AccentMaterial(d);
         }
         Blocks.RefreshTints();
+        BlockAtlas.Build();   // every tile face into one texture array + 2 shared materials (data/perf.json blocks.atlas; the per-face materials above stay for icons, previews, falling blocks)
     }
     public override void _ExitTree() { if (I == this) I = null; SetCut(null); }
 
@@ -252,8 +253,10 @@ public partial class BlockWorld : Node3D
             if (s.I.Count == 0) continue;
             var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max);
             arr[(int)Mesh.ArrayType.Vertex] = s.V.ToArray(); arr[(int)Mesh.ArrayType.Normal] = s.N.ToArray(); arr[(int)Mesh.ArrayType.Color] = s.C.ToArray(); arr[(int)Mesh.ArrayType.Index] = s.I.ToArray();
+            if (s.Atlas) arr[(int)Mesh.ArrayType.TexUV2] = s.U2.ToArray();   // the face's look in the block texture array (BlockAtlas)
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
-            var m = slot < _slots.Length ? _slots[slot] : null; if (m != null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, m);
+            Material? m = slot == BlockAtlas.KeyOpaque ? BlockAtlas.Opaque : slot == BlockAtlas.KeyBlend ? BlockAtlas.Blend : slot >= 0 && slot < _slots.Length ? _slots[slot] : null;
+            if (m != null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, m);
         }
         if (c.Node == null || !IsInstanceValid(c.Node)) { c.Node = new MeshInstance3D { Name = $"C{c.Cx}_{c.Cz}" }; AddChild(c.Node); }
         c.Node.Mesh = mesh.GetSurfaceCount() > 0 ? mesh : null;
