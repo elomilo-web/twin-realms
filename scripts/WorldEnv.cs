@@ -165,8 +165,17 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 varying vec3 wp;
 global uniform vec4 vox_rect;   // the block world's square: water blocks are drawn there instead
 uniform float vox_cut = 1.0;    // 0 on the water blocks' own material
-float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1.0,0.0)), f.x), mix(h21(i+vec2(0.0,1.0)), h21(i+vec2(1.0,1.0)), f.x), f.y); }
+uniform float dbg_foam = 1.0;   // test switches (SceneryShots --water): foam and the specular reflection on/off
+uniform float dbg_spec = 1.0;
+uniform float dbg_hide = 0.0;   // 1 = the water is not drawn at all (what lies under it)
+uniform float dbg_flat = 0.0;   // 1 = flat normals (no wave shading)
+// an exact integer hash (2026-12-06): the old fract(sin(dot(p, ...)) * 43758) took sin of numbers near 600 000 out at sea (world x/z ~ 800
+// times the wave scales), where the GPU's sin is coarse; the noise came apart along its cell edges and the wave normals lit those seams as
+// thin bright straight lines across the water (SceneryShots --water: gone with flat normals, unchanged by a smoother fade).
+float h21(vec2 p){ uvec2 q = uvec2(ivec2(floor(p)) + ivec2(65536)); q = q * uvec2(1597334673u, 3812015801u); uint n = (q.x ^ q.y) * 1597334673u; return float(n >> 8u) * (1.0 / 16777216.0); }
+// quintic fade (2026-12-06): the cubic one bends sharply at every noise cell edge; the wave normals are its slope, so each cell edge lit
+// as a crisp straight line across the water (at the rotated grids' angles). The quintic's slope changes smoothly: no creases.
+float vn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*f*(f*(f*6.0-15.0)+10.0); return mix(mix(h21(i), h21(i+vec2(1.0,0.0)), f.x), mix(h21(i+vec2(0.0,1.0)), h21(i+vec2(1.0,1.0)), f.x), f.y); }
 const mat2 R1 = mat2(vec2(0.8660, 0.5), vec2(-0.5, 0.8660)); const mat2 R2 = mat2(vec2(0.3624, 0.9320), vec2(-0.9320, 0.3624));
 float waves(vec2 p, float t){
   return sin(p.x * 0.42 + t * 1.1) * 0.35 + sin(dot(p, vec2(0.23, 0.31)) - t * 0.8) * 0.4 + sin(dot(p, vec2(-0.5, 0.17)) * 1.3 + t * 1.4) * 0.18
@@ -175,6 +184,7 @@ float waves(vec2 p, float t){
 void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment(){
   float t = TIME; vec2 p = wp.xz; float e = 0.12;
+  if (dbg_hide > 0.5) discard;
   if (vox_cut > 0.5 && p.x > vox_rect.x && p.y > vox_rect.y && p.x < vox_rect.z && p.y < vox_rect.w) discard;
   float dist = length(VERTEX);
   float calm = 1.0 / (1.0 + dist / 140.0); calm *= calm * (1.0 - smoothstep(250.0, 1200.0, dist));   // far water is calm and flat: no tiling glints
@@ -182,6 +192,7 @@ void fragment(){
   vec2 pb = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.3713 + 5.9 + vec2(-t * 0.18, t * 0.11);   // rotated, larger, other direction
   float w0 = waves(pa, t) + vn(pb) * 0.7, wx = waves(pa + vec2(e, 0.0), t) + vn(pb + vec2(e * 0.3, 0.0)) * 0.7, wz = waves(pa + vec2(0.0, e), t) + vn(pb + vec2(0.0, e * 0.3)) * 0.7;
   vec3 nw = normalize(vec3((w0 - wx) / e * 0.35 * calm, 1.0, (w0 - wz) / e * 0.35 * calm));
+  if (dbg_flat > 0.5) nw = vec3(0.0, 1.0, 0.0);
   NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
   float dr = textureLod(depth_tex, SCREEN_UV, 0.0).r;
   vec4 up = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, dr, 1.0); up.xyz /= up.w;
@@ -190,14 +201,18 @@ void fragment(){
   vec3 c = mix(sh, dp, smoothstep(0.0, 6.0, thick));
   float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
   float fn = vn(p * 3.0 + vec2(t * 0.5, -t * 0.3));
-  float fo = (1.0 - smoothstep(0.0, 0.9 + fn * 0.6, thick)) * (0.55 + 0.45 * sin(thick * 9.0 - t * 2.5 + fn * 4.0));
-  fo = clamp(fo + smoothstep(0.82, 0.95, w0 * 0.55 + fn * 0.4) * 0.35 * calm, 0.0, 1.0);
+  // shore foam: a band where the water is under ~0.5 m deep (it was 0.9-1.5 m: white blotches over every shallow), and fainter crest foam
+  float fo = (1.0 - smoothstep(0.0, 0.32 + fn * 0.25, thick)) * (0.55 + 0.45 * sin(thick * 14.0 - t * 2.5 + fn * 4.0));
+  fo = clamp(fo + smoothstep(0.86, 0.97, w0 * 0.55 + fn * 0.4) * 0.18 * calm, 0.0, 1.0) * dbg_foam;
   c *= mix(1.0, 0.7, clamp(1.0 - fr * 2.0, 0.0, 1.0));   // darker looking straight down
   c = mix(c, sky_tint, clamp(fr * 1.3, 0.0, 0.85));       // reflect the horizon at grazing angles
   ALBEDO = mix(c, foam, fo);
   float macro = vn(p * 0.0061 + 3.1) * 0.6 + vn(R1 * p * 0.0173) * 0.4;
   ALBEDO *= 0.88 + 0.24 * macro;
-  ROUGHNESS = mix(mix(0.08, 0.3, smoothstep(150.0, 900.0, dist)) + (macro - 0.5) * 0.08, 0.5, fo); SPECULAR = mix(0.9, 0.5, smoothstep(150.0, 900.0, dist)); METALLIC = 0.0;
+  // 2026-12-06 (the owner: water is odd): a near-mirror (roughness .08, specular .9) reflected the bounce light's coarse, blocky picture
+  // of the world as pale shards and long bright straight lines across the surface; the horizon tint above (sky_tint, fresnel) already gives
+  // the reflection. Now a soft sheen: rougher, much less specular (SceneryShots --water: base vs nospec).
+  ROUGHNESS = mix(mix(0.32, 0.45, smoothstep(150.0, 900.0, dist)) + (macro - 0.5) * 0.06, 0.6, fo); SPECULAR = mix(0.22, 0.15, smoothstep(150.0, 900.0, dist)) * dbg_spec; METALLIC = 0.0;
   EMISSION = mix(vec3(0.0), vec3(0.25, 0.05, 0.35), realm_t * 0.4 * (1.0 - fo));
   ALPHA = clamp(mix(0.55, 0.95, smoothstep(0.0, 3.0, thick)) + fr * 0.3 + fo, 0.0, 1.0);
   if (COLOR.b < 0.5) {   // block-water side face: falling water, lighter, streaks scrolling down

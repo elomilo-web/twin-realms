@@ -30,7 +30,9 @@ public partial class SceneryShots : Node
         _dir = ProjectSettings.GlobalizePath("res://") + "bot_out/scenery/";
         System.IO.Directory.CreateDirectory(_dir);
         foreach (var f in System.IO.Directory.GetFiles(_dir, "*.png")) System.IO.File.Delete(f);   // no stale pictures from an older run
-        DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.NoFocus, true); Input.MouseMode = Input.MouseModeEnum.Visible;
+        // (an unfocusable D3D12 window can stay grey: the water run keeps the plain always-on-top window instead)
+        if (!OS.GetCmdlineUserArgs().Contains("--water")) DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.NoFocus, true);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
         _ = Run();
     }
     // the follow camera and the UI re-capture the mouse on their own; a quiet run must never take it. The window never has focus, so
@@ -47,7 +49,7 @@ public partial class SceneryShots : Node
 
     async Task Run()
     {
-        try { await Tour(); } catch (Exception e) { GD.PrintErr("[SCENERY] tour threw: " + e); }
+        try { if (OS.GetCmdlineUserArgs().Contains("--water")) await WaterTour(); else await Tour(); } catch (Exception e) { GD.PrintErr("[SCENERY] tour threw: " + e); }
         Say("done"); GetTree().Quit();
     }
 
@@ -165,6 +167,55 @@ public partial class SceneryShots : Node
             rep.AppendLine($"{tn,-10} t {tod:0.000}  sun {k.Sun.ToHtml(false)} x{k.SunEnergy:0.00} | fill {k.Ambient.ToHtml(false)} x{k.AmbientEnergy:0.00} | exp {k.Exposure:0.00} white {k.White:0.0} con {k.Contrast:0.00} sat {k.Saturation:0.00}");
         }
         System.IO.File.WriteAllText(_dir + "report.txt", rep.ToString());
+    }
+
+    /// <summary>
+    /// --scenery-shots --water: the block sea seen from a shore (the autoplay swim spot, 2026-12-06: the owner "water is odd still"; pale
+    /// shards, bright straight lines and blocky squares on the surface). The same views with one thing off at a time, at noon:
+    /// bot_out/scenery/water_&lt;view&gt;_&lt;variant&gt;.png. Variants: base, nofoam (shore foam), nospec (the specular reflection),
+    /// noshadow (the sun's shadows), nogi (bounce light, whose reflections are blocky), none (all four off).
+    /// </summary>
+    async Task WaterTour()
+    {
+        DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed); DisplayServer.WindowSetSize(new Vector2I(W, H));
+        await Secs(3f);
+        if (Player.Instance == null || World.I is not { } w) { GD.PrintErr("[SCENERY] no player"); return; }
+        World.FreezeTime = true; Weather.Force(0f); if (World.Realm != 0) World.ForceRealm(0); World.TimeOfDay = .45f;
+        var shore = new Vector2(-242, 774); var sea = new Vector2(-249, 798); var dir = (sea - shore).Normalized();
+        var stand = World.OnGround(shore.X, shore.Y, .5f);
+        Hide(); P.Teleport(stand, 0); await Secs(1f);
+        for (int t = 0; t < 150 && BlockWorld.I != null && !BlockWorld.I.ReadyAround(P.GlobalPosition, 3); t++) await Secs(.1f);
+        await Secs(2f);
+        float wy = Lands.WaterAt(sea.X, sea.Y); if (float.IsNaN(wy) || wy < -50) wy = 0;
+        var look = new Vector3(sea.X + dir.X * 25, wy, sea.Y + dir.Y * 25);
+        var views = new (string n, Vector3 from, Vector3 at)[] {
+            ("low", new Vector3(sea.X - dir.X * 6, wy + 2.2f, sea.Y - dir.Y * 6), look),
+            ("high", new Vector3(sea.X - dir.X * 14, wy + 11f, sea.Y - dir.Y * 14), look),
+            ("down", new Vector3(sea.X, wy + 5f, sea.Y), new Vector3(sea.X + dir.X * 3, wy, sea.Y + dir.Y * 3)) };
+        var mat = Blocks.WaterMat as ShaderMaterial; var env = w.Env.Environment; bool gi0 = env.SdfgiEnabled, sh0 = w.Sun.ShadowEnabled;
+        void Set(bool foam, bool spec, bool shadow, bool gi)
+        {
+            foreach (var m in new[] { mat, World.WaterMaterial }) { m?.SetShaderParameter("dbg_foam", foam ? 1f : 0f); m?.SetShaderParameter("dbg_spec", spec ? 1f : 0f); }
+            w.Sun.ShadowEnabled = shadow && sh0; env.SdfgiEnabled = gi && gi0;
+        }
+        var variants = new (string n, bool foam, bool spec, bool shadow, bool gi)[] {
+            ("base", true, true, true, true), ("nofoam", false, true, true, true), ("nospec", true, false, true, true),
+            ("noshadow", true, true, false, true), ("nogi", true, true, true, false), ("none", false, false, false, false), ("nowater", true, true, true, true), ("flat", true, true, true, true) };
+        Say($"water at y {wy:0.00}, stand {stand}, gi {gi0}, shadows {sh0}");
+        foreach (var v in views)
+        {
+            P.Visible = false; _free ??= new Camera3D { Fov = 60f, Far = 4500f }; if (_free.GetParent() == null) Game.Root!.AddChild(_free);
+            _free.GlobalPosition = v.from; _free.LookAt(v.at, Vector3.Up); _free.Current = true;
+            foreach (var va in variants)
+            {
+                Set(va.foam, va.spec, va.shadow, va.gi); Hide();
+                foreach (var m in new[] { mat, World.WaterMaterial }) { m?.SetShaderParameter("dbg_hide", va.n == "nowater" ? 1f : 0f); m?.SetShaderParameter("dbg_flat", va.n == "flat" ? 1f : 0f); } await Secs(va.gi ? 2.5f : 1.2f);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                var img = GetViewport().GetTexture().GetImage(); img.Convert(Image.Format.Rgb8);
+                img.SavePng(_dir + $"water_{v.n}_{va.n}.png"); Say($"water_{v.n}_{va.n}");
+            }
+        }
+        Set(true, true, true, true);
     }
 
     void Hide()

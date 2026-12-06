@@ -343,6 +343,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
         {
             _plateChk = .2f + (float)GD.Randf() * .05f;
             bool want = !Dead && !Proxy && (Targeting.Current == this || Hunting || (Def.Boss && distP < 90f) || distP < 12f);
+            // not right at the lens: a monster between the camera and the hero drew its name huge across the screen (autoplay, 2026-12-06)
+            if (want && GetViewport()?.GetCamera3D() is { } cam && cam.GlobalPosition.DistanceTo(GlobalPosition + Vector3.Up * .8f) < 3f + Def.R * ScaleF()) want = false;
             _plateWant = want ? 1f : 0f;
             if (_badge != null && Game.D.Level != _badgeLvl) RefreshBadge();
             PlateSize();

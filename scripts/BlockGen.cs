@@ -50,7 +50,9 @@ public sealed class OverworldGen : IBlockGen
         int top = Mathf.FloorToInt(h * Blocks.Inv + .5f);
         float wl = Lands.WaterAt(fx, fz); int water = Mathf.FloorToInt(wl * Blocks.Inv + .5f);
         // lakes and rivers: where the smooth world shows water over the bed (ground below the surface) the blocks must too, even when both round to the same y
-        if (wl > .3f && wl > h && water <= top) water = top + 1;
+        // (2026-12-06: this used to raise the water to top + 1, a row above the rest of the sea or lake: a lone water block standing on
+        // the beach like a glass cube. The bed goes down a row instead, so the shallow cell's water is level with its neighbours.)
+        if (wl > .3f && wl > h && water <= top) top = water - 1;
         string kind = Math.Abs(fx) < World.Half && Math.Abs(fz) < World.Half && fx * fx + fz * fz < 9.2f * 9.2f ? "plaza" : World.SurfaceAt(fx, fz, h);
         byte t = _top.TryGetValue(kind, out var tt) ? tt : _top.GetValueOrDefault("grass");
         string tk = Blocks.Def(t).Key; byte u = _under.TryGetValue(tk, out var uu) ? uu : Blocks.Dirt;
