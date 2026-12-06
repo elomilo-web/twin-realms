@@ -414,6 +414,15 @@ public partial class AutoPlay
     /// </summary>
     async Task PortalRealm()
     {
+        try { await PortalRealmSteps(); }
+        finally
+        {   // a talk or dialog window left open by the portal test is a finding of its own (round 3: Interact reached an NPC)
+            if (Ui.AnyOpen && Ui.I!.PanelName is "dialog" or "talk" or "ask" or "shop")
+            { Issue("medium", "portal_window_left_open", $"a '{Ui.I.PanelName}' window was still open when the Shadow Portal test ended", shotOk: true); Ui.I.Close(); }
+        }
+    }
+    async Task PortalRealmSteps()
+    {
         if (World.Realm != 0 && ShadowRealm.RealmAt(P.GlobalPosition) == 0) World.ForceRealm(0);
         ulong n0 = Ui.LastNoteMs; await TapA(Inputs.Realm); await Wait(.4f);
         if (World.Realm != 0) Issue("high", "realm_free_shift", "the realm key shifted realms although the free shift is off");
@@ -442,6 +451,8 @@ public partial class AutoPlay
                     int s = SurfaceY(at + new Vector3(dx, 0, dz));
                     if (s == int.MinValue || Mathf.Abs(s - s0) > 2 || Lands.WaterAt(at.X + dx, at.Z + dz) > Blocks.M(s0) - 1f) { ok = false; break; }
                 }
+                // away from people: Interact near an NPC talked to them instead (round 3) and the dialog stayed open
+                if (ok && GetTree().GetNodesInGroup("npcs").OfType<Npc>().Any(n => IsInstanceValid(n) && n.GlobalPosition.DistanceTo(at) < 8f)) ok = false;
                 if (ok) site = (at, s0);
             }
         if (site == null) { Timeline("shadow portal: no dry, level ground within 30 m; skipped"); return; }
@@ -470,14 +481,20 @@ public partial class AutoPlay
             if (!lit) side.Y += Blocks.Size * (k % 2 == 0 ? 1 : -2);
         }
         SetPitch(-.25f);
+        if (Ui.AnyOpen) { string pn = Ui.I!.PanelName; Timeline($"shadow portal: a '{pn}' window opened while lighting; closing it"); await CloseMenu("after lighting the portal (" + pn + ")"); if (Ui.AnyOpen) Ui.I!.Close(); }
         if (!lit) { Issue("medium", "portal_light_failed", $"Interact at the Shadow Frame with a Shadow Igniter did not light the portal (last note: '{Ui.LastNote}')", shotOk: true); return; }
         await Shot("shadow_portal_lit"); Did("lit a Shadow Portal");
         // walk in and wait for the crossing
+        // to 0.5 m past the frame's centre along its normal (from the side the hero stands on), then stand there: crossing needs 2 s inside,
+        // and the portal checks wait 4 s after the portal system resets, so up to 7 s of standing still in it
         var mid = new Vector3((x0 + 1) * Blocks.Size, g.Y, (z0 + .5f) * Blocks.Size);
-        Hold(Inputs.Forward, true);
+        float nside = Mathf.Sign(mid.Z - P.GlobalPosition.Z + 1e-3f); var inside = mid + new Vector3(0, 0, nside * Mathf.Min(.5f, Blocks.Size * .3f));   // (kept inside the portal's own cell: ShadowPortal.Tick tests the cell at the hero's feet)
         bool crossed = false;
-        for (float t = 0; t < 10f && !crossed; t += .1f) { TurnToward(mid, .4f); if (Flat(mid - P.GlobalPosition) < .3f) Hold(Inputs.Forward, false); await Wait(.1f); crossed = LoadScreen.Busy || World.Realm == 1; }
+        Hold(Inputs.Forward, true);
+        for (float t = 0; t < 8f && !crossed && Flat(inside - P.GlobalPosition) > .3f; t += .1f) { TurnToward(inside, .4f); await Wait(.1f); crossed = LoadScreen.Busy || World.Realm == 1; }
         Hold(Inputs.Forward, false);
+        for (float t = 0; t < 7f && !crossed; t += .1f) { await Wait(.1f); crossed = LoadScreen.Busy || World.Realm == 1; }
+        Timeline($"shadow portal: stood {Flat(inside - P.GlobalPosition):0.0} m from the spot inside; crossing {(crossed ? "started" : "did not start")}");
         Quiet(40); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f);
         if (World.Realm != 1) { Issue("high", "portal_cross_failed", $"standing in the lit Shadow Portal did not take the hero to the Shadow Realm (realm {World.Realm})", shotOk: true); return; }
         await Shot("shadow_realm"); Did("crossed into the Shadow Realm by the portal");
