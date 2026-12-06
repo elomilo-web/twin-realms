@@ -42,7 +42,7 @@ public static class ShadowPortal
 
     static bool _loaded;
     static string _igniter = "shadow_igniter"; static int _minW = 2, _minH = 3, _maxW = 12, _maxH = 12; static float _travel = 2f, _cool = 4f, _scale = 8f, _check = 48f, _search = 60f, _speed = .6f;
-    static Color _c1 = new(.6f, .3f, 1f), _c2 = new(1f, .23f, .48f);
+    static Color _c1 = new(.6f, .3f, 1f), _c2 = new(.3f, .48f, 1f);   // (violet to blue: the old pink mixed to magenta, which the autoplay's broken-shader check reads as an error)
     static void Load()
     {
         ShadowGen.Load();
@@ -51,7 +51,7 @@ public static class ShadowPortal
         if (!doc.RootElement.TryGetProperty("portal", out var p)) return;
         _igniter = JsonUtil.S(p, "igniter", _igniter); _minW = (int)JsonUtil.F(p, "minW", 2); _minH = (int)JsonUtil.F(p, "minH", 3); _maxW = (int)JsonUtil.F(p, "maxW", 12); _maxH = (int)JsonUtil.F(p, "maxH", 12);
         _travel = JsonUtil.F(p, "travelTime", 2); _cool = JsonUtil.F(p, "cooldown", 4); _scale = Mathf.Max(1, JsonUtil.F(p, "scale", 8)); _check = JsonUtil.F(p, "checkRange", 48); _search = JsonUtil.F(p, "searchR", 60);
-        _speed = JsonUtil.F(p, "speed", .6f); _c1 = Color.FromHtml(JsonUtil.S(p, "surface", "#9a4dff")); _c2 = Color.FromHtml(JsonUtil.S(p, "surface2", "#ff3a7a"));
+        _speed = JsonUtil.F(p, "speed", .6f); _c1 = Color.FromHtml(JsonUtil.S(p, "surface", "#9a4dff")); _c2 = Color.FromHtml(JsonUtil.S(p, "surface2", "#4d7bff"));
     }
     public static string Igniter { get { Load(); return _igniter; } }
 

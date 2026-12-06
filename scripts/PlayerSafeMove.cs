@@ -22,7 +22,17 @@ public partial class Player
     {
         if (IsOnFloor()) return true;
         if (Swimming || Flying || _onLadder || InBoat != null) return false;
-        return (_airT < Tune.F("move.coyote", .12f) && Velocity.Y <= .5f) || _perchT >= .1f;
+        return (_airT < Tune.F("move.coyote", .12f) && Velocity.Y <= .5f) || _perchT >= .1f || Velocity.Y <= .5f && GroundNear();
+    }
+    bool _jumpWasDown;
+    /// <summary>Solid ground within 0.15 m under the feet (the body's capsule cast down): the floor test flickers on block edges, steps and
+    /// trunk tops, and a jump pressed then did nothing (autoplay jump_failed "rose 0.00 m").</summary>
+    bool GroundNear()
+    {
+        if (GetWorld3D()?.DirectSpaceState is not { } space) return false;
+        var q = SafeQuery(GlobalPosition, Vector3.Down * .25f);
+        var r = space.CastMotion(q);
+        return r.Length >= 2 && r[0] < 1f;
     }
     /// <summary>After the move: counts down the jump buffer; "perched" = not on the floor yet not falling (the capsule's round bottom
     /// resting on a block corner or a prop's edge, where the floor test fails and the hero neither falls nor walks off).</summary>
@@ -58,6 +68,58 @@ public partial class Player
                 }
             _perchT = 0;   // nowhere free: try again in a moment
         }
+    }
+
+    // ---------------------------------------------------------------- the void rescue and the buried lift (autoplay round 4, 2026-12-06)
+    Vector3 _safeAt; bool _safeOk, _safeDungeon; float _safeT, _voidT, _buryT;
+    /// <summary>Forget the last safe spot (a teleport: the old one belongs to another place).</summary>
+    void ForgetSafeSpot() { _safeOk = false; _voidT = 0; }
+    /// <summary>
+    /// Every physics frame: remembers the last spot the hero stood on (every 0.5 s on the floor); falling with nothing at all below (no collider
+    /// within 80 m) for half a second, or under the block world's bedrock, puts him back there with a short fade. And a hero inside solid
+    /// blocks (a teleport onto a spot whose blocks came in later: a stamped structure, an edit) is lifted onto the top of the column.
+    /// </summary>
+    void VoidTick(float dt)
+    {
+        var p = GlobalPosition;
+        _safeT -= dt;
+        if (_safeT <= 0 && IsOnFloor() && !Swimming && !Flying && InBoat == null && !LoadScreen.Busy)
+        {
+            _safeT = .5f;
+            if (Free(p, true)) { _safeAt = p; _safeOk = true; _safeDungeon = Dungeon.Active; }
+        }
+        if (_safeOk && _safeDungeon != Dungeon.Active) _safeOk = false;
+        // buried in solid blocks (both the feet's and the chest's cells): onto the column's top
+        _buryT -= dt;
+        if (_buryT <= 0 && !Dungeon.Active && BlockWorld.Enabled)
+        {
+            _buryT = .25f;
+            static bool Solid(Vector3 q) { byte id = BlockWorld.At(q); return id != 0 && id != 255 && Blocks.Def(id).Solid; }
+            if (Solid(p + Vector3.Up * .5f) && Solid(p + Vector3.Up * 1.4f))
+            {
+                float top = World.StandAt(p.X, p.Z);
+                if (top > p.Y + .4f && top < p.Y + 60f) { GD.Print($"[SAFE] buried at {p}: lifted to the ground top {top:0.0}"); Teleport(new Vector3(p.X, top + .1f, p.Z), Rotation.Y); return; }
+            }
+        }
+        // falling into the void
+        bool floorless = !IsOnFloor() && !Flying && !Swimming && Velocity.Y < -6f;
+        bool deep = p.Y < Blocks.MinY * Blocks.Size - 2f;
+        bool nothing = false;
+        if (floorless && !deep && GetWorld3D()?.DirectSpaceState is { } space)
+        {
+            var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * .5f, p + Vector3.Down * 80f, 1);
+            q.Exclude = new Godot.Collections.Array<Rid> { GetRid() }; q.HitBackFaces = true;
+            nothing = space.IntersectRay(q).Count == 0;
+        }
+        _voidT = deep || floorless && nothing ? _voidT + dt : 0f;
+        if (_voidT < (deep ? .1f : .5f)) return;
+        _voidT = 0;
+        Vector3? to = _safeOk && _safeAt.DistanceTo(p) < 600f ? _safeAt : Dungeon.Active ? null : World.OnGround(p.X, p.Z, .6f);
+        if (to == null) { Respawner.PlayerDied(); return; }   // a dungeon with no safe spot known: out to the resting place
+        GD.Print($"[SAFE] fell into the void at {p}: back to {to.Value}");
+        Ui.Flash(new Color(0, 0, 0));
+        Teleport(to.Value + Vector3.Up * .1f, Rotation.Y);
+        Ui.Note("You were pulled back from the void", new Color(.8f, .8f, 1f));
     }
 
     /// <summary>Usable as the "playing" test: the mouse captured, or the autoplay / AnimeTool bot pressing keys by code (BotKeys).</summary>

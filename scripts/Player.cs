@@ -332,6 +332,7 @@ public partial class Player : CharacterBody3D, IDamageable
         GlobalPosition = pos; Velocity = Vector3.Zero; _kb = Vector3.Zero; _hitKb = Vector3.Zero; _walkV = Vector3.Zero; _hasQueue = false; if (_castT > 0 || _atkSkill != null || _moveT > 0 || _spinLeft > 0) { CancelCast(); _moveT = 0; _moveSkill = null; }   // a leap in flight would drag us back
         if (Rig != null) { Rig.GlobalPosition = pos + new Vector3(0, 1.6f, 0); Rig.Rotation = new Vector3(0, yaw, 0); }
         _modelYaw = yaw;
+        ForgetSafeSpot();   // the void rescue's last safe spot belonged to the old place (PlayerSafeMove.cs)
     }
 
     // ------------------------------------------------------------------ mount
@@ -808,7 +809,10 @@ public partial class Player : CharacterBody3D, IDamageable
             // jump: a press is kept for game.move.jumpBuffer (0.15 s) and works within game.move.coyote (0.12 s) of leaving the floor or while
             // perched on an edge (the capsule resting on a block corner is "not on the floor"): a press during a one-frame floor flicker
             // or on an edge used to do nothing (autoplay jump_failed "rose 0.00 m", 2026-12-06; PlayerSafeMove.cs)
-            if (captured && Input.IsActionJustPressed(Inputs.Jump) || DevJump) _jumpBuf = Tune.F("move.jumpBuffer", .15f);
+            // (the press is also seen as an edge of the held state, physics frame to physics frame: a press stamped between two physics
+            // frames could miss "just pressed" here; autoplay round 4 jump_failed again)
+            bool jumpDown = captured && Input.IsActionPressed(Inputs.Jump), jumpEdge = jumpDown && !_jumpWasDown; _jumpWasDown = jumpDown;
+            if (captured && Input.IsActionJustPressed(Inputs.Jump) || jumpEdge || DevJump) _jumpBuf = Tune.F("move.jumpBuffer", .15f);
             if (_jumpBuf > 0 && JumpGround() && _atkT <= 0 && _stagger <= 0) { _jumpBuf = 0; v.Y = JumpVelocity * JumpMul * MountJumpMul; LifeJumped(); }   // F-25: jumping levels jump higher
             DevJump = false;
 
@@ -895,6 +899,7 @@ public partial class Player : CharacterBody3D, IDamageable
         Velocity = v; MoveAndSlide();
         PerchTick(dt, stepY0);   // resting on an edge without "floor" (jumps still work from there), the jump buffer (PlayerSafeMove.cs)
         UnstickTick(dt);   // wedged inside a wall or the ground: lifted out to the nearest free spot (PlayerSafeMove.cs)
+        VoidTick(dt);   // buried in blocks: onto the top; falling into the void: back to the last safe spot (PlayerSafeMove.cs)
         StepDown(stepY0, stepFloor0);   // a block walked off: the model eases down with the floor snap (PlayerBlocks.cs)
         LifeLayer(dt);   // lean, head, arms, lock-on twist, melee bend (HeroPose, PlayerCombat.cs)
         LifeTick(dt);   // F-25: walking, running, swimming, sneaking, creeping, climbing, riding and jumping XP from real movement (PlayerLife.cs)

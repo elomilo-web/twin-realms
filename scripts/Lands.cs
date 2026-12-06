@@ -314,20 +314,30 @@ public static class Lands
         _rope = World.Mat(new Color(.5f, .4f, .26f));
         _void = new StandardMaterial3D { AlbedoColor = new Color(.01f, .01f, .015f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         var root = new Node3D { Name = "Lands" }; over.AddChild(root);
+        // the land the hero starts in gets its trees at once; the others after the world is shown (Vegetation, LateBuild)
+        var start = LandAt(Game.D.PosX, Game.D.PosZ); bool lateOk = !Net.Dedicated && PerfCfg.On("lands.lateVegetation", true);
+        var sw = System.Diagnostics.Stopwatch.StartNew(); var times = new Dictionary<string, double>();
+        void Lap(string k) { times[k] = times.GetValueOrDefault(k) + sw.Elapsed.TotalMilliseconds; sw.Restart(); }
         foreach (var L in All)
         {
             _rg = World.Rng((uint)(L.Seed * 7919 + 13));
             var lroot = new Node3D { Name = L.Id }; root.AddChild(lroot);
-            Terrain(L, lroot); Water(L, lroot); Vegetation(L, lroot);
+            Terrain(L, lroot); Lap("terrain"); Water(L, lroot); Lap("water"); Vegetation(L, lroot, lateOk && L != start); Lap("vegetation");
             foreach (var p in L.Places) BuildPlace(L, p, lroot);
+            Lap("places");
             RiverBridges(L, lroot);
             // the raid shrines of this land (data/raids.json, Raids.cs): beside a place, on its driest, flattest side
             foreach (var rd in Raids.All) if (rd.Land == L.Id && L.Places.Find(q => q.Id == rd.Near) is { } np) Raids.BuildGate(rd, Raids.Spot(rd, np.X, np.Z), lroot);
+            Lap("bridges+raids");
         }
         foreach (var b in Bridges) { _rg = World.Rng((uint)(b.A.X * 31 + b.B.Y * 7 + 5)); SeaBridge(b, root); }
+        Lap("sea bridges");
         foreach (var s in Sky) { _rg = World.Rng((uint)(s.Seed * 4099 + 3)); SkyIsland(s, root); }
         foreach (var s in Sky) if (s.Link != null && SkyGet(s.Link) is { } o) RopeBridge(s, o, root);
-        RegisterPois();
+        Lap("sky islands");
+        RegisterPois(); Lap("pois");
+        var parts = new List<string>(); foreach (var (k, v) in times) parts.Add($"{k} {v:0}");
+        GD.Print("[LANDS] build ms: " + string.Join(", ", parts) + $" ({LateBuild.Count} pieces of far-land trees after the world shows)");
     }
 
     // ---------------------------------------------------------------- terrain
@@ -460,10 +470,51 @@ public static class Lands
             }
         return _tinted[key] = copy;
     }
-    static void Vegetation(Land L, Node3D parent)
+    /// <summary>
+    /// A land's trees and props. The placement (which uses the land's random numbers, so the places built after it stay the same) runs now;
+    /// making the nodes (thousands of collider shapes, the MultiMeshes) runs now only for the land the hero starts in, and for the others
+    /// after the world is shown, a few milliseconds a frame, nearest land first (LateBuild; 2026-12-06 load time: "Charting the far lands").
+    /// </summary>
+    static void Vegetation(Land L, Node3D parent, bool late)
     {
         var batches = new Dictionary<string, Batch>();
         var col = new StaticBody3D { Name = "TreeColliders", CollisionLayer = 1 }; parent.AddChild(col);
+        var cols = new List<(float r, float h, Vector3 at, bool tree)>();
+        Vegetation(L, batches, cols);
+        var centre = new Vector3(L.X0 + L.Size * .5f, 0, L.Z0 + L.Size * .5f);
+        void Cols(int a, int b)
+        {
+            if (!GodotObject.IsInstanceValid(col)) return;
+            for (int i = a; i < b; i++)
+            {
+                var (r, h, at, tree) = cols[i];
+                var cs = new CollisionShape3D { Shape = new CylinderShape3D { Radius = r, Height = h }, Position = at };
+                col.AddChild(cs); if (tree) TreeChop.AddCollider(cs, at.X, at.Z, r);   // switched off while the tree is felled
+            }
+        }
+        void Commit()
+        {
+            if (!GodotObject.IsInstanceValid(parent) || World.I == null) return;
+            SceneryLod.Begin();   // one batch per land: the far cells merge every tree and prop model (SceneryLod.cs)
+            try
+            {
+                foreach (var b in batches.Values)
+                {
+                    var p = Kit.Get(b.M.Name); if (p == null) continue;
+                    var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * b.M.Scale), Vector3.Zero) * p.Xf;
+                    var list = new List<Transform3D>(b.Xf.Count); foreach (var t in b.Xf) list.Add(t * local);
+                    World.I!.Chunked(Flora.Windy(b.Leaf is { } lf && lf != Colors.White ? LeafTinted(b.M.Name, p.Mesh, lf) : p.Mesh), list, b.Col, 1800f, null, b.Tree ? TreeChop.Register : null);
+                }
+            }
+            finally { SceneryLod.End(); }
+        }
+        if (!late) { Cols(0, cols.Count); Commit(); return; }
+        const int Step = 250;   // collider shapes per piece (the trunk colliders before the trees, which find theirs by position)
+        for (int a = 0; a < cols.Count; a += Step) { int a0 = a, b0 = Math.Min(cols.Count, a + Step); LateBuild.Add(centre, () => Cols(a0, b0)); }
+        LateBuild.Add(centre, Commit);
+    }
+    static void Vegetation(Land L, Dictionary<string, Batch> batches, List<(float r, float h, Vector3 at, bool tree)> col)
+    {
         void Put(Kit.Model km, Transform3D t, Color c, Color? leaf = null, bool tree = false) { var key = km.Name + "|" + km.Scale + "|" + (leaf?.ToHtml() ?? "") + (tree ? "|T" : ""); if (!batches.TryGetValue(key, out var b)) batches[key] = b = new Batch { M = km, Leaf = leaf, Tree = tree }; b.Xf.Add(t); b.Col.Add(c); }
         int tries = (int)(L.Size * L.Size / 150f), n = 0;
         for (int i = 0; i < tries; i++)
@@ -480,8 +531,7 @@ public static class Lands
             var t = new Transform3D(new Basis(Vector3.Up, yaw) * Basis.FromScale(new Vector3(w, hgt, w)), new Vector3(x, h - .15f * w, z));
             Color? leaf = m.Top.TreeTints.Count > 0 ? m.Top.TreeTints[(int)(Mathf.Abs(x * 7.3f + z * 3.1f)) % m.Top.TreeTints.Count] : null;
             Put(km, t, Tint(n++), leaf, true);
-            var tcs = new CollisionShape3D { Shape = new CylinderShape3D { Radius = .4f * w * km.Scale, Height = 4f }, Position = new Vector3(x, h + 2f, z) };
-            col.AddChild(tcs); TreeChop.AddCollider(tcs, x, z, .4f * w * km.Scale);   // switched off while the tree is felled
+            col.Add((.4f * w * km.Scale, 4f, new Vector3(x, h + 2f, z), true));
         }
         // small props by biome (rocks, logs, reeds, crystals...)
         int ptries = (int)(L.Size * L.Size / 500f);
@@ -493,20 +543,8 @@ public static class Lands
             var km = props[(int)(pick * props.Count) % props.Count];
             Put(km, new Transform3D(new Basis(Vector3.Up, yaw) * Basis.FromScale(Vector3.One * s), new Vector3(x, h - .1f, z)), Colors.White);
             if (km.Name.Contains("oulder") || km.Name.Contains("cliff") || km.Name.Contains("Rock"))
-                col.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = .9f * s * km.Scale, Height = 3f * s * km.Scale }, Position = new Vector3(x, h + .5f, z) });
+                col.Add((.9f * s * km.Scale, 3f * s * km.Scale, new Vector3(x, h + .5f, z), false));
         }
-        SceneryLod.Begin();   // one batch per land: the far cells merge every tree and prop model (SceneryLod.cs)
-        try
-        {
-            foreach (var b in batches.Values)
-            {
-                var p = Kit.Get(b.M.Name); if (p == null) continue;
-                var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * b.M.Scale), Vector3.Zero) * p.Xf;
-                var list = new List<Transform3D>(b.Xf.Count); foreach (var t in b.Xf) list.Add(t * local);
-                World.I!.Chunked(Flora.Windy(b.Leaf is { } lf && lf != Colors.White ? LeafTinted(b.M.Name, p.Mesh, lf) : p.Mesh), list, b.Col, 1800f, null, b.Tree ? TreeChop.Register : null);
-            }
-        }
-        finally { SceneryLod.End(); }
     }
 
     // ---------------------------------------------------------------- settlements (placeholders)

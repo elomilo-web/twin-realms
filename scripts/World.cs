@@ -585,7 +585,19 @@ void fragment(){
         Wall(new Vector3(0, 0, -e), new Vector3(2 * e, h, t)); Wall(new Vector3(0, 0, e), new Vector3(2 * e, h, t));
         Wall(new Vector3(-e, 0, 0), new Vector3(t, h, 2 * e)); Wall(new Vector3(e, 0, 0), new Vector3(t, h, 2 * e));
         // the catch floor sits under the block world's bedrock (2026-12-05: it was at -13 m, an invisible floor that stopped every hero and monster digging or falling deeper)
-        Blocks.Load(); b.AddChild(new CollisionShape3D { Shape = new WorldBoundaryShape3D { Plane = new Plane(Vector3.Up, Mathf.Min(-13f, Blocks.MinY * Blocks.Size - .5f)) } });
+        // Boxes, not a WorldBoundaryShape3D: under Jolt Physics a world boundary is only a finite square round the body's origin
+        // (physics/jolt_physics_3d/limits/world_boundary_shape_size, 2000 m by default), so far lands past 1000 m (Drowned Bastion at z 1093)
+        // and the Shadow Realm at x 9000 had no floor under them at all (autoplay round 4: a hero fell to y -339)
+        Blocks.Load(); float fy = Mathf.Min(-13f, Blocks.MinY * Blocks.Size - .5f), th = 40f;
+        int nt = 4; float tile = 2f * (e + 100f) / nt;
+        for (int ix = 0; ix < nt; ix++) for (int iz = 0; iz < nt; iz++)
+            b.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(tile, th, tile) }, Position = new Vector3(-(e + 100f) + (ix + .5f) * tile, fy - th * .5f, -(e + 100f) + (iz + .5f) * tile) });
+        ShadowGen.Load();
+        if (ShadowGen.Radius > 0)
+        {
+            float sr = 2f * (ShadowGen.Radius + 100f);
+            b.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(sr, th, sr) }, Position = new Vector3(ShadowGen.Cx, fy - th * .5f, ShadowGen.Cz) });
+        }
         Over.AddChild(b);
     }
 

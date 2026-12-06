@@ -29,7 +29,7 @@
  "portal": {
   "_help": "Shadow Portals (ShadowPortal.cs). A frame of 'frame' blocks around an empty rectangle (inside at least minW x minH, at most maxW x maxH; corners optional), standing upright, lit with a Shadow Igniter (Interact on the frame; one igniter used). Standing in the portal for travelTime seconds takes the hero to the linked portal; the first trip makes a return portal in the Shadow Realm at the hero's place divided by scale (Nether style), and the two stay linked (saved with the hero). cooldown = seconds after arriving before a portal pulls again. checkRange = metres around the hero in which lit portals are checked for broken frames (a broken frame puts the portal out).",
   "igniter": "shadow_igniter", "minW": 2, "minH": 3, "maxW": 12, "maxH": 12, "travelTime": 2.0, "cooldown": 4.0, "scale": 8, "checkRange": 48, "searchR": 60,
-  "surface": "#9a4dff", "surface2": "#ff3a7a", "speed": 0.6
+  "surface": "#9a4dff", "surface2": "#4d7bff", "speed": 0.6
  },
  "look": {
   "_help": "The realm's own sky, fog and light, laid over the Shadow look (data/look.json shadow*) while the hero is in the zone. Colours are hex; fog is the base fog density; sunMul scales the (violet) sun.",

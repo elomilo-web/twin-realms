@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -303,7 +303,7 @@ public static class SceneryLod
         }
     }
     static SceneryFarPump? _pump;
-    static void EnsurePump()
+    internal static void EnsurePump()
     {
         if (_pump != null && GodotObject.IsInstanceValid(_pump) && !_pump.IsQueuedForDeletion()) return;
         Node? host = (Node?)World.I ?? Game.Root; if (host == null || !GodotObject.IsInstanceValid(host)) return;
@@ -510,5 +510,37 @@ public sealed class SceneryBatch
 /// <summary>Hands the far meshes the worker finished to the scene, a few milliseconds a frame (SceneryLod.Pump). Under the World.</summary>
 public partial class SceneryFarPump : Node
 {
-    public override void _Process(double delta) => SceneryLod.Pump();
+    public override void _Process(double delta) { SceneryLod.Pump(); LateBuild.Pump(); }
+}
+
+/// <summary>
+/// World-build work that can wait until the world is shown (the far lands' trees and colliders, Lands.Vegetation): run a few milliseconds a
+/// frame (more while a load screen hides the frames), nearest the hero first, pieces of one place in the order they were added.
+/// </summary>
+public static class LateBuild
+{
+    static readonly List<(Vector3 at, Action run)> _q = new();
+    public static int Count => _q.Count;
+    public static void Add(Vector3 at, Action run) { _q.Add((at, run)); SceneryLod.EnsurePump(); }
+    /// <summary>Runs everything left now (a teleport straight into a land whose trees are not made yet).</summary>
+    public static void Flush() { while (_q.Count > 0) RunNext(Vector3.Zero, false); }
+    public static void Pump()
+    {
+        if (_q.Count == 0) return;
+        var pl = Player.Instance; var me = pl != null && GodotObject.IsInstanceValid(pl) && pl.IsInsideTree() ? pl.GlobalPosition : new Vector3(Game.D.PosX, 0, Game.D.PosZ);
+        double ms = LoadScreen.Busy ? PerfCfg.F("lands.lateMsLoading", 40f) : PerfCfg.F("lands.lateMs", 4f);
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); double budget = ms * System.Diagnostics.Stopwatch.Frequency / 1000.0;
+        do RunNext(me, true); while (_q.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() - t0 < budget);
+    }
+    static void RunNext(Vector3 me, bool nearest)
+    {
+        int bi = 0;
+        if (nearest)
+        {
+            float bd = float.MaxValue;
+            for (int i = 0; i < _q.Count; i++) { var a = _q[i].at; float d = (a.X - me.X) * (a.X - me.X) + (a.Z - me.Z) * (a.Z - me.Z); if (d < bd - 1f) { bd = d; bi = i; } }
+        }
+        var run = _q[bi].run; _q.RemoveAt(bi);
+        try { run(); } catch (Exception e) { GD.PushWarning("[LANDS] late build piece failed: " + e.Message); }
+    }
 }
