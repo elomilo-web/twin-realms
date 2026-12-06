@@ -22,6 +22,11 @@ public partial class Fishing : Node3D
     public bool Holding { get; private set; }
     /// <summary>The rod is in hand: Player skips its attacks (attack casts and reels here).</summary>
     public static bool Busy => I != null && I.Holding;
+    /// <summary>2026-12-05: build mode with the fishing rod's build hotbar slot chosen (PlayerBlocks sets it every physics frame): the rod
+    /// is out while it is, and put away when another slot is chosen.</summary>
+    public static bool BarRod;
+    /// <summary>A rod to use: in the pack, or in the Builder's Box while it is in reach (BuilderBox.cs).</summary>
+    static bool HasRod => BuilderBox.RodReach;
 
     MeshInstance3D _bobber = null!, _line = null!; ImmediateMesh _lineMesh = null!;
     Vector3 _from, _to, _bob; float _t, _castT, _waitT, _biteT, _showT, _reelSnd;
@@ -90,7 +95,7 @@ public partial class Fishing : Node3D
     /// <summary>Takes the rod out or puts it away.</summary>
     public void Toggle()
     {
-        if (!Holding && Game.D.Rod <= 0) { Note($"You have no fishing rod. Craft one (Crafting > Blocks) or buy one from the merchant."); Sfx.UiError(); return; }
+        if (!Holding && !HasRod) { Note($"You have no fishing rod. Craft one (Crafting > Blocks) or buy one from the merchant."); Sfx.UiError(); return; }
         if (Holding) Stop(); else { Holding = true; State = St.Ready; Note($"Fishing rod out: {Inputs.KeyOf(Inputs.Attack)} casts into water, {AwayKeys()} puts it away"); }
     }
     /// <summary>For menus and notes: "7, or E facing water" (a pad without a rod button: "X facing water").</summary>
@@ -114,7 +119,7 @@ public partial class Fishing : Node3D
     /// Interact takes it out; with the rod in hand and the line in, Interact puts it away.</summary>
     public void UseScan(Player p, bool captured, float dt)
     {
-        if (!captured || p.Prompt != "" || Instruments.Busy || Player.BuildMode || p.Mounted || p.Dead || Dungeon.Active || Game.D.Rod <= 0) { _scanT = 0; return; }
+        if (!captured || p.Prompt != "" || Instruments.Busy || Player.BuildMode || p.Mounted || p.Dead || Dungeon.Active || !HasRod) { _scanT = 0; return; }
         string key = "[" + Inputs.KeyOf(Inputs.Use) + "] ";
         if (Holding)
         {
@@ -242,8 +247,11 @@ public partial class Fishing : Node3D
     {
         float dt = (float)delta; var pl = Player.Instance; if (pl == null) return;
         bool captured = Input.MouseMode == Input.MouseModeEnum.Captured;
-        if (captured && !Instruments.Busy && Input.IsActionJustPressed(RodAction)) Toggle();   // (an instrument in hand: 7 is a note key, Instruments.cs)
-        if (Holding && (Player.BuildMode || pl.Mounted || pl.Dead || Dungeon.Active || Game.D.Rod <= 0)) Stop();
+        // (an instrument in hand: 7 is a note key, Instruments.cs; build mode: 7 is a hotbar slot, the rod is a slot of its own there)
+        if (captured && !Instruments.Busy && !Player.BuildMode && Input.IsActionJustPressed(RodAction)) Toggle();
+        bool bar = Player.BuildMode && BarRod;
+        if (bar && !Holding && !Instruments.Busy) { Holding = true; State = St.Ready; }   // 2026-12-05: the rod's build hotbar slot is chosen
+        if (Holding && ((Player.BuildMode && !bar) || pl.Mounted || pl.Dead || Dungeon.Active || !HasRod)) Stop();
         if (pl.Av is { } av && !Instruments.Busy) av.HeldOverride = Holding ? "code:rod" : null;
         _ui.QueueRedraw();
         if (!Holding) return;

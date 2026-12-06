@@ -45,7 +45,7 @@ public static class Inputs
     public static readonly (string id, string name)[] Rebindable =
     {
         (Forward, "Move forward"), (Back, "Move back"), (Left, "Move left"), (Right, "Move right"),
-        (Sprint, "Sprint"), (Jump, "Jump"), (Roll, "Roll"), (Attack, "Attack (hold to keep the chain going)"), (Heavy, "Heavy attack"), (Guard, "Guard with shield"),
+        (Sprint, "Sprint"), (Jump, "Jump"), (Roll, "Roll"), (Attack, "Attack (hold to keep the chain going)"), (Heavy, "Heavy attack"), (Guard, "Guard (any weapon; tap just before a blow to parry)"),
         (Spell1, "Skill 1"), (Spell2, "Skill 2"), (Spell3, "Skill 3"), (Spell4, "Skill 4"), ("spell5", "Skill 5"), ("spell6", "Skill 6"),
         (Macro1, "Macro 1 (tap: play once, hold: loop)"), (Macro2, "Macro 2 (tap: play once, hold: loop)"),
         (PotHp, "Health potion"), (PotMp, "Mana potion"), (Use, "Interact"), (Realm, "Shift realm"), (Mount, "Horse"),

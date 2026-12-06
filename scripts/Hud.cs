@@ -336,6 +336,28 @@ public partial class HudCanvas : Control
             }
             Txt(new Vector2(x0 + kw + 16, y0 + pf * 1.2f), act, pf, Colors.White);
         }
+        // the held backstab (PlayerCombatBackstab.cs): "Hold [key] — Backstab" in a gold pill, the hold filling under it; letterbox bars (CineCam.cs)
+        if (p.BackstabPrompt != "" && !Ui.AnyOpen)
+        {
+            string ak = Inputs.KeyOf(Inputs.Attack); int pf = fs(1.25f); bool glyph = Inputs.UsingPad && Inputs.PadCodeNow(Inputs.Attack) != ""; float gh = pf * 1.2f;
+            string a0 = "Hold", a1 = "— Backstab";
+            float w0 = F.GetStringSize(a0, HorizontalAlignment.Left, -1, pf).X, w1 = F.GetStringSize(a1, HorizontalAlignment.Left, -1, pf).X;
+            float kw = glyph ? PadGlyphs.Width(ak, gh) + 6 : Mathf.Max(pf * 1.6f, F.GetStringSize(ak, HorizontalAlignment.Left, -1, pf).X + pf * .6f);
+            float tot = 12 + w0 + 10 + kw + 10 + w1 + 16, x0 = sz.X / 2 - tot / 2, y0 = sz.Y * .70f - pf, bh = pf * 1.7f;
+            Glass(new Rect2(x0, y0, tot, bh));
+            var gold = new Color(1f, .82f, .4f);
+            Txt(new Vector2(x0 + 12, y0 + pf * 1.2f), a0, pf, gold);
+            float kx = x0 + 12 + w0 + 10;
+            if (glyph) PadGlyphs.Draw(this, new Rect2(kx, y0 + (bh - gh) / 2, kw, gh), ak, Inputs.PadStyle);
+            else { DrawRect(new Rect2(kx, y0 + 5, kw, bh - 10), gold with { A = .9f }); Txt(new Vector2(kx, y0 + pf * 1.2f), ak, pf, new Color("1a1004"), HorizontalAlignment.Center, kw); }
+            Txt(new Vector2(kx + kw + 10, y0 + pf * 1.2f), a1, pf, gold);
+            float hk = p.BackstabHold; if (hk > 0) DrawRect(new Rect2(x0 + 6, y0 + bh - 4, (tot - 12) * hk, 3), gold);
+        }
+        if (CineCam.Bars > 0)
+        {
+            float bb = sz.Y * .11f * CineCam.Bars;
+            DrawRect(new Rect2(0, 0, sz.X, bb), Colors.Black); DrawRect(new Rect2(0, sz.Y - bb, sz.X, bb), Colors.Black);
+        }
         // hotbar bottom-left: 6 skills (keys 1-6, set in the Skills menu, L) + 2 potions
         float ss = Mathf.Max(36, u * 4.4f), hx = pad, hy = sz.Y - pad - ss;
         Zoom("hotbar", new Vector2(hx, sz.Y - pad));   // grows from the bottom-left corner (the hover test maps the mouse back through _zx)

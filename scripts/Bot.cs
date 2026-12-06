@@ -101,6 +101,34 @@ public partial class Bot : Node
         Check("player exists", true);
         await Shot("01_village");
 
+        await Step("aim angles", async () =>
+        {
+            // the crosshair, the camera's real view and the targeting cone must agree (Targeting.OnScreen), at any interface scale
+            var cam = P.Rig!.Camera; var root = GetTree().Root; float scale0 = root.ContentScaleFactor;
+            foreach (float k in new[] { 1f, 1.5f, .75f })
+            {
+                root.ContentScaleFactor = k; await Wait(.15f);
+                var vp = cam.GetViewport(); var ct = cam.GetCameraTransform(); var fwd = -ct.Basis.Z;
+                var mid = BlockAim.Reticle(vp); var rd = cam.ProjectRayNormal(mid).Normalized();
+                float off = Mathf.RadToDeg(rd.AngleTo(fwd));
+                Check($"scale {k}: crosshair ray is the camera's view axis", off < .5f, $"{off:0.00} deg apart");
+                var ahead = ct.Origin + fwd * 10f; var sp = cam.UnprojectPosition(ahead);
+                Check($"scale {k}: a point straight ahead draws under the crosshair", sp.DistanceTo(mid) < 3f, $"{sp.DistanceTo(mid):0.0} px off");
+                Check($"scale {k}: straight ahead is on screen at 0 deg", Targeting.OnScreen(cam, ahead, out float a0) && a0 < .01f, $"{Mathf.RadToDeg(a0):0.0} deg");
+                var size = vp.GetVisibleRect().Size; float aspect = size.X / size.Y, tanV = Mathf.Tan(Mathf.DegToRad(cam.Fov) * .5f), tanH = tanV * aspect;
+                Vector3 At(float x, float y) => ct * new Vector3(x * 10f, y * 10f, -10f);
+                Check($"scale {k}: inside the wide side edge counts", Targeting.OnScreen(cam, At(tanH * .9f, 0), out _));
+                Check($"scale {k}: past the side edge does not", !Targeting.OnScreen(cam, At(tanH * 1.1f, 0), out _));
+                Check($"scale {k}: inside the top edge counts", Targeting.OnScreen(cam, At(0, tanV * .9f), out _));
+                Check($"scale {k}: above the top edge does not (the old 63-degree cone took it)", !Targeting.OnScreen(cam, At(0, tanV * 1.1f), out _));
+                Check($"scale {k}: below the bottom edge does not", !Targeting.OnScreen(cam, At(0, -tanV * 1.1f), out _));
+                Check($"scale {k}: behind the camera does not", !Targeting.OnScreen(cam, ct.Origin - fwd * 5f, out _));
+                // and the point drawn at the side edge really is near the side of the picture
+                var edge = cam.UnprojectPosition(At(tanH * .9f, 0));
+                Check($"scale {k}: 90% across in the view is 90% across the picture", Mathf.Abs((edge.X - mid.X) / (size.X * .5f) - .9f) < .03f, $"{(edge.X - mid.X) / (size.X * .5f):0.000}");
+            }
+            root.ContentScaleFactor = scale0;
+        });
         await Step("walk", async () =>
         {
             var p0 = P.GlobalPosition; Press(Inputs.Forward, true); await Wait(1.5f); Press(Inputs.Forward, false);
@@ -531,18 +559,23 @@ public partial class Bot : Node
             Press("spell1", true); await Wait(.6f);
             MeshInstance3D? disc = null; foreach (var n in Game.Root!.GetChildren()) if (n is MeshInstance3D mi && mi.Mesh is CylinderMesh) disc = mi;
             Check("holding an area spell shows a preview", disc != null);
-            var where = disc?.GlobalPosition ?? Vector3.Zero; await Shot("21_aim_preview");
+            await Shot("21_aim_preview");
+            // read the preview at the moment of release: the camera may still be settling after the teleport, and the preview follows it
+            var where = disc != null && IsInstanceValid(disc) ? disc.GlobalPosition : Vector3.Zero;
             Press("spell1", false); await Wait(1.2f);
             SkillZone? z = null; foreach (var n in Game.Root.GetChildren()) if (n is SkillZone sz) z = sz;
             Check("released area spell lands on the preview", z != null && new Vector2(z.GlobalPosition.X - where.X, z.GlobalPosition.Z - where.Z).Length() < .6f, z != null ? $"{new Vector2(z.GlobalPosition.X - where.X, z.GlobalPosition.Z - where.Z).Length():0.00} m off" : "no zone");
             await Wait(2.5f); Heal();
             // fire: a tap fires a normal bolt; holding a full second fires an empowered one
             float Fire(Func<Projectile, float> f) { float best = 0; foreach (var n in GetTree().GetNodesInGroup("projectiles")) if (n is Projectile pr && pr.Own == 'p' && pr.Calc?.Def.Id == "fire") best = Mathf.Max(best, f(pr)); return best; }
-            Press("spell2", true); await Wait(.05f); Press("spell2", false); await Wait(.45f);
-            float tap = Fire(pr => pr.Dmg); await Wait(3f); Heal();
+            // watch every frame: a fast bolt can hit a tree and be gone before a single late look
+            async Task<(float dmg, bool big)> Watch(float secs) { float d = 0; bool b = false; for (float t = 0; t < secs; t += 1f / 60f) { d = Mathf.Max(d, Fire(pr => pr.Dmg)); b |= Fire(pr => pr.Big ? 1 : 0) > 0; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } return (d, b); }
+            Press("spell2", true); await Wait(.05f); Press("spell2", false);
+            float tap = (await Watch(.6f)).dmg; if (tap <= 0) { var fc = Skills.Compute("fire"); Say($"  fire tap did not fire: cd {P.CdOf("fire"):0.0}, mp {P.Mp:0}/{fc.Mp:0}, st {P.St:0}/{fc.St:0}, busy {P.Busy}, dead {P.Dead}, kind {fc.Def.Kind}, bar1 {Game.D.Bar[1]}"); }
+            await Wait(3f); Heal();
             Press("spell2", true); await Wait(.6f); Check("charging shows a charge bar", P.ChargeFrac > .3f, $"{P.ChargeFrac:0.00}");
-            await Shot("22_charge_bar"); await Wait(.6f); Press("spell2", false); await Wait(.45f);
-            float full = Fire(pr => pr.Dmg); bool big = Fire(pr => pr.Big ? 1 : 0) > 0;
+            await Shot("22_charge_bar"); await Wait(.6f); Press("spell2", false);
+            var (full, big) = await Watch(.6f);
             Check("a full charge fires an empowered spell", full > tap * 1.5f && big, $"tap {tap:0} dmg, charged {full:0} dmg, big {big}");
             d.Bar = keepBar; Game.Notify(); await Wait(2f);
         });

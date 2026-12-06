@@ -36,13 +36,20 @@ public partial class Player
     /// <summary>A number of the hop's own data (data/tuning.json game.backstep.* for the back hop, game.sidestep.* for the side step).</summary>
     float HopF(string k, float back, float side) => _bsSide == 0 ? Tune.F("backstep." + k, back) : Tune.F("sidestep." + k, side);
     /// <summary>In a dodge's invincible window (or a short grace after a hit / parry): monster blows pass through.</summary>
-    public bool IFrames => _inv > 0 || (_rollT > 0 && _rollEl >= Tune.F("roll.iStart", .06f) && _rollEl <= Tune.F("roll.iEnd", .4f))
-                         || (_bsT > 0 && _bsEl >= HopF("iStart", .03f, .03f) && _bsEl <= HopF("iEnd", .3f, .28f));
+    public bool IFrames => _inv > 0 || (_rollT > 0 && _rollEl >= Tune.F("roll.iStart", 0f) && _rollEl <= Tune.F("roll.iEnd", .4f))
+                         || (_bsT > 0 && _bsEl >= HopF("iStart", 0f, 0f) && _bsEl <= HopF("iEnd", .3f, .28f));
     /// <summary>A monster blow passed through the dodge: a perfect dodge when it came early in the roll, side step or back hop.</summary>
     public void Dodged(Enemy e)
     {
-        if (_rollT > 0 && _rollEl <= Tune.F("perfectDodge.window", .18f) + Tune.F("roll.iStart", .06f)) PerfectDodge();
-        else if (_bsT > 0 && _bsEl <= Tune.F("perfectDodge.window", .18f) + HopF("iStart", .03f, .03f)) PerfectDodge();
+        bool perfect = (_rollT > 0 && _rollEl <= Tune.F("perfectDodge.window", .18f) + Tune.F("roll.iStart", 0f))
+                    || (_bsT > 0 && _bsEl <= Tune.F("perfectDodge.window", .18f) + HopF("iStart", 0f, 0f));
+        if (!perfect) return;
+        float cdWas = _pdCd; PerfectDodge();
+        if (_pdCd == cdWas) return;   // (on cooldown: no reward this time)
+        // 2026-12-05 (the owner: "perfect dodge is not giving i-frames"): the reward also keeps the hero untouchable a little past the
+        // dodge's own window (perfectDodge.bonusIFrames s), so the follow-up of a combo or a lingering hitbox cannot catch the recovery
+        _inv = Mathf.Max(_inv, Tune.F("perfectDodge.bonusIFrames", .35f));
+        Sfx.Play("swing", .9f, 1.7f); Inputs.Rumble(.25f, .5f, .12f); Rig?.Kick(Facing(), .4f, true);
     }
     /// <summary>
     /// What the hero's body is doing, for friends' screens (pose packet 40-42, RemoteHero): 0 nothing special, 1 roll, 2 / 3 side step
@@ -234,7 +241,10 @@ public partial class Player
         if (GearFx.Get(SwingElem) is { } el && el.Status != "") hi.With(el.Status, el.Proc * (_swFin || _atkPower ? 1.5f : 1f) * (_step?.ElemMul ?? 1f));
         if (_step != null) foreach (var (sid, ch) in _step.Status) hi.With(sid, ch);
         SkillRunes.BeforeBasicHit(hi, w.Id);   // Attack Runes: life steal, elemental tint (SkillRunes.cs)
-        e.TakeHit(hi); if (crit) TriggerAuto("crit");
+        bool cine = critAtk && _bkCine && _atkSerial == _bkSerial;
+        if (cine) { hi.Knock = 0; hi.Up = 0; hi.Stun = 0; }   // the held backstab: the foe stays where it is and falls on its face (BackstabImpact)
+        e.TakeHit(hi); if (crit) TriggerAuto("crit");   // (the normal hit path: a friend's copy sends it to the host, Enemy.PuppetHit)
+        if (cine) BackstabImpact(e, at);
         SkillRunes.AfterBasicHit(this, e, hi, w.Id);   // Attack Runes: chain arcs and cleave splash
         if (critAtk) FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.4f, 0), _critKind == "backstab" ? "Backstab!" : "Riposte!", new Color(1f, .8f, .35f), 1.3f);
         bool heavy = w.Heavy || _atkPower || _swFin || critAtk;
@@ -292,14 +302,16 @@ public partial class Player
     Enemy? CritTarget(out string kind)
     {
         kind = ""; Enemy? best = null; float bd = 99f; var me = GlobalPosition; float camYaw = Rig?.Yaw ?? _modelYaw;
+        if (_bkForce != null && IsInstanceValid(_bkForce) && !_bkForce.Dead) { kind = "backstab"; return _bkForce; }   // the held backstab (PlayerCombatBackstab.cs)
         foreach (var node in GetTree().GetNodesInGroup("enemies"))
         {
-            if (node is not Enemy e || e.Dead || !e.Active || !e.Humanoid) continue;
+            // 2026-12-05: every ordinary foe can be riposted / backstabbed (was: character-model humanoids only); bosses never (Enemy.CritOk)
+            if (node is not Enemy e || e.Dead || !e.Active || !e.CritOk || e.KnockedDown) continue;
             var d = e.GlobalPosition - me; d.Y = 0; float dist = d.Length() - e.Def.R * e.ScaleF(); if (dist > bd) continue;
             if (Mathf.Abs(e.GlobalPosition.Y - me.Y) > 1.2f) continue;
             float look = Mathf.Abs(Util.AngDiff(Targeting.Aim == e ? Util.YawTo(d.X, d.Z) : camYaw, Util.YawTo(d.X, d.Z)));
             if (e.RiposteOpen && dist <= Tune.F("parry.riposteRange", 2.2f) && look < Mathf.DegToRad(Tune.F("parry.riposteCone", 60f))) { best = e; bd = dist; kind = "riposte"; continue; }
-            if (!e.Hunting && dist <= Tune.F("backstab.range", 1.6f) && look < 1.1f)
+            if (!e.HuntingMe && dist <= Tune.F("backstab.range", 1.6f) && look < 1.1f)
             {
                 var ef = new Vector3(-Mathf.Sin(e.Yaw), 0, -Mathf.Cos(e.Yaw)); var toMe = (-d).Normalized();
                 if (ef.Dot(toMe) < -Mathf.Cos(Mathf.DegToRad(Tune.F("backstab.cone", 50f)))) { best = e; bd = dist; kind = "backstab"; }

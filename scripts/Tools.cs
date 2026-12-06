@@ -21,7 +21,7 @@ public readonly record struct HeldTool(string Key, string Name, string Kind, int
 /// Tools as real pack items (2026-12-05, the owner: "building and mining tools need to be real items with durability that can be forged at
 /// smith and inscribed with Runes"). Data: data/tools.json (kinds pickaxe / axe / shovel / hoe, seven tiers wood .. adamant with speed,
 /// harvest hardness, durability, rarity, rune slots, forge costs). A tool is an Item with Slot "tool", Tool = kind, Tier, Uid; it lives in
-/// the pack, is held through the mining-mode belt (or a click in the pack) and wears per use (Durability.cs: at 0 it works like bare hands
+/// the pack (or the Builder's Box), is held by choosing its build hotbar slot (a click in the pack puts it there) and wears per use (Durability.cs: at 0 it works like bare hands
 /// until the smith repairs it). Inscription runes on it (Inscriptions.cs) raise its speed (Efficiency), save wear (Unbreaking), add drops
 /// (Fortune), keep blocks whole (Silk Touch) and break whole veins (Vein Miner). One rule for blocks, gather nodes (data/gather.json
 /// "tool"/"hardness") and trees (TreeChop.cs); weapons count as tools at data/blocks.json dig.weaponTools.
@@ -84,7 +84,7 @@ public static class ToolDb
     static float W(string k) { Load(); return _wear.GetValueOrDefault(k, 1f); }
 
     // ---------------------------------------------------------------- tool items
-    static int NewUid(PlayerStats d) { int u; do u = (int)(GD.Randi() & 0x3fffffff) + 1; while (d.Inv.Any(x => x.Uid == u) || d.Stash.Any(x => x.Uid == u)); return u; }
+    internal static int NewUid(PlayerStats d) { int u; do u = (int)(GD.Randi() & 0x3fffffff) + 1; while (d.Inv.Any(x => x.Uid == u) || d.Stash.Any(x => x.Uid == u) || (d.BoxTools?.Any(x => x.Uid == u) ?? false)); return u; }
     /// <summary>A new tool item of this kind and tier (full durability, no runes).</summary>
     public static Item Make(PlayerStats d, string kind, int t)
     {
@@ -98,13 +98,17 @@ public static class ToolDb
     public static bool Owns(PlayerStats d, string kind, int t) => Owned(d).Any(x => x.Tool == kind && x.Tier >= t && !Durability.Broken(x));
     /// <summary>The best tool of a kind in the pack (whole ones first), or null.</summary>
     public static Item? Best(PlayerStats d, string kind) => Owned(d).Where(x => x.Tool == kind).OrderBy(x => Durability.Broken(x) ? 1 : 0).ThenByDescending(x => x.Tier).ThenByDescending(Durability.Frac).FirstOrDefault();
-    /// <summary>Holds this tool in mining mode (a click on it in the pack).</summary>
+    /// <summary>A click on a tool in the pack (2026-12-05): it goes on the build hotbar (the chosen slot, or the slot that has it); choosing
+    /// that slot in build mode puts it in the hand. There is no separate tool selector any more.</summary>
     public static void Hold(PlayerStats d, Item it)
     {
         if (it.Tool == null) return; if (it.Uid == 0) it.Uid = NewUid(d);
-        d.HeldTool = "tool:" + it.Uid; Sfx.Play("click", .5f, 1.25f);
-        Ui.Note(Durability.Broken(it) ? $"{it.Name} is worn out: it works like bare hands until a smith repairs it" : $"In hand in mining mode ({Inputs.KeyOf(Inputs.BuildMode)}): {it.Name}", Durability.Broken(it) ? new Color(1f, .6f, .5f) : UiTheme.Highlight);
+        int at = Player.Instance?.BarAssign(BuilderBox.ToolKey(it)) ?? 0; Sfx.Play("click", .5f, 1.25f);
+        string where = at > 0 ? $"on build slot {at}: choose that slot in build mode ({Inputs.KeyOf(Inputs.BuildMode)}) to hold it" : "not on the build hotbar";
+        Ui.Note(Durability.Broken(it) ? $"{it.Name} is worn out: it works like bare hands until a smith repairs it ({where})" : $"{it.Name} is {where}", Durability.Broken(it) ? new Color(1f, .6f, .5f) : UiTheme.Highlight);
     }
+    /// <summary>A new tool (forged, bought): onto an empty build hotbar slot if there is one.</summary>
+    public static void ToBar(Item it) { if (it.Tool != null) Player.Instance?.BarAddTool(BuilderBox.ToolKey(it)); }
 
     /// <summary>
     /// Once per hero (PlayerStats.ToolsVer): the tools of before 2026-12-05 (owned tiers, PlayerStats.Pick / Tools) become pack items, the
@@ -150,40 +154,7 @@ public static class ToolDb
     /// <summary>A held tool item at 0 durability: it works like bare hands.</summary>
     public static bool Worn(HeldTool h) => h.IsTool && h.Item != null && Durability.Broken(h.Item);
 
-    /// <summary>The belt the hero switches through in mining mode: bare hands, every tool in the pack, the equipped weapon, other weapons in the pack.</summary>
-    public static List<string> Belt(PlayerStats d)
-    {
-        Ensure(d);
-        var l = new List<string> { "hand" };
-        foreach (var it in Owned(d).OrderBy(x => Array.IndexOf(Kinds, x.Tool)).ThenByDescending(x => x.Tier)) { if (it.Uid == 0) it.Uid = NewUid(d); l.Add("tool:" + it.Uid); }
-        if (d.Weapon is { Wt: { } w } && w != "unarmed") l.Add("wpn");
-        var seen = new HashSet<string>(); if (d.Weapon != null) seen.Add(d.Weapon.Name);
-        foreach (var it in d.Inv) if (it.Slot == "weapon" && it.Wt is { } iw && iw != "unarmed" && seen.Add(it.Name) && seen.Count <= 7) l.Add("item:" + it.Name);
-        return l;
-    }
-    /// <summary>The belt key for what is held now.</summary>
-    public static string KeyOf(PlayerStats d) => Resolve(d, d.HeldTool ?? "").Key;
-    public static HeldTool Resolve(PlayerStats d, string key)
-    {
-        Ensure(d);
-        HeldTool BestOf(string kind) => Best(d, kind) is { } b ? Of(b) : Hand;
-        if (key == "hand") return Hand;
-        if (key == "wpn") return d.Weapon is { } w && w.Wt is { } wt ? Weapon(wt, w) : Hand;
-        if (key.StartsWith("tool:"))
-        {
-            if (int.TryParse(key[5..], out int uid) && d.Inv.FirstOrDefault(x => x.Tool != null && x.Uid == uid) is { } ti) return Of(ti);
-            return BestOf("pickaxe");   // sold, stored or scrapped since
-        }
-        if (key.StartsWith("item:"))
-        {
-            string n = key[5..]; var it = d.Inv.FirstOrDefault(x => x.Slot == "weapon" && x.Name == n && x.Wt != null);
-            if (it == null && d.Weapon is { } ew && ew.Name == n) it = ew;
-            return it != null ? Weapon(it.Wt!, it, key) : BestOf("pickaxe");
-        }
-        int c = key.IndexOf(':');
-        if (c > 0 && Kinds.Contains(key[..c])) return BestOf(key[..c]);   // an old "kind:tier" key
-        return BestOf("pickaxe");
-    }
+    // (2026-12-05: the tool belt and its selector are gone: what is held is the chosen build hotbar slot, Player.Held in PlayerTools.cs)
 
     // ---------------------------------------------------------------- toughness
     /// <summary>A held tool's working speed on its own kind: the tier's speed x its Efficiency rune (0 when worn out).</summary>
@@ -220,7 +191,7 @@ public static class ToolDb
         int t = Needed(b.Tool, b.Hardness); if (t == 0) return b.Name + " is too hard for any " + KindName(b.Tool).ToLowerInvariant();
         // a tool in the pack that can do it: say so (and how to switch)
         if (Owned(d).FirstOrDefault(x => x.Tool == b.Tool && !Durability.Broken(x) && MaxHard(b.Tool, x.Tier) >= b.Hardness) is { } own)
-            return $"{b.Name} needs a {KindName(b.Tool).ToLowerInvariant()}: hold your {own.Name} (Q / Alt+wheel switch)";
+            return $"{b.Name} needs a {KindName(b.Tool).ToLowerInvariant()}: choose your {own.Name} on the build hotbar";
         return $"{b.Name} needs a {Name(b.Tool, t)} or better (harvest level {t}; forge one at a smith)";
     }
 
@@ -365,8 +336,8 @@ public static class ToolDb
         float dm = Inscriptions.DigMul(it);
         l.Add((k == "hoe" ? $"Tills x{Speed(k, t) * dm:0.#}" : $"Works x{Speed(k, t) * dm:0.#} on its blocks, breaks hardness up to {MaxHard(k, t):0.#}", 12, dim));
         if (k == "pickaxe") l.Add(($"Harvest level {t}: {Mines(k, t)}", 12, dim)); else l.Add(($"For {Mines(k, t)}", 12, dim));
-        bool held = Game.D?.HeldTool == "tool:" + it.Uid;
-        l.Add((held ? "In your hand in mining mode" : "Click it in the pack to hold it in mining mode", 12, held ? UiTheme.Highlight : UiTheme.Dim));
+        int slot = Game.D?.BuildBar?.IndexOf("tool:" + it.Uid) ?? -1;
+        l.Add((slot >= 0 ? $"On build slot {slot + 1}: choose it in build mode to hold it" : "Click it in the pack (or the Builder's Box) to put it on the build hotbar", 12, slot >= 0 ? UiTheme.Highlight : UiTheme.Dim));
         return l;
     }
     /// <summary>The mining-mode HUD line for what is held (ToolHud).</summary>
@@ -398,8 +369,8 @@ public partial class Ui
         var d = Game.D; var cost = ToolDb.Cost(kind, t);
         if (d.Inv.Count >= 28) { Note("Pack is full", new Color(1, .5f, .5f)); Sfx.UiError(); return false; }
         if (!CanPay(cost)) { Note("Not enough materials: " + BarCostText(cost), new Color(1, .5f, .5f)); Sfx.UiError(); return false; }
-        Pay(cost); var it = ToolDb.Give(d, kind, t); d.HeldTool = "tool:" + it.Uid; LifeSkills.Award("smithing", 2 + 2 * t);
-        Note($"Forged a {it.Name}: it is in your pack and in your hand in mining mode", UiTheme.Highlight); Sfx.Play("hit"); Sfx.Play("level"); Game.Notify(); return true;
+        Pay(cost); var it = ToolDb.Give(d, kind, t); ToolDb.ToBar(it); LifeSkills.Award("smithing", 2 + 2 * t);
+        Note($"Forged a {it.Name}: it is in your pack (click it there to put it on a build hotbar slot)", UiTheme.Highlight); Sfx.Play("hit"); Sfx.Play("level"); Game.Notify(); return true;
     }
 
     /// <summary>Crafting Table (and the 2x2 hand grid for 'hand' tiers): the tool tiers marked 'table' in data/tools.json; the rest are forged at a smith.</summary>
@@ -412,7 +383,7 @@ public partial class Ui
                 string k = kind; int tier = ti; var cost = ToolDb.Cost(kind, ti);
                 recs.Add(new CraftRec
                 {
-                    Group = "Tools   pack items held in mining mode (Q / Alt+wheel switch); better tiers are forged at a smith", Title = ToolDb.Name(kind, ti), Hand = ToolDb.ByHand(ti),
+                    Group = "Tools   pack items: put them on the build hotbar to use them; better tiers are forged at a smith", Title = ToolDb.Name(kind, ti), Hand = ToolDb.ByHand(ti),
                     Sub = $"{ToolDb.KindName(kind)}, tier {ti}: works x{ToolDb.Speed(kind, ti):0.#}, {ToolDb.Mines(kind, ti)}", Preview = "tool:" + ToolDb.Model(kind, ti),
                     Cost = cost, Col = UiTheme.Highlight, Btn = "Craft", Icon = Icons.ForItem("weapon", kind == "shovel" ? "spade" : kind == "hoe" ? "scythe" : "axe"),
                     Do = () => ForgeTool(k, tier),
@@ -432,7 +403,7 @@ public partial class Ui
                 AddRow(list, $"{nm}  (x{ToolDb.Speed(kind, ti):0.#}, {ToolDb.Mines(kind, ti)})", Colors.White, $"Buy {c}g", () =>
                 {
                     if (d.Gold < c) { Sfx.UiError(); Note("Not enough gold", new Color(1, .5f, .5f)); return; }
-                    d.Gold -= c; var it = ToolDb.Give(d, k, tier); d.HeldTool = "tool:" + it.Uid; Traded(); Sfx.Play("coin"); Note($"You bought a {nm}: it is in your pack.", Gold); Game.Notify(); OpenShop(tab);
+                    d.Gold -= c; var it = ToolDb.Give(d, k, tier); ToolDb.ToBar(it); Traded(); Sfx.Play("coin"); Note($"You bought a {nm}: it is in your pack.", Gold); Game.Notify(); OpenShop(tab);
                 }, d.Gold >= c, "tool:" + ToolDb.Model(kind, ti));
             }
     }

@@ -60,6 +60,7 @@ public class PlayerStats
     public List<string> Recipes = new();                // cooking recipes learned (data/cooking.json; Cooking.cs, F-24); older saves load with the starting ones
     public List<string> BuildBar = new();                 // build-mode hotbar: up to 9 block keys (PlayerBlocks.cs), filled from the blocks owned
     public Dictionary<string, int> BoxMats = new();       // the Builder's Box storage (BuilderBox.cs): blocks and furniture by pack material id. Older saves load with none.
+    public List<Item> BoxTools = new(); public int BoxRod; // 2026-12-05: life tools kept in the Builder's Box (tool items; the fishing rod as a count). Older saves load with none.
     // pickup filter (Pack > Pickup filter): items below PickRar or of a slot in PickSkip are left on the ground (PickScrap: disassembled instead). Set pieces are always picked up.
     public int PickRar = 0; public List<string> PickSkip = new(); public bool PickScrap = false;
     public List<string> Titles = new(); public string Title = "";   // earned titles and the one worn (scripts/Titles.cs); older saves load with none

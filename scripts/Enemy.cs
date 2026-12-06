@@ -825,6 +825,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             _body.Scale = new Vector3(1 + Feel.RecoilSquash * k * 0.5f, 1 - Feel.RecoilSquash * k, 1 + Feel.RecoilSquash * k * 0.5f);
         }
         if (_state != State.Dead) FlinchTick(dt);
+        KnockdownTick(dt);   // face down after a backstab (EnemyBackstab.cs)
         if (_killT > 0) { _killT -= dt; if (_killT <= 0) KillFlash(false); }
         if (_flash > 0) { _flash -= dt; foreach (var m in _mats) m.AlbedoColor = Colors.White; }
         else { var st = Status.Tint; for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = (_state == State.Wind ? _baseCols[i].Lerp(new Color(1, 0.2f, 0.1f), 1f - Mathf.Clamp(_timer / Mathf.Max(0.01f, WindTotal), 0, 1)) : _baseCols[i]).Lerp(new Color(st.R, st.G, st.B), st.A); }
@@ -1138,6 +1139,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     {
         AnimateModel();
         if (_av == null) return;
+        if (KdPose()) return;   // lying face down after a backstab (EnemyBackstab.cs)
         float hs = new Vector2(Velocity.X, Velocity.Z).Length();
         switch (_state)
         {

@@ -704,7 +704,7 @@ public partial class Ui : CanvasLayer
     {
         var d = Game.D; var it = d.Inv[idx]; var slot = it.Slot;
         if (PetDb.IsGear(slot)) { OpenPets(null, "gear"); return; }   // pet gear goes on a pet (Pets menu > Gear)
-        if (it.Tool != null) { ToolDb.Hold(d, it); OpenPack(); return; }   // a tool stays in the pack: it is held in mining mode (Tools.cs)
+        if (it.Tool != null) { ToolDb.Hold(d, it); OpenPack(); return; }   // a tool stays in the pack and goes on the build hotbar (Tools.cs)
         if (DualWield.TryEquipOff(d, idx)) { Sfx.Play("click"); Game.Notify(); OpenPack(); return; }   // A-12: Shift+click a one-handed weapon = off hand (DualWield.cs)
         if (slot == "shield" && d.Weapon?.Two == true) { Note("Your weapon needs both hands", new Color(1, .6f, .5f)); return; }
         var old = d.Eq.GetValueOrDefault(slot); d.Inv.RemoveAt(idx); d.Eq[slot] = it; if (old != null) d.Inv.Add(old);

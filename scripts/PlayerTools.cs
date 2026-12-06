@@ -7,46 +7,24 @@ using Godot;
 namespace TwinRealms;
 
 /// <summary>
-/// Mining mode: what is in the hero's hand (2026-12-04, the owner: "there is no way to change items when mining tool is out ... in mining
-/// mode you can switch the mining tools you are using like to an axe, to chop tree"). The tool belt (ToolDb.Belt: bare hands, every tool
-/// tier owned, the equipped weapon, other weapons in the pack) is switched with Q (the release-lock key, next), Alt + mouse wheel, Alt + 1-9
-/// and the D-pad up / down; the number keys and the wheel alone still choose the block to place. What is held sets the dig speed and what
-/// can be broken (ToolDb.DigTime), a hoe tills soil with the attack, and the crosshair on a tree trunk chops it (TreeChop.cs).
+/// Mining mode: what is in the hero's hand (2026-12-05, the owner: "blocks that are placed/used are the ones currently in hand or the tool
+/// used"). The build hotbar is the one source: the chosen slot is what is held and what Attack / Heavy do. A tool slot ("tool:&lt;uid&gt;",
+/// the tool item in the pack or the Builder's Box) digs with that item's speed, harvest level, durability and runes, tills with a hoe and
+/// chops trees; the fishing rod slot ("rod") casts (Fishing.cs); a block or furniture slot places it and digs bare-handed (decided: the hand
+/// always shows the slot, so the dig uses the hand too); an empty or blueprint slot is bare hands. (The old tool belt and its Q / Alt
+/// selector are gone.) The crosshair on a tree trunk chops it (TreeChop.cs).
 /// </summary>
 public partial class Player
 {
-    float _toolNameT; string _toolShown = ""; bool _treeAim; ChopTree? _treeTarget;
-    /// <summary>What the hero holds in mining mode.</summary>
-    internal HeldTool Held => ToolDb.Resolve(Game.D, Game.D.HeldTool ?? "");
-    internal float ToolNameT => _toolNameT;
+    bool _treeAim; ChopTree? _treeTarget;
+    /// <summary>What the hero holds in mining mode: the chosen hotbar slot's tool item (in the pack, or in the Builder's Box while it is in
+    /// reach), else bare hands.</summary>
+    internal HeldTool Held => SlotKey.StartsWith("tool:") && BuilderBox.ToolUsable(SlotKey) is { } it ? ToolDb.Of(it) : ToolDb.Hand;
+    /// <summary>The chosen build hotbar slot's key ("" = empty).</summary>
+    internal string SlotKey => Bar[Math.Clamp(_barSel, 0, 8)];
+    internal float ToolNameT => _nameT;
     /// <summary>The tree under the crosshair in mining mode (null: none).</summary>
     internal ChopTree? TreeTarget => BuildMode && _treeAim ? _treeTarget : null;
-
-    void ToolBeltInput(bool captured, float dt)
-    {
-        _toolNameT = Mathf.Max(0, _toolNameT - dt);
-        string k = ToolDb.KeyOf(Game.D); if (k != _toolShown) { if (_toolShown != "") _toolNameT = 2.5f; _toolShown = k; }
-        if (!captured) return;
-        if (Input.IsActionJustPressed(Inputs.Unlock)) CycleTool(1);
-        if (InputMap.HasAction("ui_up") && Input.IsActionJustPressed("ui_up")) CycleTool(-1);   // D-pad (left / right choose the block)
-        if (InputMap.HasAction("ui_down") && Input.IsActionJustPressed("ui_down")) CycleTool(1);
-    }
-    /// <summary>Alt + wheel, Q, the D-pad: the next thing on the tool belt.</summary>
-    public void CycleTool(int dir)
-    {
-        var belt = ToolDb.Belt(Game.D); if (belt.Count == 0) return;
-        int i = belt.IndexOf(ToolDb.KeyOf(Game.D)); if (i < 0) i = 0; else i = ((i + dir) % belt.Count + belt.Count) % belt.Count;
-        SetHeld(belt[i]);
-    }
-    /// <summary>Alt + 1-9: belt slot i.</summary>
-    void SelectTool(int i) { var belt = ToolDb.Belt(Game.D); if (i >= 0 && i < belt.Count) SetHeld(belt[i]); }
-    void SetHeld(string key)
-    {
-        if (Game.D.HeldTool == key) return;
-        Game.D.HeldTool = key; _toolNameT = 2.5f; _toolShown = ToolDb.KeyOf(Game.D); _digT = 0; _swingCd = 0;
-        Sfx.Play("click", .5f, 1.25f);
-    }
-    static bool AltHeld => Input.IsKeyPressed(Key.Alt);
 
     /// <summary>
     /// The crosshair on a tree trunk nearer than any block within reach: the swing chops the tree (TreeChop.Hit with the held tool's chop
@@ -76,43 +54,27 @@ public partial class Player
     }
 }
 
-/// <summary>The mining-mode tool belt drawn over the block hotbar (BuildHotbar calls it): what is held, the belt, what the aimed block or tree needs.</summary>
+/// <summary>The mining-mode lines over the build hotbar (BuildHotbar calls it): what the chosen slot puts in the hand, what the aimed block or tree needs.</summary>
 public static class ToolHud
 {
     static readonly Color Gold = new(.96f, .78f, .36f);
     public static void Draw(Control c, Player p, Font font, int fs, float x0, float y0, float s)
     {
-        var d = Game.D; var belt = ToolDb.Belt(d); var held = p.Held; int cur = Math.Max(0, belt.IndexOf(held.Key));
-        // the belt: a column of names left of the block bar, the held one gold; at most 9 around the held one
-        float w = Mathf.Clamp(s * 2.9f, 130, 230), rh = Mathf.Max(18, fs + 7), bx = x0 - w - s * .55f;
-        int first = Math.Clamp(cur - 4, 0, Math.Max(0, belt.Count - 9)), last = Math.Min(belt.Count, first + 9);
-        float by = y0 + s - (last - first) * rh;
-        for (int i = first; i < last; i++)
-        {
-            var key = belt[i]; var t = ToolDb.Resolve(d, key); bool on = i == cur;
-            var r = new Rect2(bx, by + (i - first) * rh, w, rh - 2);
-            c.DrawRect(r, UiTheme.Panel with { A = on ? .88f : .62f }); c.DrawRect(r, on ? Gold : UiTheme.AccentSoft with { A = .6f }, false, on ? 2f : 1f);
-            string label = (i < 9 ? $"{i + 1} " : "  ") + Short(t);
-            Txt(c, font, new Vector2(r.Position.X + 6, r.End.Y - 5), label, Mathf.Max(10, fs - 1), on ? Gold : UiTheme.Dim.Lightened(.3f), HorizontalAlignment.Left, w - 8);
-        }
-        Txt(c, font, new Vector2(bx, by - 6), "Alt+1-9 / Alt+wheel / Q", Mathf.Max(9, fs - 3), UiTheme.Dim, HorizontalAlignment.Left, w);
+        var held = p.Held; string slot = p.SlotKey;
         // what is held, and how it does on what the crosshair is on
-        string what = HeldLine(held);
-        string aim = AimLine(p, held);
+        string what = HeldLine(held, slot);
+        string aim = slot == BuilderBox.RodKey ? "" : AimLine(p, held);
         float ny = y0 - s * .32f - fs * 4.6f;   // above the keys line (BuildHotbar: name at y0 - .32 s, keys 1.9 font sizes above it)
         Txt(c, font, new Vector2(0, ny), what, fs + 2, p.ToolNameT > 0 ? Gold : Gold with { A = .85f }, HorizontalAlignment.Center, c.Size.X);
-        if (aim != "") Txt(c, font, new Vector2(0, ny + fs * 1.45f), aim, fs, aim.Contains("needs") || aim.Contains("cannot") || aim.Contains("too hard") ? new Color(1f, .62f, .5f) : UiTheme.Dim.Lightened(.35f), HorizontalAlignment.Center, c.Size.X);
+        if (aim != "") Txt(c, font, new Vector2(0, ny + fs * 1.45f), aim, fs, aim.Contains("needs") || aim.Contains("cannot") || aim.Contains("too hard") || aim.Contains("worn out") ? new Color(1f, .62f, .5f) : UiTheme.Dim.Lightened(.35f), HorizontalAlignment.Center, c.Size.X);
     }
-    static string Short(HeldTool t) => t.Key == "hand" ? "Bare hands" : t.Key == "wpn" ? t.Name + " (worn)" : t.Name;
-    static string HeldLine(HeldTool h)
+    static string HeldLine(HeldTool h, string slot)
     {
         if (h.IsTool) return ToolDb.HeldLine(h);   // tier, speed (runes included), durability (Tools.cs)
-        if (h.IsWeapon)
-        {
-            var uses = ToolDb.Kinds.Select(k => (k, s: ToolDb.WeaponSpeed(h.Wt, k))).Where(x => x.s > 0).Select(x => $"{ToolDb.KindName(x.k).ToLowerInvariant()} x{x.s:0.#}").ToList();
-            return $"{h.Name}   ·   weapon as a tool: " + (uses.Count > 0 ? string.Join(", ", uses) : "digs like bare hands");
-        }
-        return "Bare hands   ·   digs soft blocks slowly";
+        if (slot == BuilderBox.RodKey) return BuilderBox.RodReach ? $"Fishing Rod   ·   {Inputs.KeyOf(Inputs.Attack)} casts into water, strikes and reels" : "Fishing Rod   ·   in the Builder's Box, out of reach";
+        if (slot.StartsWith("tool:")) return BuilderBox.NameOf(slot) + "   ·   in the Builder's Box, out of reach: bare hands";
+        string n = BuilderBox.NameOf(slot);
+        return (n != "" && !BuildLibrary.IsBarKey(slot) ? n + " in hand   ·   digs bare-handed" : "Bare hands") + "   ·   put a pickaxe, axe or shovel on a slot to dig faster";
     }
     static string AimLine(Player p, HeldTool h)
     {

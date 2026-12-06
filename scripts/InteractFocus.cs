@@ -56,7 +56,7 @@ public static class InteractFocus
             var cam = p.Rig.Camera; var vp = cam.GetViewport();
             if (vp != null) { var mid = BlockAim.Reticle(vp); camFrom = cam.ProjectRayOrigin(mid); dir = cam.ProjectRayNormal(mid).Normalized(); fp = p.Rig.FirstPerson; }
         }
-        var eye = fp ? camFrom : head;
+        var eye = camFrom;   // angles from the crosshair ray's own origin (it was the hero's head in third person: a different viewpoint from the ray, so things off to one side read as "looked at")
 
         // 1. the thing under the crosshair wins
         Node3D? best = null; IInteractable? bestIt = null;

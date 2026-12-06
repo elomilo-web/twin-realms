@@ -239,8 +239,8 @@ public partial class Player : CharacterBody3D, IDamageable
                 LifeSkills.Award("blocking", 4);   // F-25: a parried monster blow
                 return;
             }
-            float red = GuardReduction();   // shield: clamp(0.55 + shield def x 0.012 + block%, 0.5, 0.92); two weapons: the weaker crossed-blades guard (PlayerDual.cs)
-            _blockHitSerial++; dmg = baseDmg * (1f - red); UseStamina(h.Damage * Tune.F("stamina.blockPerDamage", .3f)); Sfx.Play("block"); Inputs.Rumble(.3f, .15f, .1f);
+            float red = GuardRed();   // shield: clamp(0.55 + shield def x 0.012 + block%, 0.5, 0.92); two weapons: the crossed-blades guard (PlayerDual.cs); else the weapon's (PlayerCombatBackstab.cs)
+            _blockHitSerial++; dmg = baseDmg * (1f - red); UseStamina(GuardStCost(h)); Sfx.Play("block"); Inputs.Rumble(.3f, .15f, .1f);
             Fx.Burst(shieldPos, new Color(1, .95f, .8f), (int)Tune.F("guard.sparks", 10f), 4f, 0.25f, 0.05f);
             Feel.HitStop(Tune.F("guard.hitStop", .04f));
             if (h.Attacker is Enemy && h.Damage > 0) LifeSkills.Award("blocking", 2);   // F-25: a monster blow blocked
@@ -715,7 +715,7 @@ public partial class Player : CharacterBody3D, IDamageable
         bool building = BuildMode && BlockWorld.Enabled || Fishing.Busy || Instruments.Busy || ItemPlace.Busy;   // (holding something to set down: attack places it, ItemPlace.cs) the fishing rod in hand: attack casts and reels (Fishing.cs) instead of swinging
         bool lmb = captured && !building && Input.IsActionPressed(Inputs.Attack);
         // a press during a swing or its recovery waits for them (it used to give up after 0.3 s, so a press early in a slow swing was lost)
-        if (building) { }
+        if (BackstabInput(captured && !building, dt) || building) { }   // the held backstab owns the attack key while its prompt shows (PlayerCombatBackstab.cs)
         else if (captured && Input.IsActionJustPressed(Inputs.Attack)) { float rhyLeft = _comboT - Tune.F("player.chainWindow", 1.3f); _pressPerfect = _comboT > 0 && rhyLeft <= _stepTotal * Feel.ComboF("perfectWindow", .25f) && rhyLeft > -.2f; if (!TryAttack(false)) { _hasQueue = true; _queuePower = false; _queueT = QueueWait(); } }
         else if (lmb && !_hasQueue && _atkT <= 0 && _heavyT <= 0) TryAttack(false);   // held: the chain on repeat
         // pressing heavy drops a buffered light press, so the light swing cannot start during the gather and take the heavy's turn
@@ -725,7 +725,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (_hasQueue) { _queueT -= dt; if (_queueT <= 0) _hasQueue = false; else if (_atkT <= 0 && TryAttack(_queuePower)) _hasQueue = false; }
 
         // ---- block
-        bool wantBlock = captured && CanGuard && Input.IsActionPressed(Inputs.Guard) && _atkT <= 0 && _rollT <= 0 && _stagger <= 0 && _castT <= 0 && St > 0 && !Mounted;
+        bool wantBlock = captured && GuardOk && Input.IsActionPressed(Inputs.Guard) && _atkT <= 0 && _rollT <= 0 && _stagger <= 0 && _castT <= 0 && St > 0 && !Mounted;
         if (wantBlock && !_blocking) _blockT = 0;
         _blocking = wantBlock;
         if (_riposteT > 0) _riposteT -= dt;
@@ -781,9 +781,9 @@ public partial class Player : CharacterBody3D, IDamageable
             else {
             // dodge: commits like a swing (a swing can only be rolled out of after its active window); any stamina left allows it.
             // By direction against the view / locked foe: forward = roll, left / right = side step, back or none = back hop (PlayerCombat.TryHop)
-            if (captured && Input.IsActionJustPressed(Inputs.Roll) && IsOnFloor() && _rollCd <= 0 && (_atkT <= 0 || RollCancelOk()) && _stagger <= 0 && St >= Tune.F("stamina.minToAct", 1f) && !Mounted)   // (A-14: Agility lowers the roll's cost)
+            if (RollWanted(captured) && IsOnFloor() && _rollCd <= 0 && (_atkT <= 0 || RollCancelOk()) && _stagger <= 0 && St >= Tune.F("stamina.minToAct", 1f) && !Mounted)   // (A-14: Agility lowers the roll's cost)
             {
-              if (_atkT > 0) { _atkT = 0; EndSweep(); }
+              RollBufClear(); if (_atkT > 0) { _atkT = 0; EndSweep(); }
               if (TryHop(dir, camYaw)) _bsFresh = true;
               else
               {

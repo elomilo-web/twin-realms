@@ -6,8 +6,8 @@ using Godot;
 namespace TwinRealms;
 
 /// <summary>
-/// The hero and the block world: build mode (Inputs.BuildMode, N) with a crosshair target and the pickaxe in hand (Game.D.Pick, data/blocks.json
-/// dig.pickaxes): hold attack to dig (swings, chips and cracks; time from the block's hardness and the pickaxe or weapon as a tool), heavy attack
+/// The hero and the block world: build mode (Inputs.BuildMode, N) with a crosshair target and the chosen hotbar slot in hand (a block, furniture,
+/// a tool item or the fishing rod: PlayerTools.cs Held): hold attack to dig (swings, chips and cracks; time from the block's hardness and the pickaxe or weapon as a tool), heavy attack
 /// places the hotbar block (held: repeats every .2 s) with an outline preview (edges only, BlockFrame) that turns red where it cannot go. A 9-slot block hotbar (keys 1-9,
 /// mouse wheel, D-pad left/right; Game.D.BuildBar). Stairs face the way you look, slabs go in the upper half when placed against a ceiling.
 /// Swimming in water blocks, burning in lava, sliding on ice and frozen blocks, stepping up onto stairs and slabs.
@@ -157,23 +157,27 @@ public partial class Player
         {
             BuildMode = !BuildMode;
             Ui.Note(BuildMode ? (Inputs.UsingPad
-                ? $"Build mode ({Held.Name}): {Inputs.KeyOf(Inputs.Attack)} dig, {Inputs.KeyOf(Inputs.Heavy)} place, {Inputs.KeyOf(Inputs.BuildCycle)} / D-pad choose, {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box"
-                : $"Build mode ({Held.Name}): hold attack to dig or chop, heavy attack to place, 1-9 / wheel choose, {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box, Q / Alt+wheel / Alt+1-9 switch the tool") : "Build mode off", UiTheme.Highlight);
+                ? $"Build mode: {Inputs.KeyOf(Inputs.Attack)} dig / use, {Inputs.KeyOf(Inputs.Heavy)} place, {Inputs.KeyOf(Inputs.BuildCycle)} / D-pad choose the slot (blocks, furniture, tools), {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box"
+                : $"Build mode: hold attack to dig, chop, till or cast, heavy attack to place, 1-9 / wheel choose the slot (blocks, furniture, tools), {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box") : "Build mode off", UiTheme.Highlight);
         }
         bool on = BuildMode && BlockWorld.Enabled && BlockWorld.I?.Area != null;
-        // what is in the hand (2026-12-05): the chosen hotbar block or furniture (HeldLook.cs); the tool while digging or with an empty slot
-        if (captured && on && Input.IsActionPressed(Inputs.Attack)) _digShowT = .6f; else _digShowT = Mathf.Max(0, _digShowT - dt);
-        string heldKey = on && _digShowT <= 0 ? HeldLook.Key(Bar[Math.Clamp(_barSel, 0, 8)]) : "";
-        _av?.ShowTool(on && !Mounted ? (heldKey != "" ? HeldLook.Tool(heldKey) : ToolDb.HeldModel(Held)) : null);   // what is held (PlayerTools.cs): a tool, bare hands, a weapon from the pack; the worn weapon = null
+        if (on) BarInput(captured, dt);
+        // what is in the hand (2026-12-05): always the chosen hotbar slot: a block or furniture (HeldLook.cs), the slot's tool item, the
+        // fishing rod, or bare hands (an empty or blueprint slot). The build hotbar is the one source of what is held and used.
+        string slotRaw = Bar[Math.Clamp(_barSel, 0, 8)];
+        bool rodSlot = on && slotRaw == BuilderBox.RodKey;
+        Fishing.BarRod = rodSlot && BuilderBox.RodReach && !Mounted && !Dead;   // Fishing.cs takes the rod out while this slot is chosen
+        _av?.ShowTool(on && !Mounted ? SlotModel(slotRaw) : null);
         _swingT = Mathf.Max(0, _swingT - dt);
         FpTool.Tick(this, _av, on, _swingT > 0 ? 1f - _swingT / SwingTime : 0f, dt);   // 2026-12-05: first person: a small tool in the lower right instead of the hand's full-size one
-        if (on) { BarInput(captured, dt); ToolBeltInput(captured, dt); }
         SteadTick(dt, captured);   // A-24 / A-25 / A-28 (Stead.cs): crops grow, the ranch runs, the design tools
         BlockHud(); bool lockUsed = BlockUseInput(captured);
         if (!on) { HideBlockFx(); _digT = 0; _swingCd = 0; _bTarget = null; SwingPose(false); ItemPlace.BarRelease(); return; }
         // furniture / a station on the chosen slot: ItemPlace shows its ghost and Heavy sets it down (build mode stays on, Attack still digs)
-        string slotRaw = Bar[Math.Clamp(_barSel, 0, 8)], plMat = BuilderBox.PlOf(slotRaw) != null ? BuilderBox.MatOf(slotRaw) : "";
+        string plMat = BuilderBox.PlOf(slotRaw) != null ? BuilderBox.MatOf(slotRaw) : "";
         if (plMat != "") ItemPlace.BarHold(plMat); else ItemPlace.BarRelease();
+        // the fishing rod slot: Attack casts and reels (Fishing.cs), nothing is dug or placed
+        if (rodSlot) { HideBlockFx(); _digT = 0; _swingCd = 0; _bTarget = null; _plDig = null; SwingPose(false); return; }
         if (DesignInput(dt, captured)) { _digT = 0; _swingCd = 0; SwingPose(false); return; }   // A-28 (BuildLibrary.cs): placing a saved design replaces dig / place
         if (captured && !lockUsed && plMat == "" && Input.IsActionJustPressed(Inputs.BlockRotate)) { _rot = (byte)((_rot + 1) % 3); Ui.Note("Placing along " + (_rot == 0 ? "up" : _rot == 1 ? "east-west" : "north-south"), Ui.Dim); }
         _placeCd = Mathf.Max(0, _placeCd - dt); _placeRep -= dt;
@@ -249,6 +253,13 @@ public partial class Player
         else { _digT = 0; _swingCd = 0; if (_crack != null) _crack.Visible = false; }
         // place: heavy attack (held: again every .2 s, like Minecraft)
         if (plMat != "") { if (_ghost != null && IsInstanceValid(_ghost)) _ghost.Visible = false; return; }   // furniture: ItemPlace places it
+        if (_sel == "")
+        {   // a tool, an empty or a blueprint slot: nothing to place (no ghost); Heavy says why
+            if (_ghost != null && IsInstanceValid(_ghost)) _ghost.Visible = false;
+            if (act && Input.IsActionJustPressed(Inputs.Heavy) && !BuildLibrary.IsBarKey(slotRaw))
+                Ui.Note(BuilderBox.IsToolKey(slotRaw) ? $"{BuilderBox.NameOf(slotRaw)} in hand: choose a block slot to place" : Owned().Any() ? "Nothing in this slot" : "No blocks in your pack", Ui.Dim);
+            return;
+        }
         var at = t.b + t.n;
         string shape = _sel == "" ? "" : Blocks.Def(Blocks.Id(_sel)).Shape;
         string? why = _sel == "" ? (Owned().Any() ? "Nothing in this slot" : "No blocks in your pack") : BuilderBox.Have(Blocks.Item(_sel)) <= 0 ? "None left in your pack" + (BuilderBox.AccessCached ? " or the Builder's Box" : "") : BlockFx.CanPlace(at.X, at.Y, at.Z) ?? PlacedItems.InCell(at);
@@ -287,7 +298,16 @@ public partial class Player
         }
     }
 
-    float _digShowT, _plDigT; PlacedNode? _plDig;
+    float _plDigT; PlacedNode? _plDig;
+    /// <summary>What Avatar.ShowTool gets for a hotbar slot: the block or furniture (HeldLook), the slot's tool item (in reach), the fishing
+    /// rod, else bare hands (an empty hand: also a tool in the Builder's Box out of reach, a blueprint, an empty slot).</summary>
+    string? SlotModel(string raw)
+    {
+        if (raw == BuilderBox.RodKey) return BuilderBox.RodReach ? "code:rod" : ToolDb.HeldModel(ToolDb.Hand);
+        if (BuilderBox.IsToolKey(raw)) return ToolDb.HeldModel(Held);
+        string k = HeldLook.Key(raw);
+        return k != "" ? HeldLook.Tool(k) : ToolDb.HeldModel(ToolDb.Hand);
+    }
     /// <summary>
     /// 2026-12-05: furniture and small things under the reticle (nearer than the aimed block, PlacedItems.RayPick) are framed by their
     /// footprint; holding dig on one knocks it loose after a short while (longer for sturdier things, data/placeables.json hits) and it goes
@@ -413,8 +433,12 @@ public partial class Player
             return b;
         }
     }
-    /// <summary>Slots whose block ran out empty; blocks owned but not on the bar fill the first empty slots (in build.order). Slots set by
-    /// hand (2026-12-05: "*block" and "pl:furniture", from the Builder's Box or the pack) stay even at 0, shown dim.</summary>
+    /// <summary>
+    /// 2026-12-05: a block or furniture slot is cleared as soon as none is left in the pack and the Builder's Box (no dim placeholder); a tool
+    /// slot stays until the tool item is gone (sold, scrapped; a worn-out one stays, it can be repaired), the rod slot while a rod is owned, a
+    /// blueprint until its file is gone. Blocks owned but not on the bar fill the first empty slots (in build.order). Once per hero the
+    /// tools of the pack are put on the free slots from the right (the old tool belt is gone).
+    /// </summary>
     void RefreshBar()
     {
         var b = Bar;
@@ -422,14 +446,39 @@ public partial class Player
         {
             if (b[i] == "") continue;
             if (BuildLibrary.IsBarKey(b[i])) { if (!BuildLibrary.BarExists(b[i])) b[i] = ""; continue; }   // a blueprint stays until its file is gone
-            if (b[i].StartsWith("*") || BuilderBox.IsPlKey(b[i])) { if (BuilderBox.MatOf(b[i]) == "") b[i] = ""; continue; }   // pinned by hand
-            if (!Blocks.Exists(b[i]) || BuilderBox.Have(Blocks.Item(b[i])) <= 0) b[i] = "";
+            if (BuilderBox.IsToolKey(b[i])) { if (!BuilderBox.ToolExists(b[i])) b[i] = ""; continue; }      // a tool stays until it is gone
+            if (BuilderBox.Count(BuilderBox.MatOf(b[i])) <= 0) b[i] = "";                                  // a block or furniture: none left anywhere
         }
+        if (Game.D.HeldTool != BarToolsSeeded) SeedTools();
         foreach (var k in Owned()) { if (b.Contains(k) || b.Contains("*" + k)) continue; int e = b.IndexOf(""); if (e < 0) break; b[e] = k; }
     }
+    const string BarToolsSeeded = "#bar";
+    /// <summary>Once per hero (PlayerStats.HeldTool marks it): the best pickaxe, axe, shovel and hoe and the fishing rod onto free slots, from slot 9 leftwards.</summary>
+    void SeedTools()
+    {
+        var d = Game.D; ToolDb.Ensure(d); d.HeldTool = BarToolsSeeded;
+        var keys = new List<string>();
+        foreach (var kind in ToolDb.Kinds) if (ToolDb.Best(d, kind) is { } it) keys.Add(BuilderBox.ToolKey(it));
+        if (BuilderBox.RodOwned) keys.Add(BuilderBox.RodKey);
+        foreach (var k in keys) BarAddTool(k, true);
+    }
+    /// <summary>A new tool (forged, bought, seeded): onto the free slot furthest right, unless it is on the bar already (seeding: else over the
+    /// rightmost block the bar filled in by itself). Returns the slot (1-9) or 0.</summary>
+    public int BarAddTool(string key, bool overAuto = false)
+    {
+        var b = Bar; int at = b.IndexOf(key); if (at >= 0) return at + 1;
+        at = b.LastIndexOf("");
+        if (at < 0 && overAuto) at = b.FindLastIndex(x => x != "" && !x.StartsWith("*") && Blocks.Exists(x));
+        if (at < 0) return 0;
+        b[at] = key; _barRaw = null; return at + 1;
+    }
+    /// <summary>The Builder's Box window: choose a slot (0-8).</summary>
+    public void SelectBarSlot(int i) { SelectSlot(i); _barRepick = false; _nameT = 2.5f; }
+    /// <summary>The Builder's Box window's pad keys: the next (+1) or previous (-1) slot, empty ones too.</summary>
+    public void BarStep(int dir) => SelectBarSlot(((_barSel + dir) % 9 + 9) % 9);
     /// <summary>The block a hotbar entry places ("" for an empty slot, a blueprint (BuildLibrary.Placing) or furniture (ItemPlace.BarHold)).</summary>
-    static string SelOf(string k) => BuildLibrary.IsBarKey(k) || BuilderBox.IsPlKey(k) ? "" : BuilderBox.Unpin(k);
-    /// <summary>The Builder's Box and the pack (BuilderBox.Assign): puts a block ("*key") or furniture ("pl:mat") on slot (0-8; -1 = the chosen
+    static string SelOf(string k) => BuildLibrary.IsBarKey(k) || BuilderBox.IsPlKey(k) || BuilderBox.IsToolKey(k) ? "" : BuilderBox.Unpin(k);
+    /// <summary>The Builder's Box and the pack (BuilderBox.Assign / AssignTool): puts a block ("*key"), furniture ("pl:mat") or a tool ("tool:uid", "rod") on slot (0-8; -1 = the chosen
     /// one, or the slot that already has it); "" clears the slot. Returns the slot (1-9) or 0.</summary>
     public int BarAssign(string key, int slot = -1)
     {
@@ -441,7 +490,7 @@ public partial class Player
         if (have >= 0 && have != slot) b[have] = "";   // one slot per thing: it moves
         b[slot] = key; _barRaw = null; _barShown = ""; return slot + 1;
     }
-    void SelectSlot(int i) { _barRepick = _barSel == Math.Clamp(i, 0, 8); _barSel = Math.Clamp(i, 0, 8); _sel = SelOf(Bar[_barSel]); }
+    void SelectSlot(int i) { _barRepick = _barSel == Math.Clamp(i, 0, 8); if (!_barRepick) { _digT = 0; _swingCd = 0; } _barSel = Math.Clamp(i, 0, 8); _sel = SelOf(Bar[_barSel]); }
     // the hotbar entry chosen last frame (null = none yet / build mode left), the design a blueprint slot took out, a re-press of the same slot
     string? _barRaw; Design? _barDesign; bool _barRepick;
     /// <summary>
@@ -486,7 +535,7 @@ public partial class Player
             for (int i = 0; i < 9; i++)
             {
                 bool down = Input.IsPhysicalKeyPressed(Key.Key1 + i);
-                if (down && !_numDown[i]) { if (AltHeld) SelectTool(i); else SelectSlot(i); }   // Alt + 1-9: the tool belt (PlayerTools.cs)
+                if (down && !_numDown[i]) SelectSlot(i);
                 _numDown[i] = down;
             }
             // 2026-12-05: the build actions (controller build layer, Inputs.BuildLayer: LB / D-pad left-right; keyboard: the wheel, or bind them)
@@ -503,7 +552,6 @@ public partial class Player
     /// <summary>Mouse wheel / D-pad in build mode: the next hotbar slot that holds a block (Ui and CameraRig forward wheel events here).</summary>
     public void CycleBlock(int dir)
     {
-        if (AltHeld && dir != 0) { CycleTool(dir); return; }   // Alt + wheel: the tool in hand (PlayerTools.cs)
         RefreshBar(); var b = Bar;
         if (!b.Any(k => k != "")) { _barSel = ((_barSel + dir) % 9 + 9) % 9; _sel = ""; return; }
         int i = _barSel;
@@ -514,7 +562,6 @@ public partial class Player
     /// <summary>The pad's slot buttons: every slot in turn, empty ones too (so a hand-set slot can be reached and the bar reads like a row).</summary>
     void CycleSlot(int dir)
     {
-        if (AltHeld) { CycleTool(dir); return; }
         SelectSlot(((_barSel + dir) % 9 + 9) % 9); _barRepick = false;
     }
     /// <summary>Pick block: the aimed block or furniture goes to the chosen slot (or the slot that has it is chosen). Only what you own.</summary>
@@ -664,8 +711,22 @@ public partial class BuildHotbar : Control
                 foreach (var (c, dx, dy) in new[] { (r.Position, 1f, 1f), (new Vector2(r.End.X, r.Position.Y), -1f, 1f), (new Vector2(r.Position.X, r.End.Y), 1f, -1f), (r.End, -1f, -1f) })
                 { DrawLine(c, c + new Vector2(dx * L, 0), Gold.Lightened(.2f), 3f); DrawLine(c, c + new Vector2(0, dy * L), Gold.Lightened(.2f), 3f); }
             }
-            string k = i < keys.Count ? BuilderBox.Unpin(keys[i]) : "";   // ("*" = set by hand: stays at 0)
-            if (k != "" && Blocks.Exists(k))
+            string k = i < keys.Count ? BuilderBox.Unpin(keys[i]) : "";   // ("*" = set by hand; a slot with none left is cleared: RefreshBar)
+            if (k == BuilderBox.RodKey)
+            {   // the fishing rod (2026-12-05)
+                var mod = BuilderBox.RodReach ? Colors.White : new Color(1, 1, 1, .4f);
+                ItemPreview.Draw(this, "", "fishing_rod", r.Grow(-r.Size.X * .14f), mod.A);
+                if (ItemPreview.LabelsOn) { int nf = Mathf.Max(9, fs - 2); Txt(font, new Vector2(r.Position.X - gap * .5f, r.End.Y + nf + 1), ShortName("Fishing Rod", r.Size.X + gap, nf, font), nf, on ? Gold : UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, r.Size.X + gap); }
+            }
+            else if (k.StartsWith("tool:") && BuilderBox.ToolItem(k, out bool inBox) is { } ti)
+            {   // a tool item (2026-12-05): its picture, durability bar, name; dim while it is in the Builder's Box out of reach
+                float a = !inBox || BuilderBox.AccessCached ? 1f : .4f;
+                ItemPreview.Draw(this, ItemPreview.ForItem(ti), Icons.ForItem("weapon", ti.Tool == "shovel" ? "spade" : ti.Tool == "hoe" ? "scythe" : "axe"), r.Grow(-r.Size.X * .08f), a);
+                Durability.DrawBar(this, ti, r.Grow(-3));
+                Txt(font, new Vector2(r.Position.X, r.End.Y - 4), "T" + ti.Tier, Mathf.Max(10, fs - 2), Durability.Broken(ti) ? new Color(1f, .55f, .45f) : Gold, HorizontalAlignment.Right, r.Size.X - 5);
+                if (ItemPreview.LabelsOn) { int nf = Mathf.Max(9, fs - 2); Txt(font, new Vector2(r.Position.X - gap * .5f, r.End.Y + nf + 1), ShortName(ti.Name, r.Size.X + gap, nf, font), nf, on ? Gold : UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, r.Size.X + gap); }
+            }
+            else if (k != "" && Blocks.Exists(k))
             {
                 var d = Blocks.Def(Blocks.Id(k)); int n = BuilderBox.Have(Blocks.Item(k));   // the pack plus the Builder's Box when it is in reach
                 var mod = n > 0 ? Colors.White : new Color(1, 1, 1, .4f);
@@ -701,11 +762,11 @@ public partial class BuildHotbar : Control
         }
         string hint = Inputs.UsingPad
             ? $"{Inputs.KeyOf(Inputs.Attack)} dig   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   {Inputs.KeyOf(Inputs.BuildCycle)} / {Inputs.KeyOf(Inputs.BuildPrev)} {Inputs.KeyOf(Inputs.BuildNext)} slot   ·   {Inputs.KeyOf(Inputs.BlockRotate)} turn   ·   {Inputs.KeyOf(Inputs.BuildPick)} pick   ·   {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box   ·   {Inputs.KeyOf(Inputs.View)} camera   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave"
-            : $"hold {Inputs.KeyOf(Inputs.Attack)} dig / chop   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   1-9 / wheel slot   ·   {Inputs.KeyOf(Inputs.BuildPick)} pick   ·   {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box   ·   {Inputs.KeyOf(Inputs.Unlock)} / Alt+wheel tool   ·   {Inputs.KeyOf(Inputs.BlockRotate)} rotate   ·   {Inputs.KeyOf(Inputs.View)} first / third person   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave";
-        if (keys.All(x => x == "")) hint = "No blocks in your pack: dig some   ·   " + hint;
+            : $"hold {Inputs.KeyOf(Inputs.Attack)} dig / chop   ·   {Inputs.KeyOf(Inputs.Heavy)} place   ·   1-9 / wheel slot   ·   {Inputs.KeyOf(Inputs.BuildPick)} pick   ·   {Inputs.KeyOf(Inputs.BuildBox)} Builder's Box (blocks, furniture, tools)   ·   {Inputs.KeyOf(Inputs.BlockRotate)} rotate   ·   {Inputs.KeyOf(Inputs.View)} first / third person   ·   {Inputs.KeyOf(Inputs.BuildMode)} leave";
+        if (keys.All(x => x == "")) hint = "Nothing on the hotbar: dig some blocks, or put tools on it from the Builder's Box   ·   " + hint;
         if (Inputs.UsingPad) PadStrip(font, fs, nameY - fs * 2.3f, sz.X);   // the controller's build buttons as glyphs
         else Txt(font, new Vector2(0, nameY - fs * 1.9f), hint, fs, UiTheme.Dim.Lightened(.25f), HorizontalAlignment.Center, sz.X);
-        ToolHud.Draw(this, p, font, fs, x0, y0, s);   // the tool in hand, the belt, what the aimed block or tree needs (PlayerTools.cs)
+        ToolHud.Draw(this, p, font, fs, x0, y0, s);   // what the chosen slot puts in the hand, what the aimed block or tree needs (PlayerTools.cs)
     }
 
     /// <summary>

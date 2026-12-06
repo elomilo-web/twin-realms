@@ -92,20 +92,40 @@ public static class Targeting
 
     static bool Valid(Enemy? e, Player p, float range) => e != null && GodotObject.IsInstanceValid(e) && !e.Dead && e.Active && e.Visible && !e.Def.Flee && (e.GlobalPosition - p.GlobalPosition).Length() <= range;
 
+    /// <summary>
+    /// Where a point sits on screen, seen from the crosshair: false when it is behind the camera or outside the visible picture (with a small
+    /// margin); ang = radians between the crosshair ray and the point. Uses the camera's real view (GetCameraTransform includes the
+    /// over-the-shoulder HOffset/VOffset, so the axis passes through the reticle at the screen centre) and the real frustum: vertical FOV from
+    /// Camera3D.Fov (keep-height) and horizontal from the viewport's aspect, so wide screens reach further sideways than up and down.
+    /// Before 2026-12-05 targeting measured from the un-offset camera position and accepted a 63-degree cone in every direction, which picked
+    /// foes above or below the screen edge and leaned the "centre" away from the crosshair.
+    /// </summary>
+    public static bool OnScreen(Camera3D cam, Vector3 at, out float ang, float margin = .97f)
+    {
+        ang = Mathf.Pi;
+        var local = cam.GetCameraTransform().AffineInverse() * at; if (local.Z > -.05f) return false;   // behind (or on) the lens
+        float depth = -local.Z, tx = local.X / depth, ty = local.Y / depth;
+        var size = cam.GetViewport()?.GetVisibleRect().Size ?? new Vector2(16, 9); float aspect = size.Y > 0 ? size.X / size.Y : 1.78f;
+        float tanV = Mathf.Tan(Mathf.DegToRad(cam.Fov) * .5f), tanH = tanV * aspect;
+        if (cam.KeepAspect == Camera3D.KeepAspectEnum.Width) { tanH = tanV; tanV = tanH / aspect; }
+        ang = Mathf.Atan(Mathf.Sqrt(tx * tx + ty * ty));
+        return Mathf.Abs(tx) <= tanH * margin && Mathf.Abs(ty) <= tanV * margin;
+    }
+
     /// <summary>Best candidate: alive, active, in range, in front of the camera; scored by angle from screen centre and distance. Skips "after" when cycling.</summary>
     static Enemy? Pick(Player p, Enemy? after)
     {
         var cam = p.Rig?.Camera; if (cam == null) return null;
-        var fwd = -cam.GlobalTransform.Basis.Z; Enemy? best = null; float bs = 1e9f; Enemy? first = null; float fs = 1e9f;
+        Enemy? best = null; float bs = 1e9f; Enemy? first = null; float fs = 1e9f;
         foreach (var n in p.GetTree().GetNodesInGroup("enemies"))
         {
             if (n is not Enemy e || e.Dead || !e.Active || !e.Visible || e.Def.Flee) continue;
-            var d = e.GlobalPosition + Vector3.Up - cam.GlobalPosition; float dist = (e.GlobalPosition - p.GlobalPosition).Length();
-            if (dist > MaxRange) continue; float ang = fwd.AngleTo(d.Normalized()); if (ang > 1.1f) continue;
+            float dist = (e.GlobalPosition - p.GlobalPosition).Length();
+            if (dist > MaxRange || !OnScreen(cam, e.GlobalPosition + Vector3.Up, out float ang)) continue;
             float score = ang * 12f + dist * .25f;
             if (score < fs) { fs = score; first = e; }
             if (e == after) continue;
-            if (after != null) { float as_ = fwd.AngleTo((after.GlobalPosition + Vector3.Up - cam.GlobalPosition).Normalized()) * 12f + (after.GlobalPosition - p.GlobalPosition).Length() * .25f; if (score <= as_) continue; }
+            if (after != null) { OnScreen(cam, after.GlobalPosition + Vector3.Up, out float aa); float as_ = aa * 12f + (after.GlobalPosition - p.GlobalPosition).Length() * .25f; if (score <= as_) continue; }
             if (score < bs) { bs = score; best = e; }
         }
         return best ?? (after != null ? first : null);
@@ -117,12 +137,11 @@ public static class Targeting
         if (Inputs.UsingPad && p.Rig?.Camera is { } cam)
         {
             // pad aim assist: the foe nearest the screen centre within ~12 degrees wins
-            var fwd = -cam.GlobalTransform.Basis.Z; Enemy? ab = null; float aa = Mathf.DegToRad(12f);
+            Enemy? ab = null; float aa = Mathf.DegToRad(12f);
             foreach (var n in p.GetTree().GetNodesInGroup("enemies"))
             {
                 if (n is not Enemy e || !Valid(e, p, AutoRange) || e.Proxy) continue;
-                float ang = fwd.AngleTo((e.GlobalPosition + Vector3.Up - cam.GlobalPosition).Normalized());
-                if (ang < aa) { aa = ang; ab = e; }
+                if (OnScreen(cam, e.GlobalPosition + Vector3.Up, out float ang) && ang < aa) { aa = ang; ab = e; }
             }
             if (ab != null) return ab;
         }

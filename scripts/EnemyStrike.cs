@@ -9,11 +9,12 @@ namespace TwinRealms;
 /// - The blow is a hitbox, not a distance check: after the wind-up (with a readable held top, windPause) the Strike state keeps a hitbox
 ///   live for "active" seconds, swept every physics frame against the hero's body capsule: the held weapon's blade for armed humanoids,
 ///   the jaws for procedural animals, the head bone of an animated model, else a sphere ahead of the body at its reach and height.
-///   A hero inside a dodge's invincible window is passed through (the hitbox stays live, so a late or early roll is still struck).
+///   A hero inside a dodge's invincible window is passed through, and that blow cannot strike them again (roll.dodgeWholeStrike); a roll
+///   that ends before the blow comes, or starts after it landed, is still struck.
 ///   Only the host / owner runs this; a friend's copy only animates (host-authoritative damage, as before).
 /// - Poise: the hero's blows wear it down; when it breaks the monster staggers (light, head or heavy reaction), losing its swing.
 ///   Heavy hitters have hyper-armour late in the wind-up and through the strike.
-/// - Parry: a parried humanoid reels for a riposte window.
+/// - Parry: a parried foe reels for a riposte / backstab window (bosses only briefly; EnemyBackstab.cs).
 /// </summary>
 public partial class Enemy
 {
@@ -54,13 +55,16 @@ public partial class Enemy
         if (heavy && !Def.Boss) { var away = GlobalPosition - h.From; away.Y = 0; if (away.LengthSquared() > .001f) _kb += away.Normalized() * Tune.F("poise.knockback", 5f); }
     }
     /// <summary>Parried by the hero's guard: it reels; a humanoid is open to a riposte for that long.</summary>
+    /// <summary>2026-12-05: a parry breaks the poise of every ordinary foe (was: humanoids only) and it reels long enough to walk behind it
+    /// for the held backstab (parry.stun s, beasts parry.beastStun); bosses only reel parry.bossStun s and are never open to a riposte.</summary>
     public void Parried()
     {
-        float t = Humanoid ? Tune.F("parry.stun", 1.6f) : Tune.F("parry.beastStun", .6f);
-        _hitKind = "hitHeavy"; Stun(t); if (Humanoid) _ripT = t;
+        bool open = CritOk;
+        float t = !open ? Tune.F("parry.bossStun", .5f) : Humanoid ? Tune.F("parry.stun", 2.5f) : Tune.F("parry.beastStun", 2.2f);
+        _hitKind = "hitHeavy"; _poise = MaxPoise; _poiseT = 0; Stun(t); if (open) _ripT = t;   // (Stun ends its swing: the brain leaves Strike)
     }
-    /// <summary>Reeling from a parry right now: a riposte lands as a critical blow.</summary>
-    public bool RiposteOpen => _ripT > 0 && _state == State.Stagger;
+    /// <summary>Reeling from a parry right now: a riposte lands as a critical blow. (A friend's copy: its stagger is the host's.)</summary>
+    public bool RiposteOpen => _ripT > 0 && (_state == State.Stagger || Puppet) && !KnockedDown;
 
     // ------------------------------------------------------------------ the strike's hitbox
     bool _stHas, _stDodged; readonly HashSet<ulong> _stHit = new(); Vector3 _stA, _stB; float _stR; int _headBone = -2; Skeleton3D? _mdlSk;
@@ -111,7 +115,15 @@ public partial class Enemy
             var body = t is Player p ? p.HurtBody() : t is Pet ? new Hitbox.Body(t.GlobalPosition, Tune.F("hitbox.petHeight", 1f), Tune.F("hitbox.petRadius", .45f))
                      : new Hitbox.Body(t.GlobalPosition, Tune.F("hitbox.heroHeight", 1.75f), Tune.F("hitbox.heroRadius", .36f));
             if (!Hitbox.Sweep(_stA, _stB, a, b, Mathf.Max(r, _stR), body, out var at) && !ReachAssist(t, body, out at)) continue;
-            if (t is Player hero && hero.IFrames) { if (!_stDodged) { _stDodged = true; StrikesDodged++; hero.Dodged(this); } continue; }   // through the dodge: the blow is still live
+            if (t is Player hero && hero.IFrames)
+            {
+                if (!_stDodged) { _stDodged = true; StrikesDodged++; hero.Dodged(this); }
+                // 2026-12-05 (the owner: "perfect dodge is not giving i-frames"): a blow that met the dodge's invincible window is dodged for
+                // good. It used to stay live for this hero, so a roll through the foe (or a long active window) was struck again the frame
+                // the window closed, right after "Perfect dodge!". roll.dodgeWholeStrike 0 = the old rule (the blow is still live).
+                if (Tune.F("roll.dodgeWholeStrike", 1) > .5f) _stHit.Add(t.GetInstanceId());
+                continue;
+            }
             if (_stHit.Count == 0) StrikesHit++;
             _stHit.Add(t.GetInstanceId());
             dm.TakeHit(OnHit(new HitInfo { Damage = Damage, From = GlobalPosition, Knock = Def.Slam ? 9f : 4f, Stagger = Def.Slam, Attacker = this, Poise = PoiseDamage(), At = at }));

@@ -471,7 +471,7 @@ void fragment() {
                     var gv = _grabVictim; if (gv != null && IsInstanceValid(gv)) { var d2 = Flat(gv.GlobalPosition - GlobalPosition); Face(Util.YawTo(d2.X, d2.Z), 10f, dt); }
                     ScarTell(_smT / .45f);
                     if (_smT < RT("grabReachTime", .45f)) break;
-                    bool got = gv != null && IsInstanceValid(gv) && gv is IDamageable { Dead: false } && Flat(gv.GlobalPosition - GlobalPosition).Length() < RT("grabReach", 5f) && !(gv is Player { Rolling: true });
+                    bool got = gv != null && IsInstanceValid(gv) && gv is IDamageable { Dead: false } && Flat(gv.GlobalPosition - GlobalPosition).Length() < RT("grabReach", 5f) && !(gv is Player { Rolling: true } or Player { IFrames: true });   // (any dodge's invincible window: the side step and back hop too)
                     if (!got) { _av?.PlayAttack("hook", .2f, true); _grabVictim = null; ScarBegin(SM.Recover, .9f); break; }   // she grasps at air
                     _smHit = 2; _smT = 0; _grabBaseY = GlobalPosition.Y;
                     if (gv is Player lp) lp.StartGrab(this); else if (gv is RemoteHero rh) Net.I?.SendScarGrab(rh.Peer, NetIdx);
