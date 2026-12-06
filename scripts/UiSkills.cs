@@ -242,6 +242,8 @@ public partial class Ui
         if (sk.Kind is not ("heal" or "buff" or "enchant" or "ward" or "resurrect") && DamageMath.SkillScaling(sk, d) is { Length: > 0 } scl) Stat("Scales with", scl);
         if (sk.Kind == "heal") Stat("Heals", $"{c.Heal * 100:0}% hp");
         if (c.Mp > 0) Stat("Mana", $"{c.Mp:0}"); if (c.St > 0) Stat("Stamina", $"{c.St:0}");
+        // a held (channelled) cast pays the same mana to start, then drains while held (PlayerChannel.ChannelProgress)
+        if (c.Mp > 0 && SpellChannel.Can(sk) && SpellChannel.Drain > 0) Stat("Held", $"{c.Mp:0} to start, then {SpellChannel.Drain * c.Mp:0} mana/s");
         Stat("Cooldown", $"{c.Cd:0.0} s"); Stat("Use time", $"{c.Cast:0.00} s");
         if (c.Radius > 0) Stat("Area", $"{c.Radius:0.0} m");
         if (sk.Kind == "projectile") Stat("Speed", $"{c.Speed:0} m/s");

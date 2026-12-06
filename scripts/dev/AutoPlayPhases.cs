@@ -138,8 +138,8 @@ public partial class AutoPlay
 
     async Task PhaseMove()
     {
-        var start = OpenGround(P.GlobalPosition.X, P.GlobalPosition.Z, 40f);
-        await MoveTo(start, 3f, 40f, label: "open ground");
+        var (start, startT) = await WalkableOpenGround(P.GlobalPosition.X, P.GlobalPosition.Z, 40f, "open ground");
+        await MoveTo(start, 3f, startT, label: "open ground");
         // walk, then run (the default), then sprint: distance in a fixed time
         // (Forward alone is the run: there is no walk key held; round 9 called it "walk")
         foreach (var (mode, secs) in new[] { ("run", 2.5f), ("sprint", 3f) })
@@ -188,6 +188,11 @@ public partial class AutoPlay
         // jumps: standing and running
         for (int i = 0; i < 3; i++)
         {
+            // a jump is only tested from the floor: on it for 0.3 s first (round 15: pressed while still falling, 1.4 s in the air;
+            // the game rightly refused). Up to 3 s of waiting, else this jump is skipped.
+            float onFor = 0, waited = 0;
+            while (onFor < .3f && waited < 3f) { await Wait(.05f); waited += .05f; onFor = P.IsOnFloor() && !P.Swimming ? onFor + .05f : 0; }
+            if (onFor < .3f) { Timeline($"jump {i + 1}: not tested, the hero was not on the floor for 0.3 s within 3 s"); continue; }
             float y0 = P.GlobalPosition.Y, top = y0; if (i == 2) Hold(Inputs.Forward, true);
             await TapA(Inputs.Jump); for (int f = 0; f < 12; f++) { await Wait(.05f); top = Mathf.Max(top, P.GlobalPosition.Y); }
             Hold(Inputs.Forward, false);
@@ -425,7 +430,10 @@ public partial class AutoPlay
                     dummy.Stun(20f);
                     for (int k = 0; k < 15; k++) { TurnToward(dummy.GlobalPosition, .4f); await Wait(.02f); }
                     Targeting.Set(dummy);
-                    if (P.Mp < d.MaxMp() * .3f) { await TapA(Inputs.PotMp); if (P.Mp < d.MaxMp() * .3f) P.Mp = d.MaxMp(); }
+                    // enough mana for this skill (a held cast also drains while held), as a player tops up before a big spell (round 15:
+                    // a 120-mana enchant pressed with under 120: the game's refusal was right, the bot's 30% rule was not)
+                    var cost0 = Skills.Compute(id); float needMp = Mathf.Max(d.MaxMp() * .3f, cost0.Mp * (1f + SpellChannel.Drain * 2.5f) + 2f);
+                    if (P.Mp < needMp) { await TapA(Inputs.PotMp); if (P.Mp < needMp) P.Mp = d.MaxMp(); }
                     // a player waits for the cooldown before pressing (a skill granted with one running)
                     if (P.CdOf(id) > Mathf.Min(8f, Left - 18f)) { Timeline($"skill {id}: cooldown {P.CdOf(id):0} s, skipped for time"); continue; }
                     await Until(() => P.CdOf(id) <= 0, 8f);
@@ -439,7 +447,7 @@ public partial class AutoPlay
                         await Wait(.9f); if (on) await Shot("channel_" + id);
                         await Wait(.8f + (float)Rng.NextDouble());
                         Hold("spell" + (i + 1), false); chans++;
-                        if (!on) Issue("medium", "channel_failed", $"holding {id} ({def.Kind}) did not start a channel (busy {P.Busy}, cooldown {P.CdOf(id):0.0} s, mp {P.Mp:0}, last note '{Ui.LastNote}')", shotOk: true);
+                        if (!on) Issue("medium", "channel_failed", $"holding {id} ({def.Kind}) did not start a channel (busy {P.Busy}, cooldown {P.CdOf(id):0.0} s, mp at the press {mp0:0.0} of cost {cost0.Mp:0.0}, mp now {P.Mp:0}, last note '{Ui.LastNote}')", shotOk: true);
                     }
                     else await TapA("spell" + (i + 1));
                     SkillCasts++; NoteCast(id);

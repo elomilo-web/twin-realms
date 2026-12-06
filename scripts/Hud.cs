@@ -397,7 +397,7 @@ public partial class HudCanvas : Control
             if (i < 6)
             {
                 var id = i < d.Bar.Length ? d.Bar[i] : null; var sk = string.IsNullOrEmpty(id) ? null : Skills.Get(id!); icon = sk != null ? Icons.ForSkill(sk) : ""; key = Inputs.KeyOf("spell" + (i + 1));
-                if (sk != null) { var sc = Skills.Compute(id!); cd = p.CdOf(id); cdMax = p.CdMaxOf(id); dim = p.Mp < sc.Mp || p.St < sc.St; cnt = sc.Mp > 0 ? $"{sc.Mp:0}" : $"{sc.St:0}"; full = sk.Name; why = Proficiency.SpellBlock(sk) ?? ""; dim |= why != ""; }   // greyed: no caster weapon (Proficiency.cs)
+                if (sk != null) { var sc = Skills.Compute(id!); cd = p.CdOf(id); cdMax = p.CdMaxOf(id); dim = !Player.Affords(p.Mp, sc.Mp) || !Player.Affords(p.St, sc.St); cnt = sc.Mp > 0 ? $"{sc.Mp:0}" : $"{sc.St:0}"; full = sk.Name; why = Proficiency.SpellBlock(sk) ?? ""; dim |= why != ""; }   // greyed: no caster weapon (Proficiency.cs)
             }
             else { bool hp = i == 6; icon = hp ? "pv:pot:hp" : "pv:pot:mp"; key = Inputs.KeyOf(hp ? Inputs.PotHp : Inputs.PotMp); cnt = (hp ? d.HpPot : d.MpPot).ToString(); dim = (hp ? d.HpPot : d.MpPot) <= 0; full = hp ? "Health potion" : "Mana potion"; }
             // the name above the slot (shortened to the slot's width); hovering with a free cursor shows the full name

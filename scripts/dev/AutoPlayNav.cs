@@ -540,6 +540,39 @@ public partial class AutoPlay
     public static string Fmt(Vector3 v) => $"({v.X:0.0}, {v.Y:0.0}, {v.Z:0.0})";
 
     /// <summary>The first flat, dry, open point on rings round a centre, away from places (SceneryShots.OpenSpot's rule).</summary>
+    /// <summary>The length of the walk to a goal: the block way's length when one is found (towns, hills), else the straight distance x1.4.
+    /// Null way length for a goal too far for way finding (a long trip: MoveTo short-cuts those).</summary>
+    public async Task<(float len, bool found)> WayLength(Vector3 goal, int maxNodes = 20000)
+    {
+        float flat = Flat(goal - P.GlobalPosition);
+        if (Dungeon.Active || flat < 5f || flat > 120f) return (flat * 1.4f, false);
+        var way = await BlockPath(P.GlobalPosition, goal, 1.2f, maxNodes);
+        if (way == null || way.Count == 0) return (flat * 1.4f, false);
+        float len = 0; var pv = P.GlobalPosition; foreach (var w in way) { len += Flat(w - pv); pv = w; }
+        return (len, true);
+    }
+    /// <summary>Seconds for a walk of 'len' metres: about 4 m/s, half again for corners and steps, plus 6 s; at least 'min'.</summary>
+    public static float WalkBudget(float len, float min = 8f) => Mathf.Max(min, len / 4f * 1.5f + 6f);
+
+    /// <summary>Open ground (OpenGround) that the hero can walk to: up to 4 candidates, the first with a block way wins, its budget from
+    /// the way's length. None walkable: a short-cut next to the last one (logged), so the phase still gets its open ground (round 15:
+    /// "open ground", "open ground to ride", "a place to die" timed out 9-22 m short on spots with no way there).</summary>
+    public async Task<(Vector3 spot, float budget)> WalkableOpenGround(float cx, float cz, float r0, string label)
+    {
+        Vector3 spot = P.GlobalPosition;
+        for (int i = 0; i < 4; i++)
+        {
+            spot = OpenGround(cx, cz, r0 + i * 15f);
+            float flat = Flat(spot - P.GlobalPosition);
+            if (flat > 140f) return (spot, 40f);   // a long trip: MoveTo short-cuts it
+            var (len, found) = await WayLength(spot);
+            if (found || flat < 5f) return (spot, Mathf.Min(WalkBudget(len), Mathf.Max(8f, Left - 10f)));
+        }
+        Timeline($"{label}: no block way to 4 open-ground spots; short-cut next to the last one");
+        await Hop(spot, $"{label}: no walkable open ground found");
+        return (spot, 8f);
+    }
+
     public Vector3 OpenGround(float cx, float cz, float r0 = 50f)
     {
         var space = GetViewport().World3D.DirectSpaceState; var shape = new SphereShape3D { Radius = 3f };

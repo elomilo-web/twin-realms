@@ -71,7 +71,6 @@ public partial class AutoPlay
                     Timeline($"fight {name}: {bodyAhead.Def.N} stands in the way; striking it");
                     TurnToward(bodyAhead.GlobalPosition, 1f); t += await LightChain(3); approachStuck = 0; stuckStage = 0;
                     lastHit = t;   // swings at a blocker are not 'attacks on the target without damage' (round 14: a slime in the way)
-                    lastHit = t;   // swings at a blocker are not attacks on the foe without damage
                     continue;
                 }
                 if (d > reach && bodyAhead == null)
@@ -115,7 +114,8 @@ public partial class AutoPlay
                 }
                 Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
                 // in reach: face the foe fully before the swing (the .6 turn above left a goblin beside or below the hero swung past, round 14)
-                if (IsInstanceValid(e)) { TurnToward(e.GlobalPosition, 1f); await Frame(); if (IsInstanceValid(e)) TurnToward(e.GlobalPosition, 1f); }
+                // (a full turn, by the hero's own line, not the crosshair's: at 1-2 m the over-the-shoulder offset aims the camera past a foe at the hero's side)
+                for (int f = 0; f < 2 && IsInstanceValid(e); f++) { var fl = e.GlobalPosition - P.GlobalPosition; TurnTo(Util.YawTo(fl.X, fl.Z), 10f); await Frame(); }
                 if (!IsInstanceValid(e) || e.Dead) break;
                 if (RangedHero && d < 4f) { Hold(Inputs.Back, true); await Wait(.35f); Hold(Inputs.Back, false); t += .35f; }
                 double r = Rng.NextDouble(); float spent;

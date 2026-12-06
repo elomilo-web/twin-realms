@@ -169,8 +169,8 @@ public partial class Player
         double now = Time.GetTicksMsec() / 1000.0; if (_runeReady.TryGetValue(r.Id, out var ready) && now < ready) return false;
         var k = Skills.Get(r.Skill); if (k == null || k.Kind == "resurrect") return false;
         var c = TriggerRunes.Calc(r, lv);
-        if (Mp < c.Mp || St < c.St) return false;   // short of the skill's cost: it does not fire
-        Mp -= c.Mp; if (c.St > 0) UseStamina(c.St);
+        if (!Affords(Mp, c.Mp) || !Affords(St, c.St)) return false;   // short of the skill's cost: it does not fire (the same rule as a cast)
+        PayMp(c.Mp); if (c.St > 0) UseStamina(c.St);
         _runeReady[r.Id] = now + TriggerRunes.Cooldown(r, c);
         if (foe == null || !IsInstanceValid(foe) || foe.Dead) foe = Targeting.Aim is Enemy ta && IsInstanceValid(ta) && !ta.Dead ? ta : NearestFoe(25f);
         if (!SelfKinds.Contains(k.Kind) && k.Kind is not ("projectile" or "chain" or "melee" or "beam")) c.At = Ground(foe != null ? foe.GlobalPosition : GlobalPosition);   // placed skills land on the target, else at the hero's feet

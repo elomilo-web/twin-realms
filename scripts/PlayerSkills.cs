@@ -87,8 +87,14 @@ public partial class Player
     {
         if (Dead || Busy || _rollT > 0 || _stagger > 0 || Mounted || CdOf(id) > 0) return false;
         var c = Skills.Compute(id); if (!WeaponTagOk(c.Def, out _)) return false;   // "bow" / "dual" tags (PlayerDual.cs)
-        return Mp >= c.Mp && St >= c.St;
+        return Affords(Mp, c.Mp) && Affords(St, c.St);
     }
+    /// <summary>One rule for "enough mana/stamina", the same as the numbers the player sees: costs and pools are shown rounded
+    /// ({0:0}), so a pool that reads at least the shown cost can pay it (a 120.4 cost showed "120" while 120.2 mana was refused).
+    /// The HUD's greyed hotbar slot uses this too (Hud.cs). The pool never goes below zero when it pays.</summary>
+    public static bool Affords(float have, float cost) => cost <= 0 || Mathf.Round(have) >= Mathf.Round(cost);
+    /// <summary>Pays a cost checked with Affords (never below zero).</summary>
+    void PayMp(float cost) => Mp = Mathf.Max(0, Mp - cost);
 
     void TryCast(int slot, Vector3? at = null, float charge = 0)
     {
@@ -144,9 +150,9 @@ public partial class Player
     bool PayCast(string id, SkillCalc c, CastPath path, bool quiet)
     {
         if (CdOf(id) > 0) { LogCast(path, id, "blocked: on cooldown"); return false; }
-        if (Mp < c.Mp) { if (!quiet) Ui.Note("Not enough mana", new Color(0.4f, 0.65f, 1f)); LogCast(path, id, "blocked: mana"); return false; }
-        if (St < c.St) { if (!quiet) Ui.Note("Not enough stamina", new Color(0.6f, 0.9f, .7f)); LogCast(path, id, "blocked: stamina"); return false; }
-        Mp -= c.Mp; if (c.St > 0) UseStamina(c.St); StartCd(id, c.Cd);
+        if (!Affords(Mp, c.Mp)) { if (!quiet) Ui.Note($"Not enough mana ({Mp:0}/{c.Mp:0})", new Color(0.4f, 0.65f, 1f)); LogCast(path, id, $"blocked: mana {Mp:0.0}/{c.Mp:0.0}"); return false; }
+        if (!Affords(St, c.St)) { if (!quiet) Ui.Note($"Not enough stamina ({St:0}/{c.St:0})", new Color(0.6f, 0.9f, .7f)); LogCast(path, id, $"blocked: stamina {St:0.0}/{c.St:0.0}"); return false; }
+        PayMp(c.Mp); if (c.St > 0) UseStamina(c.St); StartCd(id, c.Cd);
         LogCast(path, id, $"paid {c.Mp:0} mp {c.St:0} st, cooldown {c.Cd:0.00}s started");
         return true;
     }

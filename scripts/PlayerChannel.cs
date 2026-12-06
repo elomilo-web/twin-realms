@@ -64,9 +64,9 @@ public partial class Player
         string id = k.Id; var c = Skills.Compute(id);
         if (CdOf(id) > 0 || Busy || Dead || Mounted) return false;
         if (!WeaponTagOk(c.Def, out var why)) { Ui.Note(why, new Color(1, .6f, .5f)); return false; }
-        if (Mp < c.Mp) { Ui.Note("Not enough mana", new Color(0.4f, 0.65f, 1f)); return false; }
-        if (St < c.St) { Ui.Note("Not enough stamina", new Color(0.6f, 0.9f, .7f)); return false; }
-        Mp -= c.Mp; if (c.St > 0) UseStamina(c.St);
+        if (!Affords(Mp, c.Mp)) { Ui.Note($"Not enough mana ({Mp:0}/{c.Mp:0})", new Color(0.4f, 0.65f, 1f)); LogCast(CastPath.Channel, id, $"blocked: mana {Mp:0.0}/{c.Mp:0.0}"); return false; }
+        if (!Affords(St, c.St)) { Ui.Note($"Not enough stamina ({St:0}/{c.St:0})", new Color(0.6f, 0.9f, .7f)); return false; }
+        PayMp(c.Mp); if (c.St > 0) UseStamina(c.St);
         if (Proficiency.IsSpell(k)) RuneEvent("spell");   // "when you cast a spell" trigger runes (TriggerRunes.cs); the caster rule is in WeaponTagOk above
         _chOn = true; _chOut = false; _chId = id; _chType = c.Type; _chT = 0; _chFrac = 0; _chTier = 0; _chIdle = 0; _chNetT = 0;
         _chBaseMp = c.Mp; _chFull = SpellChannel.FullTime(k); _chMove = SpellChannel.MoveWhile(k); _chAimed = _aimDisc != null;

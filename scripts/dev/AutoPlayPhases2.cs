@@ -118,7 +118,9 @@ public partial class AutoPlay
             var ch = NearestIn<Chest>("interact", c => c.CanInteract && !c.Locked, 400f);
             if (ch == null) { Timeline("no unopened chest within 400 m"); break; }
             int gold0 = Game.D.Gold;
-            if (await UseThing(ch, "a chest", () => !ch.CanInteract, timeout: Mathf.Clamp(Left * .25f, 8f, 25f))) { chests++; await Wait(1.2f); await Shot("chest_open"); await PickUpLoot(8f); Timeline($"chest: gold {gold0} -> {Game.D.Gold}"); }
+            var (chLen, _) = await WayLength(ch.GlobalPosition);   // the budget from the way's length (round 15: 15 s for a chest 21 m off the way)
+            if (!IsInstanceValid(ch)) continue;
+            if (await UseThing(ch, "a chest", () => !ch.CanInteract, timeout: Mathf.Min(WalkBudget(chLen), Mathf.Max(8f, Left * .4f)))) { chests++; await Wait(1.2f); await Shot("chest_open"); await PickUpLoot(8f); Timeline($"chest: gold {gold0} -> {Game.D.Gold}"); }
         }
         for (int i = 0; i < 3 && Left > 25; i++)
         {
@@ -136,7 +138,7 @@ public partial class AutoPlay
     // ================================================================ mount
     async Task PhaseMount()
     {
-        var spot = OpenGround(0, 9, 60f); await MoveTo(spot, 4f, 40f, label: "open ground to ride");
+        var (spot, spotT) = await WalkableOpenGround(0, 9, 60f, "open ground to ride"); await MoveTo(spot, 4f, spotT, label: "open ground to ride");
         await TapA(Inputs.Mount);
         if (!await Until(() => P.Mounted, 3f)) { Issue("high", "mount_failed", "the horse key did not mount the hero (horse owned, open ground)", shotOk: true); return; }
         await Wait(.6f); await Shot("mounted");
@@ -256,7 +258,7 @@ public partial class AutoPlay
     // ================================================================ death and respawn
     async Task PhaseDeath()
     {
-        var spot = OpenGround(0, 9, 80f); await MoveTo(spot, 4f, 40f, label: "a place to die");
+        var (spot, spotT) = await WalkableOpenGround(0, 9, 80f, "a place to die"); await MoveTo(spot, 4f, spotT, label: "a place to die");
         int pots = Game.D.HpPot; Game.D.HpPot = 0;
         try
         {
@@ -552,7 +554,8 @@ public partial class AutoPlay
         // stand 2 m in front of it on the side the hero comes from, aim at a side block and press Interact
         var front = new Vector3((x0 + 1) * Blocks.Size, g.Y, (z0 + .5f) * Blocks.Size + Mathf.Sign(P.GlobalPosition.Z - (z0 + .5f) * Blocks.Size + 1e-3f) * 2f);
         // within 2.5 m is in front of it (Interact reaches 3.4 m; the frame's own blocks stopped the walk 2 m short, round 12)
-        if (!await MoveTo(front, 2.5f, Mathf.Max(8f, Flat(front - P.GlobalPosition) / 4f * 1.5f + 6f), shortcut: false, label: "the Shadow Portal frame")) await Hop(front + Vector3.Up * .3f, "to the front of the Shadow Portal frame");
+        var (frLen, _) = await WayLength(front);
+        if (!await MoveTo(front, 2.5f, WalkBudget(frLen, 10f), shortcut: false, label: "the Shadow Portal frame")) await Hop(front + Vector3.Up * .3f, "to the front of the Shadow Portal frame");
         var side = new Vector3((x0 - 1 + .5f) * Blocks.Size, (y0 + 1.5f) * Blocks.Size, (z0 + .5f) * Blocks.Size);
         bool lit = false;
         if (Flat(side - P.GlobalPosition) > 3f) await MoveTo(side, 2.4f, 5f, sprint: false, shortcut: false, label: "the Shadow Frame's side post", report: false);   // within Interact's 3.4 m
