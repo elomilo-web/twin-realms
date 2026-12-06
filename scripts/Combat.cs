@@ -92,6 +92,9 @@ public static class FloatText
         }
         using var _prof = Prof.Scope(Prof.FloatText);
         float px = (isNum ? 0.0045f : 0.006f) * UiScale.Hud("float");   // Settings > Interface: damage numbers size
+        // right at the lens (a pet or foe beside the camera) the text grew huge and ran off the screen edge (autoplay 2026-12-06, the pet's
+        // "Howl"): no bigger on screen than it would be 3.5 m away
+        if (context.GetViewport()?.GetCamera3D() is { } cam) { float cd = cam.GlobalPosition.DistanceTo(pos); if (cd < 3.5f) px *= Mathf.Max(.2f, cd / 3.5f); }
         var l = Take(scene);
         l.Text = text; l.Modulate = col; l.FontSize = (int)(48 * size); l.PixelSize = px; l.Scale = Vector3.One; l.Visible = true;
         float dx = isNum ? (GD.Randf() - .5f) * .9f : 0f;

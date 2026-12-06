@@ -30,6 +30,7 @@ public partial class Avatar
     public bool IsKay => KayModel != "";
     float _kkScale = 1f;   // the KayKit model's own scale to kaykit.height (held items are scaled back by it)
     readonly List<MeshInstance3D> _kkHelm = new(), _kkCape = new(), _kkHead = new();
+    readonly List<MeshInstance3D> _kcTop = new();   // race parts on top of the head (horns, fox ears): hidden under hats, hoods and helmets
     static readonly Dictionary<string, float> _kkTop = new();
 
     /// <summary>(model key, tint) from a kaykit map value: "knight", ["rogue", "ranger"] (picked by the hash), or { "model": ..., "tint": "rrggbb" }.</summary>
@@ -162,7 +163,9 @@ public partial class Avatar
         if (ap.Race != "") want.Add("Race_Extra_" + ap.Race);
         // the kit's meshes are read once (PartsOf) and new mesh nodes made from them: instancing the whole kit (every race's parts) for
         // every hero, villager and creator preview, to keep three of its meshes, was a large share of a body's build
-        foreach (var t in PartsOf(kit)) if (want.Contains(t.Name)) AddPartTpl(t);
+        _kcTop.Clear();
+        foreach (var t in PartsOf(kit))
+            if (want.Contains(t.Name)) { var mi = AddPartTpl(t); if (t.Name.StartsWith("Race_Horns_") || t.Name == "Race_Ears_fox") _kcTop.Add(mi); }
         return true;
     }
 
@@ -302,6 +305,11 @@ public partial class Avatar
         bool helm = eq("head") != null;
         bool hideHair = _kc && DressKayGear(eq);
         foreach (var mi in _kkHelm) if (IsInstanceValid(mi)) mi.Visible = helm;
+        // horns and fox ears rise from the crown of the head: under a hat, hood or helmet they pierced its sides (autoplay 2026-12-06: horns
+        // through a wizard hat, fox ears through the warlock hood). Open headwear (crowns, circlets) leaves them out.
+        string hn = eq("head")?.Name.ToLowerInvariant() ?? "";
+        bool covered = helm && !(hn.Contains("crown") || hn.Contains("circlet") || hn.Contains("tiara") || hn.Contains("diadem") || hn.Contains("halo") || hn.Contains("band"));
+        foreach (var mi in _kcTop) if (IsInstanceValid(mi)) mi.Visible = !covered;
         // chibi class heroes: a full helmet hides the hair (hats and hoods sit on it); the female hair part shows for female bodies
         if (_kc) KcHairShow(helm && _kkFullHelm || hideHair, helm);   // the creator's hair style (AvatarHead.cs)
         else foreach (var mi in _kkHair)

@@ -342,9 +342,9 @@ public static class Builder
         Box(c, new Vector3(1.7f, .06f, .06f), new Vector3(1.9f, .6f, .45f), Post, .0f); Box(c, new Vector3(1.7f, .06f, .06f), new Vector3(1.9f, .6f, -.45f), Post);
         foreach (var wz in new[] { -.7f, .7f }) foreach (var wx in new[] { -.6f, .6f }) DvMesh(c, new CylinderMesh { TopRadius = .38f, BottomRadius = .38f, Height = .08f, RadialSegments = 10 }, new Vector3(wx, .38f, wz), Post, new Vector3(Mathf.Pi / 2, 0, 0));
         DvMesh(c, new SphereMesh { Radius = .3f, Height = .6f, RadialSegments = 8, Rings = 4 }, new Vector3(-.4f, 1.0f, 0), Hay, null, new Vector3(1.2f, .7f, 1f));
-        // puddles: glossy flat discs of shallow sky-blue water (they were near-black from the gothic look: on the bright cobbles they read as
-        // holes in the ground, autoplay 2026-12-06)
-        _dvPuddle ??= World.Mat(new Color(.42f, .58f, .72f), null, .12f);
+        // puddles: wet stone, a little darker and bluer than the cobbles and glossy (they were near-black from the gothic look and read as holes
+        // in the bright cobbles; sky blue then went cobalt in the shade, like spilt paint: autoplay 2026-12-06, rounds 26 and 28)
+        _dvPuddle ??= World.Mat(new Color(.6f, .63f, .7f), null, .08f);
         foreach (var (px, pz, pr) in new[] { (-4.5f, 4.5f, 1.3f), (4.2f, -3.6f, 1.0f), (12.5f, 3.0f, 1.5f), (-8f, -9.5f, 1.1f) })
             DvMesh(over, new CylinderMesh { TopRadius = pr, BottomRadius = pr, Height = .015f, RadialSegments = 14 }, World.OnGround(px, pz, Mathf.Sqrt(px * px + pz * pz) < 9f ? .075f : .04f), _dvPuddle, null, new Vector3(1f, 1f, .7f));
         // scattered straw: thin flat slivers around the stalls and cart

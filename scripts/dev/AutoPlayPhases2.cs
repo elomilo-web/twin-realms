@@ -434,6 +434,10 @@ public partial class AutoPlay
         }
         Timeline($"lair: walked {12 - Math.Max(0, walkEnd - Now):0} s toward {boss.Def.N}, {(IsInstanceValid(boss) ? Flat(boss.GlobalPosition - P.GlobalPosition) : 0):0} m left");
         if (P.Dead) { _deaths++; Timeline("died on the way to the lair boss"); await Until(() => !P.Dead, 20f); }
+        // a death sends the hero back out of the lair and frees the boss: that is not a win (round 27 reported 'boss defeated' after dying
+        // to two shades on the way in)
+        if (!Dungeon.Active) { Did("lair: died on the way in; the lair sent the hero back to the surface before the boss fight"); return; }
+        bool bossDied = false;
         if (IsInstanceValid(boss) && Dungeon.Active && Flat(boss.GlobalPosition - P.GlobalPosition) > 16f)
         {
             var bp = boss.GlobalPosition; var away = P.GlobalPosition - bp; away.Y = 0; away = away.LengthSquared() > .01f ? away.Normalized() : Vector3.Back;
@@ -447,9 +451,11 @@ public partial class AutoPlay
             if (P.Dead) { _deaths++; Timeline("died to the lair boss"); break; }
             var adds = NearestFoe(6f, x => !x.Def.Boss && x.FromDungeon);
             if (adds != null) await Fight(adds, 12f, "mix"); else await Fight(boss, Mathf.Min(25f, (float)(end - Now)), "mix");
+            if (IsInstanceValid(boss) && boss.Dead) bossDied = true;
             if (Rng.NextDouble() < .25) await Shot("lair_fight");
         }
-        bool down = !IsInstanceValid(boss) || boss.Dead;
+        // down: seen dead, or freed while the hero is still in the lair alive (a death frees it too: not a win)
+        bool down = bossDied || (IsInstanceValid(boss) ? boss.Dead : Dungeon.Active && !P.Dead);
         Did($"lair: boss {(down ? "defeated" : $"hp {hp0:0} -> {(IsInstanceValid(boss) ? boss.Hp : 0):0}")}");
         if (IsInstanceValid(boss) && !down && boss.Hp >= hp0 - 1f) Issue("medium", "lair_boss_untouched", $"{boss.Def.N} took no damage in the time given (level {d.Level} hero)", shotOk: true);
         if (down) { await Wait(2f); await Shot("lair_won"); var chest = NearestIn<RaidChest>("interact", c => c.CanInteract, 200f); if (chest != null) await UseThing(chest, "the raid chest", () => !chest.CanInteract); }
