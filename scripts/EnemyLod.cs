@@ -1,0 +1,163 @@
+using Godot;
+
+namespace TwinRealms;
+
+/// <summary>
+/// Monster level of detail by distance and on-screen size (data/perf.json "monsterLod"; on false = the old path: every mixer, skeleton
+/// modifier, procedural animal and gait layer runs every frame).
+///  - Animation: the skinned bodies' AnimationPlayer (a .glb model's, or a character-model foe's "Anim") and their Skeleton3D modifiers
+///    (EnemyLook, HeadLook, BodyShape, ...) are switched to manual and advanced here, once per drawn frame, with the summed time:
+///    near every frame, mid every midEvery-th, far every farEvery-th; out of the picture (the idle LOD's margin test, enemies.viewMargin)
+///    no pose at all while the time is kept and caught up when it comes back. Procedural animals (CreatureModel.LodEvery) and the gait
+///    layer's bob and lean (EnemyGait.cs) step at the same rate. The distance is scaled by the body's height (sizeRef / height, clamped
+///    to sizeMin..sizeMax): a big golem stays detailed farther, a rat drops sooner. Bosses, their own-brained bodies, dev checks
+///    (Enemy.NoLod) and pet bodies always run every frame.
+///  - Far mesh: a procedural animal (not a flier) gets one merged far version past farMeshAt metres (scaled up for big bodies), the parts
+///    fading out over farMeshFade (CreatureModel.AddFar); past it the animal's pose is not updated at all.
+/// The tier is looked at every checkEvery frames per monster (spread over frames); a monster that comes on screen is posed again at
+/// once at its next look, and the view margin keeps the edge of the screen covered meanwhile.
+/// </summary>
+public partial class Enemy
+{
+    /// <summary>Pose updates: 1 every frame, n every n-th frame, 0 none (out of the picture), -1 not drawn (asleep, hidden).</summary>
+    int _alEvery = 1, _alN;
+    float _alAcc, _glAcc; int _glN; ulong _alChk; bool _alManual, _alFarSkip;
+    Node3D? _alBody; AnimationPlayer? _alAp; Skeleton3D? _alSk;
+    static SceneTree? _alTree;
+
+    static bool MonsterLodOn => PerfCfg.On("monsterLod.on", true);
+
+    /// <summary>From _Ready of a monster in the registry: the one frame hook (all monsters are driven from it) is connected once.</summary>
+    void AnimLodHook()
+    {
+        if (_alTree != null || PetBody) return;
+        _alTree = GetTree(); _alTree.ProcessFrame += AnimLodFrame;
+    }
+
+    static void AnimLodFrame()
+    {
+        var tree = _alTree; if (tree == null || !IsInstanceValid(tree.Root)) return;
+        if (tree.Paused) return;   // (the monsters are pausable: their mixers stood still in a pause before too)
+        using var _prof = Prof.Scope(Prof.Enemies);
+        float dt = (float)tree.Root.GetProcessDeltaTime();
+        bool on = MonsterLodOn && !NoLod;
+        var cam = tree.Root.GetCamera3D(); if (cam != null && !IsInstanceValid(cam)) cam = null;
+        ulong f = Engine.GetProcessFrames();
+        foreach (var e in All) if (IsInstanceValid(e) && e.IsInsideTree()) e.AnimLod(on && cam != null, dt, cam, f);
+    }
+
+    /// <summary>Bodies that always animate at full rate (bosses and the own-brained bodies with their own clocks).</summary>
+    bool AlExempt => Def.Boss || Scarletta || IsRaid || Duelist || IsShade || Proxy || IsDummy || PetBody;
+
+    void AnimLod(bool on, float dt, Camera3D? cam, ulong f)
+    {
+        if (_alBody != _body || _mdlAp != null && _alAp != _mdlAp || _alAp != null && !IsInstanceValid(_alAp)) AlResolve();
+        if (!on || AlExempt || cam == null)
+        {
+            if (_alManual) AlRestore();
+            if (_cm != null && _cm.LodEvery != 1) _cm.LodEvery = 1;
+            _alEvery = 1; _alFarSkip = false; return;
+        }
+        if (f >= _alChk)
+        {
+            int chk = Mathf.Max(1, (int)PerfCfg.F("monsterLod.checkEvery", 4f));
+            _alChk = f + (ulong)chk + (_alChk == 0 ? GetInstanceId() % (ulong)chk : 0);
+            _alEvery = AlTier(cam);
+        }
+        if (_cm != null)
+        {
+            int ce = _alEvery < 0 || _alFarSkip ? 0 : _alEvery;
+            if (_cm.LodEvery != ce) _cm.LodEvery = ce;
+        }
+        var ap = _alAp; if (ap == null || !IsInstanceValid(ap)) return;
+        if (!_alManual)
+        {
+            ap.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
+            if (_alSk != null && IsInstanceValid(_alSk)) _alSk.ModifierCallbackModeProcess = Skeleton3D.ModifierCallbackModeProcessEnum.Manual;
+            _alManual = true; _alAcc = 0; _alN = 0;
+        }
+        if (_alEvery < 0 || !ap.Active) { _alAcc = 0; _alN = 0; return; }   // asleep or hidden: nothing to pose (it was paused before too)
+        _alAcc = Mathf.Min(_alAcc + dt, 10f);   // out of the picture the clip time is kept and caught up on return
+        if (_alEvery == 0 || ++_alN < _alEvery) return;
+        float t = _alAcc; _alAcc = 0; _alN = 0;
+        ap.Advance(t);
+        if (_alSk != null && IsInstanceValid(_alSk)) _alSk.Advance(t);
+    }
+
+    /// <summary>The body's mixer and skeleton (a .glb model's, or a character-model foe's), found again when the body changes.</summary>
+    void AlResolve()
+    {
+        _alBody = _body; _alAp = null; _alSk = null; _alManual = false; _alAcc = 0; _alN = 0; _glAcc = 0; _glN = 0; _alFarSkip = false;
+        if (_mdlAp != null && IsInstanceValid(_mdlAp)) { _alAp = _mdlAp; _alSk = _mdl?.FindChild("Skeleton3D", true, false) as Skeleton3D; }
+        else if (_av != null && IsInstanceValid(_av) && _av.Body != null && IsInstanceValid(_av.Body)) { _alAp = _av.Body.GetNodeOrNull<AnimationPlayer>("Anim"); _alSk = _av.Skel; }
+        // a kept body (EnemyPool.cs) may still be in manual mode from its last owner
+        if (_alAp != null) _alManual = _alAp.CallbackModeProcess == AnimationMixer.AnimationCallbackModeProcess.Manual;
+    }
+
+    /// <summary>Back to the engine's own per-frame processing (knob off, a dev check, an exempt body).</summary>
+    void AlRestore()
+    {
+        _alManual = false;
+        if (_alAp != null && IsInstanceValid(_alAp))
+        {
+            if (_alAcc > 0 && _alAp.Active) _alAp.Advance(_alAcc);
+            _alAp.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Idle;
+        }
+        if (_alSk != null && IsInstanceValid(_alSk)) _alSk.ModifierCallbackModeProcess = Skeleton3D.ModifierCallbackModeProcessEnum.Idle;
+        _alAcc = 0; _alN = 0;
+    }
+
+    /// <summary>The update rate from the camera: distance scaled by the body's height, and whether it is anywhere near the picture.</summary>
+    int AlTier(Camera3D cam)
+    {
+        if (!Visible || _body == null || !IsInstanceValid(_body) || !_body.Visible) return -1;
+        var p = GlobalPosition; float d = cam.GlobalPosition.DistanceTo(p);
+        float h = _cm != null && IsInstanceValid(_cm) ? Mathf.Max(.1f, _cm.Height) : Mathf.Max(.1f, HeightM());
+        _alFarSkip = _cm != null && IsInstanceValid(_cm) && _cm.FarAt > 0 && d > _cm.FarAt + PerfCfg.F("monsterLod.farMeshFade", 6f);
+        // a blow under way is posed every frame: the strike's hitbox follows the blade, the jaws or the head bone (EnemyStrike.cs)
+        if (_state is State.Wind or State.Strike or State.Recover or State.Breath) { _alFarSkip = false; return 1; }
+        int far = Mathf.Max(1, (int)PerfCfg.F("monsterLod.farEvery", 4f));
+        if (d > 4f && PerfCfg.On("monsterLod.offScreen", true))
+        {
+            float m = PerfCfg.F("enemies.viewMargin", 1.35f);
+            if (!Targeting.OnScreen(cam, p, out _, m) && !Targeting.OnScreen(cam, p + Vector3.Up * h * .5f, out _, m) && !Targeting.OnScreen(cam, p + Vector3.Up * h, out _, m))
+                return Hunting ? far : 0;   // (a hunter out of the picture keeps a slow pose: it may be about to strike)
+        }
+        float k = Mathf.Clamp(PerfCfg.F("monsterLod.sizeRef", 1.8f) / h, PerfCfg.F("monsterLod.sizeMin", .4f), PerfCfg.F("monsterLod.sizeMax", 1.5f)), de = d * k;
+        if (de < PerfCfg.F("monsterLod.near", 20f)) return 1;
+        if (de < PerfCfg.F("monsterLod.mid", 45f)) return Mathf.Max(1, (int)PerfCfg.F("monsterLod.midEvery", 2f));
+        return far;
+    }
+
+    /// <summary>The gait layer (bob, lean, sway on the model root) at the body's pose rate (AnimateModel calls this every tick).</summary>
+    void GaitLayerLod(float dt)
+    {
+        if (!_alManual || _alEvery == 1)
+        {
+            if (_glAcc > 0) { dt += _glAcc; _glAcc = 0; _glN = 0; }
+            GaitLayer(dt); return;
+        }
+        _glAcc = Mathf.Min(_glAcc + dt, .5f);
+        if (_alEvery <= 0 || ++_glN < _alEvery) return;
+        float t = _glAcc; _glAcc = 0; _glN = 0; GaitLayer(t);
+    }
+
+    /// <summary>BuildCreature: the far version of a procedural animal (monsterLod.farMesh), before its slots are read.</summary>
+    void CreatureFar(CreatureModel c)
+    {
+        if (PetBody || AlExempt || Def.Fly || !MonsterLodOn || !PerfCfg.On("monsterLod.farMesh", true)) return;
+        float at = PerfCfg.F("monsterLod.farMeshAt", 35f); if (at <= 0) return;
+        at *= Mathf.Max(1f, c.Height / Mathf.Max(.1f, PerfCfg.F("monsterLod.sizeRef", 1.8f)));   // a big body keeps its detail farther
+        c.AddFar(at, PerfCfg.F("monsterLod.farMeshFade", 6f));
+    }
+
+    /// <summary>A small body (scale or height under monsterLod.smallScale) casts no shadow past monsterLod.smallShadow metres.</summary>
+    bool SmallNoShadow(float d2)
+    {
+        if (!MonsterLodOn) return false;
+        float near = PerfCfg.F("monsterLod.smallShadow", 20f), sm = PerfCfg.F("monsterLod.smallScale", .6f);
+        if (near <= 0 || d2 <= near * near) return false;
+        float h = _cm != null && IsInstanceValid(_cm) ? _cm.Height : HeightM();
+        return _scale < sm || h < sm;
+    }
+}

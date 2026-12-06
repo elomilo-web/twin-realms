@@ -62,6 +62,8 @@ public partial class CreatureModel : Node3D
         public bool Kk; public readonly List<(int piv, Mesh mesh, Transform3D xf)> KkMeshes = new();
         /// <summary>Shared by every body of the species (MatCache keys name it by this serial).</summary>
         public readonly int Serial = ++_bpSerial; public StandardMaterial3D? EyeMat, GlowMat;
+        /// <summary>The far version (AddFar): every part merged at rest, one surface per material kind (FarCat: FBody, FEye, FGlow, FSheet).</summary>
+        public ArrayMesh? Far; public int[] FarCat = Array.Empty<int>(); public bool FarTried;
     }
     static int _bpSerial;
     const int MSkin = 0, MEye = 1, MSheet = 2, MGlow = 3, MHorn = 4;   // MHorn = skin, but left out of the height (antlers, horns)
@@ -221,6 +223,7 @@ public partial class CreatureModel : Node3D
         string coat = "|" + MatCache.Hex(tint) + (emissive ? "|e" : "");
         void Glowing(StandardMaterial3D m) { if (emissive) { m.EmissionEnabled = true; m.Emission = new Color(tint.R, tint.G, tint.B) * .6f; m.EmissionEnergyMultiplier = .6f; } }
         StandardMaterial3D? skin = null, sheet = null;
+        StandardMaterial3D Skin() => skin ??= MatCache.Get("cm" + bp.Serial + "|skin" + coat, () => { var m = new StandardMaterial3D { VertexColorUseAsAlbedo = true, AlbedoColor = tint, Roughness = .88f }; Glowing(m); return m; });
         foreach (var (piv, mat, mesh) in bp.Meshes)
         {
             Material mt;
@@ -236,8 +239,7 @@ public partial class CreatureModel : Node3D
                     mt = bp.GlowMat ??= new StandardMaterial3D { AlbedoColor = bp.Glow.Darkened(.55f), Roughness = .5f, EmissionEnabled = true, Emission = bp.Glow, EmissionEnergyMultiplier = .25f };
                     break;
                 default:
-                    skin ??= MatCache.Get("cm" + bp.Serial + "|skin" + coat, () => { var m = new StandardMaterial3D { VertexColorUseAsAlbedo = true, AlbedoColor = tint, Roughness = .88f }; Glowing(m); return m; });
-                    mt = skin; break;
+                    mt = Skin(); break;
             }
             var mi = new MeshInstance3D { Mesh = mesh, MaterialOverride = mt }; _n[piv].AddChild(mi);
             if (mat == MGlow) _glowSlots.Add((mi, -1)); else if (mat != MEye) Slots.Add((mi, -1, (BaseMaterial3D)mt));
@@ -272,6 +274,88 @@ public partial class CreatureModel : Node3D
             }
             _n[piv].AddChild(mi);
         }
+        _fMat = new Material?[] { toy ?? (StandardMaterial3D?)skin, bp.EyeMat, bp.GlowMat, sheet };
+        if (_fMat[0] == null && bp.Meshes.Count > 0) _fMat[0] = Skin();
+    }
+
+    // ------------------------------------------------------------------ distance detail (data/perf.json monsterLod; Enemy drives it)
+    /// <summary>
+    /// Pose updates: 1 = every frame (the default: pets, mounts, previews), n = every n-th frame with the summed time, 0 = none (the pose
+    /// holds; out of the picture or past the far version's start).
+    /// </summary>
+    public int LodEvery = 1;
+    float _lodAcc; int _lodN;
+    const int FBody = 0, FEye = 1, FGlow = 2, FSheet = 3;
+    /// <summary>This body's materials per far surface kind (FBody, FEye, FGlow, FSheet).</summary>
+    Material?[] _fMat = Array.Empty<Material?>();
+    MeshInstance3D? _far;
+    /// <summary>Where the far version starts drawing (metres from the camera; 0 = no far version).</summary>
+    public float FarAt => _far != null ? _far.VisibilityRangeBegin : 0f;
+
+    /// <summary>
+    /// The far version: one mesh of every part merged in its rest pose (shared by the species; one surface per material kind, with automatic
+    /// LODs), drawn past <paramref name="begin"/> metres while the parts fade out over <paramref name="fade"/> metres (Godot visibility
+    /// ranges). Its body surfaces join Slots (tint, flash, death fade) and its glow the breath glow. Call before reading Slots. Null = none
+    /// (fliers, whose rest pose is not their flight, and an empty body).
+    /// </summary>
+    public MeshInstance3D? AddFar(float begin, float fade)
+    {
+        var bp = _bp; if (_far != null || bp.Flies || _fMat.Length == 0) return _far;
+        if (!bp.FarTried) { bp.FarTried = true; BuildFar(bp); }
+        if (bp.Far == null) return null;
+        var mi = new MeshInstance3D { Name = "Far", Mesh = bp.Far, VisibilityRangeBegin = begin, VisibilityRangeBeginMargin = fade, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self };
+        for (int s = 0; s < bp.FarCat.Length; s++)
+        {
+            int c = bp.FarCat[s]; var m = _fMat[c] ?? _fMat[FBody]; if (m == null) continue;
+            mi.SetSurfaceOverrideMaterial(s, m);
+            if (c == FGlow) _glowSlots.Add((mi, s)); else if (c != FEye && m is BaseMaterial3D bm) Slots.Add((mi, s, bm));
+        }
+        foreach (var n in FindChildren("*", "MeshInstance3D", true, false))
+            if (n is MeshInstance3D p) { p.VisibilityRangeEnd = begin; p.VisibilityRangeEndMargin = fade; p.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self; }
+        AddChild(mi); _far = mi; return mi;
+    }
+
+    /// <summary>Merges the species' parts at rest (pivot transforms from the blueprint) into bp.Far; none for an empty blueprint.</summary>
+    static void BuildFar(Blueprint bp)
+    {
+        var xf = new Transform3D[bp.Pivs.Count];
+        for (int i = 0; i < bp.Pivs.Count; i++) { var pv = bp.Pivs[i]; var loc = new Transform3D(Basis.FromEuler(pv.Rot), pv.Pos); xf[i] = pv.Parent >= 0 ? xf[pv.Parent] * loc : loc; }
+        var st = new SurfaceTool?[4];
+        void Put(int cat, Mesh m, int s, Transform3D t)
+        {
+            if (m is ArrayMesh a && a.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles) return;
+            (st[cat] ??= new SurfaceTool()).AppendFrom(m, s, t);
+        }
+        foreach (var (piv, mat, mesh) in bp.Meshes)
+        {
+            int cat = mat == MEye ? FEye : mat == MGlow ? FGlow : mat == MSheet ? FSheet : FBody;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++) Put(cat, mesh, s, xf[piv]);
+        }
+        foreach (var (piv, mesh, mx) in bp.KkMeshes)
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                string nm = mesh.SurfaceGetMaterial(s)?.ResourceName ?? "";
+                Put(nm.StartsWith("KK_Eye") ? FEye : nm.StartsWith("KK_Glow") ? FGlow : FBody, mesh, s, xf[piv] * mx);
+            }
+        var am = new ArrayMesh(); var cats = new List<int>(); int tris = 0;
+        for (int c = 0; c < 4; c++)
+        {
+            if (st[c] == null) continue;
+            var arr = st[c]!.CommitToArrays(); if (arr.Count == 0 || arr[(int)Mesh.ArrayType.Vertex].VariantType == Variant.Type.Nil) continue;
+            am.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr); cats.Add(c);
+            tris += arr[(int)Mesh.ArrayType.Index].VariantType != Variant.Type.Nil ? arr[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3 : arr[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+        }
+        if (cats.Count == 0) return;
+        bp.FarCat = cats.ToArray(); bp.Far = am;
+        if (tris < 200) return;   // too small to gain from LODs
+        try
+        {   // automatic LODs: the renderer draws fewer triangles as it shrinks on screen (as Kit.WithLods)
+            var im = new ImporterMesh();
+            for (int s = 0; s < am.GetSurfaceCount(); s++) im.AddSurface(Mesh.PrimitiveType.Triangles, am.SurfaceGetArrays(s));
+            im.GenerateLods(60f, 60f, new Godot.Collections.Array());
+            if (im.GetMesh() is { } lm && lm.GetSurfaceCount() == am.GetSurfaceCount()) bp.Far = lm;
+        }
+        catch (Exception e) { GD.PushWarning($"creature far LODs: {e.Message}"); }
     }
     /// <summary>The breath glow's meshes (they take a shared brighter variant while it burns).</summary>
     readonly List<(MeshInstance3D mi, int s)> _glowSlots = new();
@@ -293,7 +377,11 @@ public partial class CreatureModel : Node3D
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree()) return;
-        Tick(Mathf.Min((float)delta, .1f));
+        if (LodEvery == 1 && _lodN == 0) { Tick(Mathf.Min((float)delta, .1f)); return; }
+        // distance detail (Enemy, data/perf.json monsterLod): a step every LodEvery-th frame with the summed time, or none (0)
+        _lodAcc = Mathf.Min(_lodAcc + (float)delta, .5f);
+        if (LodEvery <= 0 || ++_lodN < LodEvery) return;
+        float dt = _lodAcc; _lodAcc = 0; _lodN = 0; Tick(Mathf.Min(dt, .25f));
     }
 
     /// <summary>One animation step (called by _Process; public so a paused preview can pose it).</summary>

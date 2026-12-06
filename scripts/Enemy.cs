@@ -181,7 +181,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         // moves on physics ticks, drawn interpolated every frame (the scene root has interpolation off: CameraRig)
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.On; ResetPhysicsInterpolation();
         _gravity =(float)ProjectSettings.GetSetting("physics/3d/default_gravity");
-        if (!PetBody) { AddToGroup("enemies"); _reg = true; _EnterTree(); }   // a pet's body (Pet.cs, the pets menu preview, a ridden pet) is only the model
+        if (!PetBody) { AddToGroup("enemies"); _reg = true; _EnterTree(); AnimLodHook(); }   // a pet's body (Pet.cs, the pets menu preview, a ridden pet) is only the model
         CollisionLayer = PetBody ? 0u : 2u; CollisionMask = PetBody ? 0u : 1u | 2u;
         _scale = Def.Scale <= 0 ? 1f : Def.Scale;
         float r = Def.R, s = _scale;
@@ -568,7 +568,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (_cm != null) { AnimateCreature(); return; }   // procedural animals animate themselves from our state (EnemyCreature.cs)
         var ap = _mdlAp; if (ap == null) return;
         string want; float speed = 1f; bool restart = false; float hs = new Vector2(Velocity.X, Velocity.Z).Length(), dt = (float)GetPhysicsProcessDeltaTime();
-        bool moving = GaitPick(hs, dt, out var gait, out float gaitRate); GaitLayer(dt);   // walk / run by the smoothed ground speed (EnemyGait.cs)
+        bool moving = GaitPick(hs, dt, out var gait, out float gaitRate); GaitLayerLod(dt);   // walk / run by the smoothed ground speed (EnemyGait.cs)
         if (_state == State.Dead) want = _aDie;
         else if (_state == State.Wind && _aAtk != "")
         {
@@ -934,7 +934,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if ((_shT -= dt) > 0 || _body == null || !IsInstanceValid(_body)) return; _shT = .4f + GD.Randf() * .2f;
         float far = PerfCfg.F("enemies.shadowFar", 45f); if (far <= 0) return;
         var cam = GetViewport()?.GetCamera3D(); if (cam == null) return;
-        bool off = cam.GlobalPosition.DistanceSquaredTo(GlobalPosition) > far * far && !Def.Boss;
+        float d2 = cam.GlobalPosition.DistanceSquaredTo(GlobalPosition);
+        bool off = (d2 > far * far || SmallNoShadow(d2)) && !Def.Boss;   // (and a small one past monsterLod.smallShadow, EnemyLod.cs)
         if (off == _shOff && _shMeshes != null) return;
         if (_shMeshes == null || _shMeshes.Count > 0 && !IsInstanceValid(_shMeshes[0]) || (_shMeshes.Count > 0 && !_body.IsAncestorOf(_shMeshes[0])))
         {   // (re)list the body's meshes and remember which cast shadows to begin with

@@ -118,6 +118,24 @@
     "lodEvery": 3,
     "offViewStill": true
   },
+  "monsterLod": {
+    "_help": "Monster detail by distance from the camera and size on screen (scripts/EnemyLod.cs). on: false = the old path (every animation player, skeleton modifier, procedural animal and gait layer runs every frame; no far meshes; no small-monster shadow rule). Animation: a skinned monster's animation player and skeleton modifiers (head look, body shape) are advanced by hand with the summed time: within near metres every frame, within mid every midEvery-th frame, beyond every farEvery-th; offScreen: out of the picture (enemies.viewMargin test) no pose at all, the clip time kept and caught up when seen again. Procedural animals and the gait layer's bob and lean step at the same rate. The distance is multiplied by sizeRef / the monster's height (clamped to sizeMin..sizeMax), so big monsters keep their detail farther. checkEvery: frames between looks at a monster's rate. Bosses always run every frame. farMesh: a procedural animal (not a flier) gets one merged mesh of its parts in their rest pose drawn past farMeshAt metres (more for bodies taller than sizeRef), the parts fading out over farMeshFade; past it the animal's pose stops. smallShadow / smallScale: a monster smaller than smallScale (its scale, or its height in metres) casts no shadow past smallShadow metres (0 = off).",
+    "on": true,
+    "near": 20,
+    "mid": 45,
+    "midEvery": 2,
+    "farEvery": 4,
+    "offScreen": true,
+    "sizeRef": 1.8,
+    "sizeMin": 0.4,
+    "sizeMax": 1.5,
+    "checkEvery": 4,
+    "farMesh": true,
+    "farMeshAt": 35,
+    "farMeshFade": 6,
+    "smallShadow": 20,
+    "smallScale": 0.6
+  },
   "pool": {
     "_help": "Monster bodies reused (scripts/EnemyPool.cs). on: false = every body built at spawn and freed at death (the old way; all of the below off). A monster freed after its death dissolve hands its body (a .glb model, a procedural animal or a dressed character model), reset, to a pool for its exact look (type, model file, realm, size, tint); the next spawn of that look takes it instead of building one. perType: bodies kept per look; max: kept in all (past either the body is freed). Every area change (loading screens, dungeon / lair in or out, teleports) frees all kept bodies (MatCache.Settle), and bodies now share their materials (MatCache), so the caps were lowered from 8 / 64. buildsPerFrame: most new bodies built in one frame across the game (0 = no cap); a spawn past it waits a frame or more hidden and paused, oldest first. Bosses with their own bodies, dummies, pets, duel stand-ins and the host's puppets never take part.",
     "on": true,

@@ -34,6 +34,7 @@ public partial class Enemy : ILivestock
         var c = CreatureModel.Make(Def.Proc, want, tint, Def.Emissive); if (c == null) return false;
         _cm = c; _mdl = c; _body.AddChild(c); c.Position = new Vector3(0, Def.Fly ? 0 : Def.Lift, 0);
         c.Managed = true;   // the flash glow comes from our tint slots (the white flash lights them too)
+        CreatureFar(c);   // its merged far version past monsterLod.farMeshAt (EnemyLod.cs; its surfaces join the slots below)
         foreach (var (g, s, m) in c.Slots) SlotAdd(g, s, m, true);
         CharRim.Apply(c);
         if (Def.Livestock && !PetBody) AddToGroup("livestock");
