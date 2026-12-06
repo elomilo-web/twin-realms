@@ -20,6 +20,8 @@ public partial class SkyLod : Node
     /// <summary>The far version of all the island's trees (null = none: the thinning is used).</summary>
     public MeshInstance3D? Far;
     float _t; int _band = -1;
+    /// <summary>The far trees arrived (built after the world is shown, SceneryLod.MergeMeshesLater): re-pick the band now.</summary>
+    public void SetFar(MeshInstance3D f) { Far = f; _band = -1; _t = 0; }
 
     public override void _Ready() { _t = GD.Randf() * .5f; }
 

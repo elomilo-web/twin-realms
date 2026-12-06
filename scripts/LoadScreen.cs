@@ -181,7 +181,9 @@ public partial class LoadScreen : CanvasLayer
         var pos = p.GlobalPosition; float frac = 1f; bool blocks = true;
         if (BlockWorld.I is { } bw && IsInstanceValid(bw) && bw.Area is { } a)
         {
-            int ring = Dungeon.Active ? 1 : 2, cx = a.CFloor(Blocks.Cell(pos.X)), cz = a.CFloor(Blocks.Cell(pos.Z)), n = 0, ready = 0;
+            // outdoors the ring right round the hero (3 x 3 chunks) is enough to stand and look about; the next ring streams in nearest
+            // first just after (BlockWorld), so it no longer holds the screen up (2026-12-06: 2.7 s for the 5 x 5)
+            int ring = Dungeon.Active ? 1 : Math.Max(1, (int)Blocks.F("world.loadRing", 1)), cx = a.CFloor(Blocks.Cell(pos.X)), cz = a.CFloor(Blocks.Cell(pos.Z)), n = 0, ready = 0;
             for (int dz = -ring; dz <= ring; dz++) for (int dx = -ring; dx <= ring; dx++)
             {
                 if (!a.Gen.InBounds(cx + dx, cz + dz)) continue;

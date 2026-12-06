@@ -61,7 +61,7 @@ public static class ShadowPortal
     /// <summary>The host (or a game alone) keeps the list with the hero; a friend in someone's world only holds the host's copy.</summary>
     static bool Keeper => !Net.Active || Net.IsHost;
     /// <summary>A new world (Builder.BuildAll): the list is read again from the hero or asked of the host.</summary>
-    public static void Reset() { _all.Clear(); _for = null; _asked = false; _inT = 0; _cd = _cool; _pending.Clear(); }
+    public static void Reset() { _all.Clear(); _for = null; _asked = false; _inT = 0; _cd = _cool; _pending.Clear(); _going = false; }
     static void Ensure()
     {
         if (Keeper)
@@ -202,13 +202,20 @@ public static class ShadowPortal
         // standing in a portal
         if (!_going && _cd <= 0 && !LoadScreen.Busy)
         {
-            var f = Blocks.Cell(pl.GlobalPosition + Vector3.Up * .2f);
-            bool inP = a.Get(f.X, f.Y, f.Z) == ShadowGen.Portal || a.Get(f.X, f.Y + 1, f.Z) == ShadowGen.Portal;
-            if (inP)
+            // the body, not only the feet's cell: any portal block the hero's body overlaps (its centre and its rim, at the feet and the chest)
+            Vector3I? hitCell = null; var pp = pl.GlobalPosition;
+            foreach (var o in new[] { Vector3.Zero, new Vector3(.3f, 0, 0), new Vector3(-.3f, 0, 0), new Vector3(0, 0, .3f), new Vector3(0, 0, -.3f) })
+                foreach (float h in new[] { .2f, 1.1f })
+                {
+                    var c = Blocks.Cell(pp + o + Vector3.Up * h);
+                    if (a.Get(c.X, c.Y, c.Z) == ShadowGen.Portal) { hitCell = c; goto found; }
+                }
+            found:
+            if (hitCell is { } f)
             {
                 if (_inT == 0) Ui.Note("The portal pulls at you...", new Color(.8f, .6f, 1f));
                 _inT += dt;
-                if (_inT >= _travel) { _inT = 0; Go(a, a.Get(f.X, f.Y, f.Z) == ShadowGen.Portal ? f : f + Vector3I.Up); }
+                if (_inT >= _travel) { _inT = 0; Go(a, f); }
             }
             else _inT = 0;
         }
@@ -358,7 +365,7 @@ public static class ShadowPortal
     }
     const string Swirl = @"
 shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 uniform vec4 c1 : source_color = vec4(0.6, 0.3, 1.0, 1.0);
 uniform vec4 c2 : source_color = vec4(1.0, 0.23, 0.48, 1.0);
 uniform float speed = 0.6;
@@ -368,10 +375,10 @@ void fragment(){
   float sw = sin(a * 3.0 + r * 9.0 - t * 4.0) * 0.5 + 0.5;
   float n = sin(p.x * 7.0 + t * 2.3) * sin(p.y * 5.0 - t * 1.7) * 0.5 + 0.5;
   vec3 col = mix(c1.rgb, c2.rgb, sw * 0.6 + n * 0.4);
-  float edge = smoothstep(1.05, 0.6, max(abs(p.x), abs(p.y)));
-  ALBEDO = col; ALPHA = 1.0;
-  EMISSION = col;
-  ALBEDO *= (0.35 + 0.65 * sw) * edge;
+  float edge = 1.0 - smoothstep(0.6, 1.05, max(abs(p.x), abs(p.y)));   // (smoothstep with edge0 > edge1 is undefined in GLSL: on Vulkan it gave 0, an invisible portal)
+  // mixed, not added: added light on a sunny grass-and-stone scene was all but invisible (autoplay round 3: an empty frame)
+  ALBEDO = col * (0.55 + 0.6 * sw);
+  ALPHA = clamp(0.82 * edge, 0.0, 1.0);
 }";
 }
 

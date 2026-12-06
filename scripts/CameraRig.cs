@@ -118,11 +118,13 @@ public partial class CameraRig : Node3D
         if (Target == null || GetWorld3D()?.DirectSpaceState is not { } space) return;
         var chest = Target.GlobalPosition + Vector3.Up * 1.2f;
         var at = _arm.GlobalTransform; var start = at.Origin; var back = at.Basis.Z.Normalized();
-        if (SightClear(space, start + back * _camLen, chest)) return;
+        // a tree's crown has no collider, so the arm swung into the leaves and the view was a wall of green (round 3; TreeChop.InCanopy)
+        bool Ok(Vector3 c) => SightClear(space, c, chest) && !TreeChop.InCanopy(c);
+        if (Ok(start + back * _camLen)) return;
         foreach (float f in new[] { .8f, .6f, .45f, .3f, .15f, 0f })
         {
             float len = _camLen * f;
-            if (!SightClear(space, start + back * len, chest)) continue;
+            if (!Ok(start + back * len)) continue;
             _camLen = len; _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, len); _sightHold = .3f; return;
         }
         // even the arm's start is cut off (the shoulder offset round a corner): drop the offset and come in close behind the head

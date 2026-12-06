@@ -1010,11 +1010,14 @@ public static class Lands
             var tmi = new MultiMeshInstance3D { Multimesh = mm }; g.AddChild(tmi); lod.Trees.Add(tmi);
         }
         // the far trees: every tree of the island in one decimated, shadowless mesh (SkyLod swaps to it past sky.shadowFar)
-        if (far != null && far.Count > 0 && SceneryLod.MergeMeshes(far, lod.Centre) is { } fm)
-        {
-            var fmi = new MeshInstance3D { Name = "FarTrees", Mesh = fm, Position = lod.Centre, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
-            fmi.SetMeta("labSkip", true); g.AddChild(fmi); lod.Far = fmi;
-        }
+        // (built after the world is shown, on the far-mesh worker: until then the island thins its trees as without one)
+        if (far != null && far.Count > 0)
+            SceneryLod.MergeMeshesLater(far, lod.Centre, fm =>
+            {
+                if (!GodotObject.IsInstanceValid(g) || !GodotObject.IsInstanceValid(lod)) return;
+                var fmi = new MeshInstance3D { Name = "FarTrees", Mesh = fm, Position = lod.Centre, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+                fmi.SetMeta("labSkip", true); g.AddChild(fmi); lod.SetFar(fmi);
+            });
         if (Flora.GrassMesh != null && Flora.GrassMat != null && bio != null && bio.Grass > .05f)
         {
             int nG = (int)(Mathf.Pi * s.R * s.R * .75f * bio.Grass); var xs = new List<Transform3D>();

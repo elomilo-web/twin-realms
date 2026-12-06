@@ -15,6 +15,7 @@ public partial class Player
     static readonly CapsuleShape3D _coreCap = new() { Radius = .26f, Height = 1.1f };
     const float CoreLift = 1.05f;   // core centre above the feet: bottom 0.5 m up, top 1.6 m
     float _unstickT, _stuckT, _jumpBuf, _perchT;
+    Vector3 _perchAt;
 
     /// <summary>The jump may start: on the floor, just off it (coyote time: game.move.coyote), or perched on an edge.</summary>
     bool JumpGround()
@@ -28,8 +29,11 @@ public partial class Player
     void PerchTick(float dt, float y0)
     {
         _jumpBuf = Mathf.Max(0, _jumpBuf - dt);
-        bool perched = !IsOnFloor() && !Swimming && !Flying && !_onLadder && !Mounted && Velocity.Y <= .1f && Mathf.Abs(GlobalPosition.Y - y0) < .004f && (IsOnWall() || GetSlideCollisionCount() > 0);
-        _perchT = perched ? _perchT + dt : 0f;
+        // held up off the floor by something: not falling this frame, or (round 3) bobbing in place on a rim or a trunk collider's edge, where
+        // the depenetration moved the hero a centimetre a frame and the one-frame test never held; so also: hardly moved since the perch began
+        bool held = !IsOnFloor() && !Swimming && !Flying && !_onLadder && !Mounted && Velocity.Y <= .1f && (IsOnWall() || GetSlideCollisionCount() > 0);
+        bool still = Mathf.Abs(GlobalPosition.Y - y0) < .004f || _perchT > 0 && GlobalPosition.DistanceTo(_perchAt) < .12f;
+        if (held && still) { if (_perchT == 0) _perchAt = GlobalPosition; _perchT += dt; } else _perchT = 0f;
         // perched a while with nothing pushing: slide off the edge (a nudge out along the contact, away from what holds us)
         if (_perchT > .35f && GetSlideCollisionCount() > 0)
         {

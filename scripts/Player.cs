@@ -585,6 +585,9 @@ public partial class Player : CharacterBody3D, IDamageable
     void ScanInteract()
     {
         Prompt = ""; var best = InteractFocus.Pick(this);   // in range AND looked at / faced, lit while picked (InteractFocus.cs, data/interact.json)
+        // the crosshair on a door, chest or Shadow Frame within reach outranks a thing picked only by angle or facing: one press, one
+        // action (lighting a portal beside a smith used to also open his talk window, which then held the hero in place; autoplay round 3)
+        if (best != null && !InteractFocus.ByCrosshair && UsableBlockAimed()) { InteractFocus.Clear(); best = null; }
         _useNear = best != null;   // something claimed Interact (a gather node leaves Prompt empty): the fishing rod keeps off it
         if (best != null)
         {

@@ -107,9 +107,29 @@ public static class TreeChop
     static void Settle(ChopTree t)
     {
         if (t.Settled || !BlockWorld.Drawn(t.Base.X, t.Base.Z)) return;
+        if (BlockWorld.StandTop(t.Base.X, t.Base.Z, t.Base.Y + .05f) is not float top) return;   // (blocks not loaded there yet: again later)
         t.Settled = true;
-        if (BlockWorld.StandTop(t.Base.X, t.Base.Z, t.Base.Y + .05f) is float top && top > t.Base.Y + .05f && top - t.Base.Y < Mathf.Min(3f, t.Height * .5f))
-            t.Base = t.Base with { Y = top + .05f };
+        float dy = top + .05f - t.Base.Y;
+        if (Mathf.Abs(dy) < .1f || Mathf.Abs(dy) > Mathf.Min(3f, t.Height * .5f)) return;
+        t.Base = t.Base with { Y = top + .05f };
+        // the trunk collider follows: on the smooth height it poked out of the blocks as a short post the hero got perched on (or hung over
+        // a dip in them) right under the tree's crown (autoplay round 3: "not on the floor" under a tree, 2026-12-06)
+        if (t.Col != null && GodotObject.IsInstanceValid(t.Col) && t.Col.IsInsideTree())
+            t.Col.SetDeferred(Node3D.PropertyName.GlobalPosition, t.Col.GlobalPosition + Vector3.Up * dy);
+    }
+    /// <summary>Settles the trees round a point (TreeField, twice a second round the hero): their feet and trunk colliders on the drawn blocks.</summary>
+    internal static void SettleAround(Vector3 p, float r) { foreach (var _ in Near(p, r)) { } }
+    /// <summary>A point inside a tree's crown (the camera: the arm has no collider to stop it in the leaves, CameraRig.KeepHeroInSight).</summary>
+    public static bool InCanopy(Vector3 p)
+    {
+        if (ById.Count == 0) return false;
+        foreach (var t in Near(p, 6f))
+        {
+            float rr = Mathf.Clamp(t.Height * .3f, 1f, 4.5f), up = p.Y - t.Base.Y;
+            if (up < t.Height * .35f || up > t.Height * 1.02f) continue;
+            if (new Vector2(p.X - t.Base.X, p.Z - t.Base.Z).Length() < rr) return true;
+        }
+        return false;
     }
     /// <summary>
     /// The tree trunk a ray (camera through the crosshair) meets first within reach of the eye: the tree, the distance along the ray and the
@@ -309,13 +329,14 @@ public static class TreeChop
 /// <summary>Runs the trees: shaking and growing back every frame, respawns every few seconds, combat swings every physics frame. Under World.</summary>
 public partial class TreeField : Node
 {
-    double _rt;
+    double _rt, _st;
     public override void _Process(double delta)
     {
         if (GetTree().Paused) return;
         TreeChop.Animate((float)delta);
         SceneryLod.Flush();   // far meshes of cells whose trees were felled or grew back
         _rt -= delta; if (_rt <= 0) { _rt = 3; TreeChop.RespawnTick(); }
+        _st -= delta; if (_st <= 0 && Player.Instance is { } pl && IsInstanceValid(pl)) { _st = .5; TreeChop.SettleAround(pl.GlobalPosition, 40f); }   // trunks and their colliders onto the drawn blocks
     }
     public override void _PhysicsProcess(double delta) { if (!GetTree().Paused) TreeChop.SwingTick((float)delta); }
 }

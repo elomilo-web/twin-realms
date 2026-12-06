@@ -115,6 +115,15 @@ public partial class Player
     /// E on a door within reach opens/closes it (both halves swing, BlockUse.SetDoor; block changes sync in multiplayer), E on a chest opens its
     /// window; locked ones only for their owner. In build mode the rotate key locks or unlocks a door or chest you own.
     /// </summary>
+    /// <summary>The crosshair is on a block Interact uses (a door, a chest, a Shadow Frame) within reach (ScanInteract: it outranks the focus).</summary>
+    bool UsableBlockAimed()
+    {
+        if (!BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
+        if (Aim() is not { } t || (Blocks.Centre(t.b) - (GlobalPosition + Vector3.Up)).Length() > 3.6f) return false;
+        byte id = a.Get(t.b.X, t.b.Y, t.b.Z); if (id == 0 || id == 255) return false;
+        return BlockUse.IsDoor(id) || BlockUse.IsChest(id) || (ShadowGen.Frame != 0 && id == ShadowGen.Frame);
+    }
+
     bool BlockUseInput(bool captured)
     {
         if (!captured || !BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;

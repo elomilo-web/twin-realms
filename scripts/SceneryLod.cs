@@ -39,18 +39,60 @@ public static class SceneryLod
 
     // ---------------------------------------------------------------- far versions of meshes
     internal sealed class FarSurf { public Vector3[] V = null!; public Vector3[]? N; public Vector2[]? UV; public Color[]? C; public float[]? T; public int[] I = null!; public Material? Mat; }
-    public sealed class FarPart { internal FarSurf[] S = null!; public int Tris; }
+    /// <summary>
+    /// A mesh's far version. Read on the main thread (Raw: the surface arrays and far materials, no decimation), decimated on first use by
+    /// Finish (any thread; the far-mesh worker, 2026-12-06 load time). The decimation is cached by geometry (DecimateCached), so the tinted
+    /// and windy copies of one model (Lands.LeafTinted, Flora.Windy: other Mesh objects, the same vertices) decimate once, not once each.
+    /// </summary>
+    public sealed class FarPart
+    {
+        internal FarSurf[] S = null!; public int Tris; internal float Share = 1f;
+        volatile bool _ready; readonly object _lock = new();
+        internal bool Ready => _ready;
+        /// <summary>Decimates the surfaces (once); false when a surface's indices were bad (the part then draws nothing).</summary>
+        internal void Finish()
+        {
+            if (_ready) return;
+            lock (_lock)
+            {
+                if (_ready) return;
+                var list = new List<FarSurf>(S.Length); int tris = 0;
+                foreach (var s in S)
+                {
+                    var use = DecimateCached(s.V, s.N, s.UV, s.C, s.I, Share);
+                    // keep only the vertices the decimated triangles use
+                    var remap = new int[s.V.Length]; Array.Fill(remap, -1); int n = 0; bool ok = true;
+                    var V = new List<Vector3>(); var N = s.N != null ? new List<Vector3>() : null; var U = s.UV != null ? new List<Vector2>() : null; var C = s.C != null ? new List<Color>() : null;
+                    var T = s.T != null ? new List<float>() : null;
+                    var I = new int[use.Length];
+                    for (int k = 0; k < use.Length; k++)
+                    {
+                        int o = use[k]; if (o < 0 || o >= s.V.Length) { ok = false; break; }
+                        if (remap[o] < 0) { remap[o] = n++; V.Add(s.V[o]); N?.Add(s.N![o]); U?.Add(s.UV![o]); C?.Add(s.C![o]); if (T != null) for (int q = 0; q < 4; q++) T.Add(s.T![o * 4 + q]); }
+                        I[k] = remap[o];
+                    }
+                    if (!ok) continue;
+                    list.Add(new FarSurf { V = V.ToArray(), N = N?.ToArray(), UV = U?.ToArray(), C = C?.ToArray(), T = T?.ToArray(), I = I, Mat = s.Mat });
+                    tris += I.Length / 3;
+                }
+                S = list.ToArray(); Tris = tris; _ready = true;
+            }
+        }
+    }
     static readonly Dictionary<Mesh, FarPart?> _parts = new();
     static readonly Dictionary<Material, Material> _farMats = new();
 
-    /// <summary>A decimated copy of a mesh for far drawing (cached per mesh; null when it cannot be read).</summary>
-    public static FarPart? Part(Mesh m)
+    /// <summary>A decimated copy of a mesh for far drawing (cached per mesh; null when it cannot be read). Main thread.</summary>
+    public static FarPart? Part(Mesh m) { var p = Raw(m); p?.Finish(); return p; }
+
+    /// <summary>A mesh's far version, read but not yet decimated (cached per mesh; null when it cannot be read). Main thread.</summary>
+    internal static FarPart? Raw(Mesh m)
     {
         if (_parts.TryGetValue(m, out var p)) return p;
         p = null;
         try
         {
-            var list = new List<FarSurf>(); int tris = 0; bool ok = true;
+            var list = new List<FarSurf>(); bool ok = true;
             for (int s = 0; s < m.GetSurfaceCount() && ok; s++)
             {
                 if (m is ArrayMesh am && am.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles) { ok = false; break; }
@@ -63,22 +105,9 @@ public static class SceneryLod
                 var tv = Get(arr, Mesh.ArrayType.Tangent) is { } tt ? tt.AsFloat32Array() : null;   // normal-mapped materials need them
                 if (nv != null && nv.Length != v.Length) nv = null; if (uv != null && uv.Length != v.Length) uv = null; if (cv != null && cv.Length != v.Length) cv = null;
                 if (tv != null && (tv.Length != v.Length * 4 || nv == null)) tv = null;
-                var use = Decimate(v, nv, uv, cv, idx);
-                // keep only the vertices the decimated triangles use
-                var remap = new int[v.Length]; Array.Fill(remap, -1); int n = 0;
-                var V = new List<Vector3>(); var N = nv != null ? new List<Vector3>() : null; var U = uv != null ? new List<Vector2>() : null; var C = cv != null ? new List<Color>() : null;
-                var T = tv != null ? new List<float>() : null;
-                var I = new int[use.Length];
-                for (int k = 0; k < use.Length; k++)
-                {
-                    int o = use[k]; if (o < 0 || o >= v.Length) { ok = false; break; }
-                    if (remap[o] < 0) { remap[o] = n++; V.Add(v[o]); N?.Add(nv![o]); U?.Add(uv![o]); C?.Add(cv![o]); if (T != null) for (int q = 0; q < 4; q++) T.Add(tv![o * 4 + q]); }
-                    I[k] = remap[o];
-                }
-                list.Add(new FarSurf { V = V.ToArray(), N = N?.ToArray(), UV = U?.ToArray(), C = C?.ToArray(), T = T?.ToArray(), I = I, Mat = FarMat(m.SurfaceGetMaterial(s)) });
-                tris += I.Length / 3;
+                list.Add(new FarSurf { V = v, N = nv, UV = uv, C = cv, T = tv, I = idx, Mat = FarMat(m.SurfaceGetMaterial(s)) });
             }
-            if (ok && list.Count > 0) p = new FarPart { S = list.ToArray(), Tris = tris };
+            if (ok && list.Count > 0) p = new FarPart { S = list.ToArray(), Share = FarShare };
         }
         catch (Exception e) { GD.PushWarning("[SCENERY] no far version of a mesh: " + e.Message); p = null; }
         _parts[m] = p; return p;
@@ -86,10 +115,28 @@ public static class SceneryLod
     static Variant? Get(Godot.Collections.Array arr, Mesh.ArrayType t) { var x = arr[(int)t]; return x.VariantType == Variant.Type.Nil ? (Variant?)null : x; }
     static int[] Seq(int n) { var a = new int[n - n % 3]; for (int i = 0; i < a.Length; i++) a[i] = i; return a; }
 
-    /// <summary>The index list of the generated LOD nearest below farShare of the triangles (the smallest one when none is that small).</summary>
-    static int[] Decimate(Vector3[] v, Vector3[]? n, Vector2[]? uv, Color[]? c, int[] idx)
+    // the decimated index lists by geometry (vertex and index counts and a sample of both): one decimation per model
+    static readonly Dictionary<long, int[]> _dec = new(); static readonly object _decLock = new();
+    static int[] DecimateCached(Vector3[] v, Vector3[]? n, Vector2[]? uv, Color[]? c, int[] idx, float share)
     {
-        float share = FarShare; if (share >= .999f || idx.Length < 180) return idx;
+        if (share >= .999f || idx.Length < 180) return idx;
+        long h;
+        unchecked
+        {
+            h = v.Length * 1000003L + idx.Length * 31L + (long)(share * 1000);
+            int st = Math.Max(1, v.Length / 24); for (int i = 0; i < v.Length; i += st) h = h * 1000003L ^ v[i].GetHashCode();
+            st = Math.Max(1, idx.Length / 24); for (int i = 0; i < idx.Length; i += st) h = h * 1000003L ^ idx[i];
+        }
+        lock (_decLock) if (_dec.TryGetValue(h, out var done)) return done;
+        var r = Decimate(v, n, uv, c, idx, share);
+        lock (_decLock) _dec[h] = r;
+        return r;
+    }
+
+    /// <summary>The index list of the generated LOD nearest below farShare of the triangles (the smallest one when none is that small).</summary>
+    static int[] Decimate(Vector3[] v, Vector3[]? n, Vector2[]? uv, Color[]? c, int[] idx, float share)
+    {
+        if (share >= .999f || idx.Length < 180) return idx;
         var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max);
         a[(int)Mesh.ArrayType.Vertex] = v; if (n != null) a[(int)Mesh.ArrayType.Normal] = n; if (uv != null) a[(int)Mesh.ArrayType.TexUV] = uv;
         if (c != null) a[(int)Mesh.ArrayType.Color] = c; a[(int)Mesh.ArrayType.Index] = idx;
@@ -118,12 +165,19 @@ public static class SceneryLod
     sealed class Acc { public readonly List<Vector3> V = new(), N = new(); public readonly List<Vector2> UV = new(); public readonly List<Color> C = new(); public readonly List<float> T = new(); public readonly List<int> I = new(); public bool HasUv, HasT; }
     static readonly object NoMat = new();
 
+    /// <summary>One merged surface's arrays (built on any thread; made a mesh on the main thread, ToMesh).</summary>
+    internal sealed class MSurf { public Material? Mat; public Vector3[] V = null!, N = null!; public Color[] C = null!; public Vector2[]? UV; public float[]? T; public int[] I = null!; }
+
     /// <summary>One mesh of many far parts (positions relative to the mesh's node), one surface per material; null when empty.</summary>
-    public static ArrayMesh? Merge(List<(FarPart p, Transform3D x, Color c)> items)
+    public static ArrayMesh? Merge(List<(FarPart p, Transform3D x, Color c)> items) => ToMesh(MergeData(items));
+
+    /// <summary>The merged surfaces' arrays (any thread: decimates the parts not yet done).</summary>
+    internal static List<MSurf> MergeData(List<(FarPart p, Transform3D x, Color c)> items)
     {
         var groups = new Dictionary<object, Acc>(); var order = new List<object>();
         foreach (var (p, x, col) in items)
         {
+            p.Finish();
             var nb = x.Basis.Inverse().Transposed();
             foreach (var s in p.S)
             {
@@ -148,18 +202,33 @@ public static class SceneryLod
                 foreach (int k in s.I) a.I.Add(b0 + k);
             }
         }
-        if (order.Count == 0) return null;
-        var am = new ArrayMesh();
+        var res = new List<MSurf>(order.Count);
         foreach (var key in order)
         {
             var a = groups[key]; if (a.I.Count < 3) continue;
+            res.Add(new MSurf
+            {
+                Mat = key as Material, V = a.V.ToArray(), N = a.N.ToArray(), C = a.C.ToArray(), I = a.I.ToArray(),
+                UV = a.HasUv && a.UV.Count == a.V.Count ? a.UV.ToArray() : null, T = a.HasT && a.T.Count == a.V.Count * 4 ? a.T.ToArray() : null,
+            });
+        }
+        return res;
+    }
+
+    /// <summary>The mesh of merged surfaces (main thread); null when empty.</summary>
+    internal static ArrayMesh? ToMesh(List<MSurf>? d)
+    {
+        if (d == null || d.Count == 0) return null;
+        var am = new ArrayMesh();
+        foreach (var s in d)
+        {
             var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max);
-            arr[(int)Mesh.ArrayType.Vertex] = a.V.ToArray(); arr[(int)Mesh.ArrayType.Normal] = a.N.ToArray(); arr[(int)Mesh.ArrayType.Color] = a.C.ToArray();
-            if (a.HasUv && a.UV.Count == a.V.Count) arr[(int)Mesh.ArrayType.TexUV] = a.UV.ToArray();
-            if (a.HasT && a.T.Count == a.V.Count * 4) arr[(int)Mesh.ArrayType.Tangent] = a.T.ToArray();
-            arr[(int)Mesh.ArrayType.Index] = a.I.ToArray();
+            arr[(int)Mesh.ArrayType.Vertex] = s.V; arr[(int)Mesh.ArrayType.Normal] = s.N; arr[(int)Mesh.ArrayType.Color] = s.C;
+            if (s.UV != null) arr[(int)Mesh.ArrayType.TexUV] = s.UV;
+            if (s.T != null) arr[(int)Mesh.ArrayType.Tangent] = s.T;
+            arr[(int)Mesh.ArrayType.Index] = s.I;
             am.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
-            if (key is Material m) am.SurfaceSetMaterial(am.GetSurfaceCount() - 1, m);
+            if (s.Mat != null) am.SurfaceSetMaterial(am.GetSurfaceCount() - 1, s.Mat);
         }
         return am.GetSurfaceCount() > 0 ? am : null;
     }
@@ -167,30 +236,127 @@ public static class SceneryLod
     /// <summary>A merged far mesh of whole meshes (sky island trees, SkyLod.cs); origin = the node's position. Null when nothing could be read.</summary>
     public static ArrayMesh? MergeMeshes(List<(Mesh m, Transform3D world, Color c)> items, Vector3 origin)
     {
-        var l = new List<(FarPart, Transform3D, Color)>();
-        foreach (var (m, w, c) in items) if (Part(m) is { } p) l.Add((p, new Transform3D(w.Basis, w.Origin - origin), c));
+        var l = MeshItems(items, origin);
         return l.Count > 0 ? Merge(l) : null;
+    }
+    static List<(FarPart, Transform3D, Color)> MeshItems(List<(Mesh m, Transform3D world, Color c)> items, Vector3 origin)
+    {
+        var l = new List<(FarPart, Transform3D, Color)>();
+        foreach (var (m, w, c) in items) if (Raw(m) is { } p) l.Add((p, new Transform3D(w.Basis, w.Origin - origin), c));
+        return l;
+    }
+    /// <summary>MergeMeshes after the world is shown: decimated and merged on the far-mesh worker, <paramref name="done"/> on the main thread
+    /// with the mesh (not called when nothing could be merged). Nearest to the hero first.</summary>
+    public static void MergeMeshesLater(List<(Mesh m, Transform3D world, Color c)> items, Vector3 origin, Action<ArrayMesh> done)
+    {
+        var l = MeshItems(items, origin); if (l.Count == 0) return;
+        Enqueue(new Job { At = origin, Work = () => MergeData(l), Apply = d => { if (ToMesh(d) is { } m) done(m); } });
+    }
+
+    // ---------------------------------------------------------------- the far-mesh worker (2026-12-06: "Charting the far lands" took 4.9 s)
+    // The far meshes are built after the world is shown: decimation and merging on a worker thread (one at a time, the job nearest the hero
+    // first), the meshes made on the main thread a few milliseconds a frame (Pump). Until a cell's far mesh is in, its near models draw out to
+    // their own range (the scenery's visEnd), so nothing pops out; then they hand over to it (visibility parent).
+    sealed class Job { public Vector3 At; public Func<List<MSurf>?> Work = null!; public Action<List<MSurf>?> Apply = null!; public List<MSurf>? Result; }
+    static readonly List<Job> _queue = new(); static readonly object _qLock = new(); static bool _working; static Vector3 _focus;
+    static readonly System.Collections.Concurrent.ConcurrentQueue<Job> _done = new();
+    /// <summary>Far meshes still being built (the worker's queue and the finished ones not yet handed to the scene).</summary>
+    public static int Pending { get { lock (_qLock) return _queue.Count + _done.Count + (_working ? 1 : 0); } }
+
+    static void Enqueue(Job j)
+    {
+        EnsurePump();
+        lock (_qLock)
+        {
+            if (_queue.Count == 0 && !(Player.Instance is { } pl && GodotObject.IsInstanceValid(pl))) _focus = new Vector3(Game.D.PosX, 0, Game.D.PosZ);
+            _queue.Add(j);
+            if (!_working) { _working = true; System.Threading.Tasks.Task.Run(Work); }
+        }
+    }
+    static void Work()
+    {
+        while (true)
+        {
+            Job j;
+            lock (_qLock)
+            {
+                if (_queue.Count == 0) { _working = false; return; }
+                int bi = 0; float bd = float.MaxValue;
+                for (int i = 0; i < _queue.Count; i++) { var a = _queue[i].At; float dx = a.X - _focus.X, dz = a.Z - _focus.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = i; } }
+                j = _queue[bi]; _queue[bi] = _queue[^1]; _queue.RemoveAt(_queue.Count - 1);
+            }
+            try { j.Result = j.Work(); }
+            catch (Exception e) { GD.PushWarning("[SCENERY] far mesh failed: " + e.Message); j.Result = null; }
+            _done.Enqueue(j);
+        }
+    }
+    /// <summary>Main thread, every frame (SceneryFarPump): the finished far meshes into the scene, up to scenery.pumpMs a frame.</summary>
+    public static void Pump()
+    {
+        if (Player.Instance is { } pl && GodotObject.IsInstanceValid(pl) && pl.IsInsideTree()) { var p = pl.GlobalPosition; lock (_qLock) _focus = p; }
+        if (_done.IsEmpty) return;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); double budget = PerfCfg.F("scenery.pumpMs", 3f) * System.Diagnostics.Stopwatch.Frequency / 1000.0;
+        while (_done.TryDequeue(out var j))
+        {
+            try { j.Apply(j.Result); } catch (Exception e) { GD.PushWarning("[SCENERY] far mesh not placed: " + e.Message); }
+            if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > budget) break;
+        }
+    }
+    static SceneryFarPump? _pump;
+    static void EnsurePump()
+    {
+        if (_pump != null && GodotObject.IsInstanceValid(_pump) && !_pump.IsQueuedForDeletion()) return;
+        Node? host = (Node?)World.I ?? Game.Root; if (host == null || !GodotObject.IsInstanceValid(host)) return;
+        _pump = new SceneryFarPump { Name = "SceneryFarPump", ProcessMode = Node.ProcessModeEnum.Always }; host.CallDeferred(Node.MethodName.AddChild, _pump);
     }
 
     // ---------------------------------------------------------------- far patches and felled trees
     public sealed class FarPatch
     {
         public MeshInstance3D Node = null!; public readonly Vector3 Centre; public bool Dirty;
-        readonly List<(FarPart p, Transform3D x, Color c)> _items = new(); readonly List<bool> _hidden = new();
+        /// <summary>The far mesh is in and the near models hand over to it (until then they draw out to their own range).</summary>
+        public bool Ready;
+        /// <summary>The near MultiMeshes that take this as their visibility parent once Ready.</summary>
+        internal readonly List<GeometryInstance3D> Near = new();
+        readonly List<(FarPart p, Transform3D x, Color c)> _items = new(); readonly List<bool> _hidden = new(); int _ver;
         public FarPatch(Vector3 centre) { Centre = centre; }
-        public int Add(FarPart p, Transform3D world, Color c) { _items.Add((p, new Transform3D(world.Basis, world.Origin - Centre), c)); _hidden.Add(false); return _items.Count - 1; }
+        public int Add(FarPart p, Transform3D world, Color c) { lock (_items) { _items.Add((p, new Transform3D(world.Basis, world.Origin - Centre), c)); _hidden.Add(false); return _items.Count - 1; } }
+        /// <summary>The parts still shown (any thread), and the version of the hidden set they reflect.</summary>
+        internal List<(FarPart, Transform3D, Color)> Shown(out int ver)
+        {
+            lock (_items)
+            {
+                ver = _ver; var l = new List<(FarPart, Transform3D, Color)>(_items.Count);
+                for (int i = 0; i < _items.Count; i++) if (!_hidden[i]) l.Add(_items[i]);
+                return l;
+            }
+        }
+        /// <summary>Rebuilds the far mesh now (main thread; a felled tree once the far mesh is in).</summary>
         public void Build()
         {
-            Dirty = false; if (!GodotObject.IsInstanceValid(Node)) return;
-            var l = new List<(FarPart, Transform3D, Color)>(_items.Count);
-            for (int i = 0; i < _items.Count; i++) if (!_hidden[i]) l.Add(_items[i]);
+            Dirty = false; if (!Ready || !GodotObject.IsInstanceValid(Node)) return;
             // never mesh-less (every tree of the cell felled): the near models depend on this node's distance check (visibility parent)
-            Node.Mesh = Merge(l) ?? Empty;
+            Node.Mesh = Merge(Shown(out _)) ?? Empty;
+        }
+        /// <summary>Builds the far mesh on the worker, then hands the near models over to it.</summary>
+        internal void BuildLater()
+        {
+            int ver = 0;
+            Enqueue(new Job { At = Centre, Work = () => MergeData(Shown(out ver)), Apply = d => Arrive(d, ver) });
+        }
+        void Arrive(List<MSurf>? d, int ver)
+        {
+            if (!GodotObject.IsInstanceValid(Node) || d == null) return;   // (failed: the near models keep drawing to their own range)
+            Node.Mesh = ToMesh(d) ?? Empty; Node.Visible = true; Ready = true;
+            if (Node.IsInsideTree())
+                foreach (var n in Near) if (GodotObject.IsInstanceValid(n) && n.IsInsideTree()) n.VisibilityParent = n.GetPathTo(Node);
+            int now; lock (_items) now = _ver;
+            if (now != ver && !Dirty) { Dirty = true; _dirty.Add(this); }   // a tree felled while it was built
         }
         public void SetHidden(int k, bool h)
         {
-            if (k < 0 || k >= _hidden.Count || _hidden[k] == h) return;
-            _hidden[k] = h; if (!Dirty) { Dirty = true; _dirty.Add(this); }
+            lock (_items) { if (k < 0 || k >= _hidden.Count || _hidden[k] == h) return; _hidden[k] = h; _ver++; }
+            if (Ready && !Dirty) { Dirty = true; _dirty.Add(this); }
         }
     }
     static ArrayMesh? _empty;
@@ -266,7 +432,7 @@ public sealed class SceneryBatch
         var calls = new List<(Entry e, MultiMesh mm, MultiMeshInstance3D n, List<int> idx, Vector3 centre)>();
         foreach (var e in _e)
         {
-            var part = farOn && e.VisEnd > farBegin + 20f ? SceneryLod.Part(e.Mesh) : null;
+            var part = farOn && e.VisEnd > farBegin + 20f ? SceneryLod.Raw(e.Mesh) : null;   // (decimated later, on the far-mesh worker)
             // fine patches; a model's patch with only a few instances joins its far cell
             var fine = new Dictionary<(int, int), List<int>>();
             for (int i = 0; i < e.Xf.Count; i++)
@@ -301,14 +467,16 @@ public sealed class SceneryBatch
                 bool split = e.Each == null && shadowFar > 0 && (fp != null ? shadowFar + comp < farBegin : e.VisEnd > shadowFar + comp + 10f);   // props: no shadows past shadowFar
                 var near = new MultiMeshInstance3D { Multimesh = mm, Position = centre };
                 float reg = -1;
+                // with a far cell: drawn out to their own range until its far mesh is in (built after the world is shown), then the far
+                // mesh's distance check takes over (visibility parent; the own range, past the far start, no longer matters)
                 if (split) near.VisibilityRangeEnd = shadowFar + comp;   // margin 0: it and its shadowless twin swap at the same distance
-                else if (fp == null) { near.VisibilityRangeEnd = e.VisEnd + comp; near.VisibilityRangeEndMargin = 12f; reg = e.VisEnd + comp; }
+                else { near.VisibilityRangeEnd = e.VisEnd + comp; near.VisibilityRangeEndMargin = 12f; reg = e.VisEnd + comp; }
                 nodes.Add((e.Parent, near, fp, reg));
                 if (split)
                 {
                     var tw = new MultiMeshInstance3D { Multimesh = mm, Position = centre, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeBegin = shadowFar + comp };
-                    if (fp == null) { tw.VisibilityRangeEnd = e.VisEnd + comp; tw.VisibilityRangeEndMargin = 12f; }
-                    nodes.Add((e.Parent, tw, fp, fp == null ? e.VisEnd + comp : -1));
+                    tw.VisibilityRangeEnd = e.VisEnd + comp; tw.VisibilityRangeEndMargin = 12f;
+                    nodes.Add((e.Parent, tw, fp, e.VisEnd + comp));
                 }
                 if (e.Each != null) calls.Add((e, mm, near, idx, centre));
             }
@@ -323,17 +491,24 @@ public sealed class SceneryBatch
                 VisibilityRangeFadeMode = fade && fadeM > 0 ? GeometryInstance3D.VisibilityRangeFadeModeEnum.Dependencies : GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
             };
             fp.Node.SetMeta("labSkip", true);   // World Lab picking: the near models are the real ones
-            fp.Build(); parent.AddChild(fp.Node); World.Scenery.Add((fp.Node, visEnd));
+            fp.Node.Visible = false;   // no mesh yet (BuildLater)
+            parent.AddChild(fp.Node); World.Scenery.Add((fp.Node, visEnd));
         }
         foreach (var (parent, n, fp, reg) in nodes)
         {
             parent.AddChild(n);
-            if (fp != null) n.VisibilityParent = new NodePath("../" + fp.Node.Name);
+            fp?.Near.Add(n);
             if (reg > 0) World.Scenery.Add((n, reg));
         }
         foreach (var (e, mm, n, idx, centre) in calls)
             for (int j = 0; j < idx.Count; j++) { var t = e.Xf[idx[j]]; e.Each!(mm, n, j, t, new Transform3D(t.Basis, t.Origin - centre)); }
-        SceneryLod.Flush();
+        foreach (var (_, fp) in patchOrder) fp.BuildLater();   // nearest the hero first, after the world is shown
         _e.Clear();
     }
+}
+
+/// <summary>Hands the far meshes the worker finished to the scene, a few milliseconds a frame (SceneryLod.Pump). Under the World.</summary>
+public partial class SceneryFarPump : Node
+{
+    public override void _Process(double delta) => SceneryLod.Pump();
 }

@@ -24,6 +24,7 @@ public partial class BlockWorld : Node3D
     BlockArea? _over;                               // the overworld, kept while in a dungeon so its changes are not lost
     Material?[] _slots = Array.Empty<Material?>();
     int _radius, _perFrame; float _tick;
+    readonly List<BlockChunk> _todo = new();   // (the streaming's per-frame candidate list, nearest first)
     (int cx, int cz) _center = (int.MinValue, 0);
     int _cut = -1;                                  // chunks around the centre that are all shown (the cut-out square), -1 none
     readonly HashSet<BlockChunk> _dirty = new();
@@ -199,26 +200,36 @@ public partial class BlockWorld : Node3D
                 if (Math.Max(Math.Abs(c.Cx - pcx), Math.Abs(c.Cz - pcz)) > _radius + 2 && c.State != 1 && c.State != 3) { FreeNodes(c); a.Chunks.TryRemove(k, out _); _dirty.Remove(c); }
             RecalcCut();
         }
-        // mesh chunks within the radius once they and their neighbours are made
+        // mesh chunks within the radius once they and their neighbours are made, nearest the hero first (2026-12-06 load time: the chunks
+        // came in dictionary order, so the ones under the hero, which the load screen waits for, often came last)
+        int Ring(BlockChunk c) => Math.Max(Math.Abs(c.Cx - pcx), Math.Abs(c.Cz - pcz));
+        bool loading = LoadScreen.Busy;
+        _todo.Clear();
+        foreach (var c in a.Chunks.Values) if (c.State == 2 && (!overworld || Ring(c) <= _radius)) _todo.Add(c);
+        if (_todo.Count > 1) _todo.Sort((x, y) => Ring(x).CompareTo(Ring(y)));
         int started = 0;
-        foreach (var c in a.Chunks.Values)
+        foreach (var c in _todo)
         {
-            if (started >= 6) break;
-            if (c.State != 2 || (overworld && Math.Max(Math.Abs(c.Cx - pcx), Math.Abs(c.Cz - pcz)) > _radius)) continue;
+            if (started >= (loading ? 12 : 6)) break;
             if (!NeighboursMade(a, c)) continue;
             c.State = 3; started++; var cc = c;
             Task.Run(() => { try { cc.Pending = BlockMesher.Build(a, cc); cc.State = 4; } catch (Exception e) { GD.PrintErr("[BLOCKS] mesh: " + e.Message); cc.State = 2; } });
         }
-        // put finished meshes in the scene, a few per frame
+        // put finished meshes in the scene, a few per frame, nearest first; more while the load screen hides the frames
         // (and within data/perf.json blocks.commitBudgetMs: a second chunk waits for the next frame when the first took the budget)
-        int shown = 0; long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); double budget = PerfCfg.F("blocks.commitBudgetMs", 0);
-        foreach (var c in a.Chunks.Values)
+        int shown = 0, cap = loading ? Math.Max(_perFrame, (int)Blocks.F("world.meshPerFrameLoading", 8)) : _perFrame;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); double budget = loading ? 0 : PerfCfg.F("blocks.commitBudgetMs", 0);
+        _todo.Clear();
+        foreach (var c in a.Chunks.Values) if (c.State == 4 && c.Pending != null) _todo.Add(c);
+        if (_todo.Count > 1) _todo.Sort((x, y) => Ring(x).CompareTo(Ring(y)));
+        foreach (var c in _todo)
         {
-            if (shown >= _perFrame || (shown > 0 && budget > 0 && (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > budget)) break;
-            if (c.State != 4 || c.Pending == null) continue;
-            var md = c.Pending; c.Pending = null; Show(a, c, md); shown++;
+            if (shown >= cap || (shown > 0 && budget > 0 && (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > budget)) break;
+            if (c.State != 4 || c.Pending is not { } md) continue;
+            c.Pending = null; Show(a, c, md); shown++;
             if (c.Version != md.Version) _dirty.Add(c);
         }
+        _todo.Clear();
         if (shown > 0 && overworld) RecalcCut();
         // edited chunks: rebuild at once (a dug block should vanish this frame)
         if (_dirty.Count > 0)

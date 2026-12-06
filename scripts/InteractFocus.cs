@@ -26,7 +26,7 @@ public static class InteractFocus
         using var doc = JsonUtil.Load("res://data/interact.json"); var r = doc.RootElement;
         _range = JsonUtil.F(r, "range", _range); _maxAng = JsonUtil.F(r, "maxAngle", _maxAng); _faceMax = JsonUtil.F(r, "facingMax", _faceMax);
         _close = JsonUtil.F(r, "closeRange", _close); _los = !r.TryGetProperty("lineOfSight", out var lo) || lo.ValueKind != JsonValueKind.False; _distW = JsonUtil.F(r, "distWeight", _distW); _stick = JsonUtil.F(r, "stick", _stick);
-        _padAng = JsonUtil.F(r, "padAngle", _padAng); _padSnap = JsonUtil.F(r, "padSnap", _padSnap);
+        _padAng = JsonUtil.F(r, "padAngle", _padAng); _padSnap = JsonUtil.F(r, "padSnap", _padSnap); _npcFace = JsonUtil.F(r, "npcFaceAngle", _npcFace);
         _ray = !(r.TryGetProperty("crosshairRay", out var cr) && cr.ValueKind == JsonValueKind.False);
         if (r.TryGetProperty("highlight", out var h) && h.ValueKind == JsonValueKind.Object)
         {
@@ -61,6 +61,11 @@ public static class InteractFocus
         // 1. the thing under the crosshair wins
         Node3D? best = null; IInteractable? bestIt = null;
         if (_ray) (best, bestIt) = UnderCrosshair(p, camFrom, dir, hero);
+        ByCrosshair = best != null;
+
+        // 1b. a person the hero faces, close by, wins over a thing (a stall's table, a crate, a gather node) that the crosshair lands on:
+        // talking to the merchant behind her counter must not pick the counter (autoplay round 3, 2026-12-06)
+        if (best is not Npc && FacedNpc(p, head, face, hero) is { } np) { best = np; bestIt = (IInteractable)np; ByCrosshair = false; }
 
         // 2. otherwise the smallest angle from the view direction (distance second)
         if (best == null)
@@ -92,6 +97,26 @@ public static class InteractFocus
         Highlight(best);
         return bestIt;
     }
+
+    /// <summary>True when the last pick came from the crosshair ray (the thing under the reticle), not from the angle scoring.</summary>
+    public static bool ByCrosshair { get; private set; }
+
+    /// <summary>The nearest talkable person within range that the hero faces (within 35 degrees, data/interact.json npcFaceAngle) and can see.</summary>
+    static Node3D? FacedNpc(Player p, Vector3 head, Vector3 face, Vector3 hero)
+    {
+        Node3D? best = null; float bd = float.MaxValue;
+        foreach (var n in p.GetTree().GetNodesInGroup("interact"))
+        {
+            if (n is not Npc npc || !npc.IsVisibleInTree() || !npc.CanInteract) continue;
+            var at = npc.GlobalPosition; float d = at.DistanceTo(hero); if (d >= _range) continue;
+            var flat = new Vector3(at.X - hero.X, 0, at.Z - hero.Z);
+            if (flat.Length() > .05f && Mathf.RadToDeg(face.AngleTo(flat)) > _npcFace) continue;
+            if (_los && Blocked(p, head, npc)) continue;
+            if (d < bd) { bd = d; best = npc; }
+        }
+        return best;
+    }
+    static float _npcFace = 35f;
 
     /// <summary>Degrees between the view direction and the nearest of a few points up the thing (feet to head height). Close by only the
     /// flat left/right angle counts, so a chest at your feet is still "looked at".</summary>
