@@ -17,12 +17,27 @@ public partial class AutoPlay
 
     public bool RangedHero => Weapons.Get(Game.D.WType()).Ranged;
 
+    /// <summary>A monster whose body is within 'len' metres straight ahead (knee or chest ray along the view's heading), or null.</summary>
+    Enemy? BodyAhead(float len)
+    {
+        var space = P.GetWorld3D().DirectSpaceState; float yaw = Yaw; var fwd = new Vector3(-Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
+        var ex = new Godot.Collections.Array<Rid> { P.GetRid() };
+        foreach (float h in new[] { .5f, 1.1f })
+        {
+            var q = PhysicsRayQueryParameters3D.Create(P.GlobalPosition + Vector3.Up * h, P.GlobalPosition + Vector3.Up * h + fwd * len, uint.MaxValue, ex);
+            var hit = space.IntersectRay(q); if (hit.Count == 0) continue;
+            for (Node? n = hit["collider"].AsGodotObject() as Node; n != null; n = n.GetParent()) if (n is Enemy en) return en;
+        }
+        return null;
+    }
+
     /// <summary>Fights one foe until it dies, the hero dies, or the time is up. style: "mix" (everything), "melee" (no skills), "skills".</summary>
     public async Task<bool> Fight(Enemy e, float timeout = 40f, string style = "mix")
     {
         if (!IsInstanceValid(e)) return true;
         string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.Hp, lastHit = 0; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
         float reach = RangedHero ? 9f : 2.3f; bool locked = false;
+        float approachBest = float.MaxValue, approachStuck = 0; int stuckStage = 0;
         // a foe at 0 hp or below that is not dead: its kill was already paid (Enemy.Die ran) but its state was set back to alive afterwards
         // (seen 2026-12-06: a Slime at -6/200 hp; thorns killed it during its own strike and the strike's end set it to Recover). Not a fight.
         if (e.Hp <= 0 && !e.Dead)
@@ -44,7 +59,16 @@ public partial class AutoPlay
                 if (!locked && d < 15f && Rng.NextDouble() < .5) { await TapA(Inputs.Lock); locked = true; }
                 TurnToward(e.GlobalPosition, .6f);
                 if (P.Hp < Game.D.MaxHp() * .35f && Game.D.HpPot > 0) { await TapA(Inputs.PotHp); PotionsDrunk++; }
-                if (d > reach)
+                // a monster's body right in front (the foe itself, wider than its middle suggests, or another one in a doorway): that is
+                // within reach, so strike it instead of pushing into it (round 10: pressed into a Wraith in a dungeon doorway for 30 s)
+                var bodyAhead = d > reach ? BodyAhead(2.4f) : null;
+                if (bodyAhead != null && bodyAhead != e && bodyAhead.Hp > 0 && !bodyAhead.Dead)
+                {
+                    Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
+                    Timeline($"fight {name}: {bodyAhead.Def.N} stands in the way; striking it");
+                    TurnToward(bodyAhead.GlobalPosition, 1f); t += await LightChain(3); approachStuck = 0; stuckStage = 0; continue;
+                }
+                if (d > reach && bodyAhead == null)
                 {
                     Hold(Inputs.Forward, true); Hold(Inputs.Sprint, d > 8f && P.St > 25f);
                     if (P.IsOnFloor() && BlockedAhead()) await TapA(Inputs.Jump);
@@ -53,7 +77,30 @@ public partial class AutoPlay
                     {
                         string sk = so > 0 ? Inputs.Right : Inputs.Left; Hold(sk, true); await Wait(.5f); Hold(sk, false); t += .5f;
                     }
-                    await Wait(.1f); t += .1f; continue;
+                    await Wait(.1f); t += .1f;
+                    // no headway toward the foe: escalate, never the same push for more than ~1.5 s (round 10: 30 s against a thin trunk)
+                    float nd = IsInstanceValid(e) ? Flat(e.GlobalPosition - P.GlobalPosition) : 0f;
+                    if (nd < approachBest - .4f) { approachBest = nd; approachStuck = 0; stuckStage = 0; }
+                    else if ((approachStuck += .1f) >= 1.5f)
+                    {
+                        approachStuck = 0; approachBest = nd; stuckStage++;
+                        Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
+                        int sd = SideOpen() ?? (Rng.Next(2) == 0 ? 1 : -1);
+                        switch (stuckStage)
+                        {
+                            case 1: Timeline($"fight {name}: no headway, side-step {(sd > 0 ? "right" : "left")}"); await TapA(sd > 0 ? Inputs.Right : Inputs.Left, .8f); t += .8f; break;
+                            case 2: Timeline($"fight {name}: no headway, back 2 m and side-step {(sd > 0 ? "left" : "right")}"); await TapA(Inputs.Back, .7f); await TapA(sd > 0 ? Inputs.Left : Inputs.Right, 1f); t += 1.7f; break;
+                            case 3: Timeline($"fight {name}: no headway, jump forward"); Hold(Inputs.Forward, true); await TapA(Inputs.Jump); await Wait(.6f); Hold(Inputs.Forward, false); t += .6f; break;
+                            default:
+                                if (IsInstanceValid(e) && nd < 60f)
+                                {
+                                    Issue("low", "fight_path_blocked", $"could not get to {name} ({nd:0.0} m) past what stands between at {Fmt(P.GlobalPosition)}", shotOk: true);
+                                    await Hop(ClearSpot(e.GlobalPosition, 2f), $"toward {name}: no headway after side-steps, backing off and a jump");
+                                }
+                                stuckStage = 0; break;
+                        }
+                    }
+                    continue;
                 }
                 Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
                 if (RangedHero && d < 4f) { Hold(Inputs.Back, true); await Wait(.35f); Hold(Inputs.Back, false); t += .35f; }

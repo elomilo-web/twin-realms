@@ -155,6 +155,13 @@ public partial class AutoPlay
                     float moved = Flat(P.GlobalPosition - last); last = P.GlobalPosition; chk = 0;
                     if (moved < .45f && !P.Busy && !LoadScreen.Busy)
                     {
+                        // a monster's body in the way (a Wraith filling a doorway, round 10): strike it rather than push into it
+                        if (BodyAhead(2f) is { } blocker && blocker.Hp > 0 && !blocker.Dead)
+                        {
+                            Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
+                            Timeline($"walking to {(label == "" ? "a goal" : label)}: {blocker.Def.N} stands in the way; striking it");
+                            TurnToward(blocker.GlobalPosition, 1f); t += await LightChain(3); last = P.GlobalPosition; continue;
+                        }
                         fails++; Unsticks++;
                         if (fails == 2 && wantWay)
                         {   // stuck on the way: the cells just ahead toward the next turn are left out, and the way found again from here

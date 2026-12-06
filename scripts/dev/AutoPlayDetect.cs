@@ -298,7 +298,8 @@ public partial class AutoPlay
             if (r.Count > 0 && r["collider"].AsGodotObject() is CharacterBody3D or RigidBody3D && r["rid"].AsRid() is var rid) { rex.Add(rid); r = new(); continue; }
             break;
         }
-        if (r.Count > 0 && ((Vector3)r["position"]).DistanceTo(chest) > .4f) { _camWallT += dt; if (_camWallT >= 1f) { Issue("medium", "camera_view_blocked", $"a wall stands between the camera and the hero for {_camWallT:0.0} s at {Fmt(p.GlobalPosition)}", shotOk: true); _camWallT = -15f; } }
+        if (r.Count > 0 && ((Vector3)r["position"]).DistanceTo(chest) > .4f) { _camWallT += dt; if (_camWallT >= 1f) { var hitN = r["collider"].AsGodotObject() as Node; string what = hitN == null ? "?" : $"{hitN.GetType().Name} '{hitN.Name}'" + (hitN.GetParent() is { } hp ? $" under '{hp.Name}'" : "");
+                    Issue("medium", "camera_view_blocked", $"something solid stands between the camera and the hero for {_camWallT:0.0} s at {Fmt(p.GlobalPosition)}: {what}, {((Vector3)r["position"]).DistanceTo(cp):0.0} m from the camera{(TreeChop.InCanopy(cp) ? "; the camera is in a tree crown" : "")}", shotOk: true); _camWallT = -15f; } }
         else if (_camWallT > 0) _camWallT = 0; else if (_camWallT < 0) _camWallT += dt;
         if (!Dungeon.Active && p.GlobalPosition.Y > World.GroundAt(p.GlobalPosition.X, p.GlobalPosition.Z) - 1f && cp.Y < World.GroundAt(cp.X, cp.Z) - .4f && cp.Y < Lands.WaterAt(cp.X, cp.Z) - .4f)
         { _camUnderT += dt; if (_camUnderT >= .75f) { Issue("medium", "camera_under_terrain", $"the camera is under the ground (cam y {cp.Y:0.0}, ground {World.GroundAt(cp.X, cp.Z):0.0})", shotOk: true); _camUnderT = -15f; } }
