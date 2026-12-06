@@ -61,7 +61,7 @@ public partial class AutoPlay
 
     public async Task<bool> Fight(Enemy e, float timeout = 40f, string style = "mix")
     {
-        if (!IsInstanceValid(e)) return true;
+        if (!IsInstanceValid(e) || e.IsQueuedForDeletion()) return true;
         string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.DamageTaken, lastHit = 0, dmg0 = e.DamageTaken; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
         float reach = RangedHero ? 9f : 2.3f; bool locked = false;
         float approachBest = float.MaxValue, approachStuck = 0; int stuckStage = 0; var approachFrom = P.GlobalPosition;
@@ -69,6 +69,8 @@ public partial class AutoPlay
         float winTravel = 0, pressedUntil = -1f; var lastHeroPos = P.GlobalPosition; var winFoeFrom = e.GlobalPosition;
         // never fight with the build hotbar in hand: there Attack digs (round 19: a slime 'fought' with Stone in hand, no damage)
         await LeaveBuildMode($"fight {name}");
+        // freed during that wait (round 21: the death phase's dev Ogre Brute, cleaned up as the dungeon phase began)
+        if (!IsInstanceValid(e) || e.IsQueuedForDeletion()) { Timeline($"fight {name}: it was gone before the fight began"); return true; }
         // a foe at 0 hp or below that is not dead: its kill was already paid (Enemy.Die ran) but its state was set back to alive afterwards
         // (seen 2026-12-06: a Slime at -6/200 hp; thorns killed it during its own strike and the strike's end set it to Recover). Not a fight.
         if (e.Hp <= 0 && !e.Dead)
