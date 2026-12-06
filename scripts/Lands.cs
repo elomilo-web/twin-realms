@@ -495,13 +495,18 @@ public static class Lands
             if (km.Name.Contains("oulder") || km.Name.Contains("cliff") || km.Name.Contains("Rock"))
                 col.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = .9f * s * km.Scale, Height = 3f * s * km.Scale }, Position = new Vector3(x, h + .5f, z) });
         }
-        foreach (var b in batches.Values)
+        SceneryLod.Begin();   // one batch per land: the far cells merge every tree and prop model (SceneryLod.cs)
+        try
         {
-            var p = Kit.Get(b.M.Name); if (p == null) continue;
-            var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * b.M.Scale), Vector3.Zero) * p.Xf;
-            var list = new List<Transform3D>(b.Xf.Count); foreach (var t in b.Xf) list.Add(t * local);
-            World.I!.Chunked(Flora.Windy(b.Leaf is { } lf && lf != Colors.White ? LeafTinted(b.M.Name, p.Mesh, lf) : p.Mesh), list, b.Col, 1800f, null, b.Tree ? TreeChop.Register : null);
+            foreach (var b in batches.Values)
+            {
+                var p = Kit.Get(b.M.Name); if (p == null) continue;
+                var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * b.M.Scale), Vector3.Zero) * p.Xf;
+                var list = new List<Transform3D>(b.Xf.Count); foreach (var t in b.Xf) list.Add(t * local);
+                World.I!.Chunked(Flora.Windy(b.Leaf is { } lf && lf != Colors.White ? LeafTinted(b.M.Name, p.Mesh, lf) : p.Mesh), list, b.Col, 1800f, null, b.Tree ? TreeChop.Register : null);
+            }
         }
+        finally { SceneryLod.End(); }
     }
 
     // ---------------------------------------------------------------- settlements (placeholders)
@@ -995,13 +1000,20 @@ public static class Lands
             }
         }
         var lod = new SkyLod { Name = "SkyLod", Centre = new Vector3(s.X, s.Y, s.Z), Radius = s.R };   // distance detail for this island (SkyLod.cs)
+        var far = SceneryLod.SkyFar ? new List<(Mesh, Transform3D, Color)>() : null;
         foreach (var bt in batches.Values)
         {
             var p = Kit.Get(bt.M.Name); if (p == null) continue;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = p.Mesh, InstanceCount = bt.Xf.Count };
             var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * bt.M.Scale), Vector3.Zero) * p.Xf;
-            for (int i = 0; i < bt.Xf.Count; i++) { mm.SetInstanceTransform(i, bt.Xf[i] * local); mm.SetInstanceColor(i, bt.Col[i]); }
+            for (int i = 0; i < bt.Xf.Count; i++) { mm.SetInstanceTransform(i, bt.Xf[i] * local); mm.SetInstanceColor(i, bt.Col[i]); far?.Add((p.Mesh, bt.Xf[i] * local, bt.Col[i])); }
             var tmi = new MultiMeshInstance3D { Multimesh = mm }; g.AddChild(tmi); lod.Trees.Add(tmi);
+        }
+        // the far trees: every tree of the island in one decimated, shadowless mesh (SkyLod swaps to it past sky.shadowFar)
+        if (far != null && far.Count > 0 && SceneryLod.MergeMeshes(far, lod.Centre) is { } fm)
+        {
+            var fmi = new MeshInstance3D { Name = "FarTrees", Mesh = fm, Position = lod.Centre, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+            fmi.SetMeta("labSkip", true); g.AddChild(fmi); lod.Far = fmi;
         }
         if (Flora.GrassMesh != null && Flora.GrassMat != null && bio != null && bio.Grass > .05f)
         {

@@ -122,7 +122,27 @@ public static class Kit
             }
         var am = new ArrayMesh();
         foreach (var k in order) { sts[k].SetMaterial(mats[k]); sts[k].Commit(am); }
-        return am;
+        return WithLods(am);
+    }
+
+    /// <summary>
+    /// Automatic LODs for a mesh merged in code (the import made them for one-mesh models, a SurfaceTool merge drops them): Godot then
+    /// draws fewer triangles far away by itself (viewport mesh LOD threshold). data/perf.json scenery.kitLods; the mesh as is when off or on failure.
+    /// </summary>
+    public static ArrayMesh WithLods(ArrayMesh am)
+    {
+        if (Net.Dedicated || !PerfCfg.On("scenery.kitLods", true)) return am;
+        try
+        {
+            int tris = 0;
+            for (int s = 0; s < am.GetSurfaceCount(); s++) { if (am.SurfaceGetPrimitiveType(s) != Mesh.PrimitiveType.Triangles || am.SurfaceGetBlendShapeArrays(s).Count > 0) return am; tris += am.SurfaceGetArrayIndexLen(s) / 3; }
+            if (tris < 200) return am;   // too small to gain anything
+            var im = new ImporterMesh();
+            for (int s = 0; s < am.GetSurfaceCount(); s++) im.AddSurface(Mesh.PrimitiveType.Triangles, am.SurfaceGetArrays(s), null, null, am.SurfaceGetMaterial(s), am.SurfaceGetName(s));
+            im.GenerateLods(25f, 60f, new Godot.Collections.Array());
+            return im.GetMesh() is { } lm && lm.GetSurfaceCount() == am.GetSurfaceCount() ? lm : am;
+        }
+        catch (System.Exception e) { GD.PushWarning("[KIT] no LODs for a merged model: " + e.Message); return am; }
     }
 
     /// <summary>Kit folder of a model name: "kit/village/x" and "village/x" both give "village".</summary>
@@ -177,8 +197,14 @@ public static class Kit
         var t = Place(pos, yaw, scale);
         var mi = new MeshInstance3D { Mesh = p.Mesh, Transform = t * p.Xf };
         // small props (fences, barrels, crates, lamps, signs): cull far away; tiny ones cast no shadow. Houses/walls/towers are larger and untouched.
-        float big = Mathf.Max(p.Box.Size.X, Mathf.Max(p.Box.Size.Y, p.Box.Size.Z)) * scale;
-        if (big < 4.5f) { mi.VisibilityRangeEnd = 110f; if (big < 1.8f) mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
+        // (data/perf.json scenery: propSmall / propFar / propNoShadow; the old 4.5 m / 110 m / 1.8 m when scenery.on is false)
+        float big = Mathf.Max(p.Box.Size.X, Mathf.Max(p.Box.Size.Y, p.Box.Size.Z)) * scale; bool k = SceneryLod.On;
+        if (big < (k ? PerfCfg.F("scenery.propSmall", 4.5f) : 4.5f))
+        {
+            mi.VisibilityRangeEnd = k ? PerfCfg.F("scenery.propFar", 110f) : 110f;
+            if (k && PerfCfg.On("scenery.fade", true)) { mi.VisibilityRangeEndMargin = 10f; mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self; }
+            if (big < (k ? PerfCfg.F("scenery.propNoShadow", 1.8f) : 1.8f)) mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
         parent.AddChild(mi);
         if (solid)
         {
@@ -216,7 +242,7 @@ public static class Kit
         var am = new ArrayMesh();
         foreach (var m in order) { sts[m].SetMaterial(m); sts[m].Commit(am); }
         foreach (var mi in drop) { g.RemoveChild(mi); mi.QueueFree(); }
-        g.AddChild(new MeshInstance3D { Name = "Merged", Mesh = am, CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+        g.AddChild(new MeshInstance3D { Name = "Merged", Mesh = WithLods(am), CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     // ---------------------------------------------------------------- data helpers

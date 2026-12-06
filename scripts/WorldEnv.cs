@@ -253,7 +253,7 @@ void fragment(){
         for (int i = Scenery.Count - 1; i >= 0; i--)
         {
             var (n, end) = Scenery[i]; if (!IsInstanceValid(n)) { Scenery.RemoveAt(i); continue; }
-            n.VisibilityRangeEnd = Mathf.Min(end * Mathf.Clamp(k, .3f, 1.6f), dist);
+            n.VisibilityRangeEnd = Mathf.Max(Mathf.Min(end * Mathf.Clamp(k, .3f, 1.6f), dist), n.VisibilityRangeBegin > 0 ? n.VisibilityRangeBegin + 1f : 0f);   // far versions (SceneryLod) start at their begin
         }
     }
 

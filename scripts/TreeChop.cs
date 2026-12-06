@@ -199,6 +199,8 @@ public static class TreeChop
     {
         t.Down = down; t.ShakeT = 0;
         if (t.Valid) t.Mm.SetInstanceTransform(t.Index, down ? new Transform3D(Basis.Identity.Scaled(Vector3.One * .0001f), t.Local.Origin) : t.Local);
+        SceneryLod.Hide(t.Mm, t.Index, down);   // its copy in the merged far mesh of its cell (SceneryLod.cs) goes too
+
         if (t.Col != null && GodotObject.IsInstanceValid(t.Col)) t.Col.SetDeferred(CollisionShape3D.PropertyName.Disabled, down);
         if (down)
         {
@@ -299,6 +301,7 @@ public partial class TreeField : Node
     {
         if (GetTree().Paused) return;
         TreeChop.Animate((float)delta);
+        SceneryLod.Flush();   // far meshes of cells whose trees were felled or grew back
         _rt -= delta; if (_rt <= 0) { _rt = 3; TreeChop.RespawnTick(); }
     }
     public override void _PhysicsProcess(double delta) { if (!GetTree().Paused) TreeChop.SwingTick((float)delta); }

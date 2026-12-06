@@ -609,7 +609,7 @@ void fragment(){
         var pines = new List<Transform3D>(); var oaks = new List<Transform3D>(); var rocks = new List<Transform3D>(); var rockKit = new List<Transform3D>(); var flowers = new List<(Transform3D, Color)>();
         _veg = new Node3D { Name = "Vegetation" }; Over.AddChild(_veg);   // one holder, so the World Lab can rebuild it
         var col = new StaticBody3D { Name = "TreeColliders", CollisionLayer = 1 }; _veg.AddChild(col);
-        TreeChop.Prune();   // 2026-12-04 choppable trees (TreeChop.cs): forget the trees of an older vegetation
+        TreeChop.Prune(); SceneryLod.Prune();   // 2026-12-04 choppable trees (TreeChop.cs): forget the trees (and far meshes) of an older vegetation
         int tries = 0;
         while ((pines.Count + oaks.Count) < 1100 && tries++ < 9000)
         {
@@ -634,7 +634,7 @@ void fragment(){
             var c = new[] { new Color(1, .45f, .55f), new Color(1, .9f, .3f), Colors.White, new Color(.7f, .5f, 1f), new Color(1, .6f, .2f) }[(int)(rg() * 5) % 5];
             flowers.Add((T(new Vector3(x, h + .12f, z), new Vector3(.12f, .12f, .12f)), c));
         }
-        if (Kit.Available) { KitVegetation(pines, oaks, rockKit, flowers); return; }
+        if (Kit.Available) { SceneryLod.Begin(); try { KitVegetation(pines, oaks, rockKit, flowers); } finally { SceneryLod.End(); } return; }   // one batch: far cells merge every model (SceneryLod.cs)
         // pines: four jagged drooping tiers; oaks: clusters of faceted noise blobs (scripts/Gfx.cs)
         var pineFol = Gfx.Pine(3);
         Mesh Blob(float r, uint seed) => Gfx.Lumpy(new SphereMesh { Radius = r, Height = r * 2, RadialSegments = 9, Rings = 6 }, r * .22f, 1.1f / r, seed, .9f);
@@ -737,6 +737,12 @@ void fragment(){
     /// node, index, world transform and transform in the MultiMesh): the choppable trees register here (TreeChop.Register).</summary>
     public void Chunked(Mesh mesh, List<Transform3D> list, List<Color>? cols, float visEnd, Node3D? parent = null, Action<MultiMesh, MultiMeshInstance3D, int, Transform3D, Transform3D>? each = null)
     {
+        // data/perf.json scenery.on: tiny patches merged, far versions and prop shadow distance (SceneryLod.cs); off = the old patches below
+        if (SceneryLod.On)
+        {
+            if (SceneryLod.Open is { } open) { open.Add(mesh, list, cols, visEnd, parent ?? Over, each); return; }
+            var b = new SceneryBatch(); b.Add(mesh, list, cols, visEnd, parent ?? Over, each); b.Commit(); return;
+        }
         const float C = 64f;
         var groups = new Dictionary<(int, int), List<int>>();
         for (int i = 0; i < list.Count; i++)
@@ -769,7 +775,7 @@ void fragment(){
     }
 
     /// <summary>Tree, rock and bush patches with their own draw distance; the view distance setting scales it.</summary>
-    static readonly List<(MultiMeshInstance3D n, float end)> Scenery = new();
+    internal static readonly List<(GeometryInstance3D n, float end)> Scenery = new();
 
     /// <summary>True when (x,z) is clear of roads, points of interest and the village.</summary>
     public static bool FreeSpot(float x, float z, float pad)
