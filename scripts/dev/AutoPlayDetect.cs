@@ -296,7 +296,7 @@ public partial class AutoPlay
     }
 
     // ---------------------------------------------------------------- monsters
-    sealed class MobTrack { public Vector3 Pos; public double MovedAt, HuntSince = -1, BestAt; public float Best = 1e9f; public List<float>? Pose; public bool Told, ToldFar, ToldCorpse, ToldSlide; public int Slides; }
+    sealed class MobTrack { public Vector3 Pos; public double MovedAt, HuntSince = -1, BestAt; public float Best = 1e9f; public List<float>? Pose; public Vector3 PosePos; public bool Told, ToldFar, ToldCorpse, ToldSlide; public int Slides; }
     readonly Dictionary<ulong, MobTrack> _mobs = new(); bool _poseTurn; Vector3 _mobMe; bool _mobMeSet;
     public int MobsSeen, MobsHunted;
     void MonsterChecks(float dt)
@@ -305,6 +305,13 @@ public partial class AutoPlay
         // the hero's own pace since the last look: a hero running off (or teleported by a short-cut) is not a monster that cannot arrive
         float heroStep = _mobMeSet ? Flat(me - _mobMe) : 0f, heroSpd = heroStep / Mathf.Max(.016f, dt); _mobMe = me; _mobMeSet = true;
         bool heroJumped = heroStep > 8f;
+        // a paused world (a menu open in single player, Ui.Open): monsters stand still with their last speed and pose, so nothing is
+        // judged; every clock starts over once it runs again
+        if (GetTree().Paused)
+        {
+            foreach (var t in _mobs.Values) { t.MovedAt = Now; t.BestAt = Now; t.Pose = null; t.Slides = 0; if (t.HuntSince >= 0) t.HuntSince = Now; }
+            return;
+        }
         foreach (var e in Enemy.All.Where(x => IsInstanceValid(x) && x.Visible && x.Active && x.GlobalPosition.DistanceSquaredTo(me) < 45f * 45f).OrderBy(x => x.GlobalPosition.DistanceSquaredTo(me)).Take(14))
         {
             ulong id = e.GetInstanceId(); seen.Add(id); var pos = e.GlobalPosition;
@@ -332,7 +339,7 @@ public partial class AutoPlay
                 // out of the picture, does not count: EnemyLod.cs PoseHeld)
                 if (dist > 4.5f && Now - m.MovedAt > 5 && !m.Told && !e.Def.Boss && !e.PoseHeld)
                 {
-                    var pose = e.PoseSample(); bool still = m.Pose != null && PoseDiff(m.Pose, pose) < 1e-4f; m.Pose = pose;
+                    var pose = e.PoseSample(); bool still = m.Pose != null && PoseDiff(m.Pose, pose) < 1e-4f; m.Pose = pose; m.PosePos = pos;
                     if (still) { m.Told = true; Issue("medium", "monster_frozen", $"{nm} is hunting the hero {dist:0} m away but has not moved or animated for {Now - m.MovedAt:0} s", shotOk: true); }
                 }
                 // never arrives: hunting 14 s, still far, no closer for 10 s (stuck on a wall, a slope, water)
@@ -344,8 +351,10 @@ public partial class AutoPlay
             // the monster level of detail holds on purpose (out of the picture, past its far version: EnemyLod.cs) is not drawn
             // animating, so it is not sliding either: it is skipped and its count starts over.
             if (e.PoseHeld) { m.Pose = null; m.Slides = 0; }
-            else if (_poseTurn) m.Pose = e.PoseSample();
-            else if (m.Pose != null && e.GaitGround > .8f && e.HasModel)
+            else if (_poseTurn) { m.Pose = e.PoseSample(); m.PosePos = pos; }
+            // (it must really have gone somewhere between the samples: the gait speed is a smoothed figure that keeps its last value
+            // while the monster's own tick does not run)
+            else if (m.Pose != null && e.GaitGround > .8f && e.HasModel && Flat(pos - m.PosePos) > .15f)
             {
                 var now = e.PoseSample(); if (now.Count > 0 && PoseDiff(m.Pose, now) < 1e-4f) { m.Slides++; if (m.Slides >= 3 && !m.ToldSlide) { m.ToldSlide = true; Issue("medium", "monster_sliding", $"{nm} moves at {e.GaitGround:0.0} m/s with no animation (clip '{e.GaitClip}')", shotOk: true); } }
                 else m.Slides = 0;

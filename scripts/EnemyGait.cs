@@ -130,7 +130,7 @@ public partial class Enemy
     {
         var o = new List<float>();
         var sk = _mdl?.FindChild("Skeleton3D", true, false) as Skeleton3D ?? _av?.Skel;
-        if (sk != null) for (int i = 0; i < sk.GetBoneCount(); i++) { var p = sk.GetBonePose(i); var q = p.Basis.GetRotationQuaternion(); o.AddRange(new[] { p.Origin.X, p.Origin.Y, p.Origin.Z, q.X, q.Y, q.Z, q.W }); }
+        if (sk != null) for (int i = 0; i < sk.GetBoneCount(); i++) { var p = sk.GetBonePose(i); var q = p.Basis.GetRotationQuaternion(); var s = p.Basis.Scale; o.AddRange(new[] { p.Origin.X, p.Origin.Y, p.Origin.Z, q.X, q.Y, q.Z, q.W, s.X, s.Y, s.Z }); }   // (scale too: the slime's idle is a squash only)
         if (_cm != null) foreach (var n in _cm.FindChildren("*", "Node3D", true, false)) if (n is Node3D n3 && n is not MeshInstance3D) { var r = n3.Rotation; o.AddRange(new[] { r.X, r.Y, r.Z }); }
         foreach (var l in _legs) o.Add(l.Rotation.X);
         if (_mdl != null) { o.Add(_mdl.Position.Y); o.Add(_mdl.Rotation.X); o.Add(_mdl.Rotation.Z); }
