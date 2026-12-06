@@ -14,7 +14,7 @@ public partial class Enemy : ILivestock
 {
     CreatureModel? _cm; State _cmState = State.Idle;
     /// <summary>The procedural body, if this type has one.</summary>
-    public CreatureModel? Creature => _cm;
+    public CreatureModel? Creature { get { EnsureBody(); return _cm; } }
     /// <summary>Pet body / mount: show it flying (wings beat, legs tucked).</summary>
     public bool PetAir;
 

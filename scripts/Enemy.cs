@@ -125,8 +125,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
         bool quad = Def.Kind == "quad", dragon = Def.Kind == "dragon";
         float h = Def.Model != "" ? Mathf.Max(.6f, (Def.H > 0 ? Def.H : 1.6f) * s) : quad ? HeightM() : dragon ? 5f : 1.8f * s;
         if (!PetBody) AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = Mathf.Min(r, h / 2 - 0.01f), Height = h }, Position = new Vector3(0, h / 2, 0) });
-        BuildShape();
-        float labelY = _mdl != null ? HeightM() + .1f : quad ? r * 2.6f : dragon ? 6.2f : 2.2f * s;
+        if (!WaitBody()) BuildShape();   // past the frame's model builds: an empty body now, the real one on a later frame (EnemyPool.cs)
+        float labelY = _mdl != null || _bodyWait && (Def.Model != "" || Def.Proc != "") ? HeightM() + .1f : quad ? r * 2.6f : dragon ? 6.2f : 2.2f * s;
         _label = new Label3D
         {
             Text = Summoned ? "" : (UpgradeLine() + ShownName).TrimEnd('\n'), FontSize = 26, OutlineSize = 6, PixelSize = 0.006f, OutlineModulate = new Color(.04f, .03f, .03f, .95f),
@@ -157,12 +157,14 @@ public partial class Enemy : CharacterBody3D, IDamageable
             _state = State.Dead; _deadT = StartDead; Hp = 0; CollisionLayer = 0; CollisionMask = 1; Visible = false; _label.Visible = false;
             _fallAxis = Vector3.Right; _dustDone = true; _body.Visible = false;
         }
+        if (_bodyWait) WaitHold();
     }
 
     /// <summary>The drawn body (model, procedural animal, character model or built shapes) under a new "Body" node.</summary>
     void BuildShape()
     {
         using var _prof = Prof.Scope(Prof.EnemyBuild);
+        _poolKey = PoolKey(); if (_poolKey != "" && TakeBody()) return;   // a body of this look kept from a dead monster (EnemyPool.cs)
         float r = Def.R, s = _scale;
         bool quad = Def.Kind == "quad", dragon = Def.Kind == "dragon", wraith = Def.Kind == "wraith";
         Color col = Def.Color != 0x888888 ? JsonUtil.Hex(Def.Color) : DefaultColor(Type);
@@ -207,6 +209,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public bool RemakeBody()
     {
         if (Proxy || Duelist || Scarletta || IsRaid || IsShade || PetBody || !IsInsideTree() || _body == null || !IsInstanceValid(_body)) return false;
+        EnsureBody(); PoolClear();   // (World Lab edits the data: the kept bodies may be of the old look)
         if (DefOverride == null && (Mods == null || Mods.Count == 0))
         {
             var fresh = EnemyDb.Get(Type); float reach = Def.Reach;
@@ -398,6 +401,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
     // ------------------------------------------------------------------ animated monster models (assets/models/monsters, CC0)
     Node3D? _mdl; AnimationPlayer? _mdlAp; string _aIdle = "", _aMove = "", _aAtk = "", _aHit = "", _aDie = "", _aCur = ""; int _aSerial = -1, _aSerialHit = -1, _swingSerial, _hitSerial;
     static readonly Dictionary<string, PackedScene?> _models = new(); public static bool LogModels;
+    /// <summary>Per model file: its rest bounds and its clip picks (idle, move, walk, attack, hit, death); the same for every copy.</summary>
+    static readonly Dictionary<string, (Aabb box, bool any)> _mdlBox = new(); static readonly Dictionary<string, string[]> _mdlClips = new();
     /// <summary>Loads Def.Model, scales it to Def.H metres, turns it to face forward (-Z), gives it its own materials (hit flash, status tint) and finds its clips.</summary>
     bool BuildModel(Color col)
     {
@@ -405,14 +410,20 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (!_models.TryGetValue(path, out var ps)) _models[path] = ps = ResourceLoader.Exists(path) ? GD.Load<PackedScene>(path) : null;
         if (ps == null) { GD.PushWarning($"[ENEMY] model missing: {path}"); return false; }
         var inst = ps.Instantiate<Node3D>(); _mdl = new Node3D { Name = "Model" }; _mdl.AddChild(inst); _body.AddChild(_mdl);
-        // size: measure the meshes at rest (in the model's own space), scale to the wanted height, stand on the ground
-        var box = new Aabb(); bool any = false;
-        foreach (var n in inst.FindChildren("*", "MeshInstance3D", true, false))
+        // size: measure the meshes at rest (in the model's own space), scale to the wanted height, stand on the ground (once per model file:
+        // every copy of a PackedScene has the same rest bounds, and the walk over every mesh was a fair part of a spawn)
+        if (!_mdlBox.TryGetValue(path, out var bx))
         {
-            if (n is not MeshInstance3D mi) continue;
-            var xf = Transform3D.Identity; Node? c = mi; while (c != null && c != inst) { if (c is Node3D n3) xf = n3.Transform * xf; c = c.GetParent(); }
-            var tb = xf * mi.GetAabb(); box = any ? box.Merge(tb) : tb; any = true;
+            var bb = new Aabb(); bool hit = false;
+            foreach (var n in inst.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (n is not MeshInstance3D mi) continue;
+                var xf = Transform3D.Identity; Node? c = mi; while (c != null && c != inst) { if (c is Node3D n3) xf = n3.Transform * xf; c = c.GetParent(); }
+                var tb = xf * mi.GetAabb(); bb = hit ? bb.Merge(tb) : tb; hit = true;
+            }
+            _mdlBox[path] = bx = (bb, hit);
         }
+        var (box, any) = bx;
         float want = (Def.H > 0 ? Def.H : 1.6f) * _scale, k = any && box.Size.Y > .01f ? want / box.Size.Y : 1f;
         if (Def.Size > 0) k *= Def.Size;   // per-monster correction (data/enemies.json "size") where the model's bounds mislead
         if (LogModels) GD.Print($"[MODEL] {Type}: bounds {box.Size.X:0.00} x {box.Size.Y:0.00} x {box.Size.Z:0.00}, scale {k:0.000}");
@@ -445,18 +456,22 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _mdlAp = inst.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
         if (_mdlAp != null)
         {
-            var names = new List<string>(); foreach (var x in _mdlAp.GetAnimationList()) names.Add(x.ToString());
-            static string Bare(string nm) => nm.Contains('|') ? nm[(nm.LastIndexOf('|') + 1)..] : nm;
-            string Pick(params string[] keys)
-            {   // an exact clip name first ("Idle" must not pick "Idle_HitReact_Left"), then the first name containing the key
-                foreach (var key in keys) foreach (var nm in names) if (Bare(nm).Equals(key, System.StringComparison.OrdinalIgnoreCase)) return nm;
-                foreach (var key in keys) foreach (var nm in names) if (Bare(nm).Contains(key, System.StringComparison.OrdinalIgnoreCase)) return nm;
-                return "";
+            if (!_mdlClips.TryGetValue(path, out var cl))
+            {   // the clip picks, once per model file (a fresh copy's clip list; the made walk is added after, EnemyGait.cs)
+                var names = new List<string>(); foreach (var x in _mdlAp.GetAnimationList()) names.Add(x.ToString());
+                static string Bare(string nm) => nm.Contains('|') ? nm[(nm.LastIndexOf('|') + 1)..] : nm;
+                string Pick(params string[] keys)
+                {   // an exact clip name first ("Idle" must not pick "Idle_HitReact_Left"), then the first name containing the key
+                    foreach (var key in keys) foreach (var nm in names) if (Bare(nm).Equals(key, System.StringComparison.OrdinalIgnoreCase)) return nm;
+                    foreach (var key in keys) foreach (var nm in names) if (Bare(nm).Contains(key, System.StringComparison.OrdinalIgnoreCase)) return nm;
+                    return "";
+                }
+                // (the dragon model has only a flying loop). 2026-12-05 ("most mobs are missing a walk animation"): the move pick had slipped
+                // into a comment, so no model monster ever moved its legs
+                _mdlClips[path] = cl = new[] { Pick("Flying_Idle", "Idle", "Flying"), Pick("Run", "Gallop", "Fast_Flying", "Flying", "Walk"), Pick("Walk"),
+                    Pick("Attack", "Bite_Front", "Weapon", "Punch", "Headbutt"), Pick("HitRecieve", "HitReact", "Hit"), Pick("Death") };
             }
-            _aIdle = Pick("Flying_Idle", "Idle", "Flying");   // (the dragon model has only a flying loop)
-            // 2026-12-05 ("most mobs are missing a walk animation"): this line had slipped into the comment above, so no model monster ever moved its legs
-            _aMove = Pick("Run", "Gallop", "Fast_Flying", "Flying", "Walk"); _aWalk = Pick("Walk");
-            _aAtk = Pick("Attack", "Bite_Front", "Weapon", "Punch", "Headbutt"); _aHit = Pick("HitRecieve", "HitReact", "Hit"); _aDie = Pick("Death");
+            _aIdle = cl[0]; _aMove = cl[1]; _aWalk = cl[2]; _aAtk = cl[3]; _aHit = cl[4]; _aDie = cl[5];
             foreach (var nm in new[] { _aIdle, _aMove }) if (nm != "" && _mdlAp.GetAnimation(nm) is { } a) a.LoopMode = Animation.LoopModeEnum.Linear;
             SetupGait(path, any ? box.Size.Y * k : want);   // walk (own or made from the run), natural speeds, the root layer (EnemyGait.cs)
             if (_aIdle != "") _mdlAp.Play(_aIdle, 0); _aCur = _aIdle;
@@ -466,10 +481,10 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// <summary>For the monster sheet tool: hold a clip (idle, move, attack, hit, death) at a fraction of its length.</summary>
     public bool ModelPose(string role, float frac)
     {
-        if (_mdlAp == null) return false; string n = role switch { "move" => _aMove, "attack" => _aAtk, "hit" => _aHit, "death" => _aDie, _ => _aIdle }; if (n == "") n = _aIdle; if (n == "") return false;
+        EnsureBody(); if (_mdlAp == null) return false; string n = role switch { "move" => _aMove, "attack" => _aAtk, "hit" => _aHit, "death" => _aDie, _ => _aIdle }; if (n == "") n = _aIdle; if (n == "") return false;
         _mdlAp.ProcessMode = ProcessModeEnum.Always; _mdlAp.Play(n, 0); _mdlAp.Seek(_mdlAp.GetAnimation(n).Length * frac, true); _mdlAp.Pause(); return true;
     }
-    public bool HasModel => _mdl != null;
+    public bool HasModel { get { EnsureBody(); return _mdl != null; } }
     /// <summary>Hunting a hero right now (chasing, winding up or recovering from a blow).</summary>
     public bool Hunting => _state == State.Chase || _state == State.Wind || _state == State.Recover || _state == State.Breath || _state == State.Strike;
     /// <summary>The model's clip from the AI state: attack through the wind-up (stretched to it), flinch, death, move or idle.</summary>
@@ -962,14 +977,14 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 float k = Mathf.Clamp((_deadT - D0) / (D1 - D0), 0, 1);
                 _body.Position = new Vector3(0, -k * HeightM() * .5f, 0); _body.Scale = Vector3.One * (1 - k * .35f);
                 for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = _baseCols[i] with { A = 1 - k };
-                if (k >= 1 && RespawnTime <= 0) { QueueFree(); return; }
+                if (k >= 1 && RespawnTime <= 0) { PoolBody(); QueueFree(); return; }   // its body is kept for the next of its kind (EnemyPool.cs)
                 if (k >= 1) { Visible = false; BodyRun(false); }   // gone until it respawns: its body stops animating too (perf)
             }
             if (_deadT > 8f)
             {
                 if (Puppet) Visible = false;   // the host decides when it comes back
                 else if (RespawnTime > 0) { Visible = false; if (_deadT > RespawnTime && (PackId > 0 ? pl == null || (pl.GlobalPosition - _home).Length() > Zones.RespawnClear : distP > 95f)) Respawn(); }   // packs: once no hero is near the camp
-                else QueueFree();
+                else { PoolBody(); QueueFree(); }
             }
             Velocity = new Vector3(0, v.Y, 0); MoveAndSlide();
             return;

@@ -97,5 +97,12 @@
     "lodDist": 40,
     "lodEvery": 3,
     "offViewStill": true
+  },
+  "pool": {
+    "_help": "Monster bodies reused (scripts/EnemyPool.cs). on: false = every body built at spawn and freed at death (the old way; all of the below off). A monster freed after its death dissolve hands its body (a .glb model, a procedural animal or a dressed character model), reset, to a pool for its exact look (type, model file, realm, size, tint); the next spawn of that look takes it instead of building one. perType: bodies kept per look; max: kept in all (past either the body is freed). buildsPerFrame: most new bodies built in one frame across the game (0 = no cap); a spawn past it waits a frame or more hidden and paused, oldest first. Bosses with their own bodies, dummies, pets, duel stand-ins and the host's puppets never take part.",
+    "on": true,
+    "perType": 8,
+    "max": 64,
+    "buildsPerFrame": 3
   }
 }
