@@ -1,6 +1,9 @@
-## Twin Realms 3.1
+## Twin Realms 3.2
 
-**Install: download `TwinRealmsSetup.exe` below and run it.** If Windows says "Windows protected your PC", click **More info** > **Run anyway**. Needs Windows 10 or 11 (64-bit) and a DirectX 12 graphics card. Already playing? Just start the game: the launcher updates itself to 3.1. Online play needs 3.1 (the network changed). Old saves load: gear numbers are rescaled once, and gear your class can no longer use moves to your pack.
+**Install: download `TwinRealmsSetup.exe` below and run it.** If Windows says "Windows protected your PC", click **More info** > **Run anyway**. Needs Windows 10 or 11 (64-bit) and a DirectX 12 graphics card. Already playing? Just start the game: the launcher updates itself to 3.2. Online play needs 3.2 (the network changed). Old saves load: gear numbers are rescaled once, and gear your class can no longer use moves to your pack.
+
+### Fixed in 3.2
+- Dungeons and Scarletta's lair no longer flicker, lose objects or crash: the game ran out of graphics memory slots there.
 
 ### Spell channelling
 - Hold a spell to channel it: you rise into the air, glow, and energy gathers to you while mana drains. The longer you hold, the stronger it gets, much faster near the end, up to 4x damage.

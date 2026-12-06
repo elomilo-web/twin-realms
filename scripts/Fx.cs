@@ -95,6 +95,18 @@ public static class Fx
         tw.Chain().TweenCallback(Callable.From(m.QueueFree));
     }
 
+    // one shared material per colour: each new material costs GPU descriptor slots (see project.godot d3d12 settings)
+    static readonly System.Collections.Generic.Dictionary<Color, StandardMaterial3D> _lineMats = new();
+    static StandardMaterial3D LineMat(Color col)
+    {
+        if (!_lineMats.TryGetValue(col, out var mat))
+        {
+            if (_lineMats.Count > 64) _lineMats.Clear();
+            _lineMats[col] = mat = new StandardMaterial3D { AlbedoColor = col, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        }
+        return mat;
+    }
+
     public static void Line(Vector3 a, Vector3 b, Color col, float time = 0.15f)
     {
         var root = Game.Root; if (root == null) return;
@@ -102,9 +114,10 @@ public static class Fx
         var m = new MeshInstance3D
         {
             Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.08f, len) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = col, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
+            MaterialOverride = LineMat(col),
         };
-        root.AddChild(m); m.GlobalPosition = (a + b) / 2; m.LookAt(b, Vector3.Up);
+        var up = Mathf.Abs((b - a).Normalized().Y) > 0.99f ? Vector3.Right : Vector3.Up;   // a vertical line can't look along Up
+        root.AddChild(m); m.GlobalPosition = (a + b) / 2; m.LookAt(b, up);
         root.GetTree().CreateTimer(time).Timeout += m.QueueFree;
     }
 }
