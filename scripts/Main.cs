@@ -92,6 +92,7 @@ public partial class Main : Node3D
                 GetTree().CreateTimer(5).Timeout += () => { GD.Print($"[QT] replay started={_started} player={Player.Instance != null && IsInstanceValid(Player.Instance)} hp={Player.Instance?.Hp}"); GetTree().Quit(); };
             };
         }
+        if (AutoPlay.Wanted()) AutoPlay.Boot(this);   // the autoplay bot (scripts/dev/AutoPlay.cs, tools/autoplay.ps1): its own save, then the title screen as a player sees it
         if (DevCapture.Wanted()) ui.ShowTitle(); else if (Updater.Wanted()) ui.ShowLauncher(); else ui.ShowTitle();  // the launcher: update check, patch notes, online login, then Play (Updater.cs)
         // a calm backdrop behind the title screen
         AddChild(new TitleBackdrop { Name = "TitleEnv" });   // dusk skyline, embers, drifting camera (TitleBackdrop.cs); Begin frees it by name

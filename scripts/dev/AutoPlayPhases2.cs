@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace TwinRealms;
+
+/// <summary>
+/// AutoPlay's phases, part 2: menus, loot and chests, the horse, an updraft to a sky island, the town (NPC talk, shop, storage), sleeping,
+/// dying, a dungeon down to its boss and the next floor, Scarletta's lair, fast travel and the realm shift.
+/// </summary>
+public partial class AutoPlay
+{
+    // ================================================================ menus
+    async Task PhaseMenus()
+    {
+        var keys = new List<(string name, string action)> { ("pack", Inputs.Pack), ("journal", Inputs.Journal), ("map", Inputs.Map), ("tree", Inputs.Tree), ("skills", Inputs.SkillsUi), ("attacks", Inputs.AttacksUi), ("mods", Inputs.ModsUi), ("pets", Inputs.PetsUi) };
+        keys = keys.OrderBy(_ => Rng.Next()).ToList();
+        int opened = 0;
+        foreach (var (name, action) in keys)
+        {
+            if (Left < 25) break;
+            if (await OpenByKey(name, action)) { opened++; await Explore(name, action, Rng.Next(2, 5)); await CloseMenu(name); }
+        }
+        // the menu bar: from the pack, every tab in turn
+        if (Left > 25 && await OpenByKey("pack", Inputs.Pack))
+        {
+            var tabs = Buttons(OpenPanel()).Where(b => b.HasMeta("navtab")).Select(ButtonText).ToList();
+            foreach (var t in tabs)
+            {
+                var b = Buttons(OpenPanel()).FirstOrDefault(x => x.HasMeta("navtab") && ButtonText(x) == t); if (b == null) continue;
+                string was = Ui.I!.PanelName; await Click(b, "menu bar: " + t); await Wait(.45f);
+                if (!Ui.AnyOpen) { Issue("high", "menu_tab_closed", $"the menu bar tab '{t}' closed the menus instead of switching"); break; }
+                _menuClicks["menu bar > " + t] = 2;
+                await Shot("tab_" + Ui.I.PanelName); if (OpenPanel() is { } p) CheckText(p, "menu " + Ui.I.PanelName);
+            }
+            Did($"menu bar: {tabs.Count} tabs");
+            await CloseMenu("menu bar");
+        }
+        // the pause menu, then Settings and every settings tab (only the tab buttons: nothing in the settings is changed)
+        if (Left > 20)
+        {
+            await TapA(Inputs.Pause); await Wait(.5f);
+            if (!Ui.AnyOpen) Issue("high", "menu_failed_open", "Esc did not open the pause menu");
+            else
+            {
+                await Shot("pause"); if (OpenPanel() is { } pp) CheckText(pp, "pause menu");
+                var sb = FindButton(OpenPanel(), "Settings");
+                if (sb == null) Issue("medium", "ui_missing_button", "the pause menu has no Settings button");
+                else
+                {
+                    await Click(sb, "pause: settings"); await Wait(.5f);
+                    if (Ui.I!.PanelName != "settings") Issue("high", "menu_failed_open", $"Settings from the pause menu opened '{Ui.I.PanelName}'");
+                    int n = 2;
+                    foreach (var tab in new[] { "Audio", "Display", "Interface", "Game", "Controls", "Controller" })
+                    {
+                        var tb = FindButton(OpenPanel(), tab); if (tb == null) { Issue("low", "ui_missing_button", $"no '{tab}' tab in Settings"); continue; }
+                        await Click(tb, "settings tab " + tab); await Wait(.45f); n++;
+                        _menuClicks["settings > " + tab] = n - 1;
+                        if (!Ui.AnyOpen) { Issue("high", "menu_tab_closed", $"the settings tab '{tab}' closed the menu"); break; }
+                        await Shot("settings_" + tab.ToLowerInvariant()); if (OpenPanel() is { } sp) CheckText(sp, "settings " + tab);
+                    }
+                    Did("pause menu, every settings tab");
+                }
+                await CloseMenu("settings");
+            }
+        }
+        Did($"{opened} of {keys.Count} menus opened by their keys");
+    }
+
+    async Task<bool> OpenByKey(string name, string action)
+    {
+        if (Ui.AnyOpen) await CloseMenu("before " + name);
+        await TapA(action);
+        bool ok = await Until(() => Ui.AnyOpen, 1.5f, .05f);
+        if (!ok) { Issue("high", "menu_failed_open", $"the {name} key ({Inputs.KeyOf(action)}) did not open a menu", shotOk: true); return false; }
+        await Wait(.45f);   // the open animation
+        _menuClicks[name] = 1;
+        Timeline($"menu {name} open as '{Ui.I!.PanelName}'");
+        await Shot("menu_" + name); if (OpenPanel() is { } p) CheckText(p, "menu " + name);
+        return true;
+    }
+    /// <summary>A few safe buttons inside the open menu, a picture after each.</summary>
+    async Task Explore(string name, string action, int n)
+    {
+        for (int k = 0; k < n; k++)
+        {
+            var bs = Buttons(OpenPanel()).Where(b => SafeButton(b) && !b.HasMeta("navtab")).ToList();
+            if (bs.Count == 0) return;
+            var b = bs[Rng.Next(bs.Count)]; string label = ButtonText(b), before = Ui.I!.PanelName;
+            await Click(b, $"{name}: {label}"); await Wait(.4f);
+            Timeline($"menu {name}: clicked '{label}' -> {(Ui.AnyOpen ? Ui.I.PanelName : "closed")}");
+            if (!Ui.AnyOpen) { if (!await OpenByKey(name, action)) return; continue; }
+            if (Ui.I.PanelName != before) { await Shot($"menu_{name}_{Ui.I.PanelName}"); if (OpenPanel() is { } p) CheckText(p, $"menu {Ui.I.PanelName} (from {name})"); }
+            if (Ui.I.PanelName is "dialog" or "ask" or "lockpick" or "trade") { await CloseMenu(Ui.I.PanelName); if (!await OpenByKey(name, action)) return; }
+        }
+    }
+    /// <summary>Esc until no menu is open (a window opened from another goes back first); stuck open after four: an issue, closed by code.</summary>
+    async Task CloseMenu(string name)
+    {
+        for (int i = 0; i < 4 && Ui.AnyOpen; i++) { await TapA(Inputs.Pause); await Wait(.3f); }
+        if (Ui.AnyOpen) { Issue("high", "menu_failed_close", $"{name}: four presses of Esc did not close '{Ui.I!.PanelName}'", shotOk: true); Ui.I.Close(); }
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        if (GetTree().Paused && !Ui.AnyOpen) { Issue("high", "paused_after_close", $"{name}: the game stayed paused with no menu open"); GetTree().Paused = false; }
+        await Wait(.2f);
+    }
+
+    // ================================================================ loot: chests, gathering, drops
+    async Task PhaseLoot()
+    {
+        int chests = 0, gathered = 0;
+        for (int i = 0; i < 2 && Left > 30; i++)
+        {
+            var ch = NearestIn<Chest>("interact", c => c.CanInteract && !c.Locked, 400f);
+            if (ch == null) { Timeline("no unopened chest within 400 m"); break; }
+            int gold0 = Game.D.Gold;
+            if (await UseThing(ch, "a chest", () => !ch.CanInteract)) { chests++; await Wait(1.2f); await Shot("chest_open"); await PickUpLoot(8f); Timeline($"chest: gold {gold0} -> {Game.D.Gold}"); }
+        }
+        for (int i = 0; i < 3 && Left > 25; i++)
+        {
+            var g = NearestIn<Gatherable>("gather", x => x.CanInteract, 300f);
+            if (g == null) { Timeline("no gathering node within 300 m"); break; }
+            int m0 = Game.D.Mats.Values.Sum();
+            if (await UseThing(g, "a gathering node", () => Game.D.Mats.Values.Sum() > m0 || !g.CanInteract)) gathered++;
+        }
+        // a hunt for drops: a few quick kills and walking over what falls
+        int items0 = Game.D.Inv.Count, gold1 = Game.D.Gold;
+        for (int i = 0; i < 2 && Left > 20; i++) { var e = SpawnFoe("goblin", Math.Max(1, Game.D.Level - 8), 6f); await Wait(.4f); await Fight(e, 20f, "melee"); await Wait(.8f); await PickUpLoot(10f); }
+        Did($"{chests} chests, {gathered} gathering nodes, drops: pack {items0} -> {Game.D.Inv.Count}, gold {gold1} -> {Game.D.Gold}");
+    }
+
+    // ================================================================ mount
+    async Task PhaseMount()
+    {
+        var spot = OpenGround(0, 9, 60f); await MoveTo(spot, 4f, 40f, label: "open ground to ride");
+        await TapA(Inputs.Mount);
+        if (!await Until(() => P.Mounted, 3f)) { Issue("high", "mount_failed", "the horse key did not mount the hero (horse owned, open ground)", shotOk: true); return; }
+        await Wait(.6f); await Shot("mounted");
+        foreach (var (mode, secs) in new[] { ("trot", 3f), ("gallop", 3f) })
+        {
+            var p0 = P.GlobalPosition; MouseLook(Rng.Next(-600, 600), 0);
+            Hold(Inputs.Forward, true); Hold(Inputs.Sprint, mode == "gallop");
+            for (float t = 0; t < secs; t += .1f) { await Wait(.1f); if (P.IsOnFloor() && BlockedAhead()) await TapA(Inputs.Jump); }
+            Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
+            float sp = Flat(P.GlobalPosition - p0) / secs; Timeline($"riding ({mode}): {sp:0.0} m/s"); Did($"rode ({mode}) {sp:0.0} m/s");
+            if (sp < Feel.Run * .8f) Issue("medium", "mount_slow", $"riding ({mode}) at {sp:0.0} m/s, slower than running ({Feel.Run:0.0})");
+        }
+        float y0 = P.GlobalPosition.Y, top = y0; await TapA(Inputs.Jump); for (int i = 0; i < 12; i++) { await Wait(.05f); top = Mathf.Max(top, P.GlobalPosition.Y); }
+        if (top - y0 < .3f) Issue("low", "mount_no_jump", "the horse did not jump");
+        await Shot("riding");
+        await TapA(Inputs.Mount); await Wait(.8f);
+        if (P.Mounted) { Issue("high", "dismount_failed", "the horse key did not get the hero off"); P.ToggleMount(true); }
+        Did("mounted, rode, jumped, dismounted");
+    }
+
+    // ================================================================ updraft to a sky island
+    async Task PhaseUpdraft()
+    {
+        var ups = World.I?.FindChildren("Updraft_*", "", true, false).OfType<Updraft>().ToList() ?? new List<Updraft>();
+        if (ups.Count == 0) { Issue("low", "no_updraft", "no updraft in the world to ride"); return; }
+        var me = P.GlobalPosition; var u = ups.OrderBy(x => x.GlobalPosition.DistanceSquaredTo(me)).First();
+        Timeline($"updraft to {u.Target} at {Fmt(u.GlobalPosition)}, top {u.Top:0}");
+        await MoveTo(() => u.GlobalPosition, 1.2f, 60f, label: "the updraft to " + u.Target);
+        await Wait(.3f);
+        if (Flat(u.GlobalPosition - P.GlobalPosition) > u.Radius) { await Hop(u.GlobalPosition + Vector3.Up * .6f, "into the updraft column"); }
+        bool rose = await Until(() => P.GlobalPosition.Y > u.Top - 3f, 25f);
+        await Shot("updraft");
+        if (!rose) { Issue("high", "updraft_failed", $"standing in the updraft to {u.Target} for 25 s did not lift the hero to {u.Top:0} (at y {P.GlobalPosition.Y:0})", shotOk: true); return; }
+        // step off toward the island's middle
+        var isl = World.Pois.FirstOrDefault(p => p.Sky && p.Name == u.Target);
+        var mid = isl != null ? new Vector3(isl.X, isl.Y, isl.Z) : P.GlobalPosition + new Vector3(10, 0, 0);
+        Hold(Inputs.Forward, true);
+        for (float t = 0; t < 6f; t += .1f) { TurnToward(mid, .4f); await Wait(.1f); if (P.IsOnFloor() && P.GlobalPosition.Y > u.Top - 8f && t > 1.5f) break; }
+        await Wait(1.5f); Hold(Inputs.Forward, false); await Wait(1f);
+        bool on = P.IsOnFloor() && P.GlobalPosition.Y > u.Top - 10f;
+        await Shot("sky_island");
+        if (!on) Issue("medium", "sky_island_missed", $"stepping off the updraft toward {u.Target} did not land the hero on it (y {P.GlobalPosition.Y:0}, top {u.Top:0})", shotOk: true);
+        else { await MoveTo(mid, 3f, 20f, shortcut: false, label: "the middle of " + u.Target); await Shot("on_island"); }
+        Did($"rode the updraft to {u.Target}{(on ? " and walked on it" : "")}");
+    }
+
+    // ================================================================ town: NPCs, a shop, the storage chest
+    async Task PhaseTown()
+    {
+        var v = World.GetPoi("village"); if (v == null) { Issue("medium", "no_village", "no village poi"); return; }
+        await MoveTo(World.TravelPoint(v), 3f, 60f, label: "the village");
+        var npcs = GetTree().GetNodesInGroup("npcs").OfType<Npc>().Where(n => IsInstanceValid(n) && n.CanInteract && n.Role != "arrest" && Flat(n.GlobalPosition - P.GlobalPosition) < 90f).OrderBy(n => n.Role == "shop" ? 0 : 1).ThenBy(_ => Rng.Next()).Take(3).ToList();
+        if (npcs.Count == 0) Issue("medium", "no_npcs", "no NPC to talk to within 90 m of the village");
+        int talked = 0;
+        foreach (var n in npcs)
+        {
+            if (Left < 25) break;
+            if (P.Sneaking) await TapA(Inputs.Sneak);
+            bool ok = await UseThing(n, n.NpcName + " (" + n.Role + ")", () => Ui.AnyOpen && Ui.I!.PanelName != "", arrive: 2.2f);
+            if (!ok) continue;
+            talked++; await Wait(.5f); await Shot("talk_" + n.Id); if (OpenPanel() is { } p) CheckText(p, "talk " + n.NpcName);
+            // a few answers / the shop
+            for (int k = 0; k < 3 && Ui.AnyOpen; k++)
+            {
+                var bs = Buttons(OpenPanel()).Where(SafeButton).ToList(); if (bs.Count == 0) break;
+                var b = bs.FirstOrDefault(x => ButtonText(x).Contains("Shop", StringComparison.OrdinalIgnoreCase) || ButtonText(x).Contains("Trade", StringComparison.OrdinalIgnoreCase) || ButtonText(x).Contains("Buy", StringComparison.OrdinalIgnoreCase)) ?? bs[Rng.Next(bs.Count)];
+                string was = Ui.I!.PanelName; await Click(b, $"talk {n.NpcName}: {ButtonText(b)}"); await Wait(.5f);
+                Timeline($"talk {n.NpcName}: '{ButtonText(b)}' -> {(Ui.AnyOpen ? Ui.I.PanelName : "closed")}");
+                if (Ui.AnyOpen && Ui.I.PanelName != was) { await Shot("talk_" + Ui.I.PanelName); if (OpenPanel() is { } p2) CheckText(p2, Ui.I.PanelName); }
+            }
+            await CloseMenu("talk " + n.NpcName);
+        }
+        Did($"talked to {talked} of {npcs.Count} NPCs");
+        var stash = NearestIn<StashChest>("interact", null, 200f);
+        if (stash != null && Left > 15)
+        {
+            if (await UseThing(stash, "the home storage", () => Ui.AnyOpen && Ui.I!.PanelName == "stash")) { await Wait(.4f); await Shot("stash"); if (OpenPanel() is { } p) CheckText(p, "stash"); await CloseMenu("stash"); Did("opened the home storage"); }
+        }
+    }
+
+    // ================================================================ sleep
+    async Task PhaseSleep()
+    {
+        var bed = NearestIn<HomeBed>("interact", null, 500f);
+        if (bed == null) { Issue("medium", "no_bed", "no home bed within 500 m"); return; }
+        World.TimeOfDay = .9f; Timeline("dev: the clock set to night (.9) to see sleep skip it");
+        float t0 = World.TimeOfDay;
+        bool slept = await UseThing(bed, "the home bed", () => Mathf.Abs(Mathf.AngleDifference(World.TimeOfDay * Mathf.Tau, t0 * Mathf.Tau)) > .3f);
+        await Wait(1.5f); await Shot("slept");
+        Did($"slept: time {t0:0.00} -> {World.TimeOfDay:0.00}");
+        if (slept && (World.TimeOfDay > .5f && World.TimeOfDay < .85f)) Issue("low", "sleep_odd_time", $"sleeping at night woke the hero at {World.TimeOfDay * 24:0.0}h (not morning)");
+    }
+
+    // ================================================================ death and respawn
+    async Task PhaseDeath()
+    {
+        var spot = OpenGround(0, 9, 80f); await MoveTo(spot, 4f, 40f, label: "a place to die");
+        int pots = Game.D.HpPot; Game.D.HpPot = 0;
+        try
+        {
+            var e = SpawnFoe("brute", Game.D.Level + 25, 4f, wake: true); await Wait(.5f);
+            // fight it without potions until the hero falls
+            for (float t = 0; t < 35f && !P.Dead; t += 1f)
+            {
+                if (!IsInstanceValid(e) || e.Dead) { e = SpawnFoe("brute", Game.D.Level + 30, 4f, wake: true); await Wait(.4f); }
+                TurnToward(e.GlobalPosition, 2f); await LightChain(2);
+            }
+            if (!P.Dead) { Timeline("the brute did not kill the hero in 35 s: /kill"); Admin.ApplyLocal("kill", ""); }
+            if (!await Until(() => P.Dead, 3f)) { Issue("high", "cannot_die", "the hero would not die (even /kill)"); return; }
+            await Wait(.6f); await Shot("dead");
+            var deadAt = P.GlobalPosition;
+            if (!await Until(() => !P.Dead, 15f)) { Issue("critical", "no_respawn", "the hero did not respawn within 15 s of dying", shotOk: true); return; }
+            await Until(() => !LoadScreen.Busy, 20f); await Wait(1f); await Shot("respawned");
+            if (P.Hp <= 0 || P.Hp > Game.D.MaxHp() + .5f) Issue("high", "respawn_bad_hp", $"respawned with {P.Hp:0}/{Game.D.MaxHp()} health");
+            if (P.Statuses.List.Count > 0) Issue("low", "respawn_statuses", $"respawned with statuses: {string.Join(",", P.Statuses.List.Select(s => s.Def.Id))}");
+            Did($"died at {Fmt(deadAt)}, respawned at {Fmt(P.GlobalPosition)} with {P.Hp:0} hp");
+            foreach (var x in _spawned.Where(IsInstanceValid)) x.QueueFree();
+        }
+        finally { Game.D.HpPot += pots; }
+    }
+
+    // ================================================================ dungeon: by its door, through the floor to the boss, down, out
+    async Task PhaseDungeon()
+    {
+        var door = NearestIn<Door>("interact", d => d.CanInteract, 3000f);
+        if (door == null) { Issue("high", "no_dungeon_door", "no dungeon door in the world"); return; }
+        Timeline($"dungeon door '{door.Title}' {Flat(door.GlobalPosition - P.GlobalPosition):0} m away");
+        double t0 = Now;
+        if (!await UseThing(door, "the dungeon door " + door.Title, () => Dungeon.Active, arrive: 2.2f, timeout: 60f)) { Issue("high", "dungeon_enter_failed", $"Interact on the door of {door.Title} did not enter the dungeon", shotOk: true); return; }
+        Quiet(60); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f);
+        Timeline($"in dungeon {Dungeon.Key} depth {Dungeon.Depth} after {Now - t0:0.0} s"); await Shot("dungeon_in");
+        await ClearFloor(Left * .55f);
+        // down: the descend pad (after the boss) to the next floor
+        var down = GetTree().GetNodesInGroup("interact").OfType<Pad>().Where(p => p.Down && IsInstanceValid(p)).FirstOrDefault();
+        if (down != null && Left > 40)
+        {
+            int depth0 = Dungeon.Depth;
+            if (await UseThing(down, "the descend pad", () => Dungeon.Depth > depth0, timeout: 60f)) { Quiet(60); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f); await Shot("dungeon_depth" + Dungeon.Depth); Did($"descended to depth {Dungeon.Depth}"); await ClearFloor(Math.Min(40f, Left - 30f), bossToo: false); }
+            else Issue("medium", "descend_failed", "Interact on the descend pad did not go down", shotOk: true);
+        }
+        else if (Dungeon.Active) Timeline("no descend pad (the boss still lives)");
+        // out by the exit pad
+        var exit = GetTree().GetNodesInGroup("interact").OfType<Pad>().Where(p => !p.Down && IsInstanceValid(p)).OrderBy(p => p.GlobalPosition.DistanceSquaredTo(P.GlobalPosition)).FirstOrDefault();
+        if (exit != null && Dungeon.Active && Left > 15)
+        {
+            if (await UseThing(exit, "the exit pad", () => !Dungeon.Active, timeout: Math.Max(10f, Left - 10f))) { await Until(() => !LoadScreen.Busy, 30f); Did("left by the exit pad"); }
+        }
+        if (Dungeon.Active) { Timeline("leaving the dungeon by code (time)"); Dungeon.Leave(false); await Until(() => !LoadScreen.Busy, 30f); }
+    }
+
+    /// <summary>Fights through the floor: the nearest dungeon monster each time (walking there; a short-cut when it cannot be reached), the
+    /// boss last (or first when bossToo and time runs short).</summary>
+    async Task ClearFloor(float budget, bool bossToo = true)
+    {
+        double end = Now + budget; int fought = 0, killed = 0; bool bossDown = false;
+        while (Now < end && Dungeon.Active && HasHero)
+        {
+            if (P.Dead) { _deaths++; Timeline("died in the dungeon"); await Until(() => !P.Dead, 15f); await Until(() => !LoadScreen.Busy, 20f); return; }
+            var boss = Foes(5000f, e => e.FromDungeon && e.Def.Boss).FirstOrDefault();
+            bool goBoss = bossToo && boss != null && (fought >= 5 || end - Now < budget * .5f);
+            var e = goBoss ? boss : NearestFoe(400f, x => x.FromDungeon && !x.Def.Boss) ?? (bossToo ? boss : null);
+            if (e == null) { if (bossToo && !bossDown) bossDown = !Foes(5000f, x => x.FromDungeon && x.Def.Boss).Any(); break; }
+            if (Flat(e.GlobalPosition - P.GlobalPosition) > 12f && !await MoveTo(() => IsInstanceValid(e) ? e.GlobalPosition : P.GlobalPosition, 6f, 25f, shortcut: false, label: e.Def.N))
+                if (IsInstanceValid(e)) { Issue("low", "dungeon_path_blocked", $"could not walk to {e.Def.N} on depth {Dungeon.Depth} (layers, stairs, doors)", shotOk: true); await Hop(ClearSpot(e.GlobalPosition, 3f), "to " + e.Def.N + " in the dungeon"); }
+            if (!IsInstanceValid(e)) continue;
+            if (e.Def.Boss) { Timeline($"boss {e.Def.N} (level {e.Level}, {e.Hp:0} hp)"); await Shot("boss_" + e.Type); }
+            bool k = await Fight(e, e.Def.Boss ? Mathf.Max(30f, (float)(end - Now)) : 30f, "mix");
+            fought++; if (k) killed++; if (k && e.Def.Boss) { bossDown = true; await Wait(1.5f); await Shot("boss_down"); await PickUpLoot(10f); }
+            if (!k && IsInstanceValid(e) && !e.Dead && !e.Def.Boss && Flat(e.GlobalPosition - P.GlobalPosition) > 4f) await Hop(ClearSpot(e.GlobalPosition, 2.5f), "unreachable " + e.Def.N);
+        }
+        Did($"dungeon {Dungeon.Key} depth {Dungeon.Depth}: fought {fought}, killed {killed}{(bossDown ? ", boss down" : "")}");
+    }
+
+    // ================================================================ Scarletta's lair
+    async Task PhaseLair()
+    {
+        var gate = NearestIn<LairGate>("interact", g => g.Key == Dungeon.ScarlettaLair, 5000f);
+        if (gate == null) { Issue("high", "no_lair_gate", "no gate to Scarletta's lair in the world"); return; }
+        if (World.Realm != 0) World.ForceRealm(0);
+        // a hero fit for the lair: level 60 and gear of that level (dev grants)
+        var d = Game.D; Admin.ApplyLocal("level", Math.Max(60, d.Level).ToString());
+        foreach (var slot in PlayerStats.Slots) { if (slot == "weapon") continue; try { d.Eq[slot] = Items.Roll(d.Level, 3f, slot); } catch { } }
+        string wt = d.WType(); for (int i = 0; i < 80; i++) { var w = Items.Roll(d.Level, 3f, "weapon"); if (w.Wt == wt) { d.Eq["weapon"] = w; break; } }
+        d.HpPot += 30; Game.Notify(); P.Hp = d.MaxHp(); Timeline($"dev: hero raised to level {d.Level} with level gear for the lair");
+        if (!await UseThing(gate, "Scarletta's lair gate", () => Dungeon.Active && Dungeon.Key == Dungeon.ScarlettaLair, arrive: 2.2f, timeout: 60f)) { Issue("high", "lair_enter_failed", "Interact on the lair gate did not enter the lair", shotOk: true); return; }
+        Quiet(90); await Until(() => !LoadScreen.Busy, 40f); await Wait(1f); await Shot("lair_in");
+        var boss = await Task.FromResult(Foes(5000f, e => e.Def.Boss && e.FromDungeon).FirstOrDefault());
+        if (boss == null) { await Wait(2f); boss = Foes(5000f, e => e.Def.Boss && e.FromDungeon).FirstOrDefault(); }
+        if (boss == null) { Issue("high", "lair_no_boss", "no boss in the lair"); return; }
+        Timeline($"lair boss {boss.Def.N} level {boss.Level} hp {boss.Hp:0}, {Flat(boss.GlobalPosition - P.GlobalPosition):0} m away");
+        await MoveTo(() => IsInstanceValid(boss) ? boss.GlobalPosition : P.GlobalPosition, 14f, 60f, label: boss.Def.N);
+        await Until(() => !LairIntro.Active, 20f); await Shot("lair_boss");
+        float hp0 = boss.Hp; double end = Now + Math.Max(20, Left - 15);
+        while (Now < end && IsInstanceValid(boss) && !boss.Dead && Dungeon.Active)
+        {
+            if (P.Dead) { _deaths++; Timeline("died to the lair boss"); break; }
+            var adds = NearestFoe(6f, x => !x.Def.Boss && x.FromDungeon);
+            if (adds != null) await Fight(adds, 12f, "mix"); else await Fight(boss, Mathf.Min(25f, (float)(end - Now)), "mix");
+            if (Rng.NextDouble() < .25) await Shot("lair_fight");
+        }
+        bool down = !IsInstanceValid(boss) || boss.Dead;
+        Did($"lair: boss {(down ? "defeated" : $"hp {hp0:0} -> {(IsInstanceValid(boss) ? boss.Hp : 0):0}")}");
+        if (IsInstanceValid(boss) && !down && boss.Hp >= hp0 - 1f) Issue("medium", "lair_boss_untouched", $"{boss.Def.N} took no damage in the time given (level {d.Level} hero)", shotOk: true);
+        if (down) { await Wait(2f); await Shot("lair_won"); var chest = NearestIn<RaidChest>("interact", c => c.CanInteract, 200f); if (chest != null) await UseThing(chest, "the raid chest", () => !chest.CanInteract); }
+        if (P.Dead) await Until(() => !P.Dead, 20f);
+        if (Dungeon.Active) { Dungeon.Leave(false); await Until(() => !LoadScreen.Busy, 30f); }
+    }
+
+    // ================================================================ fast travel and the realm shift
+    async Task PhaseTravel()
+    {
+        // fast travel: the map (M), a known place far away
+        if (await OpenByKey("map", Inputs.Map))
+        {
+            MapView? mv = null; void Find(Node n) { foreach (var c in n.GetChildren()) { if (mv == null && c is MapView m) mv = m; Find(c); } }
+            if (OpenPanel() is { } p) Find(p);
+            var me = P.GlobalPosition;
+            var poi = World.Pois.Where(x => Game.D.Disc.Contains(x.Id) && !x.Sky && x.Id != "village" && new Vector2(x.X - me.X, x.Z - me.Z).Length() > 150f).OrderBy(_ => Rng.Next()).FirstOrDefault();
+            if (mv?.Travel == null || poi == null) { Issue("medium", "travel_unavailable", mv == null ? "the map has no map view" : "no known place to travel to"); await CloseMenu("map"); }
+            else
+            {
+                Timeline($"fast travel to {poi.Name}"); double t0 = Now;
+                mv.Travel(poi);   // what a click on the place does (MapView: a click that did not drag)
+                await Wait(.5f); Quiet(60); await Until(() => !LoadScreen.Busy, 30f); await Wait(.5f);
+                if (Ui.AnyOpen) await CloseMenu("map after travel");
+                float off = Flat(P.GlobalPosition - World.TravelPoint(poi));
+                if (off > 30f) Issue("high", "travel_failed", $"fast travel to {poi.Name} left the hero {off:0} m from it", shotOk: true);
+                else { await Shot("travelled_" + poi.Id); Did($"fast travel to {poi.Name} ({Now - t0:0.0} s)"); await GroundReady(P.GlobalPosition); }
+            }
+        }
+        // the realm shift (R) and back once its cooldown allows
+        if (World.Realm != 0) World.ForceRealm(0);
+        await Until(() => World.ShiftCd <= 0, 15f);
+        await TapA(Inputs.Realm);
+        if (!await Until(() => World.Realm == 1, 4f)) { Issue("high", "realm_shift_failed", "the realm key did not shift to the Shadow realm", shotOk: true); return; }
+        await Wait(2.5f); await Shot("shadow_realm"); Did("shifted to the Shadow realm");
+        var e = NearestFoe(40f); if (e != null) await Fight(e, 20f, "mix");
+        await Until(() => World.ShiftCd <= 0, 30f);
+        await TapA(Inputs.Realm);
+        if (!await Until(() => World.Realm == 0, 4f)) { Issue("high", "realm_shift_back_failed", "the realm key did not shift back to the Light realm"); World.ForceRealm(0); }
+        else { await Wait(1.5f); await Shot("light_realm"); Did("shifted back to the Light"); }
+    }
+}

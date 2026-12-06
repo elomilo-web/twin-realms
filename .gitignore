@@ -56,3 +56,5 @@ perf_log.txt
 
 mobanim_log.txt
 scenery_log.txt
+autoplay_log.txt
+autoplay_err.txt

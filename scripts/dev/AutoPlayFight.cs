@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace TwinRealms;
+
+/// <summary>
+/// AutoPlay's fighting: closes in (or keeps a ranged weapon's distance), faces the foe with the camera, and mixes what a player does:
+/// light chains (taps timed into the combo window), held chains, heavy attacks, a raised guard and parry taps when the foe is close and
+/// hunting, side-steps and rolls, skills off cooldown, a health potion when low. Counts hits, damage dealt and taken for the report.
+/// </summary>
+public partial class AutoPlay
+{
+    public int Swings, Heavies, Guards, Parries, Rolls, SkillCasts, Kills, PotionsDrunk;
+
+    public bool RangedHero => Weapons.Get(Game.D.WType()).Ranged;
+
+    /// <summary>Fights one foe until it dies, the hero dies, or the time is up. style: "mix" (everything), "melee" (no skills), "skills".</summary>
+    public async Task<bool> Fight(Enemy e, float timeout = 40f, string style = "mix")
+    {
+        if (!IsInstanceValid(e)) return true;
+        string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.Hp, lastHit = 0; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
+        float reach = RangedHero ? 9f : 2.3f; bool locked = false;
+        Timeline($"fight {name} (level {e.Level}, {e.Hp:0}/{e.MaxHp:0} hp) style {style}");
+        try
+        {
+            while (t < timeout)
+            {
+                if (!IsInstanceValid(e) || e.Dead) break;
+                if (!HasHero || P.Dead) { Timeline($"died fighting {name}"); return false; }
+                if (Ui.AnyOpen && Ui.InGame) Ui.I!.Close();
+                var to = e.GlobalPosition - P.GlobalPosition; float d = Flat(to);
+                if (d > 40f) { if (!await MoveTo(() => IsInstanceValid(e) ? e.GlobalPosition : P.GlobalPosition, 12f, 20f, label: name)) break; continue; }
+                // lock on now and then (Tab), as players do in a duel
+                if (!locked && d < 15f && Rng.NextDouble() < .5) { await TapA(Inputs.Lock); locked = true; }
+                TurnToward(e.GlobalPosition, .6f);
+                if (P.Hp < Game.D.MaxHp() * .35f && Game.D.HpPot > 0) { await TapA(Inputs.PotHp); PotionsDrunk++; }
+                if (d > reach)
+                {
+                    Hold(Inputs.Forward, true); Hold(Inputs.Sprint, d > 8f && P.St > 25f);
+                    if (P.IsOnFloor() && BlockedAhead()) await TapA(Inputs.Jump);
+                    await Wait(.1f); t += .1f; continue;
+                }
+                Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
+                if (RangedHero && d < 4f) { Hold(Inputs.Back, true); await Wait(.35f); Hold(Inputs.Back, false); t += .35f; }
+                double r = Rng.NextDouble(); float spent;
+                if (style == "skills" || (style == "mix" && r < .22)) spent = await UseSomeSkill(e);
+                else if (r < .5 || style == "melee" && r < .6) spent = await LightChain(Rng.Next(2, 5));
+                else if (r < .62) { await TapA(Inputs.Heavy); Heavies++; await Wait(.7f); spent = .8f; }
+                else if (r < .74 && e.Hunting) spent = await GuardUp();
+                else if (r < .84) spent = await SideStep();
+                else { await TapA(Inputs.Attack, .9f); Swings += 2; spent = .9f; }   // held: the chain on repeat
+                t += spent;
+                if (IsInstanceValid(e)) { if (e.Hp < lastHp - .01f) { lastHp = e.Hp; lastHit = t; } }
+                if (t - lastHit > 14f && IsInstanceValid(e) && !e.Dead)
+                {
+                    Issue("medium", "fight_no_damage", $"{name}: 14 s of attacks at {d:0.0} m without a point of damage (hp {e.Hp:0}/{e.MaxHp:0}, weapon {Game.D.WType()})", shotOk: true);
+                    lastHit = t;   // once per 14 s
+                    if (style != "skills") { Hold(Inputs.Forward, true); await Wait(.4f); Hold(Inputs.Forward, false); }
+                }
+            }
+        }
+        finally { ReleaseAll(); if (locked && Targeting.Current != null) Targeting.Clear(); }
+        bool dead = !IsInstanceValid(e) || e.Dead;
+        if (dead) Kills++;
+        Timeline($"fight {name}: {(dead ? "killed" : "not killed")} in {t:0} s, hero hp {myHp0:0} -> {(HasHero ? P.Hp : 0):0}, kills {kills0} -> {Game.D.Kills}");
+        if (dead && Game.D.Kills <= kills0 && !e.Summoned) Issue("medium", "kill_not_counted", $"{name} died but the kill count did not go up");
+        return dead;
+    }
+
+    /// <summary>A light chain: taps in rhythm (the next press inside the chain window).</summary>
+    async Task<float> LightChain(int n)
+    {
+        float t = 0;
+        for (int i = 0; i < n; i++) { await TapA(Inputs.Attack); Swings++; float gap = .22f + (float)Rng.NextDouble() * .2f; await Wait(gap); t += gap + .07f; }
+        return t;
+    }
+    /// <summary>Guard: held a while (blocking), or a quick tap (a parry try).</summary>
+    async Task<float> GuardUp()
+    {
+        Guards++;
+        if (Rng.NextDouble() < .5) { await TapA(Inputs.Guard, .12f); Parries++; await Wait(.4f); return .55f; }
+        float h = .4f + (float)Rng.NextDouble() * .6f; await TapA(Inputs.Guard, h); return h;
+    }
+    /// <summary>A side-step (strafe) or a roll to a side or back.</summary>
+    async Task<float> SideStep()
+    {
+        string dir = Rng.Next(3) switch { 0 => Inputs.Left, 1 => Inputs.Right, _ => Inputs.Back };
+        Hold(dir, true);
+        if (Rng.NextDouble() < .6) { await Wait(.05f); await TapA(Inputs.Roll); Rolls++; await Wait(.45f); }
+        else await Wait(.45f);
+        Hold(dir, false); return .6f;
+    }
+    /// <summary>One skill from the bar that is off cooldown and paid for; held past the tap time now and then (a channel).</summary>
+    async Task<float> UseSomeSkill(Enemy? e)
+    {
+        var bar = Game.D.Bar; var ready = new List<int>();
+        for (int i = 0; i < bar.Length; i++) if (!string.IsNullOrEmpty(bar[i]) && P.CdOf(bar[i]) <= 0 && Skills.Get(bar[i]) != null) ready.Add(i);
+        if (ready.Count == 0) return await LightChain(2);
+        int s = ready[Rng.Next(ready.Count)]; string id = bar[s]; var def = Skills.Get(id);
+        if (e != null && IsInstanceValid(e)) Targeting.Set(e);
+        bool chan = SpellChannel.Can(def) && Rng.NextDouble() < .35;
+        float hold = chan ? .6f + (float)Rng.NextDouble() * 2.2f : .07f;
+        await TapA("spell" + (s + 1), hold); SkillCasts++;
+        NoteCast(id);
+        float w = Mathf.Clamp(Skills.Compute(id).Cast + .3f, .3f, 2f); await Wait(w);
+        return hold + w;
+    }
+
+    // ---------------------------------------------------------------- backstab: sneak behind an unaware foe and hold attack
+    public async Task<bool> TryBackstab(Enemy e)
+    {
+        if (!IsInstanceValid(e) || e.Dead) return false;
+        Timeline($"backstab try on {e.Def.N}");
+        await MoveTo(() => IsInstanceValid(e) ? e.GlobalPosition : P.GlobalPosition, 7f, 25f, sprint: false, label: e.Def.N);
+        if (!P.Sneaking) await TapA(Inputs.Sneak);
+        try
+        {
+            // circle round it at arm's length, eight points, until the prompt shows
+            for (int k = 0; k < 10 && IsInstanceValid(e) && !e.Dead; k++)
+            {
+                float a = (float)(k * Mathf.Tau / 8f) + e.Rotation.Y; var at = e.GlobalPosition + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 1.6f;
+                await MoveTo(at, .5f, 6f, sprint: false, shortcut: false, label: "behind " + e.Def.N);
+                TurnToward(e.GlobalPosition, 3f); await Wait(.2f);
+                if (P.BackstabPrompt != "")
+                {
+                    await TapA(Inputs.Attack, .7f);
+                    bool cine = await Until(() => P.BackstabCine, 1.2f);
+                    Timeline($"backstab on {e.Def.N}: prompt seen, cinematic {(cine ? "played" : "did not play")}");
+                    if (!cine) Issue("medium", "backstab_failed", $"the backstab prompt showed behind {e.Def.N} but holding attack did not start the backstab", shotOk: true);
+                    await Wait(2.5f); return cine;
+                }
+            }
+            Timeline($"backstab on {e.Def.N}: no prompt from any side (it may have noticed the hero)");
+            return false;
+        }
+        finally { if (HasHero && P.Sneaking) await TapA(Inputs.Sneak); }
+    }
+}
