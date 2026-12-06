@@ -36,6 +36,24 @@ public partial class Player
             var n = GetSlideCollision(0).GetNormal(); n.Y = 0;
             if (n.LengthSquared() > .01f) { var to = GlobalPosition + n.Normalized() * .06f; if (Fits(to)) GlobalPosition = to; }
         }
+        // still held after 0.7 s (wedged on a counter under an awning, between posts and a ledge, on a prop's rim: the nudge has no way
+        // out): set down on the nearest free spot beside it, level or a block lower first (autoplay round 2: a market stall counter, 2026-12-06)
+        if (_perchT > .7f)
+        {
+            var p = GlobalPosition; bool free = Fits(p);
+            for (float rr = .6f; rr <= 2.4f; rr += .6f)
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * Mathf.Tau / 12f; var o = new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr);
+                    foreach (float dy in new[] { 0f, -1f, 1f })
+                    {
+                        var q = p + o + Vector3.Up * dy;
+                        if (!Fits(q) || free && SafeSpot(p, q).DistanceSquaredTo(q) > .01f) continue;   // (from a clear spot: only somewhere reachable in a straight line)
+                        GlobalPosition = q; Velocity = Vector3.Zero; _perchT = 0; ResetPhysicsInterpolation(); return;
+                    }
+                }
+            _perchT = 0;   // nowhere free: try again in a moment
+        }
     }
 
     /// <summary>Usable as the "playing" test: the mouse captured, or the autoplay / AnimeTool bot pressing keys by code (BotKeys).</summary>

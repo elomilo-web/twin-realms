@@ -47,7 +47,12 @@ public partial class Player
             float hv = new Vector2(v.X, v.Z).Length();
             _swimPh += dt * (hv > .5f ? 2.6f : 1.3f);
         }
-        else _fluidSpeed = .75f;   // wading
+        else
+        {
+            _fluidSpeed = .75f;   // wading
+            // standing chest-deep on the bed of a pool (a well, a dug pit) against a wall too high to step or jump: climb out the same way
+            if (!down && v.Y <= .1f && SwimClimbOut(v, surf)) v.Y = Mathf.Max(v.Y, 0f);
+        }
         BreathTick(dt);
         return true;
     }
@@ -66,7 +71,9 @@ public partial class Player
         if (feet < surf - 1.75f) return false;   // only from (near) the surface, not from the lake bed
         var hv = new Vector3(v.X, 0, v.Z); if (hv.LengthSquared() < .16f) return false;
         var fwd = hv.Normalized(); var side = new Vector3(-fwd.Z, 0, fwd.X);
-        float maxTop = surf + Tune.F("move.swimClimb", 1.1f), head = 1.75f;
+        // a mantle: a rim up to game.move.swimClimb (1.8 m) above the water. The 1.1 m of round 1 left heroes trapped in the Oakhaven well
+        // (StructGen.Well: water one block under the plaza inside a rim one block above it) and pools like it (autoplay round 2, 2026-12-06)
+        float maxTop = surf + Tune.F("move.swimClimb", 1.8f), head = 1.75f;
         bool Solid(int x, int y, int z) { byte b = a.Get(x, y, z); if (b == 0 || b == 255) return false; var d = Blocks.Def(b); return d.Solid && !d.IsFluid; }
         foreach (float s in new[] { 0f, .7f, -.7f })
         {
