@@ -394,7 +394,7 @@ public partial class Avatar
                 foreach (var c in gsk.GetChildren())
                     if (c is MeshInstance3D mi)
                     {
-                        gsk.RemoveChild(mi); _sk.AddChild(mi); mi.Skeleton = mi.GetPathTo(_sk); list.Add(mi);
+                        mi.Owner = null; gsk.RemoveChild(mi); _sk.AddChild(mi);   // owner cleared first: else Godot warns (with a C# backtrace) for every gear piece mi.Skeleton = mi.GetPathTo(_sk); list.Add(mi);
                         if (slot == "head") _kkHead.Add(mi);
                         if (tint is { } t)
                             for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
