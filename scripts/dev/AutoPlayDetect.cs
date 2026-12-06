@@ -297,11 +297,14 @@ public partial class AutoPlay
 
     // ---------------------------------------------------------------- monsters
     sealed class MobTrack { public Vector3 Pos; public double MovedAt, HuntSince = -1, BestAt; public float Best = 1e9f; public List<float>? Pose; public bool Told, ToldFar, ToldCorpse, ToldSlide; public int Slides; }
-    readonly Dictionary<ulong, MobTrack> _mobs = new(); bool _poseTurn;
+    readonly Dictionary<ulong, MobTrack> _mobs = new(); bool _poseTurn; Vector3 _mobMe; bool _mobMeSet;
     public int MobsSeen, MobsHunted;
     void MonsterChecks(float dt)
     {
         var me = P.GlobalPosition; _poseTurn = !_poseTurn; var seen = new HashSet<ulong>();
+        // the hero's own pace since the last look: a hero running off (or teleported by a short-cut) is not a monster that cannot arrive
+        float heroStep = _mobMeSet ? Flat(me - _mobMe) : 0f, heroSpd = heroStep / Mathf.Max(.016f, dt); _mobMe = me; _mobMeSet = true;
+        bool heroJumped = heroStep > 8f;
         foreach (var e in Enemy.All.Where(x => IsInstanceValid(x) && x.Visible && x.Active && x.GlobalPosition.DistanceSquaredTo(me) < 45f * 45f).OrderBy(x => x.GlobalPosition.DistanceSquaredTo(me)).Take(14))
         {
             ulong id = e.GetInstanceId(); seen.Add(id); var pos = e.GlobalPosition;
@@ -321,8 +324,13 @@ public partial class AutoPlay
             {
                 if (m.HuntSince < 0) { m.HuntSince = Now; m.Best = dist; m.BestAt = Now; MobsHunted++; }
                 if (dist < m.Best - 1f) { m.Best = dist; m.BestAt = Now; }
-                // frozen: hunting, away from the hero, has not moved for 5 s and its pose is still
-                if (dist > 4.5f && Now - m.MovedAt > 5 && !m.Told && !e.Def.Boss)
+                // not a failure to arrive: the hero teleported or is outrunning it (faster than ~3/4 of its speed), or a ranged kind is
+                // holding its range (archers and casters keep back on purpose: EnemyAi keep / range)
+                float range = e.Def.Range > 0 ? e.Def.Range : 20f;
+                if (heroJumped || heroSpd > e.Def.Spd * .75f || (e.Def.Ranged != null && dist <= range + 2f)) { m.Best = dist; m.BestAt = Now; }
+                // frozen: hunting, away from the hero, has not moved for 5 s and its pose is still (a pose the level of detail holds,
+                // out of the picture, does not count: EnemyLod.cs PoseHeld)
+                if (dist > 4.5f && Now - m.MovedAt > 5 && !m.Told && !e.Def.Boss && !e.PoseHeld)
                 {
                     var pose = e.PoseSample(); bool still = m.Pose != null && PoseDiff(m.Pose, pose) < 1e-4f; m.Pose = pose;
                     if (still) { m.Told = true; Issue("medium", "monster_frozen", $"{nm} is hunting the hero {dist:0} m away but has not moved or animated for {Now - m.MovedAt:0} s", shotOk: true); }
@@ -332,8 +340,11 @@ public partial class AutoPlay
                 { m.ToldFar = true; Issue("medium", "monster_never_arrives", $"{nm} has hunted the hero for {Now - m.HuntSince:0} s and is still {dist:0} m away (no closer for {Now - m.BestAt:0} s; stuck in a wall?)", shotOk: true); }
             }
             else m.HuntSince = -1;
-            // sliding: moving over the ground with a pose that does not change (two samples a quarter second apart)
-            if (_poseTurn) m.Pose = e.PoseSample();
+            // sliding: moving over the ground with a pose that does not change (two samples a quarter second apart). A body whose pose
+            // the monster level of detail holds on purpose (out of the picture, past its far version: EnemyLod.cs) is not drawn
+            // animating, so it is not sliding either: it is skipped and its count starts over.
+            if (e.PoseHeld) { m.Pose = null; m.Slides = 0; }
+            else if (_poseTurn) m.Pose = e.PoseSample();
             else if (m.Pose != null && e.GaitGround > .8f && e.HasModel)
             {
                 var now = e.PoseSample(); if (now.Count > 0 && PoseDiff(m.Pose, now) < 1e-4f) { m.Slides++; if (m.Slides >= 3 && !m.ToldSlide) { m.ToldSlide = true; Issue("medium", "monster_sliding", $"{nm} moves at {e.GaitGround:0.0} m/s with no animation (clip '{e.GaitClip}')", shotOk: true); } }

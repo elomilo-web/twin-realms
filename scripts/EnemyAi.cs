@@ -75,9 +75,23 @@ public partial class Enemy
     /// is reached by the stairs, the next cell on the grid way, not by pressing against the cliff under a balcony. Else straight at them.</summary>
     Vector3 ChaseDir(Vector3 toP, Node3D? pl)
     {
-        if (!FromDungeon || !Dungeon.Active || pl == null || Mathf.Abs(pl.GlobalPosition.Y - GlobalPosition.Y) < 1.6f) return toP.Normalized();
+        if (!FromDungeon || !Dungeon.Active || pl == null) return toP.Normalized();
+        // same layer and in plain sight: straight at them. Out of sight (a wall, a pillar, the corner of a corridor between) the grid
+        // way leads round it too, instead of pressing into the wall until the steering finds a side (lair shades stuck 20-30 m off)
+        if (Mathf.Abs(pl.GlobalPosition.Y - GlobalPosition.Y) < 1.6f && (toP.LengthSquared() < 9f || ChaseSees(pl))) return toP.Normalized();
         var w = Dungeon.WayTo(GlobalPosition, pl.GlobalPosition) - GlobalPosition; w.Y = 0;
         return w.LengthSquared() > .04f ? w.Normalized() : toP.Normalized();
+    }
+    float _cdLosT; bool _cdLos = true;
+    /// <summary>A clear line from this monster to the hero (walls only, layer 1), looked at every ~0.3 s.</summary>
+    bool ChaseSees(Node3D pl)
+    {
+        _cdLosT -= (float)GetPhysicsProcessDeltaTime(); if (_cdLosT > 0) return _cdLos;
+        _cdLosT = .28f + GD.Randf() * .08f;
+        var from = GlobalPosition + Vector3.Up * Mathf.Min(1.2f, HeightM() * .7f); var to = pl.GlobalPosition + Vector3.Up * 1.0f;
+        var q = PhysicsRayQueryParameters3D.Create(from, to, 1); q.Exclude = SelfEx();
+        _cdLos = GetWorld3D().DirectSpaceState.IntersectRay(q).Count == 0;
+        return _cdLos;
     }
     /// <summary>Just gave up a chase: does not notice heroes on its own for rules.giveUpCalm seconds (a blow still wakes it).</summary>
     bool Calmed => Time.GetTicksMsec() < _calmUntil;

@@ -27,6 +27,12 @@ public partial class Enemy
 
     static bool MonsterLodOn => PerfCfg.On("monsterLod.on", true);
 
+    /// <summary>
+    /// The body's pose is held on purpose right now: out of the picture (tier 0), not drawn (-1), a procedural animal past its far version
+    /// or not stepping, or the whole body stopped (an idle one out of view, enemies.offViewStill). Checks of "is it animating" skip these.
+    /// </summary>
+    public bool PoseHeld => !_bodyRun || (_alManual && _alEvery <= 0) || _alFarSkip || (_cm != null && IsInstanceValid(_cm) && _cm.LodEvery <= 0);
+
     /// <summary>From _Ready of a monster in the registry: the one frame hook (all monsters are driven from it) is connected once.</summary>
     void AnimLodHook()
     {

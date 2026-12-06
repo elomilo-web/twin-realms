@@ -1146,7 +1146,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 if (Def.Breath) { _breathCd -= dt; if (_breathCd <= 0 && dist < 24f) { _state = State.Breath; _breathT = 0; _breathCd = 9f; Sfx.Play("roar"); break; } }
                 if (ranged)
                 {
-                    if (dist > range * 0.9f) move = toP.Normalized() * Def.Spd;
+                    if (dist > range * 0.9f) move = ChaseDir(toP, pl) * Def.Spd;   // (round walls in a dungeon, EnemyAi.cs)
                     else if (dist < keep) move = -toP.Normalized() * Def.Spd * 0.8f;
                     else { var side = new Vector3(-toP.Z, 0, toP.X).Normalized() * ((GetInstanceId() % 2 == 0) ? 1 : -1); move = side * Def.Spd * 0.4f; }
                     if (dist <= range && _timer <= 0) { _state = State.Wind; _timer = WindTotal; _swingSerial++; Telegraph(); }
