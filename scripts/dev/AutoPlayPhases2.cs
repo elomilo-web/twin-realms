@@ -371,8 +371,7 @@ public partial class AutoPlay
         if (World.Realm != 0) World.ForceRealm(0);
         // a hero fit for the lair: level 60 and gear of that level (dev grants)
         var d = Game.D; Admin.ApplyLocal("level", Math.Max(60, d.Level).ToString());
-        foreach (var slot in PlayerStats.Slots) { if (slot == "weapon") continue; try { d.Eq[slot] = Items.Roll(d.Level, 3f, slot); } catch { } }
-        string wt = d.WType(); for (int i = 0; i < 80; i++) { var w = Items.Roll(d.Level, 3f, "weapon"); if (w.Wt == wt) { d.Eq["weapon"] = w; break; } }
+        GrantUsableGear(d, 3f, always: true);   // (round 18: this grant ignored proficiency and put a kite shield on a samurai)
         d.HpPot += 30; Game.Notify(); P.Hp = d.MaxHp(); Timeline($"dev: hero raised to level {d.Level} with level gear for the lair");
         // the gate stands on the Lumen Aerie sky island (~150 m up): a far or low hero takes a short-cut onto the island itself, at the spot
         // the lair lets heroes out (Dungeon.LairReturn), not onto the ground below it
@@ -579,15 +578,19 @@ public partial class AutoPlay
         if (World.Realm != 1) { Issue("high", "portal_cross_failed", $"standing in the lit Shadow Portal did not take the hero to the Shadow Realm (realm {World.Realm})", shotOk: true); return; }
         await Shot("shadow_realm"); Did("crossed into the Shadow Realm by the portal");
         var e = NearestFoe(30f); if (e != null) await Fight(e, 15f, "mix");
-        // back: the return portal stands beside the landing spot
-        if (BlockWorld.I?.Area is { } b2 && FindBlock(b2, P.GlobalPosition, ShadowGen.Portal, 14) is { } rp)
+        // back: the return portal stands beside the landing spot. The game builds it once its ground has streamed in (ShadowPortal
+        // _pending: up to 20 s after the crossing); round 18 looked at once and called it missing, so wait for it
+        Vector3I? rpFound = null; double tr = Now;
+        await Until(() => BlockWorld.I?.Area is { } bw && (rpFound = FindBlock(bw, P.GlobalPosition, ShadowGen.Portal, 14)) != null, 22f, .5f);
+        Timeline($"return portal: {(rpFound != null ? "found" : "none")} after {Now - tr:0.0} s of waiting");
+        if (BlockWorld.I?.Area is { } b2 && rpFound is { } rp)
         {
             await ThroughPortal(b2, rp, "return portal", () => LoadScreen.Busy || World.Realm != 1);
             Quiet(40); await Landed("return portal crossing");
             if (World.Realm == 1) Issue("medium", "portal_return_failed", "standing in the return portal (7 s) did not bring the hero back to the Lands", shotOk: true);
             else { await Shot("back_from_shadow"); Did("came back through the return portal"); }
         }
-        else Issue("medium", "portal_return_missing", "no return portal within 7 m of where the hero landed in the Shadow Realm", shotOk: true);
+        else Issue("medium", "portal_return_missing", $"no return portal within 14 blocks of the hero in the Shadow Realm 22 s after landing (hero at {Fmt(P.GlobalPosition)})", shotOk: true);
         if (World.Realm != 0) { await Hop(World.OnGround(0, 9, .6f), "home from the Shadow Realm"); }
     }
     /// <summary>

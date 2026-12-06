@@ -215,6 +215,14 @@ public partial class AutoPlay : Node
         if (World.Realm != 0) World.ForceRealm(0);
         foreach (var e in _spawned) if (IsInstanceValid(e)) e.QueueFree();
         _spawned.Clear();
+        // a town bounty and its guards hunting the hero (a resisted arrest): noted, then cleared, so the next phase is not one long guard
+        // fight (round 18: four phases ran out of time fighting Town Guards on every walk)
+        if (Game.D.Bounty is { Count: > 0 } bounty)
+        {
+            int guards = 0; foreach (var g in Enemy.All.OfType<Enemy>().Where(x => IsInstanceValid(x) && !x.Dead && x.Type == "townGuard").ToList()) { g.QueueFree(); guards++; }
+            Timeline($"cleanup: dev: a bounty ({string.Join(", ", bounty.Select(kv => $"{kv.Key} {kv.Value}g"))}) and {guards} hunting town guards cleared");
+            bounty.Clear(); Game.Notify();
+        }
         Targeting.Clear(); Admin.God = false;
         for (int i = 0; i < 100 && LoadScreen.Busy; i++) await Delay(.1f);
         if (P.Dead) { for (int i = 0; i < 80 && P.Dead; i++) await Delay(.1f); }

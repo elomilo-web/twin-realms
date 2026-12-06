@@ -77,6 +77,7 @@ public partial class AutoPlay
         {
             if (Left < 60) { Timeline("inventory: the slots cut short for time"); break; }
             var it = d.Eq.GetValueOrDefault(slot); if (it == null) continue;
+            if (Proficiency.Why(d, it) is { } noUse) { Timeline($"inventory: {slot} holds {it.Name}, which the class cannot use ({noUse}): not taken off (it could not go back on)"); continue; }
             if (it.Slot != slot) { Timeline($"inventory: {slot} holds {it.Name} (a {it.Slot}: an off-hand weapon), not clicked"); continue; }
             string sig0 = StatSig(d);
             var cell = Descendants(OpenPanel()).OfType<ItemSlot>().FirstOrDefault(c => c.Empty == slot);

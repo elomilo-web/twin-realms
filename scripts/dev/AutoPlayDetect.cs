@@ -317,7 +317,7 @@ public partial class AutoPlay
     }
 
     // ---------------------------------------------------------------- monsters
-    sealed class MobTrack { public Vector3 Pos; public double MovedAt, HuntSince = -1, BestAt; public float Best = 1e9f; public List<float>? Pose, FrozePose; public double FrozeAt; public Vector3 PosePos; public bool Told, ToldFar, ToldCorpse, ToldSlide; public int Slides; }
+    sealed class MobTrack { public Vector3 Pos; public double MovedAt, HuntSince = -1, BestAt; public float Best = 1e9f; public List<float>? Pose, FrozePose; public double FrozeAt, SeenAt = -1e9; public Vector3 PosePos; public bool Told, ToldFar, ToldCorpse, ToldSlide; public int Slides; }
     readonly Dictionary<ulong, MobTrack> _mobs = new(); bool _poseTurn; Vector3 _mobMe; bool _mobMeSet;
     public int MobsSeen, MobsHunted;
     void MonsterChecks(float dt)
@@ -337,6 +337,10 @@ public partial class AutoPlay
         {
             ulong id = e.GetInstanceId(); seen.Add(id); var pos = e.GlobalPosition;
             if (!_mobs.TryGetValue(id, out var m)) { _mobs[id] = m = new MobTrack { Pos = pos, MovedAt = Now, BestAt = Now }; MobsSeen++; }
+            // back in view after a while away (the hero left on a fast travel or a realm crossing, it slept out of range): its clocks start
+            // over. Round 18: Oakhaven's Town Guards "hunted for 24 s" counted from before the hero left for the Shadow Realm
+            if (Now - m.SeenAt > 1.5) { m.Pos = pos; m.MovedAt = Now; m.BestAt = Now; m.Best = 1e9f; m.Pose = null; m.FrozePose = null; m.Slides = 0; if (m.HuntSince >= 0) m.HuntSince = Now; }
+            m.SeenAt = Now;
             string nm = $"{e.Def.N} (level {e.Level})";
             if (!float.IsFinite(pos.X) || !float.IsFinite(pos.Y)) { if (!m.Told) Issue("high", "monster_nan", nm + ": position is not a number"); m.Told = true; continue; }
             if (e.Dead)

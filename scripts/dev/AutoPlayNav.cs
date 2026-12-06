@@ -36,16 +36,26 @@ public partial class AutoPlay
     {
         Shortcuts++; Timeline($"short-cut teleport to ({at.X:0},{at.Y:0},{at.Z:0}): {why}");
         ReleaseAll();
-        // a long hop (round 17: 800 m, no load screen, into a hill whose chunk was not built: the hero fell under the world): wait for the
-        // target's ground (5 s at most), then stand him on it (World.StandAt) unless the target is well above it (a sky island, a roof)
-        if (!Dungeon.Active && BlockWorld.I != null && Flat(at - P.GlobalPosition) > 200f)
+        // a long hop (round 17: 800 m, no load screen, into a hill whose chunk was not built: the hero fell under the world). The blocks
+        // stream round the hero, so (round 18) waiting for the target's ground BEFORE the hop never came true and cost 5 s a hop: teleport
+        // onto the stand height first, wait for the ground round the hero (5 s at most), then seat him on World.StandAt again, unless the
+        // target is well above the ground (a sky island, a roof)
+        bool longHop = !Dungeon.Active && BlockWorld.I != null && Flat(at - P.GlobalPosition) > 200f;
+        bool onGround = false;
+        if (longHop) { float st0 = World.StandAt(at.X, at.Z); onGround = at.Y < st0 + 20f; if (onGround) at = new Vector3(at.X, Mathf.Max(at.Y, st0 + .2f), at.Z); }
+        P.Teleport(at, P.Rotation.Y);
+        if (longHop)
         {
-            double tw = Now; await Until(() => BlockWorld.I == null || BlockWorld.I.ReadyAround(at, 1), 5f, .1f);
-            float stand = World.StandAt(at.X, at.Z);
-            if (at.Y < stand + 20f) at = new Vector3(at.X, Mathf.Max(at.Y, stand + .2f), at.Z);
-            Timeline($"long hop: ground {(BlockWorld.I?.ReadyAround(at, 1) == true ? "ready" : "not ready")} after {Now - tw:0.0} s, placed at y {at.Y:0.0} (stand {stand:0.0})");
+            double tw = Now; bool ready = await Until(() => BlockWorld.I == null || !HasHero || BlockWorld.I.ReadyAround(P.GlobalPosition, 1), 5f, .1f);
+            if (onGround && HasHero)
+            {
+                var p = P.GlobalPosition; float stand = World.StandAt(p.X, p.Z);
+                if (p.Y < stand + .1f || Flat(p - at) > .5f) P.Teleport(new Vector3(at.X, stand + .2f, at.Z), P.Rotation.Y);
+                Timeline($"long hop: ground round the hero {(ready ? "ready" : "not ready")} after {Now - tw:0.0} s; seated at y {stand + .2f:0.0}");
+            }
+            else Timeline($"long hop: ground round the hero {(ready ? "ready" : "not ready")} after {Now - tw:0.0} s");
         }
-        P.Teleport(at, P.Rotation.Y); await Wait(.4f); await GroundReady(at);
+        await Wait(.4f); await GroundReady(at);
         await Landed("hop");
     }
     /// <summary>After any teleport, fast travel or portal: waits until the loading screen has lifted and the hero stands on the floor (5 s
@@ -103,7 +113,7 @@ public partial class AutoPlay
                 if (Ui.AnyOpen && Ui.InGame) { Ui.I!.Close(); }
                 // a monster hunting the hero right beside the way (a bandit camp's crowd, round 14: held 3 s among their bodies): cleared
                 // first, as a player would, then the walk goes on (not inside a fight: Fight walks with MoveTo itself)
-                if (!FightOn && Left > 15f && NearestFoe(3.5f, x => x.Hunting && x.Hp > 0 && !x.Dead) is { } biter)
+                if (!FightOn && Left > 15f && NearestFoe(3.5f, x => x.Hunting && x.Hp > 0 && !x.Dead && x.Type != "townGuard") is { } biter)   // (not the watch: killing guards grows the bounty)
                 {
                     Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
                     Timeline($"walking to {(label == "" ? "a goal" : label)}: {biter.Def.N} attacks on the way; fighting it");
@@ -576,7 +586,9 @@ public partial class AutoPlay
             float flat = Flat(spot - P.GlobalPosition);
             if (flat > 140f) return (spot, 40f);   // a long trip: MoveTo short-cuts it
             var (len, found) = await WayLength(spot);
-            if (found || flat < 5f) return (spot, Mathf.Min(WalkBudget(len), Mathf.Max(8f, Left - 10f)));
+            // a long way there (round 18: 70+ m to "a place to die", 40 s of a 54 s phase): a short-cut, as a player would ride
+            if (found && len > 60f) { await Hop(spot, $"{label}: {len:0} m of walking"); return (spot, 8f); }
+            if (found || flat < 5f) return (spot, Mathf.Clamp(WalkBudget(len), 8f, Mathf.Max(8f, Left * .35f)));
         }
         Timeline($"{label}: no block way to 4 open-ground spots; short-cut next to the last one");
         await Hop(spot, $"{label}: no walkable open ground found");

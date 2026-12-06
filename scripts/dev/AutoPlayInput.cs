@@ -179,7 +179,10 @@ public partial class AutoPlay
     }
     /// <summary>Words on buttons the bot never presses while exploring (they end the run, throw things away or change the window).</summary>
     static readonly string[] Unsafe = { "quit", "exit", "title", "delete", "log out", "logout", "disassemble", "scrap", "salvage", "drop", "sell", "destroy", "dismantle",
-        "reset", "refund", "respec", "unlearn", "default", "fullscreen", "window", "resolution", "vsync", "unstuck", "online", "host", "join", "multiplayer", "release", "abandon", "discard", "trash", "x" };
+        "reset", "refund", "respec", "unlearn", "default", "fullscreen", "window", "resolution", "vsync", "unstuck", "online", "host", "join", "multiplayer", "release", "abandon", "discard", "trash", "x",
+        // crimes from a random dialog answer (round 18: a resisted arrest set town guards on the hero for the rest of the run; each one
+        // killed grew the bounty, and every walk stopped to fight them)
+        "resist", "insult", "steal", "pickpocket", "threaten" };
     public static bool SafeButton(Button b)
     {
         string t = ButtonText(b).ToLowerInvariant(); if (t == "") return false;

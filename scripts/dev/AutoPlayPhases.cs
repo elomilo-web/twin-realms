@@ -42,6 +42,29 @@ public partial class AutoPlay
         _phaseNames.Clear(); _phaseNames.AddRange(_phases.Select(p => p.Name));
     }
 
+    /// <summary>Dev grant: gear of the hero's level in every slot, only what the class may wear (round 17/18: a samurai was handed kite
+    /// shields its class cannot use; the game only takes such gear off on load or when proficiencies change, so the grant follows the rule
+    /// the pack's equip click follows), and a weapon of the class's own type (random rolls never made a katana). always = replace every
+    /// slot; else a worn piece is kept half the time.</summary>
+    void GrantUsableGear(PlayerStats d, float bonus, bool always)
+    {
+        foreach (var slot in PlayerStats.Slots)
+        {
+            if (slot == "weapon") continue;
+            try
+            {
+                if (!always && d.Eq.TryGetValue(slot, out var cur) && cur != null && Proficiency.Why(d, cur) == null && Rng.NextDouble() >= .5) continue;
+                for (int i = 0; i < 16; i++) { var it = Items.Roll(d.Level, bonus, slot); if (Proficiency.Why(d, it) == null) { d.Eq[slot] = it; break; } }
+                if (d.Eq.GetValueOrDefault(slot) is { } worn && Proficiency.Why(d, worn) != null) d.Eq[slot] = null;
+            }
+            catch (Exception e) { Issue("medium", "grant_failed", $"rolling gear for {slot} threw: {e.Message}"); }
+        }
+        string wt = d.WType();
+        if (wt != "unarmed") { var w = Items.Roll(d.Level, bonus, "weapon", wt: wt); if (Proficiency.Why(d, w) == null) d.Eq["weapon"] = w; }
+        if (d.Weapon?.Two == true && d.Eq.GetValueOrDefault("shield") is { Slot: "shield" }) d.Eq["shield"] = null;   // (both hands on the weapon)
+        Game.Notify();
+    }
+
     /// <summary>Class and race for this run from the seed: every class (and race) comes round over the runs, so their skills all get tested.</summary>
     (string cls, string race) SeedHero()
     {
@@ -130,24 +153,7 @@ public partial class AutoPlay
         Admin.ApplyLocal("level", "30");
         d.HpPot += 40; d.MpPot += 40; d.Gold += 20000; d.Horse = true;
         foreach (var poi in World.Pois) if (!d.Disc.Contains(poi.Id)) d.Disc.Add(poi.Id);
-        foreach (var slot in PlayerStats.Slots)
-        {
-            if (slot == "weapon") continue;
-            // only gear the class may wear (round 17: a samurai was handed a kite shield its class cannot use; the game only takes such
-            // gear off on load or when proficiencies change, so the grant must follow the rule the pack's equip click follows)
-            try
-            {
-                if (d.Eq.TryGetValue(slot, out var cur) && cur != null && Rng.NextDouble() >= .5) continue;
-                for (int i = 0; i < 16; i++) { var it = Items.Roll(d.Level, 2f, slot); if (Proficiency.Why(d, it) == null) { d.Eq[slot] = it; break; } }
-                if (d.Eq.GetValueOrDefault(slot) is { } worn && Proficiency.Why(d, worn) != null) d.Eq[slot] = null;
-            }
-            catch (Exception e) { Issue("medium", "grant_failed", $"rolling gear for {slot} threw: {e.Message}"); }
-        }
-        // a weapon of the class's own type at the hero's level (round 17: random rolls never made a katana, so the samurai kept its worn-out
-        // starting blade, dmg 2, and every fight read as the fists')
-        string wt = d.WType();
-        if (wt != "unarmed") { var w = Items.Roll(d.Level, 2f, "weapon", wt: wt); if (Proficiency.Why(d, w) == null) d.Eq["weapon"] = w; }
-        if (d.Weapon?.Two == true && d.Eq.GetValueOrDefault("shield") is { Slot: "shield" }) d.Eq["shield"] = null;   // (both hands on the weapon)
+        GrantUsableGear(d, 2f, always: false);
         int granted = 0;
         foreach (var k in Skills.All) if (k.Kind != "resurrect" && !d.Skills.ContainsKey(k.Id)) { d.Skills[k.Id] = new SkillState { Rank = 3 }; granted++; }
         foreach (var kind in new[] { "pickaxe", "axe", "shovel" }) for (int t = 1; t <= ToolDb.Tiers(kind); t++) ToolDb.Give(d, kind, t);
