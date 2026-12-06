@@ -120,7 +120,8 @@ public partial class CameraRig : Node3D
         var chest = Target.GlobalPosition + Vector3.Up * 1.2f;
         var at = _arm.GlobalTransform; var start = at.Origin; var back = at.Basis.Z.Normalized();
         // a tree's crown has no collider, so the arm swung into the leaves and the view was a wall of green (round 3; TreeChop.InCanopy)
-        bool Ok(Vector3 c) => SightClear(space, c, chest) && !TreeChop.InCanopy(c);
+        // (and not inside a wall or roof: a ray that starts inside one never hits it, so the view read as clear; round 14)
+        bool Ok(Vector3 c) => SightClear(space, c, chest) && !TreeChop.InCanopy(c) && !InsideSolid(c, .08f);
         if (Ok(start + back * _camLen)) return;
         foreach (float f in new[] { .8f, .6f, .45f, .3f, .15f, 0f })
         {
@@ -134,6 +135,17 @@ public partial class CameraRig : Node3D
         _camLen = near; _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, near); _sightHold = .3f;
     }
     float _sightHold;
+
+    static readonly System.Collections.Generic.Dictionary<float, SphereShape3D> _inSph = new();
+    /// <summary>A small sphere at p overlaps a wall, roof or block (static world only: not creatures, not the hero).</summary>
+    bool InsideSolid(Vector3 p, float r)
+    {
+        if (GetWorld3D()?.DirectSpaceState is not { } space) return false;
+        if (!_inSph.TryGetValue(r, out var sph)) _inSph[r] = sph = new SphereShape3D { Radius = r };
+        var q = new PhysicsShapeQueryParameters3D { Shape = sph, Transform = new Transform3D(Basis.Identity, p), CollisionMask = 1, Exclude = _armEx };
+        foreach (var hit in space.IntersectShape(q, 4)) if (hit["collider"].AsGodotObject() is StaticBody3D) return true;
+        return false;
+    }
 
     /// <summary>
     /// The SpringArm3D puts the camera at its own hit length on every physics step (its sphere cast along the arm). That cast misses a tree
@@ -315,6 +327,10 @@ public partial class CameraRig : Node3D
             _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
             float stepY = Target is Player stepP ? -stepP.StepLift : 0f;   // a block step: the view rises with the eased model, not with the body's jump up
             var head = tp + new Vector3(0, 1.6f + _sneakY + stepY, 0);
+            // under a low eave or ceiling the head point itself can sit inside it, and every cast that starts there (the clear check
+            // below, FitShoulder, the arm) passes out through it: the camera ended up in a roof (autoplay round 14 camera_in_geometry,
+            // Oakhaven). Start from the chest then: the hero's body fits there.
+            if (InsideSolid(head, .2f)) head = tp + new Vector3(0, 1.1f, 0);
             var goal = head + _lead + _frame;
             GlobalPosition = GlobalPosition.Lerp(goal, 1f - Mathf.Exp(-14f * (float)delta));
             // the look point is pulled off the hero (look-ahead, lock framing toward the foe, the lag): never past a wall from the hero's
