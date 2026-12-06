@@ -117,10 +117,10 @@ public static class InteractFocus
             if (n is not Npc npc || !npc.IsVisibleInTree() || !npc.CanInteract) continue;
             var at = npc.GlobalPosition; float d = at.DistanceTo(hero); if (d >= _range) continue;
             var flat = new Vector3(at.X - hero.X, 0, at.Z - hero.Z); float fd = flat.Length();
-            float lim = _npcFace + (fd < 2.2f ? 20f : 0f);
+            float lim = _npcFace + (fd < 2.2f ? 20f : 0f), a = 0f;
             if (fd > .05f)
             {
-                float a = Mathf.RadToDeg(face.AngleTo(flat));
+                a = Mathf.RadToDeg(face.AngleTo(flat));
                 if (view.LengthSquared() > 1e-4f) a = Mathf.Min(a, Mathf.RadToDeg(view.AngleTo(flat)));
                 if (a > lim) continue;
             }
@@ -128,7 +128,10 @@ public static class InteractFocus
             // a counter edge or a sign there blocked the rays to a guard the hero faced at 1.5 m (autoplay round 14); up to 2.2 m a hit
             // in the far half of the way still counts as her
             if (_los && fd > 1.6f && Blocked(p, head, npc, Mathf.Max(.7f, fd * .5f))) continue;
-            if (d < bd) { bd = d; best = npc; }
+            // in a crowd the one looked at most directly wins, distance second (autoplay round 24: eight villagers within 3.6 m at the
+            // market; the nearest faced one, 2.4 m off at 34 degrees, beat the merchant 2.8 m away 12 degrees off the view)
+            float score = a + d * _distW;
+            if (score < bd) { bd = score; best = npc; }
         }
         return best;
     }
@@ -169,7 +172,7 @@ public static class InteractFocus
             sb.Append($" [{Readable(n3, it)}{(n3 == target ? "*" : "")} {d:0.0} m, face {faceAng:0}, view {viewAng:0} (flat {viewFlat:0}), {(blocked ? "blocked" : "seen")}{(n3.IsVisibleInTree() ? "" : ", hidden")}{(it.CanInteract ? "" : ", cannot")}{(d >= _range ? ", out of range" : "")}]");
             if (++n >= 8) break;
         }
-        sb.Append($"; picked: {Current?.Name ?? "nothing"}{(ByCrosshair ? " (crosshair)" : "")}; first person {fp}");
+        sb.Append($"; picked: {(Current is { } cn ? (cn is IInteractable ci ? Readable(cn, ci) : cn.Name.ToString()) : "nothing")}{(ByCrosshair ? " (crosshair)" : "")}; first person {fp}");
         return sb.ToString();
     }
     static float _npcFace = 35f, _nearLook = 2.2f, _nearLookAng = 35f;
@@ -178,7 +181,7 @@ public static class InteractFocus
     static string Readable(Node3D n, IInteractable it)
     {
         string nm = n.Name; if (!nm.StartsWith("@")) return nm;
-        string pr = it.Prompt ?? ""; if (pr.Length > 24) pr = pr[..24];
+        string pr = it.Prompt ?? ""; if (pr.Length > 36) pr = pr[..36];
         return pr != "" ? $"{n.GetType().Name} '{pr}'" : n.GetType().Name;
     }
 

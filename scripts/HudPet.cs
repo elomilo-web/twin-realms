@@ -10,6 +10,7 @@ namespace TwinRealms;
 /// </summary>
 public partial class HudCanvas
 {
+    float _petTxtT; object? _petFor; string _petName = "", _petSub = "", _petLetter = "?", _petLv = "";
     void DrawPet(Player p, Vector2 sz, float u, float pad, int f)
     {
         if (PetDb.R("hudPet", 1) <= 0 || Arenas.Active) return;
@@ -19,23 +20,31 @@ public partial class HudCanvas
         Glass(new Rect2(x, y, w, h), false);
         float br = h * .36f; var bc = new Vector2(x + 10 + br, y + h / 2);
         string name, sub; Color col; float hp = 1; bool ko = false;
+        // the texts (name, its letter, the order line, the level) are composed 4 times a second, not every frame (round 24: HUD garbage)
+        _petTxtT -= (float)GetProcessDeltaTime(); bool fresh = _petTxtT <= 0 || !ReferenceEquals(a, _petFor); if (fresh) { _petTxtT = .25f; _petFor = a; }
         if (a != null)
         {
-            var sp = a.Sp(); col = PetDb.RarityColor(sp.Rarity); name = a.Name(); ko = a.Ko();
+            var sp = a.Sp(); col = PetDb.RarityColor(sp.Rarity); ko = a.Ko();
             var o = PetWorld.Out; hp = ko ? 0 : o != null && IsInstanceValid(o) && o.S == a && o.MaxHp > 0 ? Mathf.Clamp(o.Hp / o.MaxHp, 0, 1) : Mathf.Clamp(a.HpFrac, 0, 1);
-            int free = PetTree.Free(a); bool merged = p.Form?.Pet == a;
+            bool merged = p.Form?.Pet == a;
             if (merged) { hp = Mathf.Clamp(p.MergeHp / Mathf.Max(1f, p.MergeHpMax), 0, 1); col = col.Lerp(p.Form!.Col, .5f); }   // Soul Merge: the pool that takes the blows
-            sub = ko ? $"IN ITS CUBE  {Mathf.CeilToInt(a.KoT)} s" : merged ? $"SOUL MERGE  {Mathf.CeilToInt(p.FormLeft)} s  ·  {Inputs.KeyOf(Inputs.PetMerge)} part"
-                : PetWorld.Riding ? $"RIDING  ·  {Inputs.KeyOf(Inputs.PetStay)} attack" : free > 0 ? $"{free} pet point{(free == 1 ? "" : "s")}  ({Inputs.KeyOf(Inputs.PetsUi)})" : a.Stay ? "STAY" : a.Aggro.ToUpper();
-            if (!ko && !merged && SoulMerge.CdLeft > 0) sub += $"  ·  merge {Mathf.CeilToInt(SoulMerge.CdLeft)} s";
+            if (fresh)
+            {
+                int free = PetTree.Free(a); _petName = a.Name(); _petLv = $"Lv {a.Level}";
+                _petSub = ko ? $"IN ITS CUBE  {Mathf.CeilToInt(a.KoT)} s" : merged ? $"SOUL MERGE  {Mathf.CeilToInt(p.FormLeft)} s  ·  {Inputs.KeyOf(Inputs.PetMerge)} part"
+                    : PetWorld.Riding ? $"RIDING  ·  {Inputs.KeyOf(Inputs.PetStay)} attack" : free > 0 ? $"{free} pet point{(free == 1 ? "" : "s")}  ({Inputs.KeyOf(Inputs.PetsUi)})" : a.Stay ? "STAY" : a.Aggro.ToUpper();
+                if (!ko && !merged && SoulMerge.CdLeft > 0) _petSub += $"  ·  merge {Mathf.CeilToInt(SoulMerge.CdLeft)} s";
+                _petLetter = _petName.Length > 0 ? _petName[..1].ToUpper() : "?";
+            }
+            name = _petName; sub = _petSub;
         }
-        else { col = new Color(.75f, .6f, .4f); name = "Horse"; sub = "RIDING"; }
+        else { col = new Color(.75f, .6f, .4f); name = "Horse"; sub = "RIDING"; if (fresh) _petLetter = "H"; }
         DrawCircle(bc, br, new Color(.06f, .05f, .045f)); DrawCircle(bc, br - 3, col.Darkened(.45f)); DrawArc(bc, br - 1, 0, Mathf.Tau, 24, ko ? UiTheme.Dim : col, 2f, true);
-        string letter = name.Length > 0 ? name[..1].ToUpper() : "?"; int lf = (int)(br * 1.1f); var ls = F.GetStringSize(letter, HorizontalAlignment.Left, -1, lf);
+        string letter = _petLetter; int lf = (int)(br * 1.1f); var ls = F.GetStringSize(letter, HorizontalAlignment.Left, -1, lf);
         DrawString(F, bc + new Vector2(-ls.X / 2, ls.Y * .32f), letter, HorizontalAlignment.Left, -1, lf, new Color(.95f, .9f, .8f, ko ? .5f : 1f));
         float tx = bc.X + br + 10, tw = x + w - 10 - tx;
         Txt(new Vector2(tx, y + f + 5), name, f, ko ? UiTheme.Dim : Parch, HorizontalAlignment.Left, tw);
-        if (a != null) Txt(new Vector2(tx, y + f + 5), $"Lv {a.Level}", Mathf.Max(10, f - 2), UiTheme.Accent, HorizontalAlignment.Right, tw);
+        if (a != null) Txt(new Vector2(tx, y + f + 5), _petLv, Mathf.Max(10, f - 2), UiTheme.Accent, HorizontalAlignment.Right, tw);
         float by = y + f + 11;
         if (a != null) { SlantBar(new Rect2(tx, by, tw, 7), hp, hp > .5f ? new Color("5be37d") : hp > .25f ? new Color("f2d14b") : new Color("c0281f"), 4, 0); by += 10; }
         if (a != null && p.Form?.Pet == a) { SlantBar(new Rect2(tx, by, tw * .8f, 5), Mathf.Clamp(p.FormLeft / Mathf.Max(1f, p.FormTime), 0, 1), p.Form.Col, 3, 0); by += 8; }   // the merge meter: time left

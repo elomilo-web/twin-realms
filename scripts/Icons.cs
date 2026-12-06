@@ -28,6 +28,8 @@ public static class Icons
         return m.Lerp(new Color(.78f, .68f, .5f, k.A), .12f);
     }
 
+    static readonly System.Collections.Generic.Dictionary<string, string> _pvKey = new();
+    static string PvKey(string id) { if (!_pvKey.TryGetValue(id, out var k)) { if (_pvKey.Count > 4000) _pvKey.Clear(); _pvKey[id] = k = id[3..]; } return k; }
     public static void Draw(CanvasItem ci, string id, Vector2 c, float size, float alpha = 1f)
     {
         if (SpellIcon.IsTex(id))
@@ -37,7 +39,9 @@ public static class Icons
         }
         // items (pack materials by name, "gem:<key>", "pv:<preview key>"): the rendered picture (ItemPreview.cs) once it is ready;
         // until then the vector drawing below ("pv:" ids draw their fallback glyph). Spell, stat and slot glyphs are never pictures.
-        if (ItemPreview.KeyForIcon(id) is { Length: > 0 } pk)
+        // ("pv:" keys cut once and kept: the HUD's potion slots cut a new string every frame, round 24)
+        string pk0 = id.StartsWith("pv:", System.StringComparison.Ordinal) ? (ItemPreview.Enabled ? PvKey(id) : "") : ItemPreview.KeyForIcon(id);
+        if (pk0 is { Length: > 0 } pk)
         {
             if (ItemPreview.Tex(pk, ci) is { } pt) { float ps = size * ItemPreview.IconScale; ci.DrawTextureRect(pt, new Rect2(c - new Vector2(ps, ps) / 2f, new Vector2(ps, ps)), false, new Color(1, 1, 1, alpha)); return; }
             if (id.StartsWith("pv:")) id = ItemPreview.Fallback(pk);

@@ -210,6 +210,48 @@ def tube(name, a, b, r1, r2, material, seg=12, bevel=0.03, cap=True):
     return _new_obj(name, bm, material)
 
 
+def _smooth(a, b, t):
+    t = max(0.0, min(1.0, (t - a) / (b - a))); return t * t * (3 - 2 * t)
+
+
+def _catmull(pts, t):
+    """A point on the Catmull-Rom curve through pts, t in 0..1 over the whole curve."""
+    n = len(pts) - 1; f = min(max(t, 0.0), 1.0) * n; i = min(int(f), n - 1); u = f - i
+    p0 = pts[max(i - 1, 0)]; p1 = pts[i]; p2 = pts[i + 1]; p3 = pts[min(i + 2, n)]
+    return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u)
+
+
+def plume(name, pts, radius, material, t0=0.0, t1=1.0, steps=40, seg=18, tip_mat=None, tip_from=2.0):
+    """One smooth tube along a curve through pts with radius(t) (t 0..1 over the whole curve), from t0 to t1, both ends closed:
+    tails, plumes. Rings are carried along the curve (parallel transport). tip_mat colours the faces past tip_from (one mesh,
+    no seam). Keep the radius below the curve's bend radius, or the inside of a bend folds over itself (dark bands)."""
+    bm = bmesh.new(); rings = []
+    n = max(2, int(steps * (t1 - t0)) + 1)
+    ts = [t0 + (t1 - t0) * k / (n - 1) for k in range(n)]
+    tang = lambda t: (_catmull(pts, min(t + .01, 1.0)) - _catmull(pts, max(t - .01, 0.0))).normalized()
+    t_prev = tang(ts[0]); side = t_prev.cross(Vector((0, 0, 1)) if abs(t_prev.z) < .9 else Vector((1, 0, 0))).normalized()
+    for t in ts:
+        c = _catmull(pts, t); tg = tang(t)
+        side = (side - tg * side.dot(tg)).normalized(); up = tg.cross(side).normalized()   # carry the frame round the bend
+        r = max(radius(t), .004)
+        rings.append([bm.verts.new(c + (side * math.cos(a) + up * math.sin(a)) * r) for a in (2 * math.pi * j / seg for j in range(seg))])
+    for k, (a, b) in enumerate(zip(rings, rings[1:])):
+        mi = 1 if tip_mat is not None and (ts[k] + ts[k + 1]) * .5 >= tip_from else 0
+        for j in range(seg):
+            bm.faces.new((a[j], a[(j + 1) % seg], b[(j + 1) % seg], b[j])).material_index = mi
+    for ring, t, sgn in ((rings[0], ts[0], -1), (rings[-1], ts[-1], 1)):   # close each end with a small dome to a point
+        c = _catmull(pts, t); tg = tang(t); r = max(radius(t), .004)
+        tip = bm.verts.new(c + tg * sgn * r * .6)
+        mi = 1 if tip_mat is not None and t >= tip_from else 0
+        for j in range(seg):
+            f = (ring[j], ring[(j + 1) % seg], tip) if sgn > 0 else (ring[(j + 1) % seg], ring[j], tip)
+            bm.faces.new(f).material_index = mi
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _new_obj(name, bm, material)
+    if tip_mat is not None: o.data.materials.append(tip_mat)
+    return o
+
+
 def cone(name, base, tip, r, material, seg=12, r2=0.0):
     return tube(name, base, tip, r, max(r2, 0.0005), material, seg=seg, bevel=0.0)
 
@@ -912,12 +954,13 @@ def race_parts(c):
     R["Race_Horns_dragon"] = dr
     R["Race_Horns_oni"] = [h for s in (1, -1) for h in horn(oni_m, [V(s * .2, -.24, 2.12), V(s * .25, -.27, 2.32), V(s * .3, -.25, 2.48)], .085, .015)]
     # tails (pelvis)
-    ft = []
-    pts = [V(0, .3, .55), V(0, .5, .52), V(0, .72, .62), V(0, .86, .82), V(0, .88, 1.02)]
-    rad = [.1, .16, .2, .19, .13]
-    for i, (p, r) in enumerate(zip(pts, rad)):
-        ft.append(tag(ball("ftail", p, r, hair if i < 4 else c["white"], scale=(1, 1.15, 1.1)), "pelvis"))
-    R["Race_Tail_fox"] = ft
+    # 2026-12-06: one smooth brush (it was five separate balls stacked in a column: a string of beads, the white tip ball pressed
+    # against the back). Thin at the root on the seat, full in the middle, sweeping back and curling up, a pale pointed tip.
+    fox_path = [V(0, .2, .56), V(.02, .45, .48), V(.06, .72, .5), V(.1, .98, .62), V(.12, 1.14, .84), V(.1, 1.18, 1.06)]
+    def fox_r(t):
+        grow = .05 + .14 * _smooth(0.0, .4, t)             # root .05 -> full .19 (below the bend radius: no fold)
+        return grow * (1 - .88 * _smooth(.6, 1.0, t))       # then tapers to a soft point
+    R["Race_Tail_fox"] = [tag(plume("ftail", fox_path, fox_r, hair, tip_mat=c["white"], tip_from=.8), "pelvis")]
     dt = horn(skin, [V(0, .28, .56), V(0, .55, .44), V(0, .85, .3), V(0, 1.12, .2)], .12, .03, bones=("pelvis",))
     for i in range(3):
         dt.append(tag(cone("tspike", V(0, .45 + i * .25, .56 - i * .12), V(0, .5 + i * .25, .7 - i * .12), .05, scale_m, seg=4), "pelvis"))

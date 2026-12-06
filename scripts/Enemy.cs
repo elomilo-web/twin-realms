@@ -752,7 +752,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     {
         if (DuelPeer != 0 && !Net.InLiveDuel) return;
         float est = Incoming(h); int dmg = Mathf.Max(1, Mathf.RoundToInt(est * (DuelPeer != 0 ? Net.PvpScale : 1f)));
-        if (h.IsPlayer) { var D = Game.D; var p = Player.Instance; if (p != null) { p.Hp = Mathf.Min(D.MaxHp(), p.Hp + dmg * (Game.TS["leech"] + h.Leech) / 100f * Player.HealIn); p.Mp = Mathf.Min(D.MaxMp(), p.Mp + DamageMath.ManaLeech(dmg)); } }
+        if (h.IsPlayer) { var D = Game.D; var p = Player.Instance; if (p != null && !p.Dead) { p.Hp = Mathf.Min(D.MaxHp(), p.Hp + dmg * (Game.TS["leech"] + h.Leech) / 100f * Player.HealIn); p.Mp = Mathf.Min(D.MaxMp(), p.Mp + DamageMath.ManaLeech(dmg)); } }
         _flash = .12f;
         if (!h.NoText) FloatText.Spawn(this, GlobalPosition + new Vector3(0, HeightM() + 0.3f, 0), h.Crit ? dmg + "!" : dmg.ToString(), h.Crit ? new Color(1, 0.82f, 0.3f) : h.Type != "physical" ? Dmg.TypeColor(h.Type) : Colors.White, h.Crit ? 1.25f : 1f);
         Fx.Burst(GlobalPosition + new Vector3(0, HeightM() * 0.6f, 0), h.Crit ? new Color(1, 0.8f, 0.2f) : new Color(1, 0.3f, 0.2f), h.Crit ? 12 : 6, 4f, 0.35f, 0.08f);
@@ -790,7 +790,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         // poise (decided here, on the host/owner; EnemyStrike.cs): blows wear it down, a broken poise staggers it and cancels its swing
         if (h.IsPlayer && Hp > 0 && !Duelist && !Scarletta && !IsRaid && _state != State.Sleep) PoiseHit(h);
         if (h.IsPlayer && !h.Remote) Flag.Event($"hit {Def.N} Lv{Level} for {dmg}{(h.Crit ? " crit" : "")} {h.Type}, its hp {Mathf.Max(0, Hp):0}/{MaxHp:0}");
-        if (h.IsPlayer && h.Attacker is not Pet) { var D = Game.D; var p = Player.Instance; if (p != null) { p.Hp = Mathf.Min(D.MaxHp(), p.Hp + dmg * (Game.TS["leech"] + h.Leech) / 100f * Player.HealIn); p.Mp = Mathf.Min(D.MaxMp(), p.Mp + DamageMath.ManaLeech(dmg)); } }
+        if (h.IsPlayer && h.Attacker is not Pet) { var D = Game.D; var p = Player.Instance; if (p != null && !p.Dead) { p.Hp = Mathf.Min(D.MaxHp(), p.Hp + dmg * (Game.TS["leech"] + h.Leech) / 100f * Player.HealIn); p.Mp = Mathf.Min(D.MaxMp(), p.Mp + DamageMath.ManaLeech(dmg)); } }
         ApplyStatuses(h, dealt);
         var tc = Dmg.TypeColor(h.Type);
         if (!h.NoText) FloatText.Spawn(this, GlobalPosition + new Vector3(0, HeightM() + 0.3f, 0), h.Crit ? dmg + "!" : dmg.ToString(), h.Crit ? new Color(1, 0.82f, 0.3f) : h.Type != "physical" ? tc : h.Fire ? new Color(1, 0.7f, 0.4f) : Colors.White, h.Crit ? 1.25f : 1f);
@@ -958,6 +958,23 @@ public partial class Enemy : CharacterBody3D, IDamageable
     Godot.Collections.Array<Rid>? _selfEx;
     /// <summary>The ray-exclude list holding only this body, made once (each new Array crossed into the engine on every ray).</summary>
     Godot.Collections.Array<Rid> SelfEx() => _selfEx ??= new Godot.Collections.Array<Rid> { GetRid() };
+    // ---- rays without garbage (round 24 [ALLOC]: enemies were the largest allocator, 100 MB a minute, every GC a blocking gen-1 one).
+    // PhysicsRayQueryParameters3D.Create made a new engine object (a finalizer: promoted to gen 1) for every ray of every monster; one
+    // query is shared and every field it depends on is set on each call. The result dictionary is disposed by the caller (using), so
+    // it never waits for the finalizer either.
+    static PhysicsRayQueryParameters3D? _rayQ; static Enemy? _rayQOwner;
+    internal static readonly Variant KCollider = "collider", KNormal = "normal", KPosition = "position";
+    static readonly StringName SnBlocks = "blocks";
+    /// <summary>A ray against the given layers, this body left out. Dispose the result (using var hit = Ray(...)).</summary>
+    Godot.Collections.Dictionary Ray(Vector3 from, Vector3 to, uint mask)
+    {
+        var q = _rayQ ??= new PhysicsRayQueryParameters3D();
+        q.From = from; q.To = to; q.CollisionMask = mask; q.CollideWithBodies = true; q.CollideWithAreas = false; q.HitFromInside = false; q.HitBackFaces = true;
+        if (_rayQOwner != this || !IsInstanceValid(_rayQOwner)) { q.Exclude = SelfEx(); _rayQOwner = this; }   // (the exclude list is only re-sent for another monster)
+        return GetWorld3D().DirectSpaceState.IntersectRay(q);
+    }
+    /// <summary>Does a ray against the given layers (this body left out) hit anything?</summary>
+    bool RayHits(Vector3 from, Vector3 to, uint mask) { using var hit = Ray(from, to, mask); return hit.Count > 0; }
     static ulong _camFrame; static Camera3D? _cam;
     /// <summary>
     /// Out of the picture: neither its feet, middle nor head fall within the camera's real view widened by enemies.viewMargin (1.35 = a third

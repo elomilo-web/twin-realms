@@ -25,8 +25,7 @@ public partial class Enemy
         if (p.Y > top - .3f || v.Y > 0) return;
         top = Mathf.Min(top, World.GroundAt(p.X, p.Z) + .6f);   // (the land's own height: never onto a sky island or a roof over it)
         if (p.Y > top - .3f) return;
-        var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * .6f, p + Vector3.Down * 1.5f, 1); q.Exclude = SelfEx();
-        if (GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0) return;   // a real floor close below (a cave, under a sky island): let it land
+        if (RayHits(p + Vector3.Up * .6f, p + Vector3.Down * 1.5f, 1)) return;   // a real floor close below (a cave, under a sky island): let it land
         if (p.Y < top - 5f && !_ggTold) { _ggTold = true; GD.Print($"[ENEMY] {Def.N} (level {Level}) was {top - p.Y:0} m under the ground at ({p.X:0}, {p.Y:0}, {p.Z:0}): put back on top"); }
         // no floor built here yet (or fallen through): wait on the surface until there is one
         GlobalPosition = p with { Y = top + .05f }; v.Y = 0; if (top - p.Y > 2f) ResetPhysicsInterpolation();
@@ -75,8 +74,7 @@ public partial class Enemy
             byte b = BlockWorld.At(p + Vector3.Up * .5f);
             if (b == 0)
             {
-                var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * .5f, new Vector3(p.X, top + .5f, p.Z), 1); q.Exclude = SelfEx();
-                if (GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0) return;
+                if (RayHits(p + Vector3.Up * .5f, new Vector3(p.X, top + .5f, p.Z), 1)) return;
             }
             to = World.OnGround(p.X, p.Z, .3f);
         }
@@ -119,16 +117,15 @@ public partial class Enemy
         if (!NavOpen(o, dir, r + .35f) || !NavOpen(o, dir, r + 1.1f)) return false;
         // things that are not blocks (village buildings and props, tree trunks, rocks): two short rays, low and at chest height;
         // block-world faces are left to the step rule above (a step is not a wall), bodies (heroes, pets, monsters) are not walls
-        var space = GetWorld3D()?.DirectSpaceState; if (space == null) return true;
-        for (int ri = 0; ri < 2; ri++)   // (no per-call arrays: this runs for every walking monster many times a second)
+        if (GetWorld3D()?.DirectSpaceState == null) return true;
+        for (int ri = 0; ri < 2; ri++)   // (no per-call arrays or query objects: this runs for every walking monster many times a second)
         {
             float hy = ri == 0 ? .45f : Mathf.Clamp(HeightM() * .6f, BlockStep.Max + .1f, 1.6f);
             if (hy > HeightM() + .2f) continue;
-            var from = o + Vector3.Up * hy; var q = PhysicsRayQueryParameters3D.Create(from, from + dir * (r + .6f), 1);
-            q.Exclude = SelfEx();
-            var hit = space.IntersectRay(q); if (hit.Count == 0) continue;
-            if (hit["collider"].AsGodotObject() is Node n && (n is CharacterBody3D || n.HasMeta("blocks"))) continue;
-            if (((Vector3)hit["normal"]).Y > .7f) continue;   // a slope to walk up, not a wall
+            var from = o + Vector3.Up * hy;
+            using var hit = Ray(from, from + dir * (r + .6f), 1); if (hit.Count == 0) continue;
+            if (hit[KCollider].AsGodotObject() is Node n && (n is CharacterBody3D || n.HasMeta(SnBlocks))) continue;
+            if (hit[KNormal].AsVector3().Y > .7f) continue;   // a slope to walk up, not a wall
             return false;
         }
         return true;
@@ -177,8 +174,9 @@ public partial class Enemy
         _navProbeT = .1f; _navOpen = NavWay(dir); if (_navOpen) return jump;
         // a wall ahead: the nearest open way, this side first
         for (int k = 1; k <= 5; k++)
-            foreach (int s in new[] { _navSide, -_navSide })
+            for (int si = 0; si < 2; si++)   // (this side first; no array per probe)
             {
+                int s = si == 0 ? _navSide : -_navSide;
                 var alt = dir.Rotated(Vector3.Up, s * k * Mathf.Pi / 6f);
                 if (!NavWay(alt)) continue;
                 _navSide = s; _navDetour = alt; _navDetourT = Tune.F("enemyNav.detourTime", .7f); move = alt * sp; return jump;
@@ -198,11 +196,13 @@ public partial class Enemy
         var w = new Vector3(MoveWant.X, 0, MoveWant.Z); if (w.LengthSquared() < .25f) return 0; w = w.Normalized();
         float feet = GlobalPosition.Y, max = BlockStep.Max, h = Mathf.Clamp(HeightM() * .9f, .8f, 1.75f);
         static bool Solid(BlockArea a, int x, int y, int z) { byte b = a.Get(x, y, z); if (b == 0 || b == 255) return false; var d = Blocks.Def(b); return d.Solid && !d.IsFluid; }
+        if (!IsOnWall()) return 0;   // (no side contact: no collision wrappers made at all)
         for (int i = 0; i < GetSlideCollisionCount(); i++)
         {
-            var c = GetSlideCollision(i); var n = c.GetNormal(); if (n.Y > .72f) continue;
+            using var c = GetSlideCollision(i);   // (disposed: the wrapper never waits for its finalizer)
+            var n = c.GetNormal(); if (n.Y > .72f) continue;
             var hn = new Vector3(n.X, 0, n.Z); if (hn.LengthSquared() < 1e-4f) continue; hn = hn.Normalized();
-            if (hn.Dot(w) > -.2f || c.GetCollider() is not Node cn || !cn.HasMeta("blocks")) continue;   // a block face it walks into
+            if (hn.Dot(w) > -.2f || c.GetCollider() is not Node cn || !cn.HasMeta(SnBlocks)) continue;   // a block face it walks into
             var p = c.GetPosition() - hn * .05f; int cx = Blocks.Cell(p.X), cz = Blocks.Cell(p.Z), cy = Blocks.Cell(feet + .05f);
             if (BlockStep.TopAt(a, cx, cy, cz, p.X, p.Z) is not float top) continue;
             float rise = top - feet; if (rise < .02f || rise > max + .02f) continue;

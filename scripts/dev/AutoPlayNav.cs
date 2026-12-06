@@ -445,6 +445,9 @@ public partial class AutoPlay
             var aim = AimPoint(thing);
             for (int i = 0; i < 8; i++) { TurnToward(aim, .5f); await Wait(.03f); }
             for (int i = 0; i < 3; i++) { LookAtPoint(aim); await Wait(.08f); }
+            // a person: the view along the hero's own line to them (the over-the-shoulder crosshair left the camera 12 degrees off the
+            // merchant in a crowd of eight, and another villager won the focus; round 24)
+            if (thing is Npc && IsInstanceValid(thing)) { var fl = thing.GlobalPosition - P.GlobalPosition; for (int i = 0; i < 3; i++) { TurnTo(Util.YawTo(fl.X, fl.Z), 10f); await Frame(); } await Wait(.05f); }
             if (!IsInstanceValid(thing)) return done == null || done();
             var foc = InteractFocus.Current;
             bool mine = foc != null && IsInstanceValid(foc) && (foc == thing || thing.IsAncestorOf(foc) || foc.IsAncestorOf(thing));
@@ -470,7 +473,7 @@ public partial class AutoPlay
             Issue("medium", "interact_out_of_reach", $"could not get within reach of {label} ({far:0.0} m away after walking and a short-cut)", shotOk: true);
             return false;
         }
-        Issue("medium", "interact_focus_miss", $"standing at {label} ({Flat(thing.GlobalPosition - P.GlobalPosition):0.0} m), facing it, Interact never picked it (focus: {(InteractFocus.Current?.Name ?? "nothing")}); used it directly. {InteractFocus.Explain(P, thing)}", shotOk: true);
+        Issue("medium", "interact_focus_miss", $"standing at {label} ({Flat(thing.GlobalPosition - P.GlobalPosition):0.0} m), facing it, Interact never picked it (focus: {(InteractFocus.Current is Npc fnpc ? fnpc.NpcName : InteractFocus.Current is { } fn ? $"{fn.GetType().Name} {fn.Name}" : "nothing")}); used it directly. {InteractFocus.Explain(P, thing)}", shotOk: true);
         if (thing is IInteractable it && it.CanInteract) { it.Interact(); return done == null || await Until(done, 3f); }
         return false;
     }

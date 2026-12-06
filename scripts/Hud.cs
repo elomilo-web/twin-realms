@@ -69,6 +69,7 @@ public partial class HudCanvas : Control
     static readonly string[] _xn = new string[64];
     static string XN(int n) => n >= 0 && n < 64 ? (_xn[n] ??= "x" + n) : "x" + n;
     static readonly string[] SpellAct = { "spell1", "spell2", "spell3", "spell4", "spell5", "spell6" };
+    static readonly Color MeArrow = new("ff4a3a"), HpPotCol = new("ff8f86"), MpPotCol = new("8fb8ff"), HpCol = new("8e1c1a"), HpLowCol = new("c0281f"), MpCol = new("3c5c98"), StCol = new("5c7a3c");
     static readonly Vector2[] Dirs4 = { Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down };
     static readonly Color[] RaidBarCols = { new("ff5a4f"), new("ff9a3a"), new("f2d14b"), new("8fe04f"), new("4fd0c0"), new("5b86ff"), new("b866f5"), new("ff6ad0"), new("ffffff") };
     /// <summary>A text rebuilt only when its key changes.</summary>
@@ -242,14 +243,14 @@ public partial class HudCanvas : Control
             Txt(new Vector2(px + 20 + F.GetStringSize(_cName.S, HorizontalAlignment.Left, -1, fs(1.2f)).X, py + fs(1.2f) + 6), title.Name, fs(.95f), new Color(1f, .93f, .72f));
         if (_cLv.Stale(d.Level)) _cLv.S = $"Lv {d.Level}";
         Txt(new Vector2(px + 12, py + fs(1.2f) + 6), _cLv.S, fs(1.1f), UiTheme.Accent, HorizontalAlignment.Right, pw - 24);
-        float hpF = Mathf.Clamp(p.Hp / d.MaxHp(), 0, 1); var hpCol = hpF > .25f ? new Color("8e1c1a") : new Color("c0281f");   // gothic: crimson health, brighter when low
+        float hpF = Mathf.Clamp(p.Hp / d.MaxHp(), 0, 1); var hpCol = hpF > .25f ? HpCol : HpLowCol;   // gothic: crimson health, brighter when low
         float bx0 = px + 12, bw0 = pw - 24, by0 = py + fs(1.2f) + 14;
         SlantBar(new Rect2(bx0, by0, bw0, 14), hpF, hpCol, 10, 10, _gHp);
         Txt(new Vector2(bx0, by0 + 30), "HP", fs(.85f), UiTheme.Dim);
         { float mh = d.MaxHp(); int ch = Mathf.CeilToInt(p.Hp); if (_cHp.Stale(((long)ch << 32) ^ (long)System.BitConverter.SingleToInt32Bits(mh))) _cHp.S = $"{ch} / {mh}"; }
         Txt(new Vector2(bx0, by0 + 30), _cHp.S, fs(.95f), Colors.White, HorizontalAlignment.Right, bw0 - 8);
-        SlantBar(new Rect2(bx0 + 28, by0 + 36, bw0 * .62f, 7), p.Mp / d.MaxMp(), new Color("3c5c98"), 5, 0, _gMp);
-        SlantBar(new Rect2(bx0 + 28, by0 + 47, bw0 * .62f, 5), p.St / d.MaxSt(), new Color("5c7a3c"), 4, 0, _gSt);
+        SlantBar(new Rect2(bx0 + 28, by0 + 36, bw0 * .62f, 7), p.Mp / d.MaxMp(), MpCol, 5, 0, _gMp);
+        SlantBar(new Rect2(bx0 + 28, by0 + 47, bw0 * .62f, 5), p.St / d.MaxSt(), StCol, 4, 0, _gSt);
         Txt(new Vector2(bx0, by0 + 44), "MP", fs(.75f), UiTheme.Dim);
         HungerBar(new Rect2(bx0 + 40 + bw0 * .62f, by0 + 38, bw0 * .38f - 44, 8), fs(.7f));   // PlayerHunger.cs: the food meter beside MP / stamina
         DrawRect(new Rect2(px + 1, py + ph - 4, pw - 2, 2), new Color(0, 0, 0, .4f)); DrawRect(new Rect2(px + 1, py + ph - 4, (pw - 2) * Mathf.Clamp((float)d.Xp / d.XpNeed(), 0, 1), 2), UiTheme.Highlight);
@@ -333,7 +334,7 @@ public partial class HudCanvas : Control
                 Txt(new Vector2(sz.X / 2 + tw / 2 - 120, ty), $"Phase {tgt.DuelPhase}" + (tgt.DuelBroken ? "  BROKEN" : ""), fs(1f), tgt.DuelBroken ? UiTheme.Highlight : UiTheme.Dim, HorizontalAlignment.Right, 120);
             }
             float tx = sz.X / 2 - tw / 2, ic = Mathf.Max(18, u * 1.6f);
-            foreach (var s in tgt.Status.List) { StatusChip(new Vector2(tx, ty + 14 + Mathf.Max(7, u * .75f) + extra), ic, s.Def.Col, s.Def.Name[..1], s.T, s.Stacks); tx += ic + 3; }
+            var tsl = tgt.Status.List; for (int si = 0; si < tsl.Count; si++) { var s = tsl[si]; StatusChip(new Vector2(tx, ty + 14 + Mathf.Max(7, u * .75f) + extra), ic, s.Def.Col, s.Def.Name.Length > 0 ? Ch(s.Def.Name[0]) : "?", s.T, s.Stacks); tx += ic + 3; }
             if (tgt.IsDummy) Txt(new Vector2(sz.X / 2 - tw / 2, ty + 14 + Mathf.Max(7, u * .75f) + extra + (tgt.Status.List.Count > 0 ? ic + 6 : 0) + fs(1f)), tgt.DummyHudLine, fs(1f), UiTheme.Highlight, HorizontalAlignment.Center, tw);   // training dummy DPS (TrainingDummy.cs)
             Unzoom();
         }
@@ -345,7 +346,7 @@ public partial class HudCanvas : Control
         {
             // build mode: a small cross, gold while a block is under it within reach, grey when nothing is
             var cc = p.AimHasBlock ? new Color(1f, .86f, .45f, .95f) : new Color(1, 1, 1, .5f); float g = Mathf.Max(3f, u * .28f), l = Mathf.Max(6f, u * .6f);
-            foreach (var d2 in new[] { Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down })
+            foreach (var d2 in Dirs4)
             { DrawLine(rc + d2 * g, rc + d2 * (g + l), new Color(0, 0, 0, .6f), 4f); DrawLine(rc + d2 * g, rc + d2 * (g + l), cc, 2f); }
             DrawCircle(rc, 1.6f, cc);
         }
@@ -357,7 +358,9 @@ public partial class HudCanvas : Control
             bool seen = p.InCombat; var sc = seen ? new Color(1f, .5f, .4f) : new Color(.75f, .85f, 1f); var ec = rc + new Vector2(0, u * 3.1f); float ew = Mathf.Max(9f, u * .9f);
             DrawArc(ec + new Vector2(0, ew * .55f), ew, -Mathf.Pi * .78f, -Mathf.Pi * .22f, 12, sc, 2f, true);
             if (seen) { DrawArc(ec - new Vector2(0, ew * .55f), ew, Mathf.Pi * .22f, Mathf.Pi * .78f, 12, sc, 2f, true); DrawCircle(ec, ew * .22f, sc); }
-            Txt(new Vector2(rc.X - u * 10, ec.Y + ew + fs(.95f)), seen ? "SNEAKING  ·  SPOTTED" : $"SNEAKING  ·  HIDDEN   ({Inputs.KeyOf(Inputs.Sneak)} stands up)", fs(.95f), sc, HorizontalAlignment.Center, u * 20);
+            string snk = Inputs.KeyOf(Inputs.Sneak);   // (cached by Inputs: the same string until the binding changes)
+            if (_cSneak.Stale(seen ? 1 : 2 + ((long)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(snk) << 2))) _cSneak.S = seen ? "SNEAKING  ·  SPOTTED" : $"SNEAKING  ·  HIDDEN   ({snk} stands up)";
+            Txt(new Vector2(rc.X - u * 10, ec.Y + ew + fs(.95f)), _cSneak.S, fs(.95f), sc, HorizontalAlignment.Center, u * 20);
         }
         // charging a spell: a bar under the crosshair, golden when full
         if (p.ChargeFrac >= 0)
@@ -368,18 +371,31 @@ public partial class HudCanvas : Control
             if (p.SpellChanneling)
             {   // a spell channel (PlayerChannel.cs): a tick at each tier, the tier reached, how to let go or break it
                 for (int t = 1; t <= 2; t++) { float tx = br.Position.X + br.Size.X * SpellChannel.TierAt(t); bool got = p.SpellChannelTier >= t; DrawLine(new Vector2(tx, br.Position.Y - 3), new Vector2(tx, br.End.Y + 3), got ? UiTheme.Highlight : new Color(1, 1, 1, .7f), got ? 3f : 2f); }
-                int tr = p.SpellChannelTier; string tier = tr >= 3 ? "FULL" : tr > 0 ? new[] { "", "I", "II" }[tr] : "";
-                Txt(new Vector2(br.Position.X, br.Position.Y - 4), $"Channelling {p.SpellChannelName}" + (tier != "" ? $"  ·  {tier}" : ""), fs(.95f), full ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, bw);
-                Txt(new Vector2(br.Position.X, br.End.Y + fs(.85f) + 2), $"release to cast  ·  {Inputs.KeyOf(Inputs.Roll)} breaks it", fs(.75f), new Color(1, 1, 1, .7f), HorizontalAlignment.Center, bw);
+                int tr = p.SpellChannelTier; string tier = tr >= 3 ? "FULL" : tr == 2 ? "II" : tr == 1 ? "I" : "";
+                string cn = p.SpellChannelName ?? "", rk = Inputs.KeyOf(Inputs.Roll);
+                if (_cCharge.Stale(((long)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cn) << 4) + tr)) _cCharge.S = $"Channelling {cn}" + (tier != "" ? $"  ·  {tier}" : "");
+                if (_cCharge2.Stale(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(rk))) _cCharge2.S = $"release to cast  ·  {rk} breaks it";
+                Txt(new Vector2(br.Position.X, br.Position.Y - 4), _cCharge.S, fs(.95f), full ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, bw);
+                Txt(new Vector2(br.Position.X, br.End.Y + fs(.85f) + 2), _cCharge2.S, fs(.75f), new Color(1, 1, 1, .7f), HorizontalAlignment.Center, bw);
             }
-            else Txt(new Vector2(br.Position.X, br.Position.Y - 4), full ? $"{p.ChargeName}: empowered" : $"{p.ChargeName}: charging", fs(.95f), full ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, bw);
+            else
+            {
+                string cn = p.ChargeName ?? "";
+                if (_cCharge.Stale(((long)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cn) << 4) + (full ? 9 : 8))) _cCharge.S = full ? $"{cn}: empowered" : $"{cn}: charging";
+                Txt(new Vector2(br.Position.X, br.Position.Y - 4), _cCharge.S, fs(.95f), full ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, bw);
+            }
         }
         // prompt
         if (p.Prompt != "" && !Ui.AnyOpen)
         {
             // interaction prompt in a glass pill: [E] key chip + action
-            string ek = Inputs.KeyOf(Inputs.Use), pre = "[" + ek + "] ";
-            string act = p.Prompt.StartsWith(pre) ? p.Prompt[pre.Length..] : p.Prompt; int pf = fs(1.25f);
+            string ek = Inputs.KeyOf(Inputs.Use);
+            if (p.Prompt != _promptSrc || ek != _promptKey)
+            {   // (cut once per new prompt, not every frame)
+                _promptSrc = p.Prompt; _promptKey = ek; string pre = "[" + ek + "] ";
+                _promptAct = p.Prompt.StartsWith(pre) ? p.Prompt[pre.Length..] : p.Prompt;
+            }
+            string act = _promptAct; int pf = fs(1.25f);
             bool glyph = Inputs.UsingPad && Inputs.PadCode(Inputs.Use) != ""; float gh = pf * 1.2f;
             float aw = F.GetStringSize(act, HorizontalAlignment.Left, -1, pf).X, kw = glyph ? PadGlyphs.Width(ek, gh) + 6 : Mathf.Max(pf * 1.6f, F.GetStringSize(ek, HorizontalAlignment.Left, -1, pf).X + pf * .6f), tot = kw + 10 + aw + 24, x0 = sz.X / 2 - tot / 2, y0 = sz.Y * .62f - pf;
             Glass(new Rect2(x0, y0, tot, pf * 1.7f));
@@ -416,14 +432,16 @@ public partial class HudCanvas : Control
         // hotbar bottom-left: 6 skills (keys 1-6, set in the Skills menu, L) + 2 potions
         float ss = Mathf.Max(36, u * 4.4f), hx = pad, hy = sz.Y - pad - ss;
         Zoom("hotbar", new Vector2(hx, sz.Y - pad));   // grows from the bottom-left corner (the hover test maps the mouse back through _zx)
-        if (Durability.Warning(d) is { } durWarn) Txt(new Vector2(hx, hy - fs(1f) * .9f), durWarn.text, fs(1f), durWarn.col);   // A-13: worn gear warning above the hotbar
+        _durT -= dtv; if (_durT <= 0) { _durT = .5f; _durWarn = Durability.Warning(d); }   // (twice a second: it composes its text)
+        if (_durWarn is { } durWarn) Txt(new Vector2(hx, hy - fs(1f) * .9f), durWarn.text, fs(1f), durWarn.col);   // A-13: worn gear warning above the hotbar
         // unspent points: shown for a few seconds when new points arrive (level up), not all game; the pause menu always lists them
         int unspent = d.AttrPts + d.SkillPts + d.RankPts;
         if (unspent > _lastPts) _ptsShowT = 10f; _lastPts = unspent; _ptsShowT -= (float)GetProcessDeltaTime();
         if (unspent > 0 && _ptsShowT > 0)
         {
             float ux = hx + 9 * (ss + u * .5f) + u;
-            Txt(new Vector2(ux, hy + ss * .62f),$"Unspent: {d.AttrPts} attribute ({(Inputs.UsingPad ? Inputs.KeyOf(Inputs.Pause) : "Esc")} > Character), {d.RankPts} skill ({Inputs.KeyOf(Inputs.SkillsUi)}), {d.SkillPts} skill tree ({Inputs.KeyOf(Inputs.Tree)})", fs(1f), UiTheme.Highlight, HorizontalAlignment.Left, Mathf.Max(100, sz.X - ux - pad));
+            if (_cUnspent.Stale(((long)d.AttrPts << 40) ^ ((long)d.RankPts << 20) ^ d.SkillPts ^ (Inputs.UsingPad ? 1L << 62 : 0))) _cUnspent.S = $"Unspent: {d.AttrPts} attribute ({(Inputs.UsingPad ? Inputs.KeyOf(Inputs.Pause) : "Esc")} > Character), {d.RankPts} skill ({Inputs.KeyOf(Inputs.SkillsUi)}), {d.SkillPts} skill tree ({Inputs.KeyOf(Inputs.Tree)})";
+            Txt(new Vector2(ux, hy + ss * .62f), _cUnspent.S, fs(1f), UiTheme.Highlight, HorizontalAlignment.Left, Mathf.Max(100, sz.X - ux - pad));
         }
         bool skillBar = !(Player.BuildMode && BlockWorld.Enabled);   // 2026-12-05: build mode hides the skill hotbar (the build hotbar shows instead, PlayerBlocks.cs)
         if (skillBar)
@@ -434,18 +452,21 @@ public partial class HudCanvas : Control
             string ck = Inputs.KeyOf(Inputs.ThrowCube);
             if (Inputs.UsingPad && Inputs.PadCode(Inputs.ThrowCube) != "") PadGlyphs.Draw(this, new Rect2(r.Position + new Vector2(3, 3), new Vector2(ss - 6, Mathf.Max(12, ss * .3f))), ck, Inputs.PadStyle);
             else Txt(r.Position + new Vector2(4, fs(.95f) + 1), ck, fs(.95f), UiTheme.Accent);
-            Txt(r.Position + new Vector2(0, ss - 4), n.ToString(), fs(.85f), PetDb.Cube(sel).Col.Lightened(.3f), HorizontalAlignment.Right, ss - 4);
+            Txt(r.Position + new Vector2(0, ss - 4), Num(n), fs(.85f), PetDb.Cube(sel).Col.Lightened(.3f), HorizontalAlignment.Right, ss - 4);
         }
+        _slotT -= dtv; bool slotRefresh = _slotT <= 0; if (slotRefresh) _slotT = .25f;
         for (int i = 0; skillBar && i < 8; i++)
         {
             var r = new Rect2(hx + i * (ss + u * .5f), hy, ss, ss); Glass(r, false);
             string icon, key, full = "", why = ""; float cd = 0, cdMax = 1; bool dim = false; string cnt = "";
             if (i < 6)
             {
-                var id = i < d.Bar.Length ? d.Bar[i] : null; var sk = string.IsNullOrEmpty(id) ? null : Skills.Get(id!); icon = sk != null ? Icons.ForSkill(sk) : ""; key = Inputs.KeyOf("spell" + (i + 1));
-                if (sk != null) { var sc = Skills.Compute(id!); cd = p.CdOf(id); cdMax = p.CdMaxOf(id); dim = !Player.Affords(p.Mp, sc.Mp) || !Player.Affords(p.St, sc.St); cnt = sc.Mp > 0 ? $"{sc.Mp:0}" : $"{sc.St:0}"; full = sk.Name; why = Proficiency.SpellBlock(sk) ?? ""; dim |= why != ""; }   // greyed: no caster weapon (Proficiency.cs)
+                var id = i < d.Bar.Length ? d.Bar[i] : null; var lk = _slotLook[i];
+                if (slotRefresh || lk.Id != (id ?? "")) RefreshSlot(lk, id);
+                icon = lk.Icon; key = Inputs.KeyOf(SpellAct[i]);
+                if (lk.Has) { cd = p.CdOf(id!); cdMax = p.CdMaxOf(id!); dim = !Player.Affords(p.Mp, lk.Mp) || !Player.Affords(p.St, lk.St); cnt = lk.Cnt; full = lk.Full; why = lk.Why; dim |= why != ""; }   // greyed: no caster weapon (Proficiency.cs)
             }
-            else { bool hp = i == 6; icon = hp ? "pv:pot:hp" : "pv:pot:mp"; key = Inputs.KeyOf(hp ? Inputs.PotHp : Inputs.PotMp); cnt = (hp ? d.HpPot : d.MpPot).ToString(); dim = (hp ? d.HpPot : d.MpPot) <= 0; full = hp ? "Health potion" : "Mana potion"; }
+            else { bool hp = i == 6; icon = hp ? "pv:pot:hp" : "pv:pot:mp"; key = Inputs.KeyOf(hp ? Inputs.PotHp : Inputs.PotMp); cnt = Num(hp ? d.HpPot : d.MpPot); dim = (hp ? d.HpPot : d.MpPot) <= 0; full = hp ? "Health potion" : "Mana potion"; }
             // the name above the slot (shortened to the slot's width); hovering with a free cursor shows the full name
             if (full != "") Txt(new Vector2(r.Position.X - u * .25f, hy - 4), ShortName(full, ss + u * .5f, fs(.78f)), fs(.78f), dim ? UiTheme.Dim : Parch, HorizontalAlignment.Center, ss + u * .5f);
             if (full != "" && Input.MouseMode == Input.MouseModeEnum.Visible && r.HasPoint(_zx.AffineInverse() * GetLocalMousePosition())) { _tipName = why != "" ? $"{full}: {why}" : full; _tipAt = r; }
@@ -453,17 +474,25 @@ public partial class HudCanvas : Control
             if (icon != "") Icons.Draw(this, icon, r.GetCenter() + new Vector2(0, -ss * .02f), ss * .68f, dim ? .35f : 1f);
             if (cd > 0)
             {
-                float f = Mathf.Clamp(cd / cdMax, 0, 1); var cc = r.GetCenter(); var pts = new System.Collections.Generic.List<Vector2> { cc }; int segs = 24;
-                for (int k = 0; k <= segs; k++) { float a = -Mathf.Pi / 2 + Mathf.Tau * f * k / segs; pts.Add(cc + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * ss * .72f); }
-                var clip = pts.ConvertAll(v => new Vector2(Mathf.Clamp(v.X, r.Position.X, r.End.X), Mathf.Clamp(v.Y, r.Position.Y, r.End.Y)));
-                for (int k = 1; k + 1 < clip.Count; k++) { var a = clip[k] - cc; var b = clip[k + 1] - cc; if (Mathf.Abs(a.Cross(b)) > .5f) DrawPrimitive(new[] { cc, clip[k], clip[k + 1] }, new[] { new Color(0, 0, 0, .62f), new Color(0, 0, 0, .62f), new Color(0, 0, 0, .62f) }, null); }
-                Txt(r.Position + new Vector2(0, ss * .62f), cd >= 1 ? $"{Mathf.CeilToInt(cd)}" : $"{cd:0.0}", fs(1.05f), Colors.White, HorizontalAlignment.Center, ss);
+                // the radial sweep: a fan clipped to the slot, in reused buffers (it made a list, a copy and two arrays per triangle)
+                float f = Mathf.Clamp(cd / cdMax, 0, 1); var cc = r.GetCenter(); const int segs = 24;
+                for (int k = 0; k <= segs; k++)
+                {
+                    float a = -Mathf.Pi / 2 + Mathf.Tau * f * k / segs; var v = cc + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * ss * .72f;
+                    _fan[k] = new Vector2(Mathf.Clamp(v.X, r.Position.X, r.End.X), Mathf.Clamp(v.Y, r.Position.Y, r.End.Y));
+                }
+                for (int k = 0; k < segs; k++)
+                {
+                    var a = _fan[k] - cc; var b = _fan[k + 1] - cc; if (Mathf.Abs(a.Cross(b)) <= .5f) continue;
+                    _tri[0] = cc; _tri[1] = _fan[k]; _tri[2] = _fan[k + 1]; DrawPrimitive(_tri, _triCol, null);
+                }
+                Txt(r.Position + new Vector2(0, ss * .62f), cd >= 1 ? Num(Mathf.CeilToInt(cd)) : _tenths[Mathf.Clamp((int)System.MathF.Round(cd * 10f, System.MidpointRounding.AwayFromZero), 0, 10)], fs(1.05f), Colors.White, HorizontalAlignment.Center, ss);
             }
             else if (!dim && i < 6 && icon != "") DrawRect(r, UiTheme.Accent with { A = .35f }, false, 1f);
-            string kact = i < 6 ? "spell" + (i + 1) : i == 6 ? Inputs.PotHp : Inputs.PotMp;
+            string kact = i < 6 ? SpellAct[i] : i == 6 ? Inputs.PotHp : Inputs.PotMp;
             if (Inputs.UsingPad && Inputs.PadCode(kact) != "") PadGlyphs.Draw(this, new Rect2(r.Position + new Vector2(3, 3), new Vector2(ss - 6, Mathf.Max(12, ss * .3f))), key, Inputs.PadStyle);
             else Txt(r.Position + new Vector2(4, fs(.95f) + 1), key, fs(.95f), UiTheme.Accent);
-            Txt(r.Position + new Vector2(0, ss - 4), cnt, fs(.85f), i == 6 ? new Color("ff8f86") : i == 7 ? new Color("8fb8ff") : UiTheme.Dim.Lightened(.3f), HorizontalAlignment.Right, ss - 4);
+            Txt(r.Position + new Vector2(0, ss - 4), cnt, fs(.85f), i == 6 ? HpPotCol : i == 7 ? MpPotCol : UiTheme.Dim.Lightened(.3f), HorizontalAlignment.Right, ss - 4);
         }
         if (_tipName != "")
         {   // hotbar tooltip: the full name over the hovered slot
@@ -476,7 +505,7 @@ public partial class HudCanvas : Control
         // hero statuses and skill buffs: icons with seconds left, just above the hotbar
         float isz = Mathf.Max(22, u * 2.1f);
         // a running macro (PlayerMacros.cs), above the hotbar
-        if (p.MacroStatus is { Length: > 0 } ms) Txt(new Vector2(hx, hy - isz - 16), "▶ " + ms, fs(1f), UiTheme.Highlight);
+        if (p.MacroStatus is { Length: > 0 } ms) { if (_cMacro.Stale(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(ms))) _cMacro.S = "▶ " + ms; Txt(new Vector2(hx, hy - isz - 16), _cMacro.S, fs(1f), UiTheme.Highlight); }
         Unzoom();
         Zoom("bars", new Vector2(px, py)); DrawBuffRow(p, new Vector2(px, py + ph + 6), isz); Unzoom();   // buff/debuff row under the player bars (sized with them)
         // minimap bottom-right
@@ -487,7 +516,8 @@ public partial class HudCanvas : Control
         if (p.Downed)
         {
             Txt(new Vector2(0, sz.Y / 2), "DOWNED", fs(5f), new Color("ff9a6f"), HorizontalAlignment.Center, sz.X);
-            Txt(new Vector2(0, sz.Y / 2 + fs(2.4f)), $"A party member can revive you.  [{Inputs.KeyOf(Inputs.Use)}] give up and wake outside", fs(1.3f), Colors.White, HorizontalAlignment.Center, sz.X);
+            string uk = Inputs.KeyOf(Inputs.Use); if (_cDown.Stale(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(uk))) _cDown.S = $"A party member can revive you.  [{uk}] give up and wake outside";
+            Txt(new Vector2(0, sz.Y / 2 + fs(2.4f)), _cDown.S, fs(1.3f), Colors.White, HorizontalAlignment.Center, sz.X);
         }
         if (_deathFade > .01f)
         {
@@ -504,7 +534,9 @@ public partial class HudCanvas : Control
         {
             float bw = u * 16, bh = Mathf.Max(7, u * .7f); var br = new Rect2(sz.X / 2 - bw / 2, sz.Y / 2 + u * 5f, bw, bh);
             SlantBar(br, p.ChannelFrac, new Color("9fffb0"), 4, 15);
-            Txt(new Vector2(br.Position.X, br.Position.Y - 4), $"{p.ChannelName}  {p.ChannelT:0.0} s  (moving breaks it)", fs(1f), Colors.White, HorizontalAlignment.Center, bw);
+            string chn = p.ChannelName ?? ""; int cht = (int)System.MathF.Round(p.ChannelT * 10f);
+            if (_cChan.Stale(((long)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(chn) << 20) + cht)) _cChan.S = $"{chn}  {p.ChannelT:0.0} s  (moving breaks it)";
+            Txt(new Vector2(br.Position.X, br.Position.Y - 4), _cChan.S, fs(1f), Colors.White, HorizontalAlignment.Center, bw);
         }
     }
 
@@ -513,7 +545,7 @@ public partial class HudCanvas : Control
     {
         var r = new Rect2(at, new Vector2(s, s)); DrawRect(r, new Color(.02f, .05f, .1f, .8f)); DrawRect(r.Grow(-2), c with { A = .45f }); DrawRect(r, c, false, 1.5f);
         Txt(at + new Vector2(0, s * .72f), letter, (int)(s * .6f), Colors.White, HorizontalAlignment.Center, s);
-        if (stacks > 1) Txt(at + new Vector2(0, s - 2), stacks.ToString(), (int)(s * .38f), Colors.White, HorizontalAlignment.Right, s - 2);
+        if (stacks > 1) Txt(at + new Vector2(0, s - 2), Num(stacks), (int)(s * .38f), Colors.White, HorizontalAlignment.Right, s - 2);
         DrawRect(new Rect2(at + new Vector2(0, s + 1), new Vector2(s * Mathf.Clamp(t / 10f, 0, 1), 2)), c);
     }
 
@@ -540,11 +572,11 @@ public partial class HudCanvas : Control
     void BuffIcon(Vector2 at, float s, Color c, char letter, float frac, int stacks, Color frame, float t)
     {
         var r = new Rect2(at, new Vector2(s, s)); DrawRect(r, new Color(.04f, .03f, .05f, .85f)); DrawRect(r.Grow(-2), c with { A = .3f });
-        Txt(at + new Vector2(0, s * .72f), letter.ToString(), (int)(s * .6f), Parch, HorizontalAlignment.Center, s);
+        Txt(at + new Vector2(0, s * .72f), Ch(letter), (int)(s * .6f), Parch, HorizontalAlignment.Center, s);
         frac = Mathf.Clamp(frac, 0, 1);
         DrawRect(new Rect2(at.X + 1, at.Y + s - 3, s - 2, 2), new Color(0, 0, 0, .6f)); DrawRect(new Rect2(at.X + 1, at.Y + s - 3, (s - 2) * frac, 2), frame.Lightened(.2f));
         DrawRect(r, frame, false, 1f);
-        if (stacks > 1) Txt(at + new Vector2(0, s - 5), stacks.ToString(), (int)(s * .4f), Colors.White, HorizontalAlignment.Right, s - 2);
+        if (stacks > 1) Txt(at + new Vector2(0, s - 5), Num(stacks), (int)(s * .4f), Colors.White, HorizontalAlignment.Right, s - 2);
         if (t < 3f && ((int)(Time.GetTicksMsec() / 250) & 1) == 0) DrawRect(r, new Color(1, 1, 1, .12f));   // about to expire
     }
 
@@ -571,7 +603,7 @@ public partial class HudCanvas : Control
     void DrawLobby(Vector2 sz, float u, float pad, int f)
     {
         var net = Net.I!; var party = net.MyParty;
-        var ids = new System.Collections.Generic.List<long>(); if (party != null) ids.AddRange(party.Members); else ids.AddRange(net.Players.Keys);
+        var ids = _lobbyIds; ids.Clear(); if (party != null) ids.AddRange(party.Members); else ids.AddRange(net.Players.Keys);
         ids.Remove(Net.MyId);
         float w = Mathf.Max(200, u * 15), x = pad, y = sz.Y * .42f;
         Txt(new Vector2(x, y), party != null ? "PARTY  ·  " + Net.LootModeName(party.Loot).Split(' ')[0].ToUpper() + " LOOT" : $"ONLINE {net.Players.Count}  ·  {(Net.IsHost ? "HOSTING" : Game.Online ? "TWIN REALMS ONLINE" : "IN " + net.NameOf(1).ToUpper() + "'S WORLD")}", Mathf.Max(11, f - 2), UiTheme.Accent);
@@ -598,28 +630,32 @@ public partial class HudCanvas : Control
     {
         DrawRect(r, UiTheme.Panel with { A = .62f }); DrawRect(r, UiTheme.AccentSoft, false, 1f);
         if (!corners) return; float L = Mathf.Min(12, r.Size.X * .2f); var a = UiTheme.Accent;
-        foreach (var (c, dx, dy) in new[] { (r.Position, 1f, 1f), (new Vector2(r.End.X, r.Position.Y), -1f, 1f), (new Vector2(r.Position.X, r.End.Y), 1f, -1f), (r.End, -1f, -1f) })
-        { DrawLine(c, c + new Vector2(dx * L, 0), a, 2f); DrawLine(c, c + new Vector2(0, dy * L), a, 2f); }
+        Corner(r.Position, 1f, 1f, L, a); Corner(new Vector2(r.End.X, r.Position.Y), -1f, 1f, L, a); Corner(new Vector2(r.Position.X, r.End.Y), 1f, -1f, L, a); Corner(r.End, -1f, -1f, L, a);   // (no array per box)
     }
+    void Corner(Vector2 c, float dx, float dy, float L, Color a) { DrawLine(c, c + new Vector2(dx * L, 0), a, 2f); DrawLine(c, c + new Vector2(0, dy * L), a, 2f); }
 
     /// <summary>Slanted bar with segment ticks: track, fill and outline are parallelograms leaning right.</summary>
     void SlantBar(Rect2 r, float frac, Color col, float skew, int segs, float ghost = -1f)
     {
         frac = Mathf.Clamp(frac, 0, 1); float x = r.Position.X, y = r.Position.Y, w = r.Size.X, h = r.Size.Y;
-        Vector2[] Para(float x0, float x1) => new[] { new Vector2(x0 + skew, y), new Vector2(x1 + skew, y), new Vector2(x1, y + h), new Vector2(x0, y + h) };
-        DrawColoredPolygon(Para(x, x + w - skew), new Color(.02f, .015f, .02f, .8f));   // dark inset background
-        if (ghost > frac + .002f) DrawColoredPolygon(Para(x + (w - skew) * frac, x + (w - skew) * Mathf.Min(ghost, 1f)), new Color(.9f, .72f, .4f, .75f));   // pale amber chunk of lost value
+        // (reused buffers: the engine copies a polygon when it is drawn, so one array serves every call)
+        Vector2[] Para(Vector2[] q, float x0, float x1) { q[0] = new Vector2(x0 + skew, y); q[1] = new Vector2(x1 + skew, y); q[2] = new Vector2(x1, y + h); q[3] = new Vector2(x0, y + h); return q; }
+        DrawColoredPolygon(Para(_pa, x, x + w - skew), new Color(.02f, .015f, .02f, .8f));   // dark inset background
+        if (ghost > frac + .002f) DrawColoredPolygon(Para(_pa, x + (w - skew) * frac, x + (w - skew) * Mathf.Min(ghost, 1f)), new Color(.9f, .72f, .4f, .75f));   // pale amber chunk of lost value
         if (frac > 0.001f)
         {
             float fw = (w - skew) * frac;
-            DrawColoredPolygon(Para(x, x + fw), col);
-            DrawColoredPolygon(new[] { new Vector2(x + skew, y), new Vector2(x + skew + fw, y), new Vector2(x + skew * .55f + fw, y + h * .45f), new Vector2(x + skew * .55f, y + h * .45f) }, new Color(1, 1, 1, .18f));   // lighter top
-            DrawColoredPolygon(new[] { new Vector2(x + skew * .3f, y + h * .7f), new Vector2(x + skew * .3f + fw, y + h * .7f), new Vector2(x + fw, y + h), new Vector2(x, y + h) }, new Color(0, 0, 0, .28f));   // darker bottom
+            DrawColoredPolygon(Para(_pa, x, x + fw), col);
+            _pa[0] = new Vector2(x + skew, y); _pa[1] = new Vector2(x + skew + fw, y); _pa[2] = new Vector2(x + skew * .55f + fw, y + h * .45f); _pa[3] = new Vector2(x + skew * .55f, y + h * .45f);
+            DrawColoredPolygon(_pa, new Color(1, 1, 1, .18f));   // lighter top
+            _pa[0] = new Vector2(x + skew * .3f, y + h * .7f); _pa[1] = new Vector2(x + skew * .3f + fw, y + h * .7f); _pa[2] = new Vector2(x + fw, y + h); _pa[3] = new Vector2(x, y + h);
+            DrawColoredPolygon(_pa, new Color(0, 0, 0, .28f));   // darker bottom
             DrawLine(new Vector2(x + skew, y + .5f), new Vector2(x + skew + fw, y + .5f), new Color(1, 1, 1, .22f), 1f);   // bright top edge
         }
         for (int i = 1; i < segs; i++) { float sx = x + (w - skew) * i / segs; DrawLine(new Vector2(sx + skew, y), new Vector2(sx, y + h), new Color(0, 0, 0, .45f), 1f); }
-        var o = Para(x, x + w - skew); DrawPolyline(new[] { o[0], o[1], o[2], o[3], o[0] }, new Color(0, 0, 0, .8f), 3f);   // dark outer edge
-        DrawPolyline(new[] { o[0], o[1], o[2], o[3], o[0] }, new Color(.72f, .58f, .3f, .9f), 1f);   // thin tarnished-gold frame
+        var o = Para(_pb, x, x + w - skew); _p5[0] = o[0]; _p5[1] = o[1]; _p5[2] = o[2]; _p5[3] = o[3]; _p5[4] = o[0];
+        DrawPolyline(_p5, new Color(0, 0, 0, .8f), 3f);   // dark outer edge
+        DrawPolyline(_p5, new Color(.72f, .58f, .3f, .9f), 1f);   // thin tarnished-gold frame
     }
 
     /// <summary>Elden Ring style boss bar: bottom centre above the hotbar, name in spaced caps, crimson fill, amber ghost, gold frame, summed damage counter, fade-in on a new boss.</summary>
@@ -662,7 +698,7 @@ public partial class HudCanvas : Control
         DrawRect(r.Grow(3), gold, false, 1f);
         // status chips under the bar
         float tx = x0, ic = Mathf.Max(18, u * 1.6f);
-        foreach (var s in t.Status.List) { StatusChip(new Vector2(tx, by + bh + 8), ic, s.Def.Col, s.Def.Name[..1], s.T, s.Stacks); tx += ic + 3; }
+        var bsl = t.Status.List; for (int si = 0; si < bsl.Count; si++) { var s = bsl[si]; StatusChip(new Vector2(tx, by + bh + 8), ic, s.Def.Col, s.Def.Name.Length > 0 ? Ch(s.Def.Name[0]) : "?", s.T, s.Stacks); tx += ic + 3; }
         Unzoom();
     }
     static int fs18(int nameSz) => Mathf.Max(11, nameSz - 2);
@@ -740,13 +776,13 @@ public partial class HudCanvas : Control
             }
         }
         // party members: on the map when close, pinned to the rim (pointing their way) when farther
-        foreach (var fr in MapMarks.Friends())
+        if (Net.Active) foreach (var fr in MapMarks.Friends())   // (solo: no iterator made every frame)
         {
             var o = To(fr.Pos.X, fr.Pos.Z) - c; float l = o.Length(); var col = fr.Party ? MapMarks.PartyCol : MapMarks.OtherCol;
             if (l < rad - 6) MapMarks.Dot(this, c + o, 4.5f, col);
             else MapMarks.Dot(this, c + o / Mathf.Max(.01f, l) * (rad - 6), 3.2f, col with { A = .85f });
         }
-        DrawColoredPolygon(new[] { c + new Vector2(0, -8), c + new Vector2(-5, 5), c + new Vector2(5, 5) }, new Color("ff4a3a"));
+        _tri[0] = c + new Vector2(0, -8); _tri[1] = c + new Vector2(-5, 5); _tri[2] = c + new Vector2(5, 5); DrawColoredPolygon(_tri, MeArrow);
         DrawArc(c, rad, 0, Mathf.Tau, 48, UiTheme.Accent, 2f); DrawArc(c, rad + 5, -0.5f, 0.5f, 12, UiTheme.Accent, 2f); DrawArc(c, rad + 5, Mathf.Pi - 0.5f, Mathf.Pi + 0.5f, 12, UiTheme.Accent, 2f);
     }
 

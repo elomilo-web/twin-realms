@@ -136,14 +136,16 @@ public partial class AutoPlay
         bool scrolled = false;
         for (var n = c.GetParent(); n != null; n = n.GetParent()) if (n is ScrollContainer sc) { sc.EnsureControlVisible(c); scrolled = true; }
         if (scrolled) { await Wait(.06f); if (!IsInstanceValid(c) || !c.IsVisibleInTree()) return false; }
-        bool fired = false; Action onPress = () => fired = true;
-        var b = c as BaseButton; if (b != null) b.Pressed += onPress;
+        bool fired = false, down = false; Action onPress = () => fired = true, onDown = () => down = true; string hovered = "";
+        var b = c as BaseButton; if (b != null) { b.Pressed += onPress; b.ButtonDown += onDown; }
         try
         {
             var vpPos = c.GetGlobalTransformWithCanvas() * (c.Size / 2f);
             var win = GetTree().Root.GetFinalTransform() * vpPos;
             Input.ParseInputEvent(new InputEventMouseMotion { Position = win, GlobalPosition = win });
             await Wait(.03f);
+            // what the pointer is over (named when the click misses: the cover, or the button itself when the press got lost elsewhere)
+            if (GetViewport().GuiGetHoveredControl() is { } hc) hovered = hc == c ? "the button itself" : $"{hc.GetType().Name} '{hc.Name}'{(hc is Button hb && hb.Text != "" ? $" ('{hb.Text}')" : "")} under {hc.GetParent()?.GetType().Name}";
             var btn = right ? MouseButton.Right : MouseButton.Left;   // (right: the pack's drop click on an item cell)
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = btn, Pressed = true, Position = win, GlobalPosition = win, ButtonMask = right ? MouseButtonMask.Right : MouseButtonMask.Left });
             await Wait(.05f);
@@ -151,10 +153,13 @@ public partial class AutoPlay
             Clicks++;
             await Wait(.08f);
         }
-        finally { if (b != null && IsInstanceValid(b)) b.Pressed -= onPress; }
+        finally { if (b != null && IsInstanceValid(b)) { b.Pressed -= onPress; b.ButtonDown -= onDown; } }
+        // the press reached the button (button_down) but no 'pressed' came: a toggle already on in a group, or the button rebuilt in its
+        // own press (round 24: 'pets: 0' and 'skills: All'); the click landed, so it is not a miss
+        if (b != null && !fired && down) { fired = true; Timeline($"click {ButtonText(b)}{(why != "" ? " (" + why + ")" : "")}: it went down but sent no 'pressed' (toggle already on, or rebuilt)"); }
         if (b != null && !fired && IsInstanceValid(b) && b.IsVisibleInTree() && !b.Disabled)
         {
-            Issue("low", "ui_click_missed", $"a click on '{ButtonText(b)}'{(why != "" ? " (" + why + ")" : "")} did not press it (covered by another control, or off screen); pressed by its signal", shotOk: true);
+            Issue("low", "ui_click_missed", $"a click on '{ButtonText(b)}'{(why != "" ? " (" + why + ")" : "")} did not press it; the pointer was over {(hovered == "" ? "nothing (off screen?)" : hovered)}; pressed by its signal", shotOk: true);
             b.EmitSignal(BaseButton.SignalName.Pressed); fired = true;
             await Wait(.08f);
         }
