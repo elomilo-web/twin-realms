@@ -259,7 +259,9 @@ public partial class Projectile : Node3D
                 foreach (var n in Enemy.All)
                 {
                     if (n is not Enemy e || e.Dead || !e.Active) continue;
-                    var d = e.GlobalPosition - to; d.Y = 0; float dist = d.Length() - e.Def.R;
+                    // the distance to its body's edge (its radius at its size), and the one the shot struck is always in the blast: a staff
+                    // orb bursting on Scarletta's side (4.8 m body, r 1.5 unscaled) measured 3.8 m to her and missed a 2.2 m blast (round 20)
+                    var d = e.GlobalPosition - to; d.Y = 0; float dist = e == hitE ? 0f : Mathf.Max(0f, d.Length() - e.Def.R * e.ScaleF());
                     if (dist < Aoe)
                     {
                         var ah = HitFor(to); ah.Damage = Dmg * (1f - Mathf.Clamp(dist / Aoe, 0, 1) * 0.4f); ah.Knock = Mathf.Max(ah.Knock, 4f); ah.Stun = Mathf.Max(ah.Stun, .25f);

@@ -434,8 +434,15 @@ public partial class AutoPlay
             var l = NearestIn<Node3D>("loot", Takes, within); if (l == null) return;
             int inv0 = Game.D.Inv.Count, gold0 = Game.D.Gold;
             // the game collects within 2.3 m (flat): 1.5 m is near enough, and on a ledge or in a pit beside the hero too
-            await MoveTo(() => IsInstanceValid(l) ? l.GlobalPosition : P.GlobalPosition, 1.5f, 8f, sprint: false, shortcut: false, label: "loot");
+            // (the walk ends at once when the drop is gone: the goal becomes the hero's own spot; no goal_timeout, a drop out of reach
+            // on a ledge is noted below. Round 20: 'did not reach loot within 8 s (4 m left)')
+            bool got = await MoveTo(() => IsInstanceValid(l) && l.IsVisibleInTree() ? l.GlobalPosition : P.GlobalPosition, 1.8f, 8f, sprint: false, shortcut: false, label: "loot", report: false);
             await Wait(.6f);
+            if (!got && IsInstanceValid(l) && l.IsVisibleInTree())
+            {
+                var lg = l.GlobalPosition - P.GlobalPosition;
+                if (Flat(lg) > 2.3f) { Timeline($"loot: a drop {Flat(lg):0.0} m off ({lg.Y:+0.0;-0.0} m up) not reached in 8 s; left lying"); return; }
+            }
             if (IsInstanceValid(l) && l.IsVisibleInTree() && Flat(l.GlobalPosition - P.GlobalPosition) < 1.8f && Game.D.Inv.Count == inv0 && Game.D.Gold == gold0)
             {
                 if (Game.D.Inv.Count >= 28) { Timeline("pack full: loot left lying"); return; }

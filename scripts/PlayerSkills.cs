@@ -656,7 +656,7 @@ public partial class SkillZone : Node3D
     void Hit(float mul)
     {
         foreach (var n in Enemy.All)
-            if (n is Enemy e && !e.Dead && e.Active && new Vector2(e.GlobalPosition.X - GlobalPosition.X, e.GlobalPosition.Z - GlobalPosition.Z).Length() - e.Def.R < Calc.Radius && Mathf.Abs(e.GlobalPosition.Y - GlobalPosition.Y) < 4f)
+            if (n is Enemy e && !e.Dead && e.Active && new Vector2(e.GlobalPosition.X - GlobalPosition.X, e.GlobalPosition.Z - GlobalPosition.Z).Length() - e.Def.R * e.ScaleF() < Calc.Radius && Mathf.Abs(e.GlobalPosition.Y - GlobalPosition.Y) < 4f)
             {
                 bool cr = Calc.Def.Crit || GD.Randf() < Game.D.CritChance() + Calc.CritC / 100f;
                 var h = Calc.Hit(Calc.Dmg * mul, GlobalPosition, cr); if (!Strike) h.Knock *= .5f; e.TakeHit(h);   // zones have no knockback of their own; knockback modifiers give them a gentle push

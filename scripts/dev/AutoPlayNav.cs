@@ -399,7 +399,8 @@ public partial class AutoPlay
         if (!IsInstanceValid(thing)) return false;
         // an NPC is talked to from 2.5 m (Interact reaches 3.4 m, InteractFocus): closing the last metre on a villager who wanders took
         // the rest of the 40 s (round 19: 'Odile, Pet Trader, 2 m left in 40 s', then the town watchdog); and never past the phase's time
-        if (thing is Npc) arrive = Mathf.Max(arrive, 2.5f);
+        // (chests and gathering nodes too: round 20, a node '3 m left' after 11 s)
+        if (thing is Npc or Chest or Gatherable) arrive = Mathf.Max(arrive, 2.5f);
         timeout = Mathf.Min(timeout, Mathf.Max(6f, Left - 10f));
         bool got = await MoveTo(() => IsInstanceValid(thing) ? thing.GlobalPosition : P.GlobalPosition, arrive, timeout, label: label);
         if (!IsInstanceValid(thing)) return false;
@@ -576,7 +577,8 @@ public partial class AutoPlay
         return (len, true);
     }
     /// <summary>Seconds for a walk of 'len' metres: about 4 m/s, half again for corners and steps, plus 6 s; at least 'min'.</summary>
-    public static float WalkBudget(float len, float min = 8f) => Mathf.Max(min, len / 4f * 1.5f + 6f);
+    // (+9 s: room for one stuck turn and its re-plan, ~5 s; round 20: a chest 23 m off after 16 s, 4 s of it held at the way's first turn)
+    public static float WalkBudget(float len, float min = 8f) => Mathf.Max(min, len / 4f * 1.5f + 9f);
 
     /// <summary>Open ground (OpenGround) that the hero can walk to: up to 4 candidates, the first with a block way wins, its budget from
     /// the way's length. None walkable: a short-cut next to the last one (logged), so the phase still gets its open ground (round 15:

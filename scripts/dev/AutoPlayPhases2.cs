@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -326,6 +326,28 @@ public partial class AutoPlay
         if (Dungeon.Active) { Timeline("leaving the dungeon by code (time)"); Dungeon.Leave(false); await Landed("dungeon leave"); }
     }
 
+    /// <summary>Walks to a dungeon monster cell by cell along the floor's own way (Dungeon.WayTo: round walls, up and down the stairs, over
+    /// bridges), the last stretch straight at it. True when within 'arrive' (3D) before the time is up.</summary>
+    async Task<bool> DungeonWalk(Enemy e, float arrive, float secs)
+    {
+        double end = Now + secs; int cells = 0;
+        while (Now < end && IsInstanceValid(e) && !e.Dead && HasHero && !P.Dead && Dungeon.Active)
+        {
+            var to = e.GlobalPosition; if (Dist(to - P.GlobalPosition) < arrive) break;
+            var wp = Dungeon.WayTo(P.GlobalPosition, to);
+            float left = (float)(end - Now); if (left < .3f) break;
+            if (wp.IsEqualApprox(to)) { await MoveTo(() => IsInstanceValid(e) ? e.GlobalPosition : P.GlobalPosition, arrive, left, shortcut: false, label: e.Def.N, report: false); break; }
+            cells++;
+            if (!await MoveTo(wp, 1.1f, Mathf.Min(4f, left), shortcut: false, label: e.Def.N + " (dungeon way)", report: false))
+            {
+                Hold(Inputs.Forward, true); await TapA(Inputs.Jump); await Wait(.4f); Hold(Inputs.Forward, false);   // a step up the stairs
+            }
+        }
+        bool got = IsInstanceValid(e) && HasHero && Dist(e.GlobalPosition - P.GlobalPosition) < arrive;
+        Timeline($"dungeon way to {(IsInstanceValid(e) ? e.Def.N : "a foe")}: {cells} cells, {(got ? "there" : $"{(IsInstanceValid(e) && HasHero ? Dist(e.GlobalPosition - P.GlobalPosition) : 0):0} m left")}");
+        return got;
+    }
+
     /// <summary>Fights through the floor: the nearest dungeon monster each time (walking there; a short-cut when it cannot be reached), the
     /// boss last (or first when bossToo and time runs short).</summary>
     async Task ClearFloor(float budget, bool bossToo = true)
@@ -343,12 +365,16 @@ public partial class AutoPlay
             if (Flat(e.GlobalPosition - P.GlobalPosition) > 12f)
             {
                 // walk in legs of up to 8 s, then look round again (fight what came near); only a leg with no progress is a blocked way
-                float d0 = Flat(e.GlobalPosition - P.GlobalPosition); var tgt = e;
-                bool got = await MoveTo(() => IsInstanceValid(tgt) ? tgt.GlobalPosition : P.GlobalPosition, 6f, 8f, shortcut: false, label: e.Def.N, report: false);
+                float d0 = Dist(e.GlobalPosition - P.GlobalPosition); var tgt = e;   // (3D: down the stairs to a lower layer is headway)
+                // on another layer (over 3 m up or down): the floor's own cell way (round the walls, by the stairs, ramps and bridges), not
+                // a straight block path (round 20: the Barrow King 25 m lower, 'no nearer in 8 s')
+                bool got = Mathf.Abs(e.GlobalPosition.Y - P.GlobalPosition.Y) > 3f
+                    ? await DungeonWalk(tgt, 6f, 8f)
+                    : await MoveTo(() => IsInstanceValid(tgt) ? tgt.GlobalPosition : P.GlobalPosition, 6f, 8f, shortcut: false, label: e.Def.N, report: false);
                 if (P.Dead) continue;   // died on the way: the loop's death branch (not a path problem)
                 if (!got && IsInstanceValid(e) && !e.Dead)
                 {
-                    float d1 = Flat(e.GlobalPosition - P.GlobalPosition);
+                    float d1 = Dist(e.GlobalPosition - P.GlobalPosition);
                     if (d1 < d0 - 3f) continue;   // getting there: next leg
                     Issue("low", "dungeon_path_blocked", $"could not walk to {e.Def.N} on depth {Dungeon.Depth} ({d1:0} m left, at {Dungeon.Depth}:{P.GlobalPosition.X:0},{P.GlobalPosition.Y:0},{P.GlobalPosition.Z:0} -> {e.GlobalPosition.X:0},{e.GlobalPosition.Y:0},{e.GlobalPosition.Z:0}; no nearer in 8 s)", shotOk: true);
                     await Hop(ClearSpot(e.GlobalPosition, 3f), "to " + e.Def.N + " in the dungeon");

@@ -27,6 +27,7 @@ public static class InteractFocus
         _range = JsonUtil.F(r, "range", _range); _maxAng = JsonUtil.F(r, "maxAngle", _maxAng); _faceMax = JsonUtil.F(r, "facingMax", _faceMax);
         _close = JsonUtil.F(r, "closeRange", _close); _los = !r.TryGetProperty("lineOfSight", out var lo) || lo.ValueKind != JsonValueKind.False; _distW = JsonUtil.F(r, "distWeight", _distW); _stick = JsonUtil.F(r, "stick", _stick);
         _padAng = JsonUtil.F(r, "padAngle", _padAng); _padSnap = JsonUtil.F(r, "padSnap", _padSnap); _npcFace = JsonUtil.F(r, "npcFaceAngle", _npcFace);
+        _nearLook = JsonUtil.F(r, "nearLookRange", _nearLook); _nearLookAng = JsonUtil.F(r, "nearLookAngle", _nearLookAng);
         _ray = !(r.TryGetProperty("crosshairRay", out var cr) && cr.ValueKind == JsonValueKind.False);
         if (r.TryGetProperty("highlight", out var h) && h.ValueKind == JsonValueKind.Object)
         {
@@ -86,7 +87,10 @@ public static class InteractFocus
                 else
                 {
                     ang = viewAng; lim = _maxAng + (mine ? _stick * .5f : 0f);
-                    if (!fp && faceAng > _faceMax) continue;   // third person: not behind the hero's back
+                    // third person: not behind the hero's back, unless it is close and the camera looks right at it: a hero standing still
+                    // keeps its last step's facing while the player turns the camera to the chest beside it (autoplay round 20: a chest
+                    // 1.3 m away, 28 degrees off the view, body facing 150 degrees away: nothing was picked)
+                    if (!fp && faceAng > _faceMax && !(fd <= _nearLook && viewAng <= _nearLookAng)) continue;
                 }
                 if (ang > lim) continue;
                 if (_los && Blocked(p, head, n3)) continue;   // not through walls: something solid stands between the hero and it
@@ -162,13 +166,21 @@ public static class InteractFocus
             var vflat = new Vector3(dir.X, 0, dir.Z); float viewFlat = fd < .05f || vflat.LengthSquared() < 1e-4f ? 0f : Mathf.RadToDeg(vflat.AngleTo(flat));
             float viewAng = ViewAngle(camFrom, dir, at, hero, fd);
             bool blocked = _los && Blocked(p, head, n3, n3 is Npc ? .7f : .35f);
-            sb.Append($" [{n3.Name}{(n3 == target ? "*" : "")} {d:0.0} m, face {faceAng:0}, view {viewAng:0} (flat {viewFlat:0}), {(blocked ? "blocked" : "seen")}{(n3.IsVisibleInTree() ? "" : ", hidden")}{(it.CanInteract ? "" : ", cannot")}{(d >= _range ? ", out of range" : "")}]");
+            sb.Append($" [{Readable(n3, it)}{(n3 == target ? "*" : "")} {d:0.0} m, face {faceAng:0}, view {viewAng:0} (flat {viewFlat:0}), {(blocked ? "blocked" : "seen")}{(n3.IsVisibleInTree() ? "" : ", hidden")}{(it.CanInteract ? "" : ", cannot")}{(d >= _range ? ", out of range" : "")}]");
             if (++n >= 8) break;
         }
         sb.Append($"; picked: {Current?.Name ?? "nothing"}{(ByCrosshair ? " (crosshair)" : "")}; first person {fp}");
         return sb.ToString();
     }
-    static float _npcFace = 35f;
+    static float _npcFace = 35f, _nearLook = 2.2f, _nearLookAng = 35f;
+
+    /// <summary>A readable name for the report: the node's own name, or (a generated '@Node3D@123') its type and prompt.</summary>
+    static string Readable(Node3D n, IInteractable it)
+    {
+        string nm = n.Name; if (!nm.StartsWith("@")) return nm;
+        string pr = it.Prompt ?? ""; if (pr.Length > 24) pr = pr[..24];
+        return pr != "" ? $"{n.GetType().Name} '{pr}'" : n.GetType().Name;
+    }
 
     /// <summary>Degrees between the view direction and the nearest of a few points up the thing (feet to head height). Close by only the
     /// flat left/right angle counts, so a chest at your feet is still "looked at".</summary>

@@ -363,7 +363,10 @@ public partial class AutoPlay
                 // nor one queued behind a crowd: three or more others already round the hero (a big Giant Spider behind skeletons and
                 // hounds in a dungeon corridor, round 14)
                 if (crowd < 0) crowd = Enemy.All.Count(x => IsInstanceValid(x) && !x.Dead && x.Active && x.Hunting && Flat(x.GlobalPosition - me) < 4f);
-                if (heroJumped || heroSpd > e.Def.Spd * .75f || (e.Def.Ranged != null && dist <= range + 2f) || (crowd >= 3 && dist < 12f)) { m.Best = dist; m.BestAt = Now; }
+                // nor a melee one held at the foot of a ledge the hero stands on (a ranged hero shooting down from the Crimson Arena's tiers at
+                // Warchief Grukk in the pit, round 20: A-04 has it wait below)
+                bool ledge = e.Def.Ranged == null && me.Y - pos.Y > 1.2f && dist < 12f;
+                if (heroJumped || heroSpd > e.Def.Spd * .75f || (e.Def.Ranged != null && dist <= range + 2f) || (crowd >= 3 && dist < 12f) || ledge) { m.Best = dist; m.BestAt = Now; }
                 // frozen: hunting, away from the hero, has not moved for 5 s and its pose is still (a pose the level of detail holds,
                 // out of the picture, does not count: EnemyLod.cs PoseHeld)
                 if (dist > 4.5f && Now - m.MovedAt > 5 && !m.Told && !e.Def.Boss && !e.PoseHeld)

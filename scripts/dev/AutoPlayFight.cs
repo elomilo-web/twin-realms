@@ -62,7 +62,7 @@ public partial class AutoPlay
     public async Task<bool> Fight(Enemy e, float timeout = 40f, string style = "mix")
     {
         if (!IsInstanceValid(e)) return true;
-        string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.DamageTaken, lastHit = 0; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
+        string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.DamageTaken, lastHit = 0, dmg0 = e.DamageTaken; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
         float reach = RangedHero ? 9f : 2.3f; bool locked = false;
         float approachBest = float.MaxValue, approachStuck = 0; int stuckStage = 0; var approachFrom = P.GlobalPosition;
         // round 19: what the 'no headway' window saw (the hero's own travel and the foe's), and a spell of swinging when pressed against it
@@ -201,10 +201,13 @@ public partial class AutoPlay
             }
         }
         finally { FightOn = false; ReleaseAll(); if (locked && Targeting.Current != null) Targeting.Clear(); }
-        bool dead = !IsInstanceValid(e) || e.Dead || e.Hp <= 0;
+        // a freed foe only counts as killed if the hero had hurt it (round 20: the death phase's dev brute, cleaned up between phases,
+        // was 'killed in 0 s at full hp' and raised kill_not_counted); never touch a freed foe's fields below
+        bool freed = !IsInstanceValid(e);
+        bool dead = freed ? lastHp > dmg0 + .01f : e.Dead || e.Hp <= 0;   // lastHp holds the last DamageTaken seen
         if (dead) Kills++;
         Timeline($"fight {name}: {(dead ? "killed" : "not killed")} in {t:0} s, hero hp {myHp0:0} -> {(HasHero ? P.Hp : 0):0}, kills {kills0} -> {Game.D.Kills}");
-        if (dead && Game.D.Kills <= kills0 && !e.Summoned) Issue("medium", "kill_not_counted", $"{name} died but the kill count did not go up");
+        if (dead && Game.D.Kills <= kills0 && (freed || !e.Summoned)) Issue("medium", "kill_not_counted", $"{name} died but the kill count did not go up");
         return dead;
     }
 
