@@ -91,10 +91,18 @@ public partial class Enemy
         if (_strSide == 0) { _strSide = GetInstanceId() % 2 == 0 ? 1 : -1; _strT = 2.5f + GD.Randf() * 2f; }
         var real = GetRealVelocity(); float hs = new Vector2(real.X, real.Z).Length();
         _strStuck = hs < Def.Spd * .1f ? _strStuck + dt : 0;
-        _strT -= dt;
-        if (_strStuck > .5f || _strT <= 0) { _strSide = -_strSide; _strStuck = 0; _strT = 2.5f + GD.Randf() * 2f; }
+        _strT -= dt; _strLastStuck += dt;
+        if (_strEsc > 0) { _strEsc -= dt; return toP.Normalized() * 1.5f; }   // (x .4 by the caller: a steady walk in)
+        if (_strStuck > .5f || _strT <= 0)
+        {
+            // pinned both ways (round 14: a Wraith by the updraft stood 5 s between its shots, a wall on either side): walk in toward the
+            // hero for a moment instead of flipping on the spot
+            if (_strStuck > .5f) { if (_strLastStuck < 1.6f) _strEsc = 1.2f; _strLastStuck = 0; }
+            _strSide = -_strSide; _strStuck = 0; _strT = 2.5f + GD.Randf() * 2f;
+        }
         return new Vector3(-toP.Z, 0, toP.X).Normalized() * _strSide;
     }
+    float _strEsc, _strLastStuck = 99f;
     /// <summary>A clear line from this monster to the hero (walls only, layer 1), looked at every ~0.3 s.</summary>
     bool ChaseSees(Node3D pl)
     {

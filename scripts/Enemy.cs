@@ -1018,6 +1018,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
 
         var v = Velocity;
         if (!IsOnFloor()) v.Y -= _gravity * dt; else v.Y = 0;
+        if (!IsOnFloor() && Overworld && !Flier && !Puppet) GroundGuard(ref v);   // no floor built under it yet, or fell through (EnemyNav.cs)
         if (_launch > 0) { v.Y = _launch; _launch = 0; }   // knock-up
 
         if (_recoilT > 0 || _body.Position != Vector3.Zero || _stepE.Off != 0)

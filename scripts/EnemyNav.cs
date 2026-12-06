@@ -12,6 +12,25 @@ public partial class Enemy
     public Vector3 MoveWant;
     /// <summary>Bot counters: strikes begun, strikes that hit a hero or pet, strikes passed through a dodge.</summary>
     public static int StrikesBegun, StrikesHit, StrikesDodged;
+
+    bool _ggTold;
+    /// <summary>
+    /// In the air over the overworld (round 14: a Hare 35 m under the ground). A body that has sunk below where the land is with nothing
+    /// solid just under it fell through ground whose collision was not built yet (a spawn before its chunk, a far tile still loading): it
+    /// is held on the surface until the floor is there. One found more than 5 m under the land (knocked or pushed through) is put back.
+    /// </summary>
+    void GroundGuard(ref Vector3 v)
+    {
+        var p = GlobalPosition; float top = World.OnGround(p.X, p.Z).Y;
+        if (p.Y > top - .3f || v.Y > 0) return;
+        top = Mathf.Min(top, World.GroundAt(p.X, p.Z) + .6f);   // (the land's own height: never onto a sky island or a roof over it)
+        if (p.Y > top - .3f) return;
+        var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * .6f, p + Vector3.Down * 1.5f, 1); q.Exclude = SelfEx();
+        if (GetWorld3D().DirectSpaceState.IntersectRay(q).Count > 0) return;   // a real floor close below (a cave, under a sky island): let it land
+        if (p.Y < top - 5f && !_ggTold) { _ggTold = true; GD.Print($"[ENEMY] {Def.N} (level {Level}) was {top - p.Y:0} m under the ground at ({p.X:0}, {p.Y:0}, {p.Z:0}): put back on top"); }
+        // no floor built here yet (or fallen through): wait on the surface until there is one
+        GlobalPosition = p with { Y = top + .05f }; v.Y = 0; if (top - p.Y > 2f) ResetPhysicsInterpolation();
+    }
     /// <summary>Bot A/B runs (--mob-old): everything in this file off, as before 2026-12-04.</summary>
     public static bool BotOld;
 

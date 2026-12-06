@@ -24,7 +24,9 @@ public partial class Enemy
     /// <summary>Drawn with the character model (bandits, knights, shades, orcs...): rides the hero's sword clips, can be riposted and backstabbed.</summary>
     public bool Humanoid => _av != null && !Duelist && !Scarletta && !IsRaid && !Def.Boss && !Proxy;
     /// <summary>The body for weapon hitboxes: a capsule from the feet, the monster's radius and height.</summary>
-    public Hitbox.Body HurtBody() => new(GlobalPosition, Mathf.Max(.3f, HeightM()), Mathf.Max(.15f, Def.R * _scale));
+    // (a small chibi foe is wider than its r: the big head and the arms. Round 14: 14 s of axe swings at a Goblin 1.5 m off, its .26 m
+    // middle slipping between the blade's frames; at least hitbox.foeMinRadius / foeMinHeight)
+    public Hitbox.Body HurtBody() => new(GlobalPosition, Mathf.Max(Tune.F("hitbox.foeMinHeight", .9f), HeightM()), Mathf.Max(Tune.F("hitbox.foeMinRadius", .34f), Def.R * _scale));
 
     // ------------------------------------------------------------------ timing
     /// <summary>Seconds it holds the top of the wind-up: its own windPause, else enemyAtk.windPause (humanoids) / beastPause.</summary>
