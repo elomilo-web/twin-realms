@@ -184,6 +184,7 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
         bool swing = p[26] > .5f; bool start = swing && !_swinging; _swinging = swing;
         if (p[31] > .5f) { DodgeShow(a, 0, 0, 0, dt); a.Play("die", .15f); return; }
         if (p[30] > .5f) { DodgeShow(a, 0, 0, 0, dt); a.Play("sit"); return; }
+        if (ChannelShow(a, dt)) return;   // channelling a spell: lifted, levitating (NetChannel.cs)
         if (DodgeShow(a, p.Length > 42 ? (int)p[40] : 0, p.Length > 42 ? p[41] : 0, p.Length > 42 ? p[42] : 0, dt)) { if (p.Length > 38) _atkSerial = (int)p[38]; return; }
         if (Mathf.Abs(p[3]) > .2f) { a.Play("roll", .06f); return; }
         // the friend's own attack animation for this swing (each chain step looks different), started when a new swing begins

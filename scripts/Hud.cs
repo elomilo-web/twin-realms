@@ -317,7 +317,14 @@ public partial class HudCanvas : Control
             float bw = u * 12, bh = Mathf.Max(6, u * .6f); var br = new Rect2(sz.X / 2 - bw / 2, sz.Y / 2 - u * 4.5f, bw, bh);   // above the crosshair, clear of the hero
             bool full = p.ChargeFrac >= .999f;
             SlantBar(br, p.ChargeFrac, full ? UiTheme.Highlight : UiTheme.Accent, 4, 6);
-            Txt(new Vector2(br.Position.X, br.Position.Y - 4), full ? $"{p.ChargeName}: empowered" : $"{p.ChargeName}: charging", fs(.95f), full ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, bw);
+            if (p.SpellChanneling)
+            {   // a spell channel (PlayerChannel.cs): a tick at each tier, the tier reached, how to let go or break it
+                for (int t = 1; t <= 2; t++) { float tx = br.Position.X + br.Size.X * SpellChannel.TierAt(t); bool got = p.SpellChannelTier >= t; DrawLine(new Vector2(tx, br.Position.Y - 3), new Vector2(tx, br.End.Y + 3), got ? UiTheme.Highlight : new Color(1, 1, 1, .7f), got ? 3f : 2f); }
+                int tr = p.SpellChannelTier; string tier = tr >= 3 ? "FULL" : tr > 0 ? new[] { "", "I", "II" }[tr] : "";
+                Txt(new Vector2(br.Position.X, br.Position.Y - 4), $"Channelling {p.SpellChannelName}" + (tier != "" ? $"  ·  {tier}" : ""), fs(.95f), full ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, bw);
+                Txt(new Vector2(br.Position.X, br.End.Y + fs(.85f) + 2), $"release to cast  ·  {Inputs.KeyOf(Inputs.Roll)} breaks it", fs(.75f), new Color(1, 1, 1, .7f), HorizontalAlignment.Center, bw);
+            }
+            else Txt(new Vector2(br.Position.X, br.Position.Y - 4), full ? $"{p.ChargeName}: empowered" : $"{p.ChargeName}: charging", fs(.95f), full ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, bw);
         }
         // prompt
         if (p.Prompt != "" && !Ui.AnyOpen)

@@ -1,0 +1,50 @@
+{
+  "_help": "The LOOK of spell channelling (scripts/ChannelFx.cs, RuneScript.cs, ImpactFrame.cs). The rules (times, tiers, mana, damage) are in data/channel.json. Distances in metres, times in seconds. Every machine plays these effects for every channelling hero it knows of.",
+  "body": {
+    "_help": "Heights on the hero (origin at the feet) where the effects gather: chest = the light, the energy and the script's anchor; waist = the tilting circle; head = the circle above (placed a little over it).",
+    "chestY": 1.15, "headY": 1.9, "waistY": 0.85
+  },
+  "gather": {
+    "_help": "Energy drawn in to the caster. radius = how far out the motes start; life = seconds to reach the chest; motes / streaks / dense = particle caps per caster (streaks join at a quarter or tier 1, the dense swarm at tier 2); speedMin..speedMax = playback speed from empty to full channel; swirl = sideways spin; moteSet = Vfx particle texture set; arcs = jagged energy arcs into the chest from tier arcsFromTier (one more per tier), redrawn every arcEvery seconds, arcWidth metres wide.",
+    "radius": 4.5, "life": 0.9, "moteSize": 0.16, "streakLen": 0.6, "speedMin": 0.7, "speedMax": 1.9, "swirl": 1.5,
+    "motes": 40, "streaks": 24, "dense": 28, "moteSet": "light",
+    "arcsFromTier": 1, "arcs": 3, "arcEvery": 0.07, "arcWidth": 0.035
+  },
+  "glow": {
+    "_help": "The hero glows: light = chest light energy at full channel (it pulses pulseHz times a second, faster each tier), range = its reach; rim = strength of the fresnel rim overlay on the hero's meshes, rimPower = how tight to the edges it hugs (higher = thinner).",
+    "light": 3.5, "range": 6, "rim": 1.4, "rimPower": 2.2, "pulseHz": 2.2
+  },
+  "circles": {
+    "_help": "Magic circles (radius in metres at full channel): ground = under the caster, waist = tilting one, head = above; target = on the ground at the target, sky = above it at skyHeight. They start at grow x their size and add tierGrow per tier; spin = turn speed (radians/s, layers counter-rotate); alpha = brightness; a faint pillar joins the target's circles from pillarFromTier at pillarAlpha. Release: flash, swell to releaseScale over releaseTime and shatter into shards; cancel: crack and fade over cancelTime.",
+    "ground": 1.7, "waist": 0.95, "head": 0.6, "target": 2.6, "sky": 2.2, "skyHeight": 7,
+    "spin": 0.6, "alpha": 0.85, "grow": 0.45, "tierGrow": 0.18, "pillarFromTier": 2, "pillarAlpha": 0.22,
+    "releaseTime": 0.6, "releaseScale": 1.8, "cancelTime": 0.35, "shards": 14
+  },
+  "script": {
+    "_help": "The made-up script written in the air in front of the caster (RuneScript.cs): distance in front of the chest, height above it (first line; later lines go below), em = glyph height in metres, maxWidth = widest line (longer ones shrink), lineGap in em, width = stroke width in em, writeSpeed = em of ink per second, maxLines; lineAt = channel fractions at which lines 1, 2, 3, 4 start (also one per tier). hot = em of fresh white-hot ink behind the pen. After the release it lingers this many seconds, drifting up (drift m/s) with a soft flicker. rimGlyphs = also write the spell's glyphs round the ground circle.",
+    "distance": 1.35, "height": 0.45, "em": 0.14, "maxWidth": 1.9, "lineGap": 1.6, "width": 0.075, "writeSpeed": 10,
+    "maxLines": 4, "lineAt": [0, 0.18, 0.42, 0.7], "hot": 1.2, "linger": 3.5, "drift": 0.18, "alpha": 0.9, "flicker": 0.12, "rimGlyphs": true
+  },
+  "impactFrame": {
+    "_help": "Anime impact frames (ImpactFrame.cs): a two-tone ink flash with speed lines at the event, then a chromatic/zoom kick. on = false turns them off. Strength below minStrength gives only the kick; at bigAt or more it holds framesBig frames, else framesSmall; one frame lasts frameTime (24 fps). kickTime = how long the kick fades; chroma / zoom = kick strength; minGap = shortest time between two ink frames (no strobing). flash = the frame's light colour. Settings camera shake scales all of it and 0 turns it off.",
+    "on": true, "framesSmall": 1, "framesBig": 3, "frameTime": 0.042, "minStrength": 0.25, "bigAt": 0.7,
+    "kickTime": 0.28, "chroma": 1.0, "zoom": 1.0, "minGap": 0.3, "flash": "#fffaf0"
+  },
+  "shake": {
+    "_help": "Camera shake and impact frame strength by distance from the local camera: full close by, easing out to nothing at range metres. tier / release / impact = camera shake amounts (times Settings camera shake); frameTier / frameRelease / frameImpact = impact frame strength 0..1 (release also times power). hitStop = freeze seconds when OUR full-power spell goes off (single player only). rumble = gamepad rumble at big moments.",
+    "range": 40, "tier": 0.08, "release": 0.45, "impact": 0.7, "frameTier": 0.3, "frameRelease": 1.0, "frameImpact": 1.0, "hitStop": 0.06, "rumble": true
+  },
+  "sound": {
+    "_help": "Sfx ids (assets/audio/sfx files or Sfx.cs synth fallbacks). begin = channel start, hum = repeated every humEvery seconds (louder and higher as it builds), tier = for tiers 1, 2, 3, release = by damage type (default for the rest), cancel = the fizzle, impact = full-channel blast. Heard by distance from the camera: silent beyond range metres; volume = overall.",
+    "begin": "portal", "hum": "shift", "humEvery": 1.6, "tier": ["zap", "ice", "heal"], "cancel": "wand_fizzle", "impact": "thunder", "range": 45, "volume": 0.8,
+    "release": { "fire": "fire", "frost": "ice", "lightning": "zap", "holy": "heal", "shadow": "roar", "poison": "orb_hit", "physical": "hit", "arcane": "zap", "default": "zap" }
+  },
+  "vignette": {
+    "_help": "Our own channel only: the screen edges tint toward the spell colour as it builds, up to max (0..1), gone on release.",
+    "max": 0.5
+  },
+  "perf": {
+    "_help": "maxCasters = most channels drawn at once (more are skipped, the rules still run); farDist = beyond this many metres from the camera a caster draws no particles, arcs or script; staleCancel = seconds without a Progress call before a channel is treated as lost and fades.",
+    "maxCasters": 8, "farDist": 70, "staleCancel": 1.5
+  }
+}

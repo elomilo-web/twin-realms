@@ -387,7 +387,7 @@ public partial class Player : CharacterBody3D, IDamageable
     {
         // a swing that just ended starts its recovery first (input is read before the attack timeline each frame)
         if (_atkT <= 0 && _recPending > 0) { _recT = _recDur = _recPending; _recPending = 0; _recClip = _step?.Rec ?? ""; }
-        if (Dead || _atkT > 0 || _rollT > 0 || _bsT > 0 || _stagger > 0 || _castT > 0 || _recT > 0) return false;   // _recT: still recovering from a heavy swing
+        if (Dead || _atkT > 0 || _rollT > 0 || _bsT > 0 || _stagger > 0 || _castT > 0 || _recT > 0 || _chOn) return false;   // _recT: still recovering from a heavy swing; _chOn: channelling a spell (PlayerChannel.cs)
         if (Mounted) { Ui.Note("Dismount to fight (T)", new Color(0.7f, 0.8f, 1)); return false; }
         // A-12 dual wield: light attacks alternate main hand (even steps) and off hand (odd steps); each hand walks its own weapon class's chain.
         // Power attacks always use the main hand. (PlayerDual.cs, data/weapons.json "dual")
@@ -640,6 +640,7 @@ public partial class Player : CharacterBody3D, IDamageable
         PoiseTick(dt); if (_atkT <= 0 && _swOn) EndSweep();
         _rollCd = Mathf.Max(0, _rollCd - dt); _pdT = Mathf.Max(0, _pdT - dt); _inv = Mathf.Max(0, _inv - dt); _stagger = Mathf.Max(0, _stagger - dt);
         _comboT = Mathf.Max(0, _comboT - dt); _stLockT = Mathf.Max(0, _stLockT - dt);
+        SpellChannelWatch(dt);   // a spell channel: the levitation height, and what breaks it (PlayerChannel.cs)
 
         if (Dead)
         {
@@ -777,7 +778,8 @@ public partial class Player : CharacterBody3D, IDamageable
             // Golden Wings: Jump in the air takes off; landing, tiring out or taking the wings off ends the flight
             if (Flying && ((IsOnFloor() && !(captured && Input.IsActionPressed(Inputs.Jump))) || !FlightOk || _stagger > 0)) Flying = false;   // (FlightOk: the wings on foot, a flying mount when riding; PlayerMount.cs)
             else if (!Flying && captured && Input.IsActionJustPressed(Inputs.Jump) && !IsOnFloor() && _airT > .12f && FlightOk && (Mounted ? MountSt > 3f : St > 5f)) { Flying = true; Sfx.Play("swing", .6f); }
-            if (ChannelTick(dt, dir, captured)) { v.X = Mathf.MoveToward(v.X, 0, Accel * dt); v.Z = Mathf.MoveToward(v.Z, 0, Accel * dt); }   // channelling: feet planted
+            if (SpellChannelMove(dir, moveMul, dt, ref v)) { }   // channelling a spell: rooted or gliding, levitating (PlayerChannel.cs)
+            else if (ChannelTick(dt, dir, captured)) { v.X = Mathf.MoveToward(v.X, 0, Accel * dt); v.Z = Mathf.MoveToward(v.Z, 0, Accel * dt); }   // channelling: feet planted
             else if (Flying) FlyMove(dir, moveMul, captured, dt, ref v);
             else {
             // dodge: commits like a swing (a swing can only be rolled out of after its active window); any stamina left allows it.
@@ -871,7 +873,7 @@ public partial class Player : CharacterBody3D, IDamageable
             _modelYaw = Mathf.LerpAngle(_modelYaw, want, 1f - Mathf.Exp(-12f * dt));
             _torsoYaw = Util.AngDiff(_modelYaw, ty) * Tune.F("lock.torsoShare", .9f);
         }
-        else if (_atkT <= 0 && !_blocking && _rollT <= 0 && _bsT <= 0 && _castT <= 0 && flat.LengthSquared() > 0.5f)
+        else if (_atkT <= 0 && !_blocking && _rollT <= 0 && _bsT <= 0 && _castT <= 0 && !_chOn && flat.LengthSquared() > 0.5f)   // (a spell channel faces its aim: PlayerChannel.cs)
             _modelYaw = Mathf.LerpAngle(_modelYaw, Util.YawTo(flat.X, flat.Z), 1f - Mathf.Exp(-14f * dt));
         // first person: the body always faces the view (mouse look turns the hero directly), so the head stays behind the camera
         if (Rig != null && Rig.FirstPerson) { _modelYaw = camYaw; _spinBase = camYaw; }
@@ -895,7 +897,7 @@ public partial class Player : CharacterBody3D, IDamageable
         float hv = new Vector2(Velocity.X, Velocity.Z).Length();
         // grounded for animation: a moment in the air over a bump is not a fall (coyote time); a jump is
         _airT = IsOnFloor() ? 0 : _airT + dt; bool floor = IsOnFloor() || (_airT < .2f && Velocity.Y < 1f);
-        if (_feet != null) _feet.Enabled = floor && !Mounted;
+        if (_feet != null) _feet.Enabled = floor && !Mounted && _chLift < .01f;   // (levitating: no feet planted on the ground below)
         if (!floor) _peakY = Mathf.Max(_peakY, GlobalPosition.Y);
         if (floor && !_wasFloor)
         {
@@ -935,7 +937,7 @@ public partial class Player : CharacterBody3D, IDamageable
         _stepEase.Tick(dt);   // a block step: the model eases up (or down) over game.move.stepTime instead of popping (PlayerBlocks.StepUp)
         var swimOff = Vector3.Zero;
         if (tilt > .001f) { var piv = new Vector3(0, 1.05f, 0); swimOff = piv - Basis.FromEuler(_model.Rotation) * piv; }
-        _model.Position = new Vector3(0, (Mounted ? _mountY : 0f) + bob + breath - crouch * .12f - StepLift, 0) + swimOff;
+        _model.Position = new Vector3(0, (Mounted ? _mountY : 0f) + bob + breath - crouch * .12f - StepLift + _chLift, 0) + swimOff;   // _chLift: levitating while channelling (PlayerChannel.cs)
         MountAnimate();   // the mount turns with us, its gait follows our speed (PlayerMount.cs)
 
         // ---- hands
@@ -1002,6 +1004,7 @@ public partial class Player : CharacterBody3D, IDamageable
         var a = _av; if (a == null) return; var w = W;
         a.FlapWings(Game.PlayTime, Flying);   // Golden Wings beat in flight, fold at rest
         if (Channeling) { a.Play("channel", .2f); return; }
+        if (SpellChannelAnim(a, hv)) return;   // channelling a spell: "levitate" once risen (PlayerChannel.cs)
         bool rolling = _rollT > 0; bool rollStart = rolling && !_avRolling; _avRolling = rolling;
         if (Mounted || InBoat != null) { a.Play("sit"); return; }
         if (Swimming && !rolling && !atk && _castT <= 0) { a.Play("idle", .25f); a.SwimPose(_swimPh, _swimTilt); return; }   // breaststroke / treading water (AvatarSwim.cs)

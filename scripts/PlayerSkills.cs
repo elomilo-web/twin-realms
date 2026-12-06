@@ -22,7 +22,7 @@ public partial class Player
     public void DevSetCd(string id, float left, float max) { _skillCd[id] = left; _skillCdMax[id] = max; }
     public bool Staggered => _stagger > 0; public bool Casting => _castT > 0;
     public float CdMaxOf(string? id) => id != null && _skillCdMax.TryGetValue(id, out var v) ? Mathf.Max(.01f, v) : 1;
-    public bool Busy => _castT > 0 || _atkT > 0 || _moveT > 0 || _spinLeft > 0 || ChannelT > 0;
+    public bool Busy => _castT > 0 || _atkT > 0 || _moveT > 0 || _spinLeft > 0 || ChannelT > 0 || _chOn;   // _chOn: a spell channel (PlayerChannel.cs)
 
     static readonly HashSet<string> WeaponKinds = new() { "melee", "spin", "leap", "dash" };
 
@@ -34,7 +34,7 @@ public partial class Player
     const float ChargeTime = 1f, TapTime = .15f;
     int _holdSlot = -1; float _holdT; MeshInstance3D? _aimDisc; Vector3 _aimAt;
     /// <summary>For the HUD: 0..1 while a spell charges, -1 otherwise.</summary>
-    public float ChargeFrac => _holdSlot >= 0 && _aimDisc == null ? Mathf.Clamp(_holdT / ChargeTime, 0, 1) : -1f;
+    public float ChargeFrac => _chOn ? _chFrac : _holdSlot >= 0 && _aimDisc == null && !SpellChannel.Can(Skills.Get(Game.D.Bar[_holdSlot])) ? Mathf.Clamp(_holdT / ChargeTime, 0, 1) : -1f;   // a channelled spell shows its channel (PlayerChannel.cs)
     public string ChargeName => _holdSlot >= 0 ? Skills.Get(Game.D.Bar[_holdSlot])?.Name ?? "" : "";
 
     /// <summary>Skill key handling for one frame: press starts aiming or charging (or casts at once), release casts.</summary>
@@ -43,9 +43,10 @@ public partial class Player
         if (_holdSlot >= 0)
         {
             string act = "spell" + (_holdSlot + 1); var hk = Skills.Get(Game.D.Bar[_holdSlot]);
-            if (hk == null || Dead || !captured) { EndHold(); return; }
+            if (hk == null || Dead || !captured) { ChannelFail(""); EndHold(); return; }
             _holdT += dt;
             if (_aimDisc != null) { _aimAt = AimGround(hk); _aimDisc.GlobalPosition = _aimAt + Vector3.Up * .08f; }
+            if (ChannelHold(hk, act, dt)) return;   // spells: the hold channels them (and still aims ground spells); PlayerChannel.cs
             if (!Input.IsActionPressed(act))
             {
                 int s = _holdSlot; bool aimed = _aimDisc != null; float ch = _holdT < TapTime ? 0 : Mathf.Clamp(_holdT / ChargeTime, 0, 1); var at = _aimAt;
@@ -57,7 +58,7 @@ public partial class Player
         {
             if (!captured || !Input.IsActionJustPressed("spell" + (i + 1))) continue;
             var id = i < Game.D.Bar.Length ? Game.D.Bar[i] : null; var k = string.IsNullOrEmpty(id) ? null : Skills.Get(id);
-            if (k == null || !Game.D.Skills.ContainsKey(id!) || (!Aimed(k) && !Charged(k)) || !CanCast(id!, true)) { TryCast(i); continue; }
+            if (k == null || !Game.D.Skills.ContainsKey(id!) || (!Aimed(k) && !Charged(k) && !SpellChannel.Can(k)) || !CanCast(id!, true)) { TryCast(i); continue; }
             _holdSlot = i; _holdT = 0;
             if (Aimed(k))
             {
@@ -180,7 +181,7 @@ public partial class Player
     /// <summary>Clears every action in progress (respawn, revive, teleport): nothing carries over to lock the skills afterwards.</summary>
     public void ResetActions()
     {
-        CancelCast(); CancelChannel(); _atkT = 0; _recT = 0; _recPending = 0; _hasQueue = false; _heavyT = 0;
+        CancelCast(); CancelChannel(); ChannelFail(""); _atkT = 0; _recT = 0; _recPending = 0; _hasQueue = false; _heavyT = 0;
         _moveT = 0; _moveSkill = null; _rushTgt = null; _busyT = 0; EndHold();
     }
     float _busyT;
@@ -188,7 +189,7 @@ public partial class Player
     /// got stuck. Clear it rather than leave the skills locked.</summary>
     void BusyWatchdog(float dt)
     {
-        _busyT = Busy && ChannelT <= 0 ? _busyT + dt : 0;
+        _busyT = Busy && ChannelT <= 0 && !_chOn ? _busyT + dt : 0;   // (a spell channel ends itself: PlayerChannel.cs)
         if (_busyT < 6f) return;
         Flag.Event($"stuck busy cleared: castT {_castT:0.0} atkT {_atkT:0.0} moveT {_moveT:0.0} spin {_spinLeft:0.0}");
         GD.PrintErr($"[PLAYER] stuck busy cleared (castT {_castT:0.0} atkT {_atkT:0.0} moveT {_moveT:0.0} spin {_spinLeft:0.0})");
@@ -295,6 +296,7 @@ public partial class Player
                     p.Calc = c; p.PierceLeft = c.Pierce; p.ChainLeft = c.Chain; p.Homing = c.Homing; p.Tint = col;
                     if (k.Then != "" && !echo) p.OnEnd = at => FollowUp(c, at);   // crafted spell: the second section bursts where it lands
                     SpellFx.SkillAttach(k.Id, "travel", p, null, 1f + .6f * c.Charge);
+                    if (!echo) _chanShot?.Invoke(p);   // a full channel: a huge shot whose landing tears up the land (PlayerChannel.cs)
                 }
                 break;
             }

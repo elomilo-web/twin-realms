@@ -1,0 +1,104 @@
+{
+  "_help": "Spell channelling (scripts/SpellChannel.cs, PlayerChannel.cs, ChannelBlast.cs, NetChannel.cs; docs/CHANNEL.md). Hold a spell's key past tapTime to channel it: the hero gathers energy, levitates and drains mana; release (or run dry) to cast it at the power reached. A tap still casts normally. Missing keys fall back to the defaults in SpellChannel.cs.",
+  "rules": {
+    "_help": "fullTime: seconds to a full channel (per-kind and per-skill overrides below). tapTime: a hold shorter than this is a plain tap-cast. tiers: channel fractions where tiers 1, 2, 3 (3 = full) are reached. holdAtFull: seconds a full channel may be held before it goes off by itself. drainPerSec: mana drained each second while channelling, as a share of the spell's mana cost (the cost itself is paid when the channel starts, never refunded). kinds: skill kinds that channel (weapon kinds never do). requireSpellTag: only skills tagged 'spell' (and crafted spells) channel; bows and weapon skills keep the old 1 s charge. netRate: progress messages a second to the other players.",
+    "fullTime": 4.0,
+    "tapTime": 0.15,
+    "tiers": [0.35, 0.7, 1.0],
+    "holdAtFull": 1.5,
+    "drainPerSec": 0.5,
+    "kinds": ["projectile", "chain", "nova", "zone", "strike", "beam", "heal", "vortex", "ward", "buff", "enchant", "mark"],
+    "requireSpellTag": true,
+    "netRate": 8,
+    "tierNames": ["", "Channel I", "Channel II", "Full channel"]
+  },
+  "power": {
+    "_help": "The exponential power curve: mul(f) = 1 + (max - 1) * (e^(k f) - 1) / (e^k - 1), f = channel fraction 0..1. k = how back-loaded it is (3: the last second is worth far more than the first). maxDmg / maxRadius / maxHeal / maxSpeed / maxDur = the multiplier at a full channel (damage; area; healing and aura potency; projectile speed; duration of zones, beams, buffs and auras).",
+    "k": 3.0,
+    "maxDmg": 4.0,
+    "maxRadius": 1.8,
+    "maxHeal": 3.0,
+    "maxSpeed": 1.25,
+    "maxDur": 1.5
+  },
+  "levitate": {
+    "_help": "After 'after' seconds of channelling the hero rises over riseTime to 'height' metres (the model is lifted; the body stays put, so no falling), bobs by 'bob', plays the 'levitate' clip and cannot move. moveMul: speed share for spells that may move while channelled (moveWhileChannel). landTime: seconds to sink back down after the cast.",
+    "after": 0.35,
+    "riseTime": 0.9,
+    "height": 0.7,
+    "bob": 0.06,
+    "landTime": 0.35,
+    "moveMul": 0.35
+  },
+  "perKind": {
+    "_help": "Per skill kind: fullTime (seconds) and moveWhileChannel (true = the hero glides at levitate.moveMul while channelling; false = rooted).",
+    "projectile": { "fullTime": 3.5, "moveWhileChannel": false },
+    "chain":      { "fullTime": 3.5, "moveWhileChannel": false },
+    "beam":       { "fullTime": 3.5, "moveWhileChannel": false },
+    "nova":       { "fullTime": 4.0, "moveWhileChannel": false },
+    "strike":     { "fullTime": 4.5, "moveWhileChannel": false },
+    "zone":       { "fullTime": 4.0, "moveWhileChannel": false },
+    "vortex":     { "fullTime": 4.0, "moveWhileChannel": false },
+    "mark":       { "fullTime": 3.0, "moveWhileChannel": false },
+    "heal":       { "fullTime": 3.0, "moveWhileChannel": true },
+    "buff":       { "fullTime": 3.0, "moveWhileChannel": true },
+    "ward":       { "fullTime": 3.0, "moveWhileChannel": true },
+    "enchant":    { "fullTime": 4.0, "moveWhileChannel": true }
+  },
+  "perSkill": {
+    "_help": "Per skill id (overrides perKind): fullTime, moveWhileChannel, and channel: false to keep a skill from channelling at all.",
+    "renewal":       { "fullTime": 5.0, "moveWhileChannel": true },
+    "healingspring": { "fullTime": 4.0, "moveWhileChannel": true },
+    "meteor":        { "fullTime": 5.0 },
+    "starfall":      { "fullTime": 5.0 },
+    "resurrect":     { "channel": false }
+  },
+  "variants": {
+    "_help": "How a spell changes at a tier. Looked up by skill id, then 'kind.type' (e.g. projectile.fire), then kind. Each holds tiers '1', '2', '3' (3 = full); every tier reached applies. Ops: dmg, radius, speed, dur, heal, delay = multipliers; minRadius = floor; count, pierce, chain = added; status = {id: [chance, durMul, pow]} added to its hits; scale = drawn size of its projectiles; strikeEach = a lightning strike falls on every foe it chained to; secondRing = a second, larger ring (radius multiplier) bursts after the first; bless = blesses the caster and the party in range (see 'bless'); note = the words shown over the caster when it goes off.",
+    "projectile.fire":   { "3": { "note": "Great Fireball", "speed": 0.45, "minRadius": 3.5, "radius": 1.5, "scale": 2.6 } },
+    "projectile.frost":  { "2": { "pierce": 3 }, "3": { "note": "Deep Freeze", "status": { "freeze": [1, 1.6, 0] } } },
+    "projectile.lightning": { "2": { "pierce": 2 }, "3": { "note": "Storm Bolt", "chain": 2, "scale": 1.8 } },
+    "projectile.shadow": { "2": { "pierce": 2 }, "3": { "note": "Void Orb", "minRadius": 3, "scale": 2.2, "speed": 0.7 } },
+    "projectile.poison": { "2": { "count": 2 }, "3": { "note": "Plague Volley", "count": 3 } },
+    "projectile.holy":   { "3": { "note": "Lance of Dawn", "pierce": 4, "scale": 2.0 } },
+    "chain.lightning":   { "1": { "chain": 1 }, "2": { "chain": 1 }, "3": { "chain": 1, "strikeEach": 1, "note": "Storm Call" } },
+    "chain":             { "2": { "chain": 1 }, "3": { "chain": 1, "note": "Unbroken Chain" } },
+    "strike":            { "3": { "count": 5, "note": "Shower" } },
+    "nova":              { "3": { "secondRing": 1.7, "note": "Second Ring" } },
+    "beam":              { "1": { "radius": 1.25, "dur": 1.15, "minRadius": 1.5 }, "2": { "radius": 1.25, "dur": 1.15 }, "3": { "radius": 1.3, "dur": 1.3, "note": "Searing Ray" } },
+    "renewal":           { "3": { "bless": 1, "note": "Font of Life" } },
+    "healingspring":     { "3": { "bless": 1, "note": "Font of Life" } }
+  },
+  "strikeEach": {
+    "_help": "Full-channel chain lightning: a strike from the sky on each foe it struck. dmgShare of the channelled damage, radius (metres, at least), delay (seconds before it lands), gap (seconds between strikes).",
+    "dmgShare": 0.6,
+    "radius": 2.5,
+    "delay": 0.35,
+    "gap": 0.1
+  },
+  "secondRing": {
+    "_help": "Full-channel novas: the second ring goes off 'delay' seconds after the first, at dmgShare of the damage.",
+    "delay": 0.45,
+    "dmgShare": 0.8
+  },
+  "bless": {
+    "_help": "Font of Life: a full channel of renewal / healingspring blesses the caster and every party member within the spell's (channelled) radius, or 'radius' metres if that is larger. A timed buff named 'name' for 'dur' seconds; mods are stat keys like any skill buff (allP = % damage, move = % move speed, regenHp = health a second).",
+    "name": "Blessed",
+    "dur": 30,
+    "radius": 12,
+    "mods": { "allP": 20, "move": 15, "regenHp": 4 }
+  },
+  "blast": {
+    "_help": "Full-channel damage spells destroy terrain where they land (projectile explosion point, each strike, a nova around the caster, the beam's end, each chain strike). radius = metres per kind, plus radiusShare x the spell's channelled radius, capped at max (and at least min). Blocks in the sphere are removed through the same edit path as mining (bedrock, protected ground, town zones, locked doors and chests are never touched; online the server judges each change). spareBuilt: blocks a player placed are left standing. dropShare: chance each removed block drops its item (0 = no drops). trees: fell world trees in the blast. cellsPerFrame: blocks checked per frame (big blasts spread over frames). guard: metres around every hero whose floor is never removed. beamEvery: seconds between blasts at a full beam's end.",
+    "radius": { "projectile": 2.2, "strike": 2.6, "nova": 3.2, "beam": 1.6, "chain": 1.4 },
+    "radiusShare": 0.35,
+    "min": 1.0,
+    "max": 6.0,
+    "spareBuilt": true,
+    "dropShare": 0.0,
+    "trees": true,
+    "cellsPerFrame": 600,
+    "guard": 0.9,
+    "beamEvery": 0.6
+  }
+}
