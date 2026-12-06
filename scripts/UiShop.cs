@@ -14,9 +14,9 @@ public partial class Ui
     static string _shopNpc = "", _shopName = "";
     public static void DevShopNpc(string id) { _shopNpc = id; _shopName = NpcDb.Get(id)?.Name ?? ""; }
     /// <summary>What the open shop asks for something of this base price / pays for something of this value.</summary>
-    static int Cost(int g) => Math.Max(1, Mathf.RoundToInt(g * NpcMemory.BuyMul(_shopNpc)));
-    static int Pays(int g) => g <= 0 ? 0 : Math.Max(1, Mathf.RoundToInt(g * NpcMemory.SellMul(_shopNpc)));
-    static void Traded() => NpcMemory.Trade(_shopNpc);
+    static int Cost(int g) => Math.Max(1, Mathf.RoundToInt(g * NpcMemory.BuyMul(_shopNpc) * LifeSkills.BuyMul));   // (x the trading perk, LifeSkillsHooks.cs)
+    static int Pays(int g) => g <= 0 ? 0 : Math.Max(1, Mathf.RoundToInt(g * NpcMemory.SellMul(_shopNpc) * LifeSkills.SellMul));
+    static void Traded() { NpcMemory.Trade(_shopNpc); LifeSkills.Traded(); }
     public void OpenShop(string tab)
     {
         var d = Game.D; if (_stockLvl != d.Level) { _stockLvl = d.Level; _stock.Clear(); for (int i = 0; i < 6; i++) _stock.Add(Items.Roll(d.Level + 1, .2f)); }

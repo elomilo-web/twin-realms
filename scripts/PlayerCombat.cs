@@ -28,7 +28,7 @@ public partial class Player
 
     // ------------------------------------------------------------------ hurtbox, i-frames
     /// <summary>The hero's body for monster hitboxes: a capsule from the feet (lower while crouching).</summary>
-    public Hitbox.Body HurtBody() => new(GlobalPosition, Sneaking ? Tune.F("hitbox.heroCrouchHeight", 1.3f) : Tune.F("hitbox.heroHeight", 1.75f), Tune.F("hitbox.heroRadius", .36f));
+    public Hitbox.Body HurtBody() => ShapeHurt(out var shb) ? shb : new(GlobalPosition,Sneaking ? Tune.F("hitbox.heroCrouchHeight", 1.3f) : Tune.F("hitbox.heroHeight", 1.75f), Tune.F("hitbox.heroRadius", .36f));
     float RollTime => Tune.F("roll.time", .6f);
     float _rollEl, _bsT, _bsEl, _bsDur, _bsDist, _bsFace; Vector3 _bsDir; float _rmPrev;
     /// <summary>The hop dodge playing (_bsT): 0 = the back hop, -1 / +1 = a side step to the hero's left / right.</summary>
@@ -243,6 +243,7 @@ public partial class Player
         if (GearFx.Get(SwingElem) is { } el && el.Status != "") hi.With(el.Status, el.Proc * (_swFin || _atkPower ? 1.5f : 1f) * (_step?.ElemMul ?? 1f));
         if (_step != null) foreach (var (sid, ch) in _step.Status) hi.With(sid, ch);
         SkillRunes.BeforeBasicHit(hi, w.Id);   // Attack Runes: life steal, elemental tint (SkillRunes.cs)
+        KnockShape(hi, e);   // the push and launch by the swing's move (data/choreo.json, game.knock.*: PlayerCombatChoreo.cs)
         bool cine = critAtk && _bkCine && _atkSerial == _bkSerial;
         if (cine) { hi.Knock = 0; hi.Up = 0; hi.Stun = 0; }   // the held backstab: the foe stays where it is and falls on its face (BackstabImpact)
         e.TakeHit(hi); if (crit) TriggerAuto("crit");   // (the normal hit path: a friend's copy sends it to the host, Enemy.PuppetHit)
@@ -251,6 +252,7 @@ public partial class Player
         if (critAtk) FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.4f, 0), _critKind == "backstab" ? "Backstab!" : "Riposte!", new Color(1f, .8f, .35f), 1.3f);
         bool heavy = w.Heavy || _atkPower || _swFin || critAtk;
         Feel.Impact(dmg, e.MaxHp, heavy, crit, e.Dead, new Vector3(d.X, 0, d.Z), Rig);
+        if (_swHits == 0 && !cine) CineHit(new Vector3(d.X, 0, d.Z), e.Dead);   // finisher / dash-strike: impact frame, lines, tilt (PlayerCombatChoreo.cs)
         // the weapon bites: the swing (model and timeline together) slows for a moment, longer for heavier weapons (works online too)
         float wt = (w.Hands > 1 ? Tune.F("feel.pauseTwoHanded", 1.6f) : w.Light ? Tune.F("feel.pauseLight", .6f) : 1f) * (heavy ? Tune.F("feel.pauseHeavyMul", 1.3f) : 1f);
         float pt = Tune.F("feel.pauseTime", .055f) * wt, pm = Tune.F("feel.pauseSlow", .12f);
@@ -276,14 +278,18 @@ public partial class Player
     /// <summary>Forward travel of the swing this frame (m/s along the facing): the clip's root motion where the clip has it, else the data step curve.</summary>
     Vector3 SwingStep(float prog, float dt)
     {
+        if (_gcOn) return _gcVel;   // the dash-strike's run in (PlayerCombatChoreo.cs GapHold)
         if (_atk == null || Ranged || dt <= 0) return Vector3.Zero;
         var w = W; ActiveWindow(_atk, out _, out float e1);
         float dist = _atk.Step >= 0 ? _atk.Step : _atkPower ? Tune.F("attack.stepPower", .8f) : _atk.Finisher ? Tune.F("attack.stepFinisher", .6f) : Tune.F("attack.stepLight", .4f);
         dist *= w.Hands > 1 ? Tune.F("attack.stepTwoHandedMul", 1.2f) : w.Light ? Tune.F("attack.stepLightWeaponMul", .7f) : 1f;
+        // the whole-body move carries the body further: lunges and dashes travel (data/choreo.json travel; game.choreo.travelMul)
+        float ct = _atkSkill == null ? ChNow().Travel * Choreo.FamilyTravel(w) * Tune.F("choreo.travelMul", 1f) : 0f;
+        dist = Mathf.Max(dist, ct);
         float f;
         if (_av != null && _av.Cur.StartsWith("atk_") && _av.RootAt(_av.Cur, _av.GaitPhase, out float tr, out float rd))
         {   // a root-motion clip: its own timing, its own distance scaled by data (capped)
-            f = tr; dist = Mathf.Min(rd * Tune.F("rm.attackScale", 1f), Tune.F("rm.attackMax", 2.5f));
+            f = tr; dist = Mathf.Max(ct, Mathf.Min(rd * Tune.F("rm.attackScale", 1f), Tune.F("rm.attackMax", 2.5f)));
         }
         else { float u = Mathf.Clamp((prog - _atk.Wind * .5f) / Mathf.Max(.05f, e1 - _atk.Wind * .5f), 0, 1); f = u * u * (3 - 2 * u); }
         float df = Mathf.Max(0, f - _rmPrev); _rmPrev = f;
@@ -383,6 +389,7 @@ public partial class Player
         pl.OffGrip = _av.OffGrip; pl.TwoHand = twoOk ? 1f : 0f;
         pl.AirVy = Velocity.Y;
         pl.Air = !IsOnFloor() && _airT > .06f && !Flying && !Swimming && !Mounted && _rollT <= 0 && _bsT <= 0 && _atkT <= 0 && _castT <= 0 ? 1f : 0f;
+        ChoreoLayer(pl);   // the whole body in the swing: hips, legs, stance, off arm (HeroPose.Choreo, PlayerCombatChoreo.cs)
     }
 
     // ------------------------------------------------------------------ the dodge by direction: roll, side step, back hop
@@ -457,6 +464,7 @@ public partial class Player
     /// the chain starts over after it.</summary>
     void AerialBegin()
     {
+        GapBegin();   // a foe 3-8 m off: the swing becomes a dash-strike (PlayerCombatChoreo.cs)
         if (!_aerial || _atk == null) return;
         float snap = TwoHandStyle ? Tune.F("anim.snapTimeHeavy", .11f) : Tune.F("anim.snapTime", .075f);
         _atk.Wind = Mathf.Clamp(_atk.Hit - (snap + .02f) / Mathf.Max(.1f, _atkDur), .2f, _atk.Hit - .03f);
@@ -470,6 +478,7 @@ public partial class Player
     /// </summary>
     bool AerialHold(float dt, ref Vector3 v)
     {
+        if (_gcOn) { if (_atkT <= 0 || _atk == null) GapEnd(); else return GapHold(dt); }   // the dash-strike's run in holds the swing too
         if (!_aerial || _atk == null || _atkT <= 0) return false;
         if (_aeLanded) return false;
         if (IsOnFloor() || Swimming) { AerialLand(); return false; }

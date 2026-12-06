@@ -42,7 +42,7 @@ public static class Cubes
         if (e.CatchBusy) return false;
         Game.D.Cubes[id] = Count(id) - 1; if (Game.D.Cubes[id] <= 0) Game.D.Cubes.Remove(id); Game.Notify();
         var from = p.GlobalPosition + new Vector3(0, 1.5f, 0) + p.Facing() * .5f;
-        var c = new SoulCube { Target = e, Tier = id, Chance = PetDb.CatchChance(e, id) };
+        var c = new SoulCube { Target = e, Tier = id, Chance = Mathf.Min(.99f, PetDb.CatchChance(e, id) * LifeSkills.TameMul) };   // taming perk (LifeSkillsHooks.cs)
         Game.Root!.AddChild(c); c.GlobalPosition = from; c.From = from;
         Sfx.Play("swing", .8f); Flag.Event($"cube {id} at {e.Def.N} Lv{e.Level} hp {e.Hp:0}/{e.MaxHp:0}: {c.Chance:P1}");
         return true;
@@ -170,9 +170,9 @@ public partial class SoulCube : Node3D
         var at = GlobalPosition; var gold = new Color(1f, .82f, .35f);
         Fx.Burst(at, gold, 40, 6f, .8f, .12f, -2f, "magic"); Fx.Ring(at, 3f, gold, .7f); Sfx.Play("level"); Sfx.Play("coin", .8f);
         if (!GodotObject.IsInstanceValid(Target)) return;
-        var e = Target; e.CatchBusy = false; e.SetPhysicsProcess(true); e.Captured();
+        var e = Target; e.CatchBusy = false; e.SetPhysicsProcess(true); e.Captured(); LifeSkills.Tamed(e);   // taming XP
         var d = Game.D; int lvl = Mathf.Clamp(e.Level, 1, d.Level + (int)PetDb.R("levelCapOverHero", 5));
-        var pet = PetDb.New(e.Type, lvl, Tier); d.Pets.Add(pet);
+        var pet = PetDb.New(e.Type, lvl, Tier); d.Pets.Add(pet); Shapeshift.Learn(d, e.Type);   // its form and saddle are yours now (Shapeshift.cs)
         if (d.ActivePet == "" || d.Pets.Find(x => x.Id == d.ActivePet) == null) d.ActivePet = pet.Id;
         var sp = pet.Sp();
         Ui.Banner(pet.Name(), $"bound - {PetDb.RarityName(sp.Rarity)}, level {pet.Level}");

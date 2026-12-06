@@ -163,6 +163,9 @@ public partial class Player
             }
             case "enchant": Enchant(c); break;
             case "form": FormShift(c); break;   // A-16: take an animal or spirit form (PlayerForm.cs)
+            case "transform": ClassForm(c); break;   // 2026-12-06 class forms: Night Lord, Bloodmoon, Mech Pilot ... (PlayerSkillsClass.cs)
+            case "summon": Summon(c); break;         // minions (PlayerSkillsClass.cs)
+            case "stance": Stance(c); break;         // Elementalist stances (PlayerSkillsClass.cs)
         }
     }
     static Vector3 Flat(Vector3 v) => new(v.X, 0, v.Z);
@@ -229,11 +232,16 @@ public partial class Player
 /// <summary>Helpers shared by the skill objects below.</summary>
 static class SkillHits
 {
-    public static IEnumerable<Enemy> Near(SceneTree tree, Vector3 at, float r)
+    // 2026-12-06: no allocation per call (orbits, glaives and vortices ask every frame): the answer goes into one of a few reused lists
+    // (a rotating pool, so a hit that sets off another Near while the caller is still walking its list does not clobber it)
+    static readonly List<Enemy>[] _pool = { new(), new(), new(), new(), new(), new(), new(), new() }; static int _pi;
+    public static List<Enemy> Near(SceneTree tree, Vector3 at, float r)
     {
-        foreach (var n in tree.GetNodesInGroup("enemies"))
-            if (n is Enemy e && !e.Dead && e.Active && new Vector2(e.GlobalPosition.X - at.X, e.GlobalPosition.Z - at.Z).Length() - e.Def.R * e.ScaleF() < r && Mathf.Abs(e.GlobalPosition.Y + e.HeightM() * .5f - at.Y) < 4f + e.HeightM() * .5f)
-                yield return e;
+        var l = _pool[_pi = (_pi + 1) & 7]; l.Clear();
+        foreach (var e in Enemy.All)
+            if (e != null && GodotObject.IsInstanceValid(e) && !e.Dead && e.Active && new Vector2(e.GlobalPosition.X - at.X, e.GlobalPosition.Z - at.Z).Length() - e.Def.R * e.ScaleF() < r && Mathf.Abs(e.GlobalPosition.Y + e.HeightM() * .5f - at.Y) < 4f + e.HeightM() * .5f)
+                l.Add(e);
+        return l;
     }
     public static void Hit(SkillCalc c, Enemy e, Vector3 from, float mul)
     {
@@ -297,7 +305,7 @@ public partial class Glaive : Node3D
 /// <summary>Blades or embers that circle the hero for the skill's duration; each cuts a foe at most every half second.</summary>
 public partial class OrbitRing : Node3D
 {
-    public SkillCalc C = null!; public Color Col; float _t; readonly List<Node3D> _orbs = new(); readonly Dictionary<Enemy, float> _cd = new();
+    public SkillCalc C = null!; public Color Col; float _t; readonly List<Node3D> _orbs = new(); readonly Dictionary<Enemy, float> _cd = new(); readonly List<Enemy> _keys = new();
     public override void _Ready()
     {
         AddToGroup("orbits");
@@ -315,7 +323,8 @@ public partial class OrbitRing : Node3D
         float dt = (float)delta; _t += dt; var p = Player.Instance; if (p == null || p.Dead) { QueueFree(); return; }
         GlobalPosition = p.GlobalPosition + Vector3.Up * 1.1f;
         float r = Mathf.Max(2f, C.Radius), spin = C.Def.XOr("spin", 3.2f);
-        foreach (var k in new List<Enemy>(_cd.Keys)) { _cd[k] -= dt; if (_cd[k] <= 0) _cd.Remove(k); }
+        _keys.Clear(); foreach (var k in _cd.Keys) _keys.Add(k);   // (a reused list: no allocation per frame)
+        foreach (var k in _keys) { float v = _cd[k] - dt; if (v <= 0) _cd.Remove(k); else _cd[k] = v; }
         for (int i = 0; i < _orbs.Count; i++)
         {
             float a = _t * spin + i * Mathf.Tau / _orbs.Count; var o = _orbs[i];
@@ -464,7 +473,7 @@ public partial class SkillTrap : Node3D
         _t += (float)delta; if (_sprung) return;
         if (_t > Mathf.Max(5f, C.Dur)) { QueueFree(); return; }
         if (_t < .7f) return; _glow.Visible = true;
-        foreach (var _ in SkillHits.Near(GetTree(), GlobalPosition, C.Radius)) { Spring(); return; }
+        if (SkillHits.Near(GetTree(), GlobalPosition, C.Radius).Count > 0) Spring();
     }
     void Spring()
     {

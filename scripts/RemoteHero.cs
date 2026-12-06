@@ -77,6 +77,7 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
         bool party = Net.I != null && Net.I.SameParty(Net.MyId, Peer), duel = Net.I?.Duel is { } d && (d.A == Peer || d.B == Peer);
         _tag.Text = $"{Titles.WithTitle(p.Name, p.Title)}  Lv {p.Level}" + (party ? "  [party]" : ""); _title = p.Title; _tag.PixelSize = .005f * UiScale.Hud("plates");   // Settings > Interface
         _tag.Modulate = duel ? new Color(1f, .55f, .4f) : party ? new Color(.55f, 1f, .6f) : new Color(.75f, .9f, 1f);
+        FormTagApply(_tag.Text);   // a form's name stays on the plate's second line (RemoteHeroForm.cs)
         SetPet(p.Pet);
     }
 
@@ -182,6 +183,7 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
         var a = _av!; float sp = (GlobalPosition - _lastPos).Length() / Mathf.Max(dt, .001f); _lastPos = GlobalPosition;
         _rig.Rotation = new Vector3(0, _yaw, 0); _rig.Position = new Vector3(0, p[30] > .5f && p[30] < 1.5f ? _mountY : 0f, 0);   // (2 = in a boat: seated, no lift)
         bool swing = p[26] > .5f; bool start = swing && !_swinging; _swinging = swing;
+        RemoteChoreo(a, dt);
         if (p[31] > .5f) { DodgeShow(a, 0, 0, 0, dt); a.Play("die", .15f); return; }
         if (p[30] > .5f) { DodgeShow(a, 0, 0, 0, dt); a.Play("sit"); return; }
         if (ChannelShow(a, dt)) return;   // channelling a spell: lifted, levitating (NetChannel.cs)
@@ -191,7 +193,11 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
         if (p.Length > 38)
         {
             int serial = (int)p[38]; bool newSwing = _atkSerial >= 0 && serial != _atkSerial; _atkSerial = serial;
-            if (newSwing && p[36] > 0 && a.PlayAttack(Avatar.AttackIdAt((int)p[36]), Mathf.Max(.05f, p[37]), true)) { _swinging = swing; return; }
+            if (newSwing && p[36] > 0 && a.PlayAttack(Avatar.AttackIdAt((int)p[36]), Mathf.Max(.05f, p[37]), true))
+            {   // their swing's whole-body move (HeroPose.Choreo, data/choreo.json), timed on our clock: the hit at p[37] s, about mid-swing
+                _rch = Choreo.For(Avatar.AttackIdAt((int)p[36]), false); _rcEl = 0; _rcDur = Mathf.Max(.2f, p[37] * 2f);
+                _swinging = swing; return;
+            }
             if (a.Cur.StartsWith("atk_") && a.Busy) { _swinging = swing; return; }
         }
         if (start && _wt == "bow") { _swing++; a.BowShot(p.Length > 37 && p[37] > .05f ? p[37] : .6f, new Vector3(-Mathf.Sin(_yaw), 0, -Mathf.Cos(_yaw))); }   // the bow draw and shot (AvatarBow.cs), legs keep moving
@@ -203,6 +209,18 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
     // ---- the friend's dodge (pose packet 40-42, Player.NetMoveCode): the same procedural roll / side step / back hop as our own hero
     // (HeroPose over the crouch clip), run on our own clock between packets so it is smooth; 5 = their aerial attack's plunge (the swing waits)
     HeroPose? _pose; int _dk; float _dEl;
+    Choreo.Def? _rch; float _rcEl, _rcDur = 1f;
+    /// <summary>Feeds the friend's current swing to the whole-body layer (cheap: one lookup per swing, a few floats per frame).</summary>
+    void RemoteChoreo(Avatar a, float dt)
+    {
+        if (_rch == null) { if (_pose != null && IsInstanceValid(_pose)) _pose.AtkU = -1f; return; }
+        _rcEl += dt; float u = _rcEl / _rcDur;
+        if (u >= 1f || _rch.Move == Choreo.Move.None || !a.Cur.StartsWith("atk_")) { _rch = null; if (_pose != null && IsInstanceValid(_pose)) _pose.AtkU = -1f; return; }
+        var sk = a.Skel;
+        if (sk != null && IsInstanceValid(sk) && (_pose == null || !IsInstanceValid(_pose) || _pose.GetParent() != sk)) { _pose = new HeroPose { Name = "HeroPose" }; sk.AddChild(_pose); }
+        if (_pose == null || !IsInstanceValid(_pose)) return;
+        _pose.AtkU = u; _pose.AtkHit = .5f; _pose.AtkSide = _rch.Side; _pose.AtkAmp = _rch.Amp * Choreo.FamilyAmp(Weapons.Get(_wt)); _pose.AtkMove = (int)_rch.Move; _pose.AtkDash = false;
+    }
     bool DodgeShow(Avatar a, int code, float prog, float dur, float dt)
     {
         var sk = a.Skel;

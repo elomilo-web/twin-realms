@@ -199,7 +199,7 @@ public static class Breakables
         if (d.Interact == "read")
         {
             Sfx.Play("click"); Ui.Banner(r.Label != "" ? r.Label : d.Name, r.Text);
-            if (r.Def.Key == "vista" && !Game.D.Disc.Contains("vista:" + r.Id)) { Game.D.Disc.Add("vista:" + r.Id); Ui.Note("Vista discovered: " + (r.Label != "" ? r.Label : "a view"), Ui.Gold); Sfx.Play("level", .5f); }
+            if (r.Def.Key == "vista" && !Game.D.Disc.Contains("vista:" + r.Id)) { Game.D.Disc.Add("vista:" + r.Id); Ui.Note("Vista discovered: " + (r.Label != "" ? r.Label : "a view"), Ui.Gold); Sfx.Play("level", .5f); LifeSkills.Explored(false); }
             return;
         }
         if (d.Smash && how is "melee" or "shot")
@@ -294,6 +294,7 @@ public static class Breakables
     static void Reward(BreakRec r, int seed, Vector3 at)
     {
         if (Net.Dedicated) return;
+        LifeSkills.Found(r.Def.Key, r.Def.Interact, at);   // archaeology XP and relic finds for graves, urns, relics (LifeSkillsHooks.cs)
         var rng = new System.Random(seed); var d = r.Def; int lvl = LevelOf(r, at); var top = at + Vector3.Up * Mathf.Max(.4f, d.Height * .6f);
         var t = Obj(_tables, d.Table);
         if (t.ValueKind == JsonValueKind.Object)

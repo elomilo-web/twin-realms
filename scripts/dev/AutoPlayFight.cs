@@ -227,7 +227,7 @@ public partial class AutoPlay
                     t += w0; lastHit += w0; continue;
                 }
                 if (style == "skills" || (style == "mix" && r < .22)) spent = await UseSomeSkill(e);
-                else if (r < .5 || style == "melee" && r < .6) spent = await LightChain(Rng.Next(2, 5));
+                else if (r < .5 || style == "melee" && r < .6) spent = await LightChain(Rng.Next(2, 6))   /* chains are 4-5 hits now (data/attacks.json) */;
                 else if (r < .62) { await TapA(Inputs.Heavy); Heavies++; await Wait(.7f); spent = .8f; }
                 else if (r < .74 && e.Hunting) spent = await GuardUp();
                 else if (r < .84) spent = await SideStep();

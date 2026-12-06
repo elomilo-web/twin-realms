@@ -64,6 +64,7 @@ public static class TreeDb
             "rapier", "scimitar", "halberd", "warhammer", "flail", "scythe", "claws", "greataxe", "whip", "crossbow", "javelin", "kunai",
             "colossal", "colossalaxe", "colossalhammer", "pan", "broom", "ladder", "door", "anchor", "lamppost", "fish", "chair", "cittern", "torch", "spade", "pitchfork" }) k.Add(w + "P");   // (A-11 weapon types, A-35 colossal and unexpected ones)
         foreach (var a in new[] { "wis", "agi", "lck", "end", "buffDurP", "rollCostP", "wearP" }) k.Add(a);   // A-14 attributes and their new keys
+        foreach (var a in Player.ClassKeys) k.Add(a);   // 2026-12-06 class resources, minions and forms (PlayerSkillsClass.cs)
         return k;
     }
 
@@ -231,6 +232,9 @@ public static class TreeDb
             _ when k.StartsWith("form_") => $"Learn the {Forms.NameOf(k[5..])} form (Skills menu: put it on your hotbar)",
             "str" => $"+{s(v)} Strength", "dex" => $"+{s(v)} Dexterity", "vit" => $"+{s(v)} Vitality", "mag" => $"+{s(v)} Magic",
             "wis" => $"+{s(v)} Wisdom", "agi" => $"+{s(v)} Agility", "lck" => $"+{s(v)} Luck", "end" => $"+{s(v)} Endurance",   // A-14
+            "cls_resGain" => $"+{s(v)}% class resource gained (Blood, Rage, Ki, Heat ...)", "cls_resP" => $"+{s(v)}% stronger class resource bonus",
+            "cls_resMax" => $"+{s(v)} maximum class resource", "cls_minionCap" => $"+{s(v)} minion{(v > 1 ? "s" : "")} at once", "cls_minionP" => $"+{s(v)}% minion damage",
+            "cls_formDur" => $"+{s(v)}% class form duration", "cls_formP" => $"+{s(v)}% class form bonuses",
             "buffDurP" => $"+{s(v)}% buff duration", "rollCostP" => $"{(v > 0 ? "+" : "")}{s(v)}% roll stamina cost", "wearP" => $"{(v > 0 ? "+" : "")}{s(v)}% gear wear",
             _ when k.StartsWith("skill_") => $"+{s(v)} to {Skills.Get(k[6..])?.Name ?? k[6..]} level",
             _ when k.StartsWith("school_") => $"+{s(v)} to all {k[7..]} skill levels",

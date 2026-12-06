@@ -80,7 +80,7 @@ public partial class Ui
         var d = Game.D; HideTip();
         var e = GemDb.Socket(d, it, idx, key);
         if (e != null) { Note(e, ErrRed); Sfx.UiError(); return; }
-        if (GemDb.Count(d, key) <= 0) _gemSel = "";
+        if (GemDb.Count(d, key) <= 0) _gemSel = ""; LifeSkills.Socketed();   // jewelcrafting XP
         Note($"{GemDb.Name(key)} set into {it.Name}: {GemDb.StatText(key)}", GemDb.Col(key).Lightened(.2f)); Sfx.Play("pickup"); Game.Notify(); OpenPack();
     }
 

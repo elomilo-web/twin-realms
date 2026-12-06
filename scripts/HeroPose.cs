@@ -63,6 +63,7 @@ public partial class HeroPose : SkeletonModifier3D
         }
         Life(sk, dt);
         TwistDampen(sk, dt);
+        Choreo(sk, dt);
         AirArms(sk, dt);
         TwoHands(sk, dt);
         TuckRoll(sk);
@@ -166,8 +167,9 @@ public partial class HeroPose : SkeletonModifier3D
         _air = Mathf.MoveToward(_air, Mathf.Clamp(Air, 0, 1), dt * 6f);
         if (_air < .01f) return;
         float maxUp = Mathf.DegToRad(Tune.F("anim.airArmMax", 45f)), e = _air * _air * (3 - 2 * _air);
-        foreach (var (up, low) in new[] { (_ua1, _la), (_ua2, _ra) })
+        for (int ai = 0; ai < 2; ai++)
         {
+            int up = ai == 0 ? _ua1 : _ua2, low = ai == 0 ? _la : _ra;
             if (up < 0 || low < 0) continue;
             var d = G(sk, low) - G(sk, up); if (d.LengthSquared() < 1e-8f) continue; d = d.Normalized();
             float elev = d.AngleTo(Vector3.Down); if (elev <= maxUp) continue;
@@ -205,10 +207,10 @@ public partial class HeroPose : SkeletonModifier3D
         Turn(sk, _sp1, new Quaternion(Vector3.Right, curl * .35f)); Turn(sk, _sp2, new Quaternion(Vector3.Right, curl * .35f)); Turn(sk, _sp3, new Quaternion(Vector3.Right, curl * .3f));
         Turn(sk, _head, new Quaternion(Vector3.Right, Tune.F("anim.rollHead", .5f) * w));
         float knee = Tune.F("anim.rollKnees", 1.0f) * w, shin = Tune.F("anim.rollShins", .9f) * w, arm = Tune.F("anim.rollArms", .7f) * w;
-        foreach (var t in new[] { _tl, _tr }) Turn(sk, t, new Quaternion(Vector3.Right, -knee));
-        foreach (var c in new[] { _cl, _cr }) Turn(sk, c, new Quaternion(Vector3.Right, shin));
-        foreach (var a in new[] { _ua1, _ua2 }) Turn(sk, a, new Quaternion(Vector3.Right, -arm));
-        foreach (var a in new[] { _lowL, _lowR }) Turn(sk, a, new Quaternion(Vector3.Right, -arm * .8f));
+        Turn(sk, _tl, new Quaternion(Vector3.Right, -knee)); Turn(sk, _tr, new Quaternion(Vector3.Right, -knee));
+        Turn(sk, _cl, new Quaternion(Vector3.Right, shin)); Turn(sk, _cr, new Quaternion(Vector3.Right, shin));
+        Turn(sk, _ua1, new Quaternion(Vector3.Right, -arm)); Turn(sk, _ua2, new Quaternion(Vector3.Right, -arm));
+        Turn(sk, _lowL, new Quaternion(Vector3.Right, -arm * .8f)); Turn(sk, _lowR, new Quaternion(Vector3.Right, -arm * .8f));
         // the turn: about the ball's centre, which rests a radius above the ground
         float hip = Mathf.Max(.01f, sk.GetBoneGlobalRest(_pel).Origin.Y);
         var P = G(sk, _pel); var C0 = (P + G(sk, _sp3 >= 0 ? _sp3 : _sp2) + G(sk, _cl) + G(sk, _cr)) / 4f;
@@ -243,11 +245,11 @@ public partial class HeroPose : SkeletonModifier3D
             // the whole body tips back at the take-off and comes upright for the landing
             Turn(sk, _pel, new Quaternion(Vector3.Right, -Tune.F("anim.hopTilt", .28f) * arc * (1f - u * .6f)));
             float knee = Tune.F("anim.hopKnees", .85f) * tuck, shin = Tune.F("anim.hopShins", 1.0f) * tuck;
-            foreach (var t in new[] { _tl, _tr }) Turn(sk, t, new Quaternion(Vector3.Right, -knee));
-            foreach (var c in new[] { _cl, _cr }) Turn(sk, c, new Quaternion(Vector3.Right, shin));
+            Turn(sk, _tl, new Quaternion(Vector3.Right, -knee)); Turn(sk, _tr, new Quaternion(Vector3.Right, -knee));
+            Turn(sk, _cl, new Quaternion(Vector3.Right, shin)); Turn(sk, _cr, new Quaternion(Vector3.Right, shin));
             // the chest leans back over toward the front (eyes on the foe); arms come forward a little for balance
             Turn(sk, _sp2, new Quaternion(Vector3.Right, Tune.F("anim.hopChest", .2f) * w)); Turn(sk, _head, new Quaternion(Vector3.Right, Tune.F("anim.hopHead", .12f) * w));
-            foreach (var a in new[] { _ua1, _ua2 }) Turn(sk, a, new Quaternion(Vector3.Right, -Tune.F("anim.hopArms", .35f) * w));
+            var qa = new Quaternion(Vector3.Right, -Tune.F("anim.hopArms", .35f) * w); Turn(sk, _ua1, qa); Turn(sk, _ua2, qa);
             float lift = Tune.F("anim.hopHeight", .3f) * hip * arc - Tune.F("anim.hopLand", .06f) * hip * Smooth(.78f, .9f, u) * (1f - Smooth(.9f, 1f, u));
             sk.SetBonePosePosition(_pel, sk.GetBonePosePosition(_pel) + pb.Inverse() * new Vector3(0, lift, 0));
             return;
@@ -306,8 +308,9 @@ public partial class HeroPose : SkeletonModifier3D
             var q = new Quaternion(Vector3.Up, _ty * .35f); Turn(sk, _sp1, q); Turn(sk, _sp2, q); Turn(sk, _head, new Quaternion(Vector3.Up, _ty * .3f));
         }
         float amp = Mathf.Clamp(Over, 0, 1) * Tune.F("life.armSwingExtra", .35f);
-        foreach (var (b, first) in new[] { (_ua1, true), (_ua2, false) })
+        for (int ai = 0; ai < 2; ai++)   // (no array per frame: this ran every physics frame)
         {
+            int b = ai == 0 ? _ua1 : _ua2; bool first = ai == 0;
             if (b < 0) continue; var cur = sk.GetBonePoseRotation(b);
             if (!_mInit) { _m1 = first ? cur : _m1; _m2 = first ? _m2 : cur; }
             ref var mean = ref (first ? ref _m1 : ref _m2);
@@ -344,6 +347,102 @@ public partial class HeroPose : SkeletonModifier3D
         var footL = sk.GetBoneGlobalPose(_fl); var footR = sk.GetBoneGlobalPose(_fr);
         Turn(sk, _pel, new Quaternion(Vector3.Up, -over * k));
         Leg(sk, _tl, _cl, _fl, footL); Leg(sk, _tr, _cr, _fr, footR);
+    }
+
+    /// <summary>Set by Player each physics frame (PlayerCombatChoreo.cs): the swing's progress 0..1 (below 0: no swing), its impact
+    /// fraction, the body move (TwinRealms.Choreo.Move), which way the hips coil first (+1 forehand, -1 backhand), the size, and the dash.</summary>
+    public float AtkU = -1f, AtkHit = .5f, AtkSide = 1f, AtkAmp = 1f; public int AtkMove; public bool AtkDash;
+    float _dashW, _chW;
+    /// <summary>
+    /// Whole-body attack choreography (2026-12-06, the owner: "it uses the whole body ... not just standing in one place swinging with
+    /// one arm"), laid over the attack clip in three beats: anticipation (the hips coil away and the body loads: crouch, wind-up lift),
+    /// the blow (the hips unwind through it, the lead foot strides out, the chest drives forward, the free arm flings out for balance),
+    /// and the follow-through that eases back into the guard by the end of the swing. Per move (data/choreo.json):
+    /// step = a short cross step; lunge = deep front-foot lunge, the back leg long; sweep = wide low stance and a big hip turn; spin = a
+    /// full turn of the body through the blow; rise = crouch, then up off the ground with the chest arched (the launcher); slam = up into
+    /// the air in the wind-up, down into a deep crouch on the blow; dash = low running lean, long stride (also while the dash-strike runs in).
+    /// The feet are re-planted with leg IK where the move puts them (not during a spin or in the air). Skeleton space (faces +Z).
+    /// Tuning game.choreo.*: amp (all moves), and per beat stance / coil / stride / lift multipliers.
+    /// </summary>
+    void Choreo(Skeleton3D sk, float dt)
+    {
+        _dashW = Mathf.MoveToward(_dashW, AtkDash ? 1f : 0f, dt * 9f);
+        _chW = Mathf.MoveToward(_chW, AtkU >= 0 ? 1f : 0f, dt * 8f);   // a swing cut short eases out instead of snapping
+        if ((_chW < .005f && _dashW < .005f) || _pel < 0 || _tl < 0 || _tr < 0 || _cl < 0 || _cr < 0 || _fl < 0 || _fr < 0) return;
+        Init2(sk);
+        float amp = AtkAmp * Tune.F("choreo.amp", 1f) * _chW; if (amp < .001f && _dashW < .005f) return;
+        float hip = Mathf.Max(.01f, sk.GetBoneGlobalRest(_pel).Origin.Y);
+        int par = sk.GetBoneParent(_pel); var pb = par >= 0 ? sk.GetBoneGlobalPose(par).Basis : Basis.Identity;
+        float sR = G(sk, _tr).X - G(sk, _tl).X >= 0 ? 1f : -1f;   // skeleton X sign of the hero's right
+        var footL = sk.GetBoneGlobalPose(_fl); var footR = sk.GetBoneGlobalPose(_fr);
+        float u = Mathf.Clamp(AtkU, 0, 1), h = Mathf.Clamp(AtkHit, .12f, .88f);
+        float s = Smooth(0f, .14f, u) * (1f - Smooth(.7f, 1f, u));                // the stance, in and back out into the guard
+        float a = Smooth(0f, h * .85f, u) * (1f - Smooth(h * .85f, h, u));        // anticipation: the load before the blow
+        float r = Smooth(h * .65f, h, u) * (1f - Smooth(h + .1f, 1f, u));          // the blow and its follow-through
+        float drop = 0, stride = 0, trail = 0, widen = 0, coil = 0, unwind = 0, lean = 0, back = 0, lift = 0, off = 0, spin = 0, tuck = 0;
+        bool leadR = false;
+        switch ((TwinRealms.Choreo.Move)AtkMove)
+        {
+            case TwinRealms.Choreo.Move.Step: drop = .08f; stride = .26f; trail = .1f; coil = .3f; unwind = .42f; lean = .14f; back = .06f; off = .55f; break;
+            case TwinRealms.Choreo.Move.Lunge: drop = .22f; stride = .55f; trail = .32f; coil = .12f; unwind = .16f; lean = .32f; back = .1f; off = .85f; leadR = true; break;
+            case TwinRealms.Choreo.Move.Sweep: drop = .15f; stride = .14f; trail = .08f; widen = .2f; coil = .5f; unwind = .72f; lean = .12f; back = .05f; off = .75f; break;
+            case TwinRealms.Choreo.Move.Spin: drop = .12f; widen = .12f; coil = .25f; lean = .1f; off = .95f; spin = 1f; break;
+            case TwinRealms.Choreo.Move.Rise: drop = .24f; stride = .12f; coil = .15f; unwind = .2f; lean = .22f; back = .34f; lift = .3f; off = .7f; tuck = .4f; break;
+            case TwinRealms.Choreo.Move.Slam: drop = .3f; stride = .2f; trail = .1f; coil = .1f; lean = .5f; back = .32f; lift = .36f; off = .45f; tuck = .7f; break;
+            case TwinRealms.Choreo.Move.Dash: drop = .2f; stride = .58f; trail = .34f; coil = .1f; unwind = .2f; lean = .4f; back = .08f; off = .85f; leadR = true; break;
+        }
+        float kSt = Tune.F("choreo.stance", 1f), kCo = Tune.F("choreo.coil", 1f), kSd = Tune.F("choreo.stride", 1f), kLi = Tune.F("choreo.lift", 1f);
+        drop *= kSt * amp; widen *= kSt * amp; coil *= kCo * amp; unwind *= kCo * amp; stride *= kSd * amp; trail *= kSd * amp; lift *= kLi * amp;
+        lean *= amp; back *= amp; off *= amp; tuck *= amp;
+        // the hips: down (or up for the launcher / the slam's leap), toward the lead foot
+        float y, z = stride * .22f * hip * r;
+        if ((TwinRealms.Choreo.Move)AtkMove == TwinRealms.Choreo.Move.Rise) y = -drop * hip * a + lift * hip * r;
+        else if ((TwinRealms.Choreo.Move)AtkMove == TwinRealms.Choreo.Move.Slam) y = lift * hip * a - drop * hip * r;
+        else y = -drop * hip * (.45f * s + .55f * r);
+        float pitch = lean * r - back * a;   // the chest: loads back, drives forward through the blow
+        if ((TwinRealms.Choreo.Move)AtkMove == TwinRealms.Choreo.Move.Rise) pitch = lean * a - back * r;   // down into the crouch, arched up on the way out
+        // the dash: a low forward run, whatever the swing is doing
+        if (_dashW > .005f)
+        {
+            float dw = _dashW * _dashW * (3 - 2 * _dashW);
+            y -= Tune.F("choreo.dashDrop", .2f) * hip * dw; pitch += Tune.F("choreo.dashLean", .45f) * dw; off = Mathf.Max(off, .9f * dw);
+            stride = Mathf.Max(stride, Tune.F("choreo.dashStride", .5f) * dw); trail = Mathf.Max(trail, .35f * dw); r = Mathf.Max(r, dw); leadR = leadR || dw > .5f;
+        }
+        float yaw = sR * AtkSide * (coil * a - unwind * r);
+        float sp = spin > 0 ? Smooth(h - .22f, h + .2f, u) : 0f;   // the spin: one whole turn through the blow (0 and 1 are the same pose)
+        if (sp > 0 && sp < 1) yaw += sR * AtkSide * Mathf.Tau * sp;
+        // whole body: the hips' turn and place
+        if (Mathf.Abs(yaw) > .0005f) Turn(sk, _pel, new Quaternion(Vector3.Up, yaw));
+        sk.SetBonePosePosition(_pel, sk.GetBonePosePosition(_pel) + pb.Inverse() * new Vector3(0, y, z));
+        // the back and the head (the head keeps the eyes on the foe: it gives back most of the hips' turn and the chest's pitch)
+        if (Mathf.Abs(pitch) > .0005f) { var q = new Quaternion(Vector3.Right, pitch * .5f); Turn(sk, _sp1, q); Turn(sk, _sp2, q); }
+        float headYaw = sp > 0 && sp < 1 ? 0f : -yaw * .55f;
+        Turn(sk, _head, new Quaternion(Vector3.Up, headYaw) * new Quaternion(Vector3.Right, -pitch * .6f));
+        // the free arm flings out to the side for balance through the blow (not while both hands hold the weapon)
+        if (off > .001f && _ua1 >= 0 && TwoHand < .5f)
+        {
+            float fl = off * (.3f * a + r);
+            Turn(sk, _ua1, new Quaternion(Vector3.Back, -sR * Tune.F("choreo.offArm", .9f) * fl) * new Quaternion(Vector3.Right, AtkSide * .35f * fl));
+            if (_la >= 0) Turn(sk, _la, new Quaternion(Vector3.Right, -.4f * fl));
+        }
+        // the legs: re-planted where the move puts the feet (lead foot out, back foot long, wider for a sweep); in the spin and in the air
+        // the legs go with the body (tucked up for the launcher and the leap)
+        bool airborne = y > .04f * hip;
+        if ((sp <= 0 || sp >= 1) && !airborne)
+        {
+            float wX = widen * hip * s;
+            var lead = leadR ? footR : footL; var rear = leadR ? footL : footR; float leadSide = leadR ? sR : -sR;
+            lead.Origin += new Vector3(leadSide * wX, 0, stride * hip * (r * .9f + a * .15f));
+            rear.Origin += new Vector3(-leadSide * wX, 0, -trail * hip * r);
+            if (leadR) { Leg(sk, _tr, _cr, _fr, lead); Leg(sk, _tl, _cl, _fl, rear); }
+            else { Leg(sk, _tl, _cl, _fl, lead); Leg(sk, _tr, _cr, _fr, rear); }
+        }
+        else if (airborne && tuck > 0)
+        {
+            float k = tuck * Mathf.Clamp(y / Mathf.Max(.01f, lift * hip + .001f), 0, 1);
+            Turn(sk, _tl, new Quaternion(Vector3.Right, -k * 1.1f)); Turn(sk, _cl, new Quaternion(Vector3.Right, k * 1.5f));
+            Turn(sk, _tr, new Quaternion(Vector3.Right, -k * .6f)); Turn(sk, _cr, new Quaternion(Vector3.Right, k * 1.1f));
+        }
     }
 
     /// <summary>Pre-multiplies a skeleton-space rotation onto a bone's current global pose (its children follow).</summary>

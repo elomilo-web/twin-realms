@@ -14,6 +14,8 @@ public static class ForgeEdit
     public static string Stamp = "gem", StampMat = "crystal", Name = "";
     public static int StampSize = 1, StampRot;
     public static bool Mirror = true, Dirty;
+    /// <summary>2026-12-06: the owned weapon being reforged (SmithBench.cs Reforge tab), or null for a new weapon.</summary>
+    public static Item? Reforge;
     public static readonly Color[] PartCol = { new(0, 0, 0, 0), new("e8f0ff"), new("ffd24a"), new("b07a48"), new("c88cff") };
 }
 
@@ -187,7 +189,15 @@ public partial class Ui
         var d = Game.D; var types = ForgeDesign.Types(); if (types.Count == 0) return;
         var fd = ForgeEdit.Design ??= ForgeDesign.For(types.Contains("sword") ? "sword" : types[0]);
         if (!types.Contains(fd.Wt)) fd.Wt = types[0];
-        var v = Frame("forgedesign", "Forge: create a weapon", new Vector2(1240, 720), OpenForgeDesigner); HideTip();
+        var v = Frame("forgedesign", "Smithing Bench", BenchSize, OpenForgeDesigner); HideTip(); SmithTabs(v, "weapon");
+        if (ForgeEdit.Reforge != null && !OwnsPiece(ForgeEdit.Reforge)) ForgeEdit.Reforge = null;
+        var rf = ForgeEdit.Reforge;
+        if (rf != null)
+        {
+            var rb = new HBoxContainer(); rb.AddThemeConstantOverride("separation", 10); v.AddChild(rb);
+            Lbl($"Reforging {rf.Name}: reshape it and change its materials. Its runes, gems, bonus stats, hone and level stay.", 14, rf.Color.Lightened(.2f), rb).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            rb.AddChild(Btn("Stop reforging (new weapon)", () => { ForgeEdit.Reforge = null; OpenForgeDesigner(); }, true));
+        }
 
         // ---- top: gold, type, templates, other benches
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 10); v.AddChild(top);
@@ -205,8 +215,6 @@ public partial class Ui
         Lbl("Start from", 14, Dim, top);
         foreach (var tn in ForgeDesign.Templates) { string t = tn; top.AddChild(Btn(t, () => { fd.ApplyTemplate(t); ForgeEdit.Dirty = false; OpenForgeDesigner(); }, true)); }
         top.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        top.AddChild(Btn("Repair gear", OpenRepair, true));
-        top.AddChild(Btn("Smith's bench", OpenSmith, true));
 
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 16); v.AddChild(cols);
 
@@ -270,7 +278,8 @@ public partial class Ui
         name.TextChanged += t => ForgeEdit.Name = t;
         var problem = Row(right, "", new Color(1f, .6f, .5f), 13);
         var fr = new HBoxContainer(); fr.AddThemeConstantOverride("separation", 8); right.AddChild(fr);
-        var forge = Btn("Forge it", () => ForgeIt(fd)); forge.CustomMinimumSize = new Vector2(150, 38); fr.AddChild(forge);
+        DesignLibrary(right, "F1;", ForgeEdit.Name, fd.Encode, code => { if (ForgeDesign.Decode(code) is { } ld) { ForgeEdit.Design = ld; ForgeEdit.Dirty = true; OpenForgeDesigner(); } });
+        var forge = Btn(rf != null ? "Reforge it" : "Forge it", () => ForgeIt(fd)); forge.CustomMinimumSize = new Vector2(150, 38); fr.AddChild(forge);
         CraftHint(fr, "The blade / head's material sets the rarity and most of the damage; the other parts add a little. Spikes and crescents add damage, gems and orbs add mana.", 12).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 
         void Refresh()
@@ -283,8 +292,12 @@ public partial class Ui
             Lbl($"Damage {it.Dmg}   ({fd.DamageMul() * 100:0}% of a usual one)" + (it.Mp > 0 ? $"   Mana +{it.Mp}" : "") + (it.Sp > 0 ? $"   Spell +{it.Sp * 100:0}%" : ""), 13, Colors.White, stats);
             string sn = Weapons.SizeName(it.Size);
             Lbl($"Size {(sn != "" ? sn : "plain")} ({it.Size:0.00}): reach {(Weapons.SizeReach(it) - 1) * 100:+0;-0}%" + (GearFx.Get(it.Elem) is { } el ? $"   {el.Word}: {el.Status}" : ""), 13, Dim, stats);
+            var ms = fd.Measure(); var (fam, guess) = fd.GuessType(types);
+            Lbl($"Length {ms.length * 100:0} cm (reach {ms.reach * 100:0} cm from the hand), width {ms.width * 100:0.#} cm, weight {ms.weight:0.0} kg, balance {ms.balance * 100:0} cm up", 12, Colors.White, stats);
+            Lbl($"Swing: reach x{Weapons.SizeReach(it):0.00}, arc x{Weapons.SizeArc(it):0.00}, speed x{Weapons.SizeSpeed(it):0.00};  weight {(fd.WeightMul() - 1) * 100:+0;-0}% damage", 12, Dim, stats);
+            if (fam != "") Lbl($"The shape reads as a {fam.ToLowerInvariant()}" + (guess != fd.Wt ? $" ({Weapons.Get(guess).Name}): pick that type above to fight like one" : ""), 12, guess != fd.Wt ? new Color(1f, .8f, .45f) : Good, stats);
             Lbl($"{fd.Painted} cells, {fd.Stamps.Count} stamps", 12, Dim, stats);
-            var (gold, cost) = fd.Cost(d.Level);
+            var (gold, cost) = rf != null ? ReforgeCost(fd.Cost(d.Level)) : fd.Cost(d.Level);
             Lbl($"{gold} G", 15, d.Gold >= gold ? UiTheme.Highlight : Bad, costRow);
             foreach (var (id, need) in cost)
             {
@@ -316,14 +329,25 @@ public partial class Ui
     {
         var d = Game.D;
         if (fd.Problem() is { } why) { Note(why, new Color(1, .5f, .5f)); Sfx.UiError(); return; }
-        var (gold, cost) = fd.Cost(d.Level);
+        var rf = ForgeEdit.Reforge != null && OwnsPiece(ForgeEdit.Reforge) ? ForgeEdit.Reforge : null;
+        var (gold, cost) = rf != null ? ReforgeCost(fd.Cost(d.Level)) : fd.Cost(d.Level);
         if (d.Gold < gold) { Note("Not enough gold", new Color(1, .5f, .5f)); Sfx.UiError(); return; }
         if (!CanPay(cost)) { Note("Not enough materials: " + BarCostText(cost), new Color(1, .5f, .5f)); Sfx.UiError(); return; }
-        d.Gold -= gold; Pay(cost);
-        var it = fd.MakeItem(d.Level, ForgeEdit.Name); d.Inv.Add(it);
-        LifeSkills.Award("smithing", 15 + fd.Painted / 8 + fd.Stamps.Count * 2);
-        Sfx.Play("hit"); Sfx.Play("level"); Sfx.UiConfirm();
-        Note($"Forged {it.Name}: it is in your pack", it.Color.Lightened(.2f));
-        Game.Notify(); Game.Save(); OpenForgeDesigner();
+        if (rf == null && d.Inv.Count >= 28) { Note("Pack is full", new Color(1, .5f, .5f)); Sfx.UiError(); return; }
+        var design = fd.Copy(); string name = ForgeEdit.Name;
+        // 2026-12-06: the anvil's minigame (SmithMinigame.cs): the score sets the success chance and the quality
+        SmithGame.Run(rf != null ? "reforge " + rf.Name : "forge a " + Weapons.Get(design.Wt).Name.ToLowerInvariant(), (score, ok, q) =>
+        {
+            if (d.Gold < gold || !CanPay(cost)) { Note("Not enough gold or materials any more", new Color(1, .5f, .5f)); OpenForgeDesigner(); return; }
+            if (!ok) { LoseHalf(cost); Sfx.Play("hit", .6f, .6f); Note("The steel cracked in the quench: half the materials are lost (the gold is kept)", new Color(1f, .55f, .45f)); Game.Notify(); Game.Save(); OpenForgeDesigner(); return; }
+            d.Gold -= gold; Pay(cost);
+            Item it;
+            if (rf != null) { ReforgeWeapon(rf, design, name, q); it = rf; ForgeEdit.Reforge = null; }
+            else { it = design.MakeItem(d.Level, name); SmithGame.Apply(it, q); d.Inv.Add(it); }
+            LifeSkills.Award("smithing", (rf != null ? 8 : 15) + design.Painted / 8 + design.Stamps.Count * 2 + q * 4);
+            Sfx.Play("hit"); Sfx.Play("level"); Sfx.UiConfirm();
+            Note(rf != null ? $"Reforged {it.Name}" : $"Forged {it.Name}: it is in your pack", it.Color.Lightened(.2f));
+            Game.Notify(); Game.Save(); OpenForgeDesigner();
+        });
     }
 }

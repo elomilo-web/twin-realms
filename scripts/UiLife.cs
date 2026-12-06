@@ -24,52 +24,7 @@ public partial class Ui
         return row;
     }
 
-    // ---------------------------------------------------------------- the Life skills tab
-    public void OpenLifeSkills()
-    {
-        LifeSkills.Load(); var d = Game.D;
-        var v = Frame("life", "Character", new Vector2(CharW, CharH), OpenLifeSkills); HideInfo();
-        CharTabs(v, "life");
-        // (F-41: the three-line explanation that sat here is the tooltip of the two column titles; every row's tooltip has its skill's own text)
-        const string about = "Everything you do trains a skill. Each level gives a small bonus. Skills grow from real progress: distance moved, jumps that go somewhere, blocks dug, dishes cooked, locks picked.";
-        var cols = new HBoxContainer(); cols.AddThemeConstantOverride("separation", 16); v.AddChild(cols);
-        foreach (var (grp, title) in new[] { ("life", "LIFE SKILLS  [?]"), ("action", "ACTIONS  [?]") })
-        {
-            var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(480, 0) }; col.AddThemeConstantOverride("separation", 3); cols.AddChild(col);
-            var tl = Lbl(title, 13, UiTheme.Highlight, col); tl.MouseFilter = Control.MouseFilterEnum.Stop; tl.TooltipText = about;
-            foreach (var id in LifeSkills.Order.Where(i => LifeSkills.Defs[i].Group == grp)) SkillRow(col, d, id);
-        }
-    }
-    /// <summary>One skill as a two-line card: level, name, what the level gives (clipped; whole text in the tooltip) and xp on one line, the bar under it.</summary>
-    void SkillRow(Node parent, PlayerStats d, string id)
-    {
-        var def = LifeSkills.Defs[id]; int lv = LifeSkills.Level(d, id), gem = Math.Max(0, (int)Game.TS["life_" + id]); var (into, need) = LifeSkills.Into(d, id);
-        var m = LifeSkills.Mods(id, lv + gem); string bonus = m.Count == 0 ? def.Perk + " (from level 2)" : string.Join(", ", m.Select(kv => BonusText(kv.Key, kv.Value)));
-        var card = CardBox(parent); var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); card.AddChild(h);
-        card.TooltipText = def.Desc + "\nPerk: " + def.Perk + "\nNow: " + bonus;
-        var badge = Lbl(lv.ToString(), 18, GoldC, h); badge.CustomMinimumSize = new Vector2(28, 0); badge.HorizontalAlignment = HorizontalAlignment.Center; badge.VerticalAlignment = VerticalAlignment.Center;
-        var mid = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; mid.AddThemeConstantOverride("separation", 0); h.AddChild(mid);
-        var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); mid.AddChild(top);
-        Lbl(def.Name + (gem > 0 ? $" (+{gem} gems)" : ""), 14, Parch, top);
-        var bl = Lbl(bonus, 12, m.Count == 0 ? Dim : new Color(.7f, .9f, .7f), top);
-        bl.ClipText = true; bl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; bl.CustomMinimumSize = new Vector2(120, 0); bl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; bl.VerticalAlignment = VerticalAlignment.Center;
-        Lbl(need > 0 ? $"{into} / {need} xp" : "max level", 12, Dim, top).VerticalAlignment = VerticalAlignment.Center;
-        var bar = new ProgressBar { MinValue = 0, MaxValue = Math.Max(1, need), Value = need > 0 ? into : 1, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 5), MouseFilter = Control.MouseFilterEnum.Ignore };
-        bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = def.Group == "life" ? GoldC : new Color(.55f, .8f, .95f) }); bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(0, 0, 0, .55f) });
-        mid.AddChild(bar);
-    }
-    /// <summary>A life-stage key as a short readable bonus.</summary>
-    static string BonusText(string k, float v) => k switch
-    {
-        "digP" => $"+{v:0.#}% dig speed", "chopP" => $"+{v:0.#}% chop speed", "gatherSpeedP" => $"+{v:0.#}% gather speed",
-        "mineDropChance" or "chopExtraChance" or "gatherExtraChance" => $"{v:0.#}% chance of one more", "mineGemChance" => $"{v:0.##}% gem chance",
-        "fishEase" => $"+{v:0.#}% reel zone", "fishLuck" => $"+{v:0.##} catch levels (whole ones count)", "foodP" => $"+{v:0.#}% food strength", "foodDurP" => $"+{v:0.#}% food duration",
-        "foodDoubleChance" => $"{v:0.#}% double portion", "craftSaveChance" => $"{v:0.#}% material back", "smithCost" => $"{v:0.#}% honing price",
-        "lockW" => $"+{v:0.#}% sweet spot", "lockStrainP" => $"+{v:0.#}% pick strength", "jumpP" => $"+{v:0.#}% jump height", "move" => $"+{v:0.##}% move speed",
-        "stRegenP" => $"+{v:0.#}% stamina regen", "sprintCost" => $"{v:0.#}% sprint stamina", "st" => $"+{v:0.#} stamina", "swimP" => $"+{v:0.#}% swim speed",
-        "breathP" => $"+{v:0.#}% breath", "sneakP" => $"+{v:0.#}% sneak speed", "stealthP" => $"-{100 - 100 / (1 + v / 100f):0.#}% notice range", "climbP" => $"+{v:0.#}% climb speed",
-        "rideP" => $"+{v:0.#}% mount speed", "block" => $"+{v:0.#}% block", _ => $"{k} {v:+0.##;-0.##}",
-    };
+    // (the Life skills tab, its toast and BonusText: UiLifePanel.cs)
 
     // ---------------------------------------------------------------- cooking at a fire
     public void OpenCooking()
@@ -218,7 +173,15 @@ public partial class Ui
         }
     }
 
-    // ---------------------------------------------------------------- crafting XP (UiCraft Go) and its perk
+    // ---------------------------------------------------------------- crafting XP (UiStations Craft) and its perks
+    /// <summary>A crafting-window recipe made once: crafting XP and its perk, then the station's own life skill (alchemy, jewelcrafting,
+    /// enchanting, weapon- or armorsmithing, tailoring, carpentry: LifeSkills.CraftSkill / Crafted) and its perks.</summary>
+    static void CraftedLife(CraftRec r)
+    {
+        CraftedLife(r.Cost);
+        string slot = _stnTab == "sets" ? r.Icon : _craftSlot;
+        LifeSkills.Crafted(LifeSkills.CraftSkill(_stnTab, slot, r.Group, r.Preview, r.Cost), r.Cost, r.Preview, r.Icon, r.Btn, r.Title);
+    }
     static void CraftedLife(Dictionary<string, int> cost)
     {
         int total = cost.Values.Sum(); LifeSkills.Award("crafting", Mathf.Min(12f, 1.5f + total * .5f));

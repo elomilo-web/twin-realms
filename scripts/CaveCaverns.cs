@@ -133,7 +133,7 @@ public static partial class CaveGen
     {
         if (!_cvOn || _cvChance <= 0) return;
         int S = c.S, x0 = c.Cx * S, z0 = c.Cz * S, x1 = x0 + S - 1, z1 = z0 + S - 1, RS = _cvRegion * S, rx0 = FloorDiv(x0, RS), rz0 = FloorDiv(z0, RS);
-        int guard = prot ? Math.Max(_cvGuard, _pGuard) : _cvGuard;
+        int guard = prot ? Math.Max(_cvGuard, _pGuard) : _cvGuard; string land = OreLandOf(c);
         for (int rz = rz0 - 1; rz <= rz0 + 1; rz++)
             for (int rx = rx0 - 1; rx <= rx0 + 1; rx++)
             {
@@ -160,7 +160,7 @@ public static partial class CaveGen
                     }
                 if (!any) continue;
                 // ---- ore-rich walls: stone touching the cavern's air turns to ore now and then (by depth, data "ores")
-                if (_cvOres.Count > 0 && _cvOre > 0)
+                if ((_ores.Count > 0 || _cvOres.Count > 0) && _cvOre > 0)
                     for (int lz = 0; lz < S; lz++)
                         for (int lx = 0; lx < S; lx++)
                         {
@@ -175,7 +175,7 @@ public static partial class CaveGen
                                     if (nx < 0 || nz < 0 || nx >= S || nz >= S || !c.Has(ny) || ny <= bedTop) continue;
                                     int i = c.Index(nx, ny, nz); if (!Stone(c.Id[i])) continue;
                                     if ((Hash(x0 + nx, ny, z0 + nz, 8100) & 0xffff) / 65536f >= _cvOre) continue;
-                                    byte ore = CavOre(x0 + nx, ny, z0 + nz); if (ore != 0) c.Id[i] = ore;
+                                    byte ore = _ores.Count > 0 ? WallOre(x0 + nx, ny, z0 + nz, land, c.Id[i]) : CavOre(x0 + nx, ny, z0 + nz); if (ore != 0) c.Id[i] = ore;   // the ore table's "wall" weights (CaveOres.cs)
                                 }
                             }
                         }

@@ -263,7 +263,7 @@ public static class ItemPlace
             int have = d.Mats.GetValueOrDefault(h.Mat); if (have < r.N) r.N = have; if (r.N <= 0) { Stop(true); return; }
             d.Mats[h.Mat] = have - r.N; if (d.Mats[h.Mat] <= 0) d.Mats.Remove(h.Mat);
         }
-        PlacedItems.Add(r);
+        PlacedItems.Add(r); if (h.Def != null) LifeSkills.Furnished();   // carpentry XP for furniture (LifeSkillsHooks.cs)
         Sfx.Play("wood_hit", .7f, .9f); Fx.Burst(_at + Vector3.Up * .1f, new Color(.7f, .62f, .5f), 8, 1.6f, .35f, .06f, -5f);
         if (!h.Bar) _busyFrame = Engine.GetPhysicsFrames();
         Game.Notify();

@@ -24,7 +24,7 @@ public partial class Player
     public float FormLeft => _formT; public float FormTime => _formDur;
     /// <summary>For the pose packet: 1-based index of the form in data/forms.json, 0 = none; a Soul Merge sends 1000 + the pet species'
     /// index (PetDb.MountIndex, the same list on every machine) so friends draw our pet's body (RemoteHeroForm.cs).</summary>
-    public int FormIndex => Form == null ? 0 : Form.Pet != null ? (PetDb.MountIndex(Form.Pet.Species) is int mi && mi >= 0 ? SoulMerge.NetBase + mi : 0) :Forms.IndexOf(Form.Id);
+    public int FormIndex => Form == null ? 0 : Form.Shape != "" ? (PetDb.MountIndex(Form.Shape) is int si && si >= 0 ? Shapeshift.NetBase + si : 0) : Form.Pet != null ? (PetDb.MountIndex(Form.Pet.Species) is int mi && mi >= 0 ? SoulMerge.NetBase + mi : 0) :Forms.IndexOf(Form.Id);
     public float FormCd(int i) => i >= 0 && i < _fCd.Length ? _fCd[i] : 0; public float FormCdMax(int i) => i >= 0 && i < _fCdMax.Length ? Mathf.Max(.01f, _fCdMax[i]) : 1;
     float _formT, _formDur, _formSync, _formLock, _fDashT; Vector3 _fDashV; FormAbility? _fDashAb;
     Node3D? _formHolder; Enemy? _formBody; bool _formFlying; CanvasLayer? _formUi;
@@ -102,6 +102,7 @@ public partial class Player
         _fDashT = 0; _fDashAb = null; _formLock = 0;
         Buffs.RemoveAll(b => b.id.StartsWith("form_")); Game.RecalcTree();
         Hp = Mathf.Min(Hp, Game.D.MaxHp()); Mp = Mathf.Min(Mp, Game.D.MaxMp());
+        if (f.Shape != "") { ShapeEnd(f, silent); Flag.Event("FORM end " + f.Id); return; }   // Shapeshift: its own cooldown, the body size back (Shapeshift.cs)
         if (f.Pet != null) { MergeEnd(f, silent); Flag.Event("FORM end " + f.Id); return; }   // Soul Merge: the pet keeps its health, its own cooldown (PlayerPetMerge.cs)
         float cd = f.Cd * Mathf.Clamp(1 - FK("formCdr") / 100f, .2f, 2f); StartCd(f.Key, cd);
         if (!silent) { FormFx(f, false); Ui.Note($"You are yourself again. {f.Name} form ready in {cd:0} s.", f.Col.Lightened(.25f)); }
@@ -117,6 +118,7 @@ public partial class Player
         if (Form == null)
         {
             _formSync -= dt; if (_formSync <= 0) { _formSync = Mathf.Max(.2f, Forms.Rule("syncSeconds", 1f)); Forms.Sync(Game.D); }
+            if (ShapeKey(ref v)) return true;   // the Shapeshift key: the last creature form (Shapeshift.cs)
             if (!((Input.MouseMode == Input.MouseModeEnum.Captured || BotKeys) && Input.IsActionJustPressed(Inputs.PetMerge))) return false;
             PetMergeToggle();   // the Soul Merge key (PlayerPetMerge.cs)
             if (Form == null) return false;
@@ -127,6 +129,7 @@ public partial class Player
         for (int i = 0; i < _fCd.Length; i++) if (_fCd[i] > 0) _fCd[i] = Mathf.Max(0, _fCd[i] - dt);
         if (_formT <= 0) { if (f.Pet != null) Ui.Note($"The soul bond with {f.Name} fades", f.Col.Lightened(.25f)); FormRevert(); return false; }
         if (f.Pet != null && !MergeTick(f, dt)) return false;   // the merge pool: guard / rally timers, regeneration, the pet still with us
+        if (f.Shape != "" && !ShapeTick(f, dt)) return false;   // Shapeshift: mana upkeep, its revert keys, first person (Shapeshift.cs)
         if (Swimming && !f.Swim) { Ui.Note($"The water breaks the {f.Name} form", new Color(.7f, .85f, 1f)); FormRevert(); return false; }
         if (Mounted) ToggleMount(true);
         // gear skills stay quiet: auto-cast modifiers (Arcane Loop, Retaliation...) wait until we are ourselves again
@@ -218,6 +221,7 @@ public partial class Player
     HitInfo FormHit(FormDef f, FormAbility a, float mul = 1f)
     {
         if (f.Pet != null) return MergeHit(f.Pet, a, mul);   // Soul Merge: the pet's stats, skill power and tree (PlayerPetMerge.cs)
+        if (f.Shape != "") return ShapeHit(f, a, mul);       // Shapeshift: the hero's power blended toward the creature's (Shapeshift.cs)
         bool crit = a.Crit || GD.Randf() < Game.D.CritChance(); float dmg = FormPower(f) * a.Dmg * mul * (float)GD.RandRange(.92, 1.08);
         var h = new HitInfo { Damage = crit ? dmg * Game.D.CritMult() : dmg, From = GlobalPosition, Knock = a.Knock, Stun = a.Stun, Crit = crit, Attacker = this, IsPlayer = true, Type = a.Type, Leech = a.Leech, Fire = a.Type == "fire", Stagger = a.Stun > 0 || a.Knock >= 6f, Kind = a.Kind == "melee" ? "light" : "" };
         foreach (var kv in a.Status) h.With(kv.Key, kv.Value);
@@ -248,6 +252,7 @@ public partial class Player
     void FormDo(FormDef f, int idx, FormAbility a)
     {
         if (f.Pet != null && MergeDo(f, idx, a)) return;   // Soul Merge: heal / guard / rally / roar act on the merge pool (PlayerPetMerge.cs)
+        if (a.Kit != null) { ShapeDo(f, a); return; }       // Shapeshift: the creature's own attack and hitbox shape (Shapeshift.cs)
         var fw = Facing(); var col = a.Type == "physical" ? f.Col : Dmg.TypeColor(a.Type);
         switch (a.Kind)
         {
@@ -387,7 +392,7 @@ public partial class FormBar : Control
         float w = n * bw + (n + 1) * gap + 96, x0 = (sz.X - w) / 2, y0 = sz.Y - 196;
         DrawRect(new Rect2(x0, y0, w, bh + 40), new Color(.04f, .035f, .03f, .82f)); DrawRect(new Rect2(x0, y0, w, bh + 40), f.Col with { A = .7f }, false, 1.5f);
         string head = f.Pet != null ? $"SOUL MERGE  ·  {f.Name.ToUpperInvariant()}  Lv{f.Pet.Level}   {Mathf.CeilToInt(p.FormLeft)} s   HP {Mathf.CeilToInt(p.MergeHp)} / {Mathf.CeilToInt(p.MergeHpMax)}" + (p.MergeGuarded ? "   GUARD" : "")
-            : $"{f.Name.ToUpperInvariant()} FORM   {Mathf.CeilToInt(p.FormLeft)} s";
+            : f.Shape != "" ? p.ShapeHead : $"{f.Name.ToUpperInvariant()} FORM   {Mathf.CeilToInt(p.FormLeft)} s";   // (Shapeshift: composed once a second, Shapeshift.cs)
         DrawString(F, new Vector2(x0 + 8, y0 + 15), head, HorizontalAlignment.Left, -1, 13, f.Col.Lightened(.35f));
         float frac = Mathf.Clamp(p.FormLeft / Mathf.Max(1f, p.FormTime), 0, 1);
         DrawRect(new Rect2(x0 + 8, y0 + 21, w - 16, 4), new Color(0, 0, 0, .6f)); DrawRect(new Rect2(x0 + 8, y0 + 21, (w - 16) * frac, 4), f.Col);
@@ -409,7 +414,7 @@ public partial class FormBar : Control
         }
         var rr = new Rect2(x0 + w - 90, y0 + 32, 84, bh);
         DrawRect(rr, new Color(.09f, .08f, .07f, .95f)); DrawRect(rr, new Color(.6f, .55f, .45f, .8f), false, 1f);
-        DrawString(F, rr.Position + new Vector2(5, 14), Inputs.KeyOf("spell" + (int)Forms.Rule("revertKey", 6)) + (f.Pet != null ? " / " + Inputs.KeyOf(Inputs.PetMerge) : ""), HorizontalAlignment.Left, 74, 11, UiTheme.Dim);
+        DrawString(F, rr.Position + new Vector2(5, 14), f.Shape != "" ? p.ShapeBackKeys : Inputs.KeyOf("spell" + (int)Forms.Rule("revertKey", 6)) + (f.Pet != null ? " / " + Inputs.KeyOf(Inputs.PetMerge) : ""), HorizontalAlignment.Left, 74, 11, UiTheme.Dim);
         DrawString(F, rr.Position + new Vector2(5, 31), "Change back", HorizontalAlignment.Left, 74, 13, Colors.White);
     }
 }

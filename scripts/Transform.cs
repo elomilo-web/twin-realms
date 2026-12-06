@@ -15,6 +15,8 @@ public class FormAbility
     /// <summary>Soul Merge only (PlayerPetMerge.cs): the pet skill this ability is made from ("" = the species' basic attack), its accuracy %
     /// and power (the pet's world damage formula); heal / guard / rally / debuff kinds act on the merge pool.</summary>
     public string PetSkill = ""; public float Acc = 100, Power = 40, BuffMul = 1;
+    /// <summary>Shapeshift only (Shapeshift.cs): the creature's own attack this ability is (its hitbox shape, move and damage share).</summary>
+    public KitAttack? Kit;
 }
 
 /// <summary>An animal or spirit form (data/forms.json).</summary>
@@ -30,6 +32,8 @@ public class FormDef
     public string Key => "form_" + Id;
     /// <summary>Soul Merge: the bound pet this form is (null = an animal or spirit form of data/forms.json). Built by SoulMerge.FormOf.</summary>
     public PetState? Pet;
+    /// <summary>Shapeshift (Shapeshift.cs): the enemy type the hero has become ("" = not a shapeshift) and the soul's level behind it.</summary>
+    public string Shape = ""; public int ShapeLv = 1;
 }
 
 /// <summary>

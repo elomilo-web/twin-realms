@@ -828,6 +828,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         var away = GlobalPosition - h.From; away.Y = 0;
         if (away.LengthSquared() > 0.001f && !Def.Boss) _kb += away.Normalized() * h.Knock * 1.6f;
         if (h.Up > 0 && !Def.Boss && Def.Kind != "dragon") { _launch = h.Up; Stun(Mathf.Max(h.Stun, h.Up * .12f)); }
+        KnockFlight(h, away);   // light foes: juggled in the air, tumbling on a finisher (EnemyCrowd.cs)
         if (h.Stun > 0 && !Def.Boss && Def.Kind != "dragon") Stun(h.Stun * 1f);
         else if (_state == State.Idle || _state == State.Sleep || _state == State.Return) { bool idle = _state == State.Idle; Wake(); if (idle) Alert(); }   // struck: the pack joins in
         Fx.Burst(GlobalPosition + new Vector3(0, HeightM() * 0.6f, 0), h.Crit ? new Color(1, 0.8f, 0.2f) : new Color(1, 0.3f, 0.2f), h.Crit ? 12 : 6, 4f, 0.35f, 0.08f);
@@ -858,6 +859,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     }
     void FlinchTick(float dt)
     {
+        if (TumbleTick(dt)) return;   // thrown: head over heels (EnemyCrowd.cs)
         if (_flT <= 0) return;
         _flT = Mathf.Max(0, _flT - dt); float p = 1f - _flT / .18f, e = p < .25f ? p / .25f : (1f - p) / .75f; e *= e * (3 - 2 * e);
         _body.Quaternion = new Quaternion(_flAxis, _flAmt * e) * new Quaternion(Vector3.Up, _flTwist * e);
@@ -928,6 +930,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _lastPeer = -1;
         PetWorld.OnKill(this, xp);   // the companion nearby learns from the fight
         if (h != null && h.IsPlayer && !h.Remote && h.Attacker is not Pet) Titles.OnKill(this);   // Cinderheart: our kill bursts into flame (Titles.cs)
+        if (h != null && h.IsPlayer && !h.Remote && h.Attacker is not Pet && !noDrops && DefOverride == null) LifeSkills.Hunted(this);   // hunting XP and skinning perks (LifeSkillsHooks.cs)
         if (IsShade) ShadeDrops();   // our own drops (friends roll theirs when their copy falls)
         if (Arena) Arenas.OnEnemyDown(this);
         else if (!netKill) Quests.OnKill(Type, Def.Realm, Def.Boss);
@@ -1077,7 +1080,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             float k = f * _recoilK; _body.Position = _recoilDir * Feel.RecoilPush * k + Vector3.Down * _stepE.Tick(dt);   // (and the eased block step, BlockStep)
             _body.Scale = new Vector3(1 + Feel.RecoilSquash * k * 0.5f, 1 - Feel.RecoilSquash * k, 1 + Feel.RecoilSquash * k * 0.5f);
         }
-        if (_state != State.Dead) FlinchTick(dt);
+        if (_state != State.Dead) FlinchTick(dt); else TumbleStop();
         KnockdownTick(dt);   // face down after a backstab (EnemyBackstab.cs)
         if (_killT > 0) { _killT -= dt; if (_killT <= 0) KillFlash(false); }
         // the hit flash, the wind-up's red and a status tint: written only when they change (writing every material of every monster
@@ -1222,6 +1225,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 {
                     // A-04: a target standing on a ledge above (or in a pit below) is out of reach unless this monster is tall enough
                     // (Combat.cs Melee.Reaches): no swinging at the air, it keeps closing in to the foot of the ledge and waits there
+                    if (CrowdWait(pl, dist, toP, dt, ref move)) break;   // too many on this hero already: hold the ring and circle (EnemyCrowd.cs)
                     bool vReach = CanReachUp(pl);
                     if (dist > Def.Reach * 0.8f || (!vReach && dist > Def.R * _scale + Tune.F("melee.crowdGap", .7f))) move = ChaseDir(toP, pl) * Def.Spd;   // (layered dungeon floors: by the stairs, EnemyAi.cs)
                     // its kit (EnemyKit.cs): the attack that fits the distance and is off cooldown (a gap-closer from further off, the blow up
@@ -1319,6 +1323,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         var _mv = Prof.Scope(Prof.EnemyMove);   // (profiler part: steering, block steps, MoveAndSlide; ends after the contact step below)
         bool navJump = NavSteer(ref move, dt); NavGrazeStuck();   // round walls and out of corners on the blocks (EnemyNav.cs)
         if (Detouring && move.LengthSquared() > .01f) _yaw = Mathf.LerpAngle(_yaw, Util.YawTo(move.X, move.Z), 1f - Mathf.Exp(-12f * dt));   // going round: face the way it walks
+        CrowdPush(plOk ? pl : null, dist, ref move, ref v);   // apart from the pack, off backs, out of heroes (EnemyCrowd.cs)
         MoveWant = move * spdMul;
         v.X = move.X * spdMul + _kb.X; v.Z = move.Z * spdMul + _kb.Z;
         if (navJump && IsOnFloor() && _state != State.Idle) v.Y = Tune.F("enemyNav.jump", 6.8f);

@@ -26,17 +26,11 @@ public partial class Ui
 
     public void OpenSmith()
     {
-        var d = Game.D; var v = Frame("smith", NpcDb.Get(_shopNpc) != null ? _shopName : "Dorrin the Smith", new Vector2(1120, 660), OpenSmith); HideTip();
+        var d = Game.D; var v = Frame("smith", NpcDb.Get(_shopNpc) != null ? "Smithing Bench: " + _shopName : "Smithing Bench", BenchSize, OpenSmith); HideTip(); SmithTabs(v, "upgrade");
         if (_anvil != null && !d.Inv.Contains(_anvil) && !d.Eq.Values.Contains(_anvil) && !BuilderBox.BoxTools.Contains(_anvil)) _anvil = null;   // sold, dropped or scrapped since
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 18); v.AddChild(top);
         Lbl($"{d.Gold} G", 18, Gold, top);
         CraftHint(top, "Put a piece on the anvil: hone it, reroll its bonus stats, repair it, rename it, or change its glow.", 14).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        {   // repairs of everything at once and the forge's weapon designer (UiSmithRepair.cs, UiForge.cs)
-            int nd = Damaged().Count; var rp = Btn(nd > 0 ? $"Repair gear ({nd} damaged)" : "Repair gear", OpenRepair, true);
-            if (nd > 0) rp.AddThemeColorOverride("font_color", d.Eq.Values.Any(x => Durability.Broken(x)) ? Bad : new Color(1f, .8f, .45f)); top.AddChild(rp);
-            var cw = Btn("Create weapon", OpenForgeDesigner, true); cw.AddThemeColorOverride("font_color", UiTheme.Highlight); top.AddChild(cw);
-            var ft = Btn("Forge tools", OpenToolForge, true); ft.AddThemeColorOverride("font_color", UiTheme.Highlight); ft.TooltipText = "Pickaxes, axes, shovels and hoes, wood to adamant (Tools.cs)"; top.AddChild(ft);
-        }
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 18); v.AddChild(cols);
 
         // ---- left: your gear (worn first, then the pack)
@@ -67,7 +61,6 @@ public partial class Ui
         var right = new VBoxContainer { CustomMinimumSize = new Vector2(280, 0) }; right.AddThemeConstantOverride("separation", 6); cols.AddChild(right);
         SmithSmelt(right);   // A-13: smelt scraps and ores into metal bars (UiSmithRepair.cs)
         SmithMaterials(right);
-        v.AddChild(Btn("Leave", Close));
     }
 
     static Item? _smithFlash;
@@ -126,9 +119,18 @@ public partial class Ui
             {
                 if (d.Gold < gold) { Note("Not enough gold", new Color(1, .5f, .5f)); Sfx.UiError(); return; }
                 if (!CanPay(mats)) { Note("Not enough materials", new Color(1, .5f, .5f)); Sfx.UiError(); return; }
-                d.Gold -= gold; Pay(mats); Hone(it); Traded(); LifeSkills.Award("smithing", 8 + it.Up * 3); Sfx.Play("hit"); Sfx.Play("coin"); Sfx.UiConfirm(); Note($"{it.Name}: +{Mathf.RoundToInt(Affixes.HonePer * 100)}% to its stats", it.Color); Game.Notify(); Game.Save(); _smithFlash = it; OpenSmith();
+                // 2026-12-06: honing is smithing: the minigame (SmithMinigame.cs) decides whether the steel takes it; a Legendary score hones twice
+                SmithGame.Run($"hone {it.Name}", (score, ok, q) =>
+                {
+                    if (d.Gold < gold || !CanPay(mats)) { Note("Not enough gold or materials any more", new Color(1, .5f, .5f)); OpenSmith(); return; }
+                    d.Gold -= gold; Pay(mats); Traded();
+                    if (!ok) { Sfx.Play("hit", .6f, .6f); Note($"The steel would not take the edge: {it.Name} is unchanged (gold and scraps spent)", new Color(1f, .55f, .45f)); Game.Notify(); Game.Save(); OpenSmith(); return; }
+                    Hone(it); if (q >= 4 && it.Up < MaxHone) Hone(it);
+                    LifeSkills.Award("smithing", 8 + it.Up * 3); Sfx.Play("hit"); Sfx.Play("coin"); Sfx.UiConfirm();
+                    Note($"{it.Name}: " + (q >= 4 ? "a legendary strike, honed twice" : $"+{Mathf.RoundToInt(Affixes.HonePer * 100)}% to its stats"), it.Color); Game.Notify(); Game.Save(); _smithFlash = it; OpenSmith();
+                });
             }); hb.CustomMinimumSize = new Vector2(150, 36); hb.AddThemeColorOverride("font_color", UiTheme.Highlight); hr.AddChild(hb);
-            Lbl($"+{Mathf.RoundToInt(Affixes.HonePer * 100)}% to base and bonus stats", 12, Dim, hr);
+            Lbl($"+{Mathf.RoundToInt(Affixes.HonePer * 100)}% to base and bonus stats; the anvil minigame sets the success chance (a Legendary score hones twice)", 12, Dim, hr);
         }
 
         // reroll

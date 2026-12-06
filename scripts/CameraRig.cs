@@ -232,7 +232,8 @@ public partial class CameraRig : Node3D
     void FirstPersonEye(Vector3 tp, float dt)
     {
         var rel = new Vector3(0, 1.62f, 0);
-        if (Target is Player p && p.Av?.Skel is { } sk)
+        if (Target is Player fpp && fpp.Form != null) rel = new Vector3(0, fpp.ViewH, 0);   // a creature form: its own eyes (Shapeshift.cs)
+        else if (Target is Player p && p.Av?.Skel is { } sk)
         {
             int hb = sk.FindBone("Head");
             if (hb >= 0) { var hp = (sk.GlobalTransform * sk.GetBoneGlobalPose(hb)).Origin - p.GlobalPosition; if (hp.Y > .5f && hp.Length() < 2.6f) rel = hp + new Vector3(0, Tune.F("camera.fpEyeUp", .07f), 0); }
@@ -340,7 +341,7 @@ public partial class CameraRig : Node3D
             _pivot.Rotation = new Vector3(Mathf.Clamp(_pitch + _framePitch, MinPitch, MaxPitch), 0, 0);
             _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
             float stepY = Target is Player stepP ? -stepP.StepLift : 0f;   // a block step: the view rises with the eased model, not with the body's jump up
-            var head = tp + new Vector3(0, 1.6f + _sneakY + stepY, 0);
+            var head = tp + new Vector3(0, (Target is Player vhp ? vhp.ViewH : 1.6f) + _sneakY + stepY, 0);   // (ViewH: a creature form's or a mount's height, Shapeshift.cs)
             // under a low eave or ceiling the head point itself can sit inside it, and every cast that starts there (the clear check
             // below, FitShoulder, the arm) passes out through it: the camera ended up in a roof (autoplay round 14 camera_in_geometry,
             // Oakhaven). Start from the chest then: the hero's body fits there.
@@ -373,7 +374,7 @@ public partial class CameraRig : Node3D
         }
         _cam.Fov = (fp ? Game.Set.Fov + 5f : Game.Set.Fov) - pulse + (fp ? 3f : 6f) * sE;
         _kick *= Mathf.Exp(-16f * (float)delta); _bob *= Mathf.Exp(-9f * (float)delta);
-        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, Distance + .4f * sE + _frameDist,1f - Mathf.Exp(-(10f - 4f * sE) * (float)delta));
+        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, Mathf.Max(1.6f, Distance + (Target is Player vdp ? vdp.ViewExtra : 0f)) + .4f * sE + _frameDist,1f - Mathf.Exp(-(10f - 4f * sE) * (float)delta));
         _shake = Mathf.Max(0, _shake - (float)delta * 1.2f);
         if (fp)
         {

@@ -71,7 +71,7 @@ public partial class Player : CharacterBody3D, IDamageable
     public override void _Ready()
     {
         Instance = this;
-        AddToGroup("player"); HitboxDebug.Register();   // the /hitbox dev view (Hitbox.cs)
+        AddToGroup("player"); HitboxDebug.Register(); Shapeshift.Register();   // the /hitbox dev view (Hitbox.cs); /form and /ride (Shapeshift.cs)
         CollisionMask = 1 | 2;
         _gravity = (float)ProjectSettings.GetSetting("physics/3d/default_gravity");
         Hp = Game.D.MaxHp(); Mp = Game.D.MaxMp(); St = Game.D.MaxSt();

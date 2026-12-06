@@ -482,11 +482,9 @@ public partial class Ui
     /// </summary>
     public void OpenToolForge()
     {
-        var d = Game.D; var v = Frame("toolforge", "Forge tools", new Vector2(980, 620), OpenToolForge); HideTip();
+        var d = Game.D; var v = Frame("toolforge", "Smithing Bench", BenchSize, OpenToolForge); HideTip(); SmithTabs(v, "tools");
         var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 12); v.AddChild(top);
         CraftHint(top, "Tools live in the Builder's Box: the better the metal, the faster they dig, the harder the ore they mine and the longer they last. Worn tools are repaired here too.", 13).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        int nd = Damaged().Count; top.AddChild(Btn(nd > 0 ? $"Repair ({nd} damaged)" : "Repair", OpenRepair, true));
-        top.AddChild(Btn("Smith's bench", OpenSmith, true));
         var sc = Scroll(v, 500); sc.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled; var box = Inner(sc); box.AddThemeConstantOverride("separation", 6);
         for (int t = 1; t <= ToolDb.Tiers("pickaxe"); t++)
         {
@@ -508,6 +506,5 @@ public partial class Ui
                 var cl = Lbl(string.Join(", ", cost.Select(kv => $"{d.Mats.GetValueOrDefault(kv.Key)}/{kv.Value} {GatherDb.Mat(kv.Key).Name}")), 11, can ? Good : Bad, cv); cl.ClipText = true; cl.CustomMinimumSize = new Vector2(150, 0); cl.TooltipText = cl.Text; cl.MouseFilter = Control.MouseFilterEnum.Pass;
             }
         }
-        v.AddChild(Btn("Leave", Close));
     }
 }

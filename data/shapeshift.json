@@ -1,0 +1,28 @@
+{
+  "_help": "Shapeshift.cs: riding and becoming any captured creature. A creature is 'known' once bound in a Soul Cube (PlayerStats.Shapes; older saves learn every pet they own). Ride: any known pet tall enough (pets.json rules.mountMinHeight); quads use their saddle at riding size, humanoids carry the hero piggy-back (below shoulderFromH metres) or on their shoulders, other bodies on top (or on the back for the 'back' list); creatures shorter than riderFullH shrink the rider to fit. Form: the hero becomes the creature at its own size (clamped to formMinH..formMaxH metres), with its speed (enemy spd / hero run speed, clamped), jump (from height), swimming / flight and its attack kit from data/enemy_attacks.json; damage = the hero's power x a blend toward the creature's own strength (refDmg); health, defence and resistances from the creature as a timed buff. Cost: mp + mpPct of max mana to shift, upkeepMp + upkeepPct of max mana per second (the hero's regeneration still runs), dur seconds at most, then cd seconds of cooldown. Bosses need their soul at bossLevel (raids raidLevel) before they let you ride or wear them. Dev: /form <enemyId>, /ride <enemyId> (no checks).",
+  "rules": {
+    "mp": 12, "mpPct": 0.08, "upkeepMp": 2, "upkeepPct": 0.02,
+    "dur": 90, "durPerLevel": 1.5, "durMax": 300,
+    "cd": 40, "cdMin": 12,
+    "bossLevel": 25, "raidLevel": 45,
+    "formMinH": 0.45, "formMaxH": 5.5,
+    "speedMin": 0.6, "speedMax": 1.8, "jumpMin": 0.7, "jumpMax": 1.5,
+    "refDmg": 8, "dmgMin": 0.75, "dmgMax": 1.6, "blend": 0.6, "petLevelDmg": 0.004, "dmgMul": 1.0,
+    "refHp": 60, "hpK": 25, "hpMin": -30, "hpMax": 60, "defK": 0.3, "defMax": 30,
+    "camPerM": 1.1, "camMin": -2.2, "camMax": 8,
+    "shoulderFromH": 2.1, "riderFullH": 1.7, "riderMinScale": 0.5,
+    "chargeSt": 12, "leapSt": 14
+  },
+  "swim": ["crocodile", "turtle", "duck", "penguin", "frog", "giantCrab", "viper"],
+  "noSwim": ["earthGolem", "ashGolem", "golem", "goleling", "mimic", "cactusFiend", "myconid", "rotSeedling", "mushroomKing", "flameSkull", "umbralSkull"],
+  "fly": ["wyvern", "giantWasp", "flameSkull", "umbralSkull", "ghost"],
+  "back": ["dragon", "wyvern", "skyDrake", "emberDrake"],
+  "humanoid": ["ghost", "kitsune"],
+  "noRide": ["trainingDummy"],
+  "noForm": ["trainingDummy"],
+  "species": {
+    "frog": { "jump": 1.8 },
+    "rabbit": { "jump": 1.6 }, "hare": { "jump": 1.6 }, "snowHare": { "jump": 1.6 },
+    "goat": { "jump": 1.4 }, "kitsune": { "jump": 1.4 }
+  }
+}

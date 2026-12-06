@@ -71,7 +71,7 @@ public partial class BlockWorld : Node3D
         foreach (var d in Blocks.Defs)
         {
             if (d.Id == 0) continue;
-            if (d.IsFluid) { _slots[d.Id * 3] = Blocks.Material(d, Blocks.Face.Side); continue; }
+            if (d.IsFluid) { _slots[d.Id * 3] = d.Fluid == "lava" && Blocks.F("lavaShader", 1) > 0 ? LavaLook.Mat() : Blocks.Material(d, Blocks.Face.Side); continue; }   // lava: the molten shader (LavaLook, look.json "lava"), not the white-washed glowing tile
             _slots[d.Id * 3] = Blocks.Material(d, Blocks.Face.Top); _slots[d.Id * 3 + 1] = Blocks.Material(d, Blocks.Face.Side); _slots[d.Id * 3 + 2] = Blocks.Material(d, Blocks.Face.Bottom);
             _slots[Blocks.AccentSlot(d.Id)] = Blocks.AccentMaterial(d);
         }
@@ -167,7 +167,7 @@ public partial class BlockWorld : Node3D
     {
         if (InDungeonArea || _foreign) return false;
         Store(Game.D); DropArea(); _over = null; Area = null; _center = (int.MinValue, 0);
-        Blocks.Reload(); Blocks.ResetLooks(); TuftMat = null; _gravN = -1; _fallMesh.Clear();
+        Blocks.Reload(); Blocks.ResetLooks(); LavaLook.Reset(); _lavaGrid = -1; TuftMat = null; _gravN = -1; _fallMesh.Clear();
         _radius = Blocks.Radius; _perFrame = (int)Blocks.F("world.meshPerFrame", 2);
         MakeSlots();
         return true;
@@ -248,6 +248,7 @@ public partial class BlockWorld : Node3D
             int n = 0; foreach (var c in _dirty.ToList()) { if (n++ >= 4) break; _dirty.Remove(c); if (c.State < 5) continue; Show(a, c, BlockMesher.Build(a, c)); }
         }
         if (Blocks.HasLights) LightTick(a, p.GlobalPosition, (float)delta);
+        LavaLightTick(a, p.GlobalPosition, (float)delta);
         MineSites.Tick(a, (float)delta, overworld);   // 2026-12-05: monster spawners near a hero (host / single player)
         _tick -= (float)delta;
         if (_tick <= 0) { _tick = Blocks.F("world.tick", .25f); if (!Net.IsClient) { FluidTick(a); FireTick(a, Blocks.F("world.tick", .25f)); GrassTick(a, p.GlobalPosition, Blocks.F("world.tick", .25f)); } else GravityTick(a); StatusTick(Blocks.F("world.tick", .25f)); FlushNet(a); }
@@ -347,6 +348,7 @@ public partial class BlockWorld : Node3D
     void ScanLights(BlockChunk c)
     {
         long key = BlockArea.CKey(c.Cx, c.Cz); _lightBlocks.Remove(key);
+        ScanLava(c, key);
         if (!Blocks.HasLights) return;
         List<Vector3I>? list = null; int S = c.S, x0 = c.Cx * S, z0 = c.Cz * S, top = Math.Min(c.Top + 1, c.MinY + c.H);
         for (int y = c.MinY; y < top; y++)
@@ -357,6 +359,70 @@ public partial class BlockWorld : Node3D
             }
         if (list != null) _lightBlocks[key] = list;
     }
+    // ---------------------------------------------------------------- lava light (2026-12-06): a warm orange glow on the walls round lava
+    // Lava surfaces (lava with air above) are sampled on a grid of look.json lava.lightGrid blocks when a chunk is meshed; the nearest
+    // lava.lights of them carry a plain shadowless OmniLight3D (lightColor, lightRange metres, lightEnergy), so a lake lights its cave
+    // with a handful of lights instead of one per block. lights 0 = off.
+    readonly Dictionary<long, List<Vector3I>> _lavaBlocks = new();
+    readonly Dictionary<Vector3I, OmniLight3D> _lavaNodes = new();
+    readonly List<(Vector3I p, float d)> _lvWant = new(); readonly HashSet<Vector3I> _lvKeep = new(); readonly List<Vector3I> _lvGone = new(); readonly List<long> _lvKeys = new();
+    float _lavaT; int _lavaGrid = -1, _lavaMax; Color _lavaCol; float _lavaRange, _lavaEnergy;
+    void LavaCfg()
+    {
+        if (_lavaGrid > 0) return;
+        _lavaGrid = 4; _lavaMax = 6; _lavaCol = new Color(1f, .45f, .15f); _lavaRange = 9f; _lavaEnergy = 1.6f;
+        try
+        {
+            using var d = JsonUtil.Load("res://data/look.json");
+            if (d.RootElement.TryGetProperty("lava", out var l))
+            {
+                _lavaGrid = Math.Max(1, (int)JsonUtil.F(l, "lightGrid", 4)); _lavaMax = (int)JsonUtil.F(l, "lights", 6);
+                string c = JsonUtil.S(l, "lightColor"); if (c != "") _lavaCol = Color.FromHtml(c);
+                _lavaRange = JsonUtil.F(l, "lightRange", 9f); _lavaEnergy = JsonUtil.F(l, "lightEnergy", 1.6f);
+            }
+        }
+        catch { }
+    }
+    void ScanLava(BlockChunk c, long key)
+    {
+        _lavaBlocks.Remove(key); LavaCfg(); if (_lavaMax <= 0 || Blocks.Lava == 0) return;
+        List<Vector3I>? list = null; int S = c.S, x0 = c.Cx * S, z0 = c.Cz * S, top = Math.Min(c.Top + 1, c.MinY + c.H - 1), g = _lavaGrid;
+        for (int lz = 0; lz < S; lz++)
+        {
+            int wz = z0 + lz; if (((wz % g) + g) % g != 0) continue;
+            for (int lx = 0; lx < S; lx++)
+            {
+                int wx = x0 + lx; if (((wx % g) + g) % g != 0) continue;
+                for (int y = c.MinY; y < top; y++)
+                    if (c.Id[c.Index(lx, y, lz)] == Blocks.Lava && c.Id[c.Index(lx, y + 1, lz)] == 0) (list ??= new()).Add(new Vector3I(wx, y, wz));
+            }
+        }
+        if (list != null) _lavaBlocks[key] = list;
+    }
+    void LavaLightTick(BlockArea a, Vector3 pp, float dt)
+    {
+        _lavaT -= dt; if (_lavaT > 0) return; _lavaT = .5f;
+        var want = _lvWant; want.Clear(); _lvKeys.Clear();
+        foreach (var (k, list) in _lavaBlocks)
+        {
+            if (!a.Chunks.TryGetValue(k, out var ch) || ch.State < 5) { _lvKeys.Add(k); continue; }
+            foreach (var p in list) if (a.Get(p.X, p.Y, p.Z) == Blocks.Lava) want.Add((p, pp.DistanceSquaredTo(Blocks.W(p.X + .5f, p.Y, p.Z + .5f))));
+        }
+        foreach (var k in _lvKeys) _lavaBlocks.Remove(k);
+        want.Sort(_byD);
+        if (want.Count > _lavaMax) want.RemoveRange(_lavaMax, want.Count - _lavaMax);
+        _lvKeep.Clear(); foreach (var w in want) _lvKeep.Add(w.p);
+        _lvGone.Clear(); foreach (var p in _lavaNodes.Keys) if (!_lvKeep.Contains(p)) _lvGone.Add(p);
+        foreach (var p in _lvGone) { if (IsInstanceValid(_lavaNodes[p])) _lavaNodes[p].QueueFree(); _lavaNodes.Remove(p); }
+        foreach (var w in want)
+        {
+            if (_lavaNodes.ContainsKey(w.p)) continue;
+            var l = new OmniLight3D { LightColor = _lavaCol, OmniRange = _lavaRange, LightEnergy = _lavaEnergy, ShadowEnabled = false, Position = Blocks.W(w.p.X + .5f, w.p.Y + 1.6f, w.p.Z + .5f) };
+            AddChild(l); _lavaNodes[w.p] = l;
+        }
+    }
+    void ClearLavaLights() { foreach (var l in _lavaNodes.Values) if (IsInstanceValid(l)) l.QueueFree(); _lavaNodes.Clear(); _lavaBlocks.Clear(); }
+
     readonly List<(Vector3I p, float d)> _lWant = new(); readonly List<long> _lKeys = new(); readonly HashSet<Vector3I> _lKeep = new(); readonly List<Vector3I> _lGone = new();
     static readonly Comparison<(Vector3I p, float d)> _byD = (m, n) => m.d.CompareTo(n.d);
     void LightTick(BlockArea a, Vector3 pp, float dt)
@@ -394,7 +460,7 @@ public partial class BlockWorld : Node3D
     void ClearLights()
     {
         foreach (var t in _lightNodes.Values) if (IsInstanceValid(t)) t.QueueFree();
-        _lightNodes.Clear(); _lightBlocks.Clear();
+        _lightNodes.Clear(); _lightBlocks.Clear(); ClearLavaLights();
     }
 
     // ---------------------------------------------------------------- the cut-out square

@@ -188,7 +188,7 @@ public partial class Ui
         }
         var c = LootTables.Root.GetProperty("crafting");
         bool Room() { if (d.Inv.Count >= 28) { Note("Pack is full", new Color(1, .5f, .5f)); return false; } return true; }
-        void Give(Item it) { d.Inv.Add(it); Note("Crafted " + it.Name, it.Color); Sfx.Play("level"); Game.Notify(); }
+        void Give(Item it) { if (_smithQ >= 0) SmithGame.Apply(it, _smithQ); d.Inv.Add(it); Note("Crafted " + it.Name, it.Color); Sfx.Play("level"); Game.Notify(); }   // (_smithQ: the Smithing Bench minigame's quality, SmithBench.cs)
         string NoMats() { Note("Not enough materials", new Color(1, .5f, .5f)); return ""; }
         intro = ""; var recs = new List<CraftRec>(); empty = "Nothing can be crafted here yet.";
         switch (tab)

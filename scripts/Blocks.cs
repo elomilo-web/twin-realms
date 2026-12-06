@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
@@ -452,7 +452,7 @@ public static class Blocks
             Roughness = rough,
         };
         if (blend) { mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha; mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }
-        if (glow > 0) { mat.EmissionEnabled = true; mat.EmissionTexture = tex; mat.Emission = tint; mat.EmissionEnergyMultiplier = glow; }   // the tile glows itself (bright parts most)
+        if (glow > 0) { mat.EmissionEnabled = true; mat.EmissionTexture = tex; mat.Emission = tint; mat.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply; mat.EmissionEnergyMultiplier = glow; }   // the tile glows itself (bright parts most): tint TIMES tile (2026-12-06: the default Add gave every glowing block a white floor)
         World.Track(mat);
         if (fk == "side") _tileAvg[b.Key] = new Color(avg * tint, 1f);
         _mats[key] = mat; return mat;

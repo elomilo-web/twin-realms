@@ -27,7 +27,9 @@ public partial class Ui
         if (_stn != station || _stnTab != tab) { GridClear(); _bookSel = ""; _stn = station; _stnTab = tab; }
         string tb = tab; var d = Game.D; int G = Math.Clamp(def.Grid, 2, 3);
         void Re() => OpenStation(station, tb);
-        var v = Frame("craft", def.Name, new Vector2(1040, 600), Re);
+        bool bench = station == "smith";   // 2026-12-06: the smith station is the Smithing Bench's Forge tab (SmithBench.cs)
+        var v = Frame("craft", bench ? "Smithing Bench" : def.Name, bench ? BenchSize : new Vector2(1040, 600), Re);
+        if (bench) SmithTabs(v, "forge");
         var recs = CraftRecs(tb, out string intro, out string empty);
 
         // ---- the grid's logic
@@ -90,7 +92,7 @@ public partial class Ui
             if (cur == null) return; bool any = false; var r = cur;
             for (int k = 0; k < times; k++)
             {
-                if (!r.Do()) break; any = true; CraftedLife(r.Cost);   // F-25: crafting XP and its perk (UiLife.cs)
+                if (!r.Do()) break; any = true; CraftedLife(r);   // F-25: crafting XP and its perk (UiLife.cs)
                 if (direct) continue;
                 if (r.Shape != null) { for (int i = 0; i < 9; i++) if (_gN[i] > 0 && --_gN[i] == 0) _gMat[i] = ""; }
                 else foreach (var (m, need) in r.Cost)
@@ -120,7 +122,6 @@ public partial class Ui
         else Lbl(Stations.TabName(tb), 15, UiTheme.Highlight, tabsHost);
         if (station != "hand") top.AddChild(Btn("Hand crafting", () => OpenStation("hand"), true));
         top.AddChild(Btn("Pack", OpenPack, true));
-        if (station == "smith") SmithBenchRow(v);   // repair, the weapon designer and the smith's bench, on a row of their own so they are never squeezed out
         if (station == "rune") RuneBenchRow(v);   // the Inscribe bench: runes into tools, weapons and armour (UiRuneTable.cs)
         if (intro != "") Row(v, intro, Dim, 13);
         if (tb == "gear" || tb == "elem")
@@ -184,10 +185,22 @@ public partial class Ui
             foreach (var x in r.Extra) Row(mid, x, Dim, 12);
             if (!onGrid && !direct) CraftHint(mid, "Click the recipe in the book to lay it on the grid.", 12);
             var br = new HBoxContainer(); br.AddThemeConstantOverride("separation", 8); mid.AddChild(br);
-            var cb = Btn(r.Btn, () => Craft(1)); cb.CustomMinimumSize = new Vector2(110, 34); cb.Disabled = !ok; cb.AddThemeColorOverride("font_color", ok ? UiTheme.Highlight : Dim); br.AddChild(cb);
+            // 2026-12-06: at the Smithing Bench every craft is smithed: the minigame (SmithMinigame.cs) sets success and quality first
+            void Smithed(Action act)
+            {
+                if (!bench) { act(); return; }
+                var rr = r; var cost = new Dictionary<string, int>(rr.Cost);
+                SmithGame.Run(rr.Title, (score, ok, q) =>
+                {
+                    if (!ok) { LoseHalf(cost); Note($"{rr.Title}: the work cracked in the quench; half the materials are lost", new Color(1f, .55f, .45f)); Game.Notify(); Re(); return; }
+                    _smithQ = q; try { act(); } finally { _smithQ = -1; }
+                    if (Ui.I?.PanelName != "craft") Re();
+                });
+            }
+            var cb = Btn(r.Btn, () => Smithed(() => Craft(1))); cb.CustomMinimumSize = new Vector2(110, 34); cb.Disabled = !ok; cb.AddThemeColorOverride("font_color", ok ? UiTheme.Highlight : Dim); br.AddChild(cb);
             if (r.Repeat)
             {
-                int many = direct ? 5 : Math.Max(curTimes, 5); var c5 = Btn($"{r.Btn} x{(direct || curTimes <= 1 ? 5 : curTimes)}", () => { if (direct || curTimes > 1) Craft(direct ? 5 : curTimes); else { for (int k = 0; k < 5; k++) { if (cur == null || !CanPay(cur.Cost)) break; if (GridEmpty()) Fill(cur); if (!cur.Do()) break; CraftedLife(cur.Cost); } GridClear(); if (cur != null && CanPay(cur.Cost)) Fill(cur); Sfx.UiConfirm(); Re(); } });
+                int many = direct ? 5 : Math.Max(curTimes, 5); var c5 = Btn($"{r.Btn} x{(direct || curTimes <= 1 ? 5 : curTimes)}", () => Smithed(() => { if (direct || curTimes > 1) Craft(direct ? 5 : curTimes); else { for (int k = 0; k < 5; k++) { if (cur == null || !CanPay(cur.Cost)) break; if (GridEmpty()) Fill(cur); if (!cur.Do()) break; CraftedLife(cur); } GridClear(); if (cur != null && CanPay(cur.Cost)) Fill(cur); Sfx.UiConfirm(); Re(); } }));
                 c5.CustomMinimumSize = new Vector2(110, 34); c5.Disabled = !ok; c5.AddThemeColorOverride("font_color", ok ? UiTheme.Highlight : Dim); br.AddChild(c5); _ = many;
             }
         }
@@ -255,16 +268,12 @@ public partial class Ui
         OpenStation("hand");
     }
 
-    /// <summary>The smithing table's and the forge's bench row: Create weapon (UiForge.cs), Repair gear with how many pieces need it (UiSmithRepair.cs), the smith's bench.</summary>
+    /// <summary>The forge's way to the Smithing Bench (SmithBench.cs): one button per bench tab.</summary>
     void SmithBenchRow(VBoxContainer v)
     {
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); v.AddChild(row);
-        var cw = Btn("Create weapon", OpenForgeDesigner, true); cw.AddThemeColorOverride("font_color", UiTheme.Highlight); cw.TooltipText = "Draw your own weapon on a grid, choose its materials and add shapes, then forge it"; row.AddChild(cw);
-        var ft = Btn("Forge tools", OpenToolForge, true); ft.AddThemeColorOverride("font_color", UiTheme.Highlight); ft.TooltipText = "Pickaxes, axes, shovels and hoes from copper to adamant (Tools.cs)"; row.AddChild(ft);
-        int n = Damaged().Count; bool bad = Game.D.Eq.Values.Any(x => Durability.Broken(x));
-        var rp = Btn(n > 0 ? $"Repair gear ({n} damaged)" : "Repair gear", OpenRepair, true); rp.TooltipText = "Repair worn and carried weapons and armour";
-        if (n > 0) rp.AddThemeColorOverride("font_color", bad ? Bad : new Color(1f, .8f, .45f)); row.AddChild(rp);
-        row.AddChild(Btn("Smith's bench (hone, reroll, rename, glow)", OpenSmith, true));
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 6); v.AddChild(row);
+        Lbl("Smithing Bench:", 13, UiTheme.Highlight, row).VerticalAlignment = VerticalAlignment.Center;
+        foreach (var (id, name) in BenchTabs) { string t = id; row.AddChild(Btn(name, () => OpenSmithBench(t), true)); }
     }
 
     // ---------------------------------------------------------------- the forge: a furnace per forge block

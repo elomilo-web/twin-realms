@@ -158,7 +158,7 @@ public static class PetDb
         s.Catchable = !_uncatchable.Contains(type);   // hero mirror copies (Enemy.ShadeOf) are not souls of their own
         // archetype: from the table, otherwise from the body
         s.Arch = d.Kind == "quad" ? (d.Look == "" ? "canine" : d.Look) : d.Kind == "dragon" ? "dragon" : d.Kind == "wraith" ? "ghost" : d.Ranged == "arrow" ? "archer" : d.Ranged != null ? "caster" : d.Hp >= 200 ? "brute" : "humanoid";
-        s.Mountable = d.Kind == "quad" && d.Look != "rabbit";
+        s.Mountable = d.Look != "rabbit" && d.Kind != "dummy";   // any body tall enough carries a hero (Shapeshift.cs / MountSeat: humanoids piggy-back or on the shoulders)
         float h = d.Model != "" ? (d.H > 0 ? d.H : 1.6f) * Mathf.Max(.1f, d.Scale) + d.Lift : d.Kind == "quad" ? d.R * 2.4f : d.Kind == "dragon" ? 5f : d.Kind == "wraith" ? 2.4f : 1.9f * Mathf.Max(.1f, d.Scale);
         s.PetScale = Mathf.Clamp(R("petHeight", 1.4f) / Mathf.Max(.3f, h), .25f, 1f);
         s.MountScale = Mathf.Clamp(R("mountHeight", 1.6f) / Mathf.Max(.3f, h), .25f, 1.8f);

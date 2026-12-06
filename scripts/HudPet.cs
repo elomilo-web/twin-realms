@@ -38,7 +38,7 @@ public partial class HudCanvas
             }
             name = _petName; sub = _petSub;
         }
-        else { col = new Color(.75f, .6f, .4f); name = "Horse"; sub = "RIDING"; if (fresh) _petLetter = "H"; }
+        else { col = new Color(.75f, .6f, .4f); string ms = p.MountSpecies; name = ms != "" && ms != "horse" ? PetDb.Species(ms).Name : "Horse"; sub = "RIDING"; if (fresh) _petLetter = name.Length > 0 ? name[..1] : "H"; }   // (a /ride creature: its name)
         DrawCircle(bc, br, new Color(.06f, .05f, .045f)); DrawCircle(bc, br - 3, col.Darkened(.45f)); DrawArc(bc, br - 1, 0, Mathf.Tau, 24, ko ? UiTheme.Dim : col, 2f, true);
         string letter = _petLetter; int lf = (int)(br * 1.1f); var ls = F.GetStringSize(letter, HorizontalAlignment.Left, -1, lf);
         DrawString(F, bc + new Vector2(-ls.X / 2, ls.Y * .32f), letter, HorizontalAlignment.Left, -1, lf, new Color(.95f, .9f, .8f, ko ? .5f : 1f));

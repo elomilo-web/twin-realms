@@ -40,7 +40,7 @@ public static partial class CaveGen
     static float _dgChance = .08f; static int _dgYMin = -62, _dgYMax = -12, _dgSizeLo = 7, _dgSizeHi = 9, _dgChestLo = 1, _dgChestHi = 2, _dgTier = 2, _dgGuard = 10;
     static float _csChance = .03f; static int _csYMax = -14;
     /// <summary>True when the data asks for ore veins (then OverworldGen's old per-block ore scatter is off).</summary>
-    public static bool HasVeins { get { Load(); return _veins.Count > 0; } }
+    public static bool HasVeins { get { Load(); return _veins.Count > 0 || _ores.Count > 0; } }
     /// <summary>The gem ore block ids and the gem type each drops (data gen.gems.kinds).</summary>
     public static readonly Dictionary<byte, string> GemOf = new();
 
@@ -115,6 +115,7 @@ public static partial class CaveGen
             _msEntrance = JsonUtil.F(m, "entranceChance", _msEntrance); _msRail = JsonUtil.F(m, "railChance", _msRail);
         }
         if (g.TryGetProperty("caverns", out var cvj)) ReadCaverns(cvj);
+        ReadOres(g);   // 2026-12-06: the data-driven ore and gem table (CaveOres.cs); when present it replaces "veins" and "gems" placement
         if (g.TryGetProperty("dungeons", out var d))
         {
             _dgChance = JsonUtil.F(d, "chance", _dgChance); _dgYMin = I(d, "yMin", _dgYMin); _dgYMax = Math.Max(_dgYMin, I(d, "yMax", _dgYMax));
@@ -192,9 +193,10 @@ public static partial class CaveGen
         var spawners = new List<Vector3I>(); var chests = new List<MineSites.ChestSpot>();
         if (_caves) Carve(c, cols, bedTop, prot);
         Caverns(c, cols, bedTop, prot, spawners, chests);   // large open caverns with pillars, a lake, ore walls and chests (CaveCaverns.cs)
-        Veins(c, cols, bedTop);
+        if (_ores.Count > 0) Ores(c, cols, bedTop, _ores, OreLandOf(c)); else Veins(c, cols, bedTop);   // ore and gem rules by depth band, shape, host rock, land, exposure (CaveOres.cs)
         Crystals(c, cols, bedTop);
-        Gems(c, cols, bedTop);
+        if (_ores.Count == 0) Gems(c, cols, bedTop);
+        Outcrops(c, cols, bedTop);   // common ores showing on cliff faces
         Mineshafts(c, cols, bedTop, chests, prot);
         Dungeon(c, cols, bedTop, spawners, chests);
         CaveSpawner(c, cols, bedTop, spawners);
@@ -386,6 +388,7 @@ public static partial class CaveGen
                         if (!edge) { c.Id[i] = 0; c.Meta[i] = 0; continue; }
                         if (y != y0 && c.Id[i] == 0) continue;   // the walls stay open where a cave runs through them
                         c.Id[i] = r.F() < .35f ? moss : cob; c.Meta[i] = 0;
+                        if (_dungeonOres.Count > 0) { byte o = DungeonOre(c.Cx * S + x, y, c.Cz * S + z); if (o != 0) c.Id[i] = o; }   // "dungeonOres" set in the walls (CaveOres.cs)
                     }
             int mx = x0 + sx / 2, mz = z0 + sz / 2; c.Id[c.Index(mx, y0 + 1, mz)] = sp; spawners.Add(new Vector3I(c.Cx * S + mx, y0 + 1, c.Cz * S + mz));
             int nc = r.I(_dgChestLo, _dgChestHi);
@@ -586,6 +589,7 @@ public static partial class CaveGen
                                 c.Id[i] = 0; c.Meta[i] = 0; carved.Add(BlockArea.BKey(x, y, z));
                             }
                 }
+                if (_ores.Count > 0 && _msOre > 0) ShaftWalls(c, s, bedTop);   // ore-rich walls from the same table as caverns (CaveOres.cs)
                 foreach (var (x, y, z, id, meta, mode) in s.Put)
                 {
                     if (x < x0 || x > x1 || z < z0 || z > z1 || !c.Has(y) || y <= bedTop - 1) continue;

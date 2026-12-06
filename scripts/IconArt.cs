@@ -266,10 +266,23 @@ public static class IconArt
 
     static Pal Tweak(Pal p, string id)
     {   // a few skills borrow a palette that reads better than their damage type
-        return id switch { "bloodrite" or "bloodpact" => PalOf("blood"), "mirrorward" or "arcanesurge" or "chronofield" or "chronoblessing" => PalOf("arcane"), _ when Arcane(id) => PalOf("arcane"), _ => p };
+        return id switch { "bloodrite" or "bloodpact" => PalOf("blood"), _ when Blood(id) => PalOf("blood"), "mirrorward" or "arcanesurge" or "chronofield" or "chronoblessing" => PalOf("arcane"), _ when Arcane(id) => PalOf("arcane"), _ => p };
     }
     /// <summary>The Chronomancer's time skills (F-34) read as arcane, not lightning.</summary>
     static bool Arcane(string id) => id is "chronobolt" or "rewind" or "accelerate" or "stasis" or "temporalrift";
+    /// <summary>The Vampire's and the Demon's blood skills (2026-12-06) read as blood.</summary>
+    static bool Blood(string id) => id is "bloodlash" or "sanguineburst" or "crimsonfeast" or "nightlord" or "mistform" or "batswarm" or "infernalpact";
+    /// <summary>Skills of the 2026-12-06 class pass: drawn here at run time until --gen-icons writes their PNGs (SpellIcon.Tex).</summary>
+    public static readonly HashSet<string> RuntimeIds = new() { "layonhands", "eviscerate", "raisedead", "hamstring",
+        "bloodlash", "batswarm", "sanguineburst", "mistform", "crimsonfeast", "mesmerize", "nightlord",
+        "rendingclaws", "pounce", "bloodhowl", "savagebite", "feralfrenzy", "packcall", "moonform",
+        "shuriken", "shadowfang", "smokebomb", "vanish", "bodyflicker", "dragonflame", "shadowclone",
+        "arcblaster", "gatlingturret", "attackdrones", "rocketbarrage", "forcefield", "overclock", "mechpilot",
+        "soulbolt", "summonimp", "summongolem", "spiritwolves", "empowerminions", "souldetonation", "callphoenix",
+        "elementalshift", "elementbolt", "magmaeruption", "glacialspike", "thunderstorm", "earthbulwark", "elementalavatar",
+        "onetwo", "uppercut", "slipstep", "haymaker", "counterguard", "lunginghook", "hundredfists",
+        "lightjavelin", "wingburst", "seraphmend", "divineshield", "seraphdive", "judgement", "ascension",
+        "hellfireslash", "hellfireorb", "infernalpact", "hellchain", "brimstonerain", "abyssaleruption", "demonform" };
 
     /// <summary>The element motif in the lower right corner (none for plain physical skills).</summary>
     static Sdf? Motif(string type) => type switch
@@ -281,7 +294,7 @@ public static class IconArt
     public static Image Render(string id, string type, int n = Size)
     {
         var g = new IconPainter(n); var e = Tweak(PalOf(type), id); var cx = new Ctx { G = g, E = e, Id = id };
-        string motifType = id is "bloodrite" or "bloodpact" ? "blood" : id is "mirrorward" or "arcanesurge" or "chronofield" or "chronoblessing" || Arcane(id) ? "arcane" : type;
+        string motifType = id is "bloodrite" or "bloodpact" || Blood(id) ? "blood" : id is "mirrorward" or "arcanesurge" or "chronofield" or "chronoblessing" || Arcane(id) ? "arcane" : type;
         Background(g, e, Seed(id));
         g.Clip = S.Grow(Badge, -.05f);
         if (!Symbol(cx, id)) GD.PushWarning($"[ICONS] no symbol drawing for {id}");
@@ -335,6 +348,7 @@ public static class IconArt
     }
 
     static Vector2 V(float x, float y) => new(x, y);
+    static Sdf Mirror(Sdf f) => p => f(new Vector2(-p.X, p.Y));   // left-right flip (wings in pairs)
     static readonly float D45 = MathF.PI / 4;
 
     /// <summary>The symbol of one built-in skill. False when the id has no drawing.</summary>
@@ -689,6 +703,209 @@ public static class IconArt
             case "spellweave":   // a blade wound with a magic thread
                 c.Steel(Sword(.8f, D45));
                 c.Sym(S.Polyline(.03f, V(-.55f, .25f), V(-.3f, -.05f), V(-.1f, .3f), V(.1f, -.15f), V(.3f, .15f), V(.5f, -.3f)), glow: .7f); break;
+            // ---- 2026-12-06 class pass: fixes for the old classes
+            case "layonhands":   // a glowing open hand over a cross
+                c.Sym(S.X(Cross(.7f), V(0, -.15f)), new Color(1f, .9f, .5f), new Color(1, 1, .9f), 1.2f); c.Sym(S.X(Fist(.6f), V(0, .3f)), new Color(1f, .85f, .7f), new Color(1, 1, .95f)); break;
+            case "eviscerate":   // a dagger through three red slashes
+                for (int k = -1; k <= 1; k++) c.Sym(S.Seg(V(-.5f + k * .15f, -.4f + k * .2f), V(.4f + k * .15f, .3f + k * .2f), .035f), new Color(.9f, .15f, .2f), glow: .5f);
+                c.Steel(Dagger(.8f, -D45)); break;
+            case "raisedead":   // a skull rising out of the ground
+                c.Soft(S.Ellipse(V(0, .55f), V(.6f, .14f)), new Color(.35f, .25f, .2f), .9f); c.Sym(S.X(Skull(.6f), V(0, -.05f)), new Color(.92f, .9f, .8f), Colors.White);
+                c.Sym(S.Seg(V(-.45f, .5f), V(-.6f, .2f), .04f), new Color(.92f, .9f, .8f)); c.Sym(S.Seg(V(.45f, .5f), V(.6f, .2f), .04f), new Color(.92f, .9f, .8f)); break;
+            case "hamstring":   // an axe cutting low across a leg line
+                c.Sym(S.Seg(V(-.6f, .45f), V(.6f, .45f), .04f), new Color(.9f, .2f, .2f), glow: .5f); c.Steel(S.X(Axe(.7f), V(.05f, -.05f), 1, -.9f)); break;
+            // ---- Vampire
+            case "bloodlash":   // a whip of blood curling round a drop
+                c.Sym(S.Arc(V(0, .05f), .55f, .06f, 3.4f, 6.4f), new Color(.85f, .08f, .15f), glow: .6f); c.Sym(S.X(Drop(.5f), V(0, .1f)), new Color(.8f, .05f, .12f), new Color(1f, .6f, .6f)); break;
+            case "batswarm":   // three bats in a swarm
+                foreach (var (q, s) in new[] { (V(-.3f, -.25f), .55f), (V(.3f, -.1f), .45f), (V(-.05f, .3f), .5f) })
+                { c.Sym(S.X(S.U(Wing(.6f), S.X(Mirror(Wing(.6f)), Vector2.Zero)), q, s), new Color(.25f, .08f, .15f), new Color(.8f, .2f, .3f)); }
+                break;
+            case "sanguineburst":   // a drop bursting with rays
+                for (int k = 0; k < 8; k++) { var d = new Vector2(MathF.Cos(k * MathF.Tau / 8), MathF.Sin(k * MathF.Tau / 8)); c.Sym(S.Taper(d * .38f, d * .72f, .07f, .01f), new Color(.9f, .1f, .15f), glow: .6f); }
+                c.Sym(Drop(.6f), new Color(.75f, .02f, .1f), new Color(1f, .5f, .5f)); break;
+            case "mistform":   // a cloud of red mist with a bat inside
+                c.Sym(S.X(Cloud(.9f), V(0, .1f)), new Color(.7f, .3f, .4f) with { A = .8f }, new Color(1f, .7f, .75f), .5f); c.Sym(S.X(S.U(Wing(.4f), S.X(Mirror(Wing(.4f)), Vector2.Zero)), V(0, -.35f)), new Color(.25f, .05f, .1f)); break;
+            case "crimsonfeast":   // fangs over a goblet
+                c.Gold(S.U(S.Arc(V(0, -.2f), .38f, .05f, 0, MathF.PI), S.Seg(V(0, .18f), V(0, .5f), .05f), S.Seg(V(-.25f, .55f), V(.25f, .55f), .05f)));
+                c.Sym(S.Circle(V(0, -.18f), .3f), new Color(.8f, .05f, .12f), new Color(1, .5f, .5f));
+                c.Sym(S.P(-.25f, -.6f, -.12f, -.6f, -.18f, -.3f), Colors.White, Colors.White, 0); c.Sym(S.P(.12f, -.6f, .25f, -.6f, .18f, -.3f), Colors.White, Colors.White, 0); break;
+            case "mesmerize":   // a red eye with spirals
+                c.Sym(Spiral(1f), new Color(.8f, .2f, .5f) with { A = .6f }, glow: .5f); c.Sym(Eye(.8f), new Color(.85f, .1f, .2f), new Color(1f, .8f, .8f)); break;
+            case "nightlord":   // great bat wings round a crescent moon
+                c.Sym(S.X(Wing(1f), V(-.3f, 0)), new Color(.3f, .05f, .12f), new Color(.85f, .2f, .3f)); c.Sym(S.X(Mirror(Wing(1f)), V(.3f, 0)), new Color(.3f, .05f, .12f), new Color(.85f, .2f, .3f));
+                c.Sym(S.X(Moon(.6f), V(0, -.1f)), new Color(1f, .85f, .6f), Colors.White); break;
+            // ---- Werewolf
+            case "rendingclaws":   // three claw rakes
+                for (int k = -1; k <= 1; k++) c.Sym(S.Taper(V(-.35f + k * .22f, -.6f), V(.25f + k * .22f, .6f), .08f, .01f), new Color(.95f, .9f, .85f), glow: .4f); break;
+            case "pounce":   // a paw print with a jump arc
+                c.Soft(S.Arc(V(0, .5f), .65f, .04f, 3.5f, 5.9f), e.Light, .6f); c.Sym(S.X(Footprint(.8f), V(0, .05f)), new Color(.5f, .35f, .2f), new Color(.85f, .7f, .5f)); break;
+            case "bloodhowl":   // a howling moon with sound rings
+                c.Sym(S.X(Moon(.9f), V(-.1f, 0)), new Color(.9f, .3f, .25f), new Color(1f, .8f, .6f));
+                for (int k = 1; k <= 3; k++) c.Sym(S.Arc(V(.1f, 0), .2f + .18f * k, .03f, -.7f, .7f), e.Light, glow: .4f); break;
+            case "savagebite":   // jaws closing
+                c.Sym(S.Arc(V(0, -.05f), .5f, .08f, 3.4f, 6f), new Color(.6f, .1f, .1f)); c.Sym(S.Arc(V(0, .05f), .5f, .08f, .3f, 2.8f), new Color(.6f, .1f, .1f));
+                for (int k = -2; k <= 2; k++) { c.Sym(S.P(k * .17f - .06f, -.38f, k * .17f + .06f, -.38f, k * .17f, -.12f), Colors.White, Colors.White, 0); c.Sym(S.P(k * .17f - .06f, .38f, k * .17f + .06f, .38f, k * .17f, .12f), Colors.White, Colors.White, 0); }
+                break;
+            case "feralfrenzy":   // claw marks in a whirl
+                c.Sym(Spiral(1.1f), new Color(.8f, .4f, .2f) with { A = .7f }, glow: .4f);
+                for (int k = 0; k < 3; k++) { float a = k * MathF.Tau / 3; c.Sym(S.X(S.Taper(V(0, -.3f), V(0, .3f), .06f, .01f), new Vector2(MathF.Cos(a), MathF.Sin(a)) * .35f, 1, a), new Color(.95f, .9f, .85f)); }
+                break;
+            case "packcall":   // two wolf heads (ears and snouts)
+                foreach (var q in new[] { V(-.28f, .1f), V(.28f, -.1f) })
+                    c.Sym(S.X(S.U(S.P(-.3f, -.1f, -.18f, -.5f, -.05f, -.15f, .05f, -.15f, .18f, -.5f, .3f, -.1f, .15f, .25f, 0, .45f, -.15f, .25f)), q, .9f), new Color(.45f, .4f, .38f), new Color(.85f, .8f, .75f));
+                break;
+            case "moonform":   // a full red moon behind a wolf head
+                c.Sym(S.Circle(V(0, -.1f), .55f), new Color(.85f, .2f, .15f) with { A = .9f }, new Color(1f, .6f, .4f), 1.1f);
+                c.Sym(S.X(S.P(-.3f, -.1f, -.18f, -.5f, -.05f, -.15f, .05f, -.15f, .18f, -.5f, .3f, -.1f, .15f, .25f, 0, .45f, -.15f, .25f), V(0, .15f), 1.1f), new Color(.15f, .1f, .1f), new Color(.4f, .3f, .3f), 0); break;
+            // ---- Ninja
+            case "shuriken":   // a four-point throwing star
+                c.Steel(S.Sub(Spark4(1.3f), S.Circle(Vector2.Zero, .08f))); break;
+            case "shadowfang":   // a blade flashing through with speed lines
+                c.Lines(4, V(1, 0), V(-.2f, 0), .16f, .5f, e.Light); c.Steel(Dagger(.85f, MathF.PI / 2)); break;
+            case "smokebomb":   // a round bomb with a fuse in smoke
+                c.Soft(Cloud(1.2f), new Color(.6f, .6f, .65f), .6f); c.Sym(S.Circle(V(0, .1f), .3f), new Color(.15f, .15f, .2f), new Color(.5f, .5f, .6f), 0);
+                c.Sym(S.Seg(V(.15f, -.15f), V(.3f, -.45f), .03f), new Color(.6f, .45f, .3f)); c.Sym(S.X(Spark4(.4f), V(.32f, -.5f)), new Color(1f, .7f, .2f)); break;
+            case "vanish":   // a fading figure in a puff
+                c.Soft(Cloud(1.1f), new Color(.6f, .6f, .7f), .4f); c.Sym(S.X(Ghost(.7f), V(0, 0)), new Color(.3f, .3f, .4f) with { A = .5f }, new Color(.7f, .7f, .85f) with { A = .6f }, .3f); break;
+            case "bodyflicker":   // a log left behind and a spark where you appear
+                c.Wood(S.X(S.Box(Vector2.Zero, V(.45f, .14f), .1f), V(-.25f, .35f), 1, -.3f)); c.Lines(3, V(1, -1), V(-.1f, .05f), .1f, .3f, e.Light);
+                c.Sym(S.X(Spark4(.7f), V(.35f, -.35f)), new Color(.7f, .8f, 1f), Colors.White); break;
+            case "dragonflame":   // a dragon head of fire
+                c.Sym(S.Taper(V(-.55f, .45f), V(.35f, -.3f), .1f, .35f), new Color(1f, .5f, .1f), new Color(1f, .9f, .5f), .9f);
+                c.Sym(S.X(Flame(.8f), V(.3f, -.25f), 1, 1f), new Color(1f, .35f, .08f), new Color(1f, .85f, .4f)); g.Fill(S.Circle(V(.18f, -.2f), .05f), Colors.Black); break;
+            case "shadowclone":   // three overlapping ninja shapes
+                for (int k = 2; k >= 0; k--) c.Sym(S.X(Ghost(.6f), V(-.3f + k * .3f, .05f)), new Color(.12f, .12f, .2f) with { A = .4f + .3f * (2 - k) }, new Color(.8f, .2f, .25f), .2f);
+                break;
+            // ---- Technomancer
+            case "arcblaster":   // a gun barrel with a bolt
+                c.Steel(S.U(S.Box(V(-.2f, .1f), V(.35f, .15f), .05f), S.Box(V(-.35f, .35f), V(.1f, .2f), .04f))); c.Sym(S.X(Bolt(.6f), V(.45f, -.1f), 1, 1.2f), new Color(.5f, .85f, 1f), Colors.White); break;
+            case "gatlingturret":   // a tripod with a barrel cluster
+                c.Steel(S.U(S.Seg(V(0, .1f), V(-.4f, .6f), .04f), S.Seg(V(0, .1f), V(.4f, .6f), .04f), S.Seg(V(0, .1f), V(0, .6f), .04f)));
+                c.Gold(S.Box(V(0, -.1f), V(.35f, .2f), .06f)); for (int k = -1; k <= 1; k++) c.Steel(S.Seg(V(.3f, -.1f + k * .1f), V(.7f, -.1f + k * .1f), .035f)); break;
+            case "attackdrones":   // two little drones with rotors
+                foreach (var q in new[] { V(-.3f, .15f), V(.3f, -.2f) }) { c.Gold(S.X(S.Circle(Vector2.Zero, .18f), q)); c.Steel(S.X(S.Seg(V(-.32f, -.2f), V(.32f, -.2f), .025f), q)); c.Sym(S.X(S.Circle(V(0, .03f), .06f), q), new Color(.5f, .9f, 1f), Colors.White); }
+                break;
+            case "rocketbarrage":   // three rockets falling
+                for (int k = -1; k <= 1; k++) { var q = V(k * .32f, k * .1f); c.Sym(S.X(S.Taper(V(0, -.6f), V(0, -.2f), .12f, .02f), q, 1, .5f), new Color(1f, .5f, .1f), glow: .8f); c.Steel(S.X(S.Box(V(0, .05f), V(.09f, .25f), .06f), q, 1, .5f)); }
+                break;
+            case "forcefield":   // a hexagon shield
+                c.Sym(S.Ring(Vector2.Zero, .55f, .06f), new Color(.5f, .85f, 1f), Colors.White, 1.2f); c.Soft(S.Circle(Vector2.Zero, .5f), new Color(.5f, .85f, 1f), .3f);
+                c.Sym(S.Polyline(.025f, V(0, -.3f), V(.26f, -.15f), V(.26f, .15f), V(0, .3f), V(-.26f, .15f), V(-.26f, -.15f), V(0, -.3f)), new Color(.7f, .95f, 1f)); break;
+            case "overclock":   // a gear with a bolt through it
+                c.Steel(S.Sub(S.Star(Vector2.Zero, .55f, .42f, 10), S.Circle(Vector2.Zero, .2f))); c.Sym(Bolt(.7f), new Color(1f, .8f, .2f), Colors.White, 1.2f); break;
+            case "mechpilot":   // a little mech: boxy body, two cannons, a glass dome
+                c.Gold(S.U(S.Box(V(0, .1f), V(.35f, .3f), .06f), S.Box(V(-.22f, .55f), V(.1f, .15f)), S.Box(V(.22f, .55f), V(.1f, .15f))));
+                c.Steel(S.U(S.Box(V(-.5f, -.25f), V(.1f, .25f)), S.Box(V(.5f, -.25f), V(.1f, .25f))));
+                c.Sym(S.Circle(V(0, -.25f), .22f), new Color(.5f, .9f, 1f), Colors.White, .8f); break;
+            // ---- Summoner
+            case "soulbolt":   // a wisp with a trail
+                c.Sym(S.Taper(V(-.1f, .1f), V(.6f, .6f), .25f, .02f), new Color(.6f, .5f, 1f) with { A = .8f }, glow: .5f); c.Sym(S.X(Ghost(.55f), V(-.15f, -.15f)), new Color(.7f, .6f, 1f), Colors.White); break;
+            case "summonimp":   // an imp face with horns over a book
+                c.Wood(S.Box(V(0, .5f), V(.55f, .12f), .03f)); c.Sym(S.Circle(V(0, -.05f), .38f), new Color(.9f, .25f, .15f), new Color(1f, .6f, .4f));
+                c.Sym(S.P(-.3f, -.25f, -.15f, -.35f, -.4f, -.65f), new Color(.25f, .15f, .1f)); c.Sym(S.P(.3f, -.25f, .15f, -.35f, .4f, -.65f), new Color(.25f, .15f, .1f));
+                g.Fill(S.Circle(V(-.13f, -.08f), .06f), new Color(1, .9f, .3f)); g.Fill(S.Circle(V(.13f, -.08f), .06f), new Color(1, .9f, .3f)); break;
+            case "summongolem":   // a stone body with a glowing rune
+                c.Sym(S.U(S.Box(V(0, .1f), V(.38f, .32f), .05f), S.Box(V(0, -.4f), V(.2f, .16f), .04f), S.Box(V(-.5f, .1f), V(.12f, .28f)), S.Box(V(.5f, .1f), V(.12f, .28f))), new Color(.55f, .52f, .48f), new Color(.85f, .82f, .78f), 0);
+                c.Sym(S.Box(V(0, -.4f), V(.12f, .03f)), new Color(.5f, .9f, 1f), Colors.White, 1.5f); break;
+            case "spiritwolves":   // two ghostly wolf heads
+                foreach (var q in new[] { V(-.28f, .1f), V(.28f, -.1f) })
+                    c.Sym(S.X(S.P(-.3f, -.1f, -.18f, -.5f, -.05f, -.15f, .05f, -.15f, .18f, -.5f, .3f, -.1f, .15f, .25f, 0, .45f, -.15f, .25f), q, .9f), new Color(.5f, .85f, 1f) with { A = .7f }, Colors.White, 1f);
+                break;
+            case "empowerminions":   // a rising arrow over a small skull
+                c.Sym(S.X(Skull(.45f), V(0, .25f)), new Color(.8f, .75f, 1f)); c.Sym(S.U(S.Seg(V(0, -.05f), V(0, -.6f), .05f), S.P(-.2f, -.45f, 0, -.72f, .2f, -.45f)), new Color(.6f, 1f, .5f), Colors.White, 1f); break;
+            case "souldetonation":   // a ghost bursting
+                for (int k = 0; k < 10; k++) { var d = new Vector2(MathF.Cos(k * MathF.Tau / 10), MathF.Sin(k * MathF.Tau / 10)); c.Sym(S.Taper(d * .35f, d * .72f, .06f, .01f), new Color(.7f, .5f, 1f), glow: .6f); }
+                c.Sym(Ghost(.55f), new Color(.75f, .6f, 1f), Colors.White); break;
+            case "callphoenix":   // a fire bird with spread wings
+                c.Sym(S.X(Wing(.9f), V(-.28f, 0)), new Color(1f, .5f, .1f), new Color(1f, .9f, .4f), 1.1f); c.Sym(S.X(Mirror(Wing(.9f)), V(.28f, 0)), new Color(1f, .5f, .1f), new Color(1f, .9f, .4f), 1.1f);
+                c.Sym(S.X(Flame(.6f), V(0, .1f)), new Color(1f, .35f, .08f), new Color(1f, .9f, .5f)); break;
+            // ---- Elementalist
+            case "elementalshift":   // four small orbs round a ring: fire, frost, storm, earth
+                c.Sym(S.Ring(Vector2.Zero, .45f, .03f), e.Light, glow: .5f);
+                foreach (var (q, col) in new[] { (V(0, -.45f), new Color(1f, .45f, .12f)), (V(.45f, 0), new Color(.55f, .85f, 1f)), (V(0, .45f), new Color(.6f, .45f, .25f)), (V(-.45f, 0), new Color(.85f, .75f, 1f)) })
+                    c.Sym(S.Circle(q, .16f), col, Colors.White, 1f);
+                break;
+            case "elementbolt":   // an orb split into four colours
+                c.Sym(S.I(S.Circle(Vector2.Zero, .45f), S.Box(V(-.25f, -.25f), V(.25f, .25f))), new Color(1f, .45f, .12f)); c.Sym(S.I(S.Circle(Vector2.Zero, .45f), S.Box(V(.25f, -.25f), V(.25f, .25f))), new Color(.55f, .85f, 1f));
+                c.Sym(S.I(S.Circle(Vector2.Zero, .45f), S.Box(V(-.25f, .25f), V(.25f, .25f))), new Color(.6f, .45f, .25f)); c.Sym(S.I(S.Circle(Vector2.Zero, .45f), S.Box(V(.25f, .25f), V(.25f, .25f))), new Color(.85f, .75f, 1f)); break;
+            case "magmaeruption":   // a cracked rock spewing fire
+                c.Sym(S.X(Flame(.8f), V(0, -.2f)), new Color(1f, .4f, .1f), new Color(1f, .85f, .4f)); c.Sym(S.X(Rock(.7f), V(0, .38f)), new Color(.3f, .2f, .18f), new Color(.6f, .35f, .25f), 0);
+                g.Fill(S.Polyline(.025f, V(-.25f, .3f), V(-.05f, .45f), V(.15f, .32f)), new Color(1f, .6f, .2f)); break;
+            case "glacialspike":   // a big ice spike
+                c.Sym(S.P(0, -.75f, .22f, .55f, -.22f, .55f), new Color(.6f, .9f, 1f), Colors.White); c.Sym(S.X(Snowflake(.35f), V(0, .3f)), Colors.White); break;
+            case "thunderstorm":   // a cloud with two bolts
+                c.Sym(S.X(Cloud(.9f), V(0, -.3f)), new Color(.45f, .45f, .55f), new Color(.8f, .8f, .9f), 0);
+                c.Sym(S.X(Bolt(.5f), V(-.2f, .3f)), new Color(.85f, .75f, 1f), Colors.White, 1.2f); c.Sym(S.X(Bolt(.4f), V(.25f, .35f)), new Color(.85f, .75f, 1f), Colors.White, 1.2f); break;
+            case "earthbulwark":   // a shield of stone plates
+                c.Sym(ShieldShape(.9f), new Color(.6f, .5f, .35f), new Color(.85f, .75f, .55f), 0);
+                g.Fill(S.Polyline(.02f, V(-.4f, -.2f), V(.4f, -.2f)), new Color(.3f, .25f, .15f)); g.Fill(S.Polyline(.02f, V(-.35f, .15f), V(.35f, .15f)), new Color(.3f, .25f, .15f)); g.Fill(S.Seg(V(0, -.2f), V(0, .15f), .02f), new Color(.3f, .25f, .15f)); break;
+            case "elementalavatar":   // a figure crowned by four orbs
+                c.Sym(S.X(Ghost(.6f), V(0, .15f)), new Color(1f, .95f, .85f), Colors.White, .8f);
+                foreach (var (q, col) in new[] { (V(-.5f, -.35f), new Color(1f, .45f, .12f)), (V(-.18f, -.6f), new Color(.55f, .85f, 1f)), (V(.18f, -.6f), new Color(.85f, .75f, 1f)), (V(.5f, -.35f), new Color(.6f, .45f, .25f)) })
+                    c.Sym(S.Circle(q, .13f), col, Colors.White, 1f);
+                break;
+            // ---- Boxer
+            case "onetwo":   // two fists with impact lines
+                c.Sym(S.X(Fist(.55f), V(-.25f, .15f)), new Color(.85f, .15f, .15f), new Color(1f, .6f, .6f)); c.Sym(S.X(Fist(.55f), V(.25f, -.15f)), new Color(.85f, .15f, .15f), new Color(1f, .6f, .6f));
+                c.Lines(3, V(1, -.5f), V(.5f, -.4f), .1f, .25f, e.Light); break;
+            case "uppercut":   // a fist driving upward
+                c.Lines(3, V(0, 1), V(0, .4f), .15f, .4f, e.Light); c.Sym(S.X(Fist(.75f), V(0, -.1f), 1, -MathF.PI / 2), new Color(.85f, .15f, .15f), new Color(1f, .6f, .6f)); break;
+            case "slipstep":   // footprints sliding sideways
+                c.Lines(3, V(-1, 0), V(.2f, .1f), .15f, .4f, e.Light); c.Sym(S.X(Footprint(.5f), V(-.2f, .15f), 1, .3f), new Color(.85f, .8f, .7f)); c.Sym(S.X(Footprint(.5f), V(.25f, -.15f), 1, .3f), new Color(.85f, .8f, .7f)); break;
+            case "haymaker":   // a big fist with a star
+                c.Sym(S.X(Star5(.6f), V(.35f, -.3f)), new Color(1f, .85f, .3f), Colors.White, 1.2f); c.Sym(S.X(Fist(.9f), V(-.1f, .1f)), new Color(.85f, .15f, .15f), new Color(1f, .6f, .6f)); break;
+            case "counterguard":   // two raised fists behind a curved arrow
+                c.Sym(S.X(Fist(.45f), V(-.22f, .15f), 1, -MathF.PI / 2), new Color(.85f, .15f, .15f), new Color(1f, .6f, .6f)); c.Sym(S.X(Fist(.45f), V(.22f, .15f), 1, -MathF.PI / 2), new Color(.85f, .15f, .15f), new Color(1f, .6f, .6f));
+                c.Sym(S.Arc(V(0, -.1f), .55f, .04f, 3.6f, 5.8f), e.Light, glow: .6f); break;
+            case "lunginghook":   // a fist with a long dash trail
+                c.Lines(4, V(1, 0), V(-.25f, 0), .14f, .55f, e.Light); c.Sym(S.X(Fist(.6f), V(.35f, 0)), new Color(.85f, .15f, .15f), new Color(1f, .6f, .6f)); break;
+            case "hundredfists":   // many small fists in a ring
+                for (int k = 0; k < 7; k++) { float a = k * MathF.Tau / 7; c.Sym(S.X(Fist(.3f), new Vector2(MathF.Cos(a), MathF.Sin(a)) * .45f, 1, a), new Color(.85f, .15f, .15f), new Color(1f, .6f, .6f)); }
+                c.Sym(Spark4(.5f), new Color(1f, .85f, .3f), Colors.White); break;
+            // ---- Angel
+            case "lightjavelin":   // a spear of light
+                c.Sym(Spear(1f, D45), new Color(1f, .92f, .5f), Colors.White, 1.4f); break;
+            case "wingburst":   // two wings and a burst
+                c.Sym(S.X(Wing(.85f), V(-.25f, 0)), new Color(.95f, .95f, .9f), Colors.White, .8f); c.Sym(S.X(Mirror(Wing(.85f)), V(.25f, 0)), new Color(.95f, .95f, .9f), Colors.White, .8f);
+                c.Sym(S.X(Spark4(.6f), V(0, .1f)), new Color(1f, .9f, .5f), Colors.White, 1.2f); break;
+            case "seraphmend":   // a feather over a heart
+                c.Sym(S.X(Heart(.75f), V(0, .1f)), new Color(1f, .6f, .65f), new Color(1f, .9f, .9f)); c.Sym(S.X(Feather(.6f), V(.2f, -.2f)), new Color(1f, .97f, .9f), Colors.White, .8f); break;
+            case "divineshield":   // a shield with a halo and wings
+                c.Sym(S.X(Wing(.6f), V(-.4f, 0)), new Color(.95f, .95f, .9f)); c.Sym(S.X(Mirror(Wing(.6f)), V(.4f, 0)), new Color(.95f, .95f, .9f)); c.Gold(S.X(ShieldShape(.7f), V(0, .1f)));
+                c.Sym(S.Ring(V(0, -.55f), .2f, .035f), new Color(1f, .9f, .4f), Colors.White, 1.2f); break;
+            case "seraphdive":   // a spear diving down with wings
+                c.Sym(S.X(Wing(.55f), V(-.25f, -.3f)), new Color(.95f, .95f, .9f)); c.Sym(S.X(Mirror(Wing(.55f)), V(.25f, -.3f)), new Color(.95f, .95f, .9f));
+                c.Sym(Spear(.9f, MathF.PI), new Color(1f, .9f, .5f), Colors.White, 1.2f); break;
+            case "judgement":   // a great sword of light falling
+                c.Soft(S.Ellipse(V(0, .55f), V(.5f, .12f)), e.Light, .6f); c.Sym(Sword(.95f, MathF.PI), new Color(1f, .92f, .5f), Colors.White, 1.4f); break;
+            case "ascension":   // a halo over spread wings
+                c.Sym(S.X(Wing(1f), V(-.3f, .1f)), new Color(1f, .98f, .92f), Colors.White, .9f); c.Sym(S.X(Mirror(Wing(1f)), V(.3f, .1f)), new Color(1f, .98f, .92f), Colors.White, .9f);
+                c.Sym(S.Ring(V(0, -.5f), .25f, .045f), new Color(1f, .88f, .35f), Colors.White, 1.4f); break;
+            // ---- Demon
+            case "hellfireslash":   // a burning scythe arc
+                c.Sym(S.Arc(V(.05f, .2f), .62f, .08f, 3.5f, 5.7f), new Color(1f, .35f, .08f), new Color(1f, .8f, .3f), 1f);
+                c.Steel(S.U(S.Seg(V(-.5f, .6f), V(.3f, -.5f), .04f), S.Arc(V(.05f, -.3f), .32f, .05f, 3.6f, 6f))); break;
+            case "hellfireorb":   // a black-red flaming orb
+                c.Sym(Flame(1f), new Color(.85f, .15f, .05f), new Color(1f, .6f, .2f), 1f); c.Sym(S.Circle(V(0, .1f), .25f), new Color(.15f, .02f, .02f), new Color(.6f, .1f, .1f), 0); break;
+            case "infernalpact":   // a scroll sealed with a blood drop
+                c.Sym(S.Box(V(0, 0), V(.38f, .5f), .05f), new Color(.85f, .75f, .55f), new Color(1f, .95f, .8f), 0);
+                for (int k = 0; k < 3; k++) g.Fill(S.Seg(V(-.25f, -.3f + k * .15f), V(.25f, -.3f + k * .15f), .015f), new Color(.4f, .3f, .2f));
+                c.Sym(S.X(Drop(.35f), V(.1f, .3f)), new Color(.8f, .05f, .1f), new Color(1f, .5f, .5f)); break;
+            case "hellchain":   // a burning chain with a hook
+                c.Sym(Chain(V(-.6f, .55f), V(.3f, -.35f), 5, .1f), new Color(.6f, .55f, .5f), new Color(1f, .5f, .2f), .6f);
+                c.Steel(S.Arc(V(.4f, -.35f), .18f, .05f, 3.2f, 7.4f)); break;
+            case "brimstonerain":   // burning rocks falling from a dark cloud
+                c.Sym(S.X(Cloud(.8f), V(0, -.45f)), new Color(.3f, .12f, .1f), new Color(.6f, .25f, .2f), 0);
+                foreach (var q in new[] { V(-.35f, .2f), V(0, .45f), V(.35f, .15f) }) { c.Sym(S.X(S.Taper(V(0, -.25f), V(0, 0), .08f, .01f), q, 1, 3.4f), new Color(1f, .45f, .1f), glow: .8f); c.Sym(S.X(Rock(.22f), q), new Color(.35f, .2f, .15f)); }
+                break;
+            case "abyssaleruption":   // a pit erupting purple fire
+                c.Soft(S.Ellipse(V(0, .5f), V(.6f, .15f)), new Color(.1f, 0, .1f), .9f);
+                c.Sym(S.X(Flame(.75f), V(-.25f, -.05f)), new Color(.6f, .15f, .8f), new Color(1f, .6f, 1f)); c.Sym(S.X(Flame(.9f), V(.15f, -.15f)), new Color(.9f, .2f, .1f), new Color(1f, .7f, .3f)); break;
+            case "demonform":   // horns over a burning face
+                c.Sym(S.X(Flame(1f), V(0, .1f)), new Color(.9f, .25f, .08f), new Color(1f, .75f, .3f), 1f);
+                c.Sym(S.P(-.25f, -.2f, -.1f, -.3f, -.55f, -.75f), new Color(.2f, .12f, .1f), new Color(.5f, .35f, .3f), 0); c.Sym(S.P(.25f, -.2f, .1f, -.3f, .55f, -.75f), new Color(.2f, .12f, .1f), new Color(.5f, .35f, .3f), 0);
+                g.Fill(S.Circle(V(-.14f, .05f), .06f), new Color(1f, .95f, .4f)); g.Fill(S.Circle(V(.14f, .05f), .06f), new Color(1f, .95f, .4f)); break;
             default: return false;
         }
         return true;

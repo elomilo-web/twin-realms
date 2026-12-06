@@ -34,7 +34,16 @@
 	  "kc_bard": "res://assets/models/char/KC_Bard.glb",
 	  "kc_shaman": "res://assets/models/char/KC_Shaman.glb",
 	  "kc_samurai": "res://assets/models/char/KC_Samurai.glb",
-	  "kc_chronomancer": "res://assets/models/char/KC_Chronomancer.glb"
+	  "kc_chronomancer": "res://assets/models/char/KC_Chronomancer.glb",
+	  "kc_vampire": "res://assets/models/char/KC_Vampire.glb",
+	  "kc_werewolf": "res://assets/models/char/KC_Werewolf.glb",
+	  "kc_ninja": "res://assets/models/char/KC_Ninja.glb",
+	  "kc_technomancer": "res://assets/models/char/KC_Technomancer.glb",
+	  "kc_summoner": "res://assets/models/char/KC_Summoner.glb",
+	  "kc_elementalist": "res://assets/models/char/KC_Elementalist.glb",
+	  "kc_boxer": "res://assets/models/char/KC_Boxer.glb",
+	  "kc_angel": "res://assets/models/char/KC_Angel.glb",
+	  "kc_demon": "res://assets/models/char/KC_Demon.glb"
 	},
 	"_raceHelp": "Chibi class heroes (2026-12-05, tools/kaykit/kk_heroes.py): one model per class (kc_<class>, KC_<Class>.glb) built in Blender in the KayKit toy style on the same refitted skeleton. Their materials KC_Skin / KC_Hair / KC_Eyes take the race colours (glow races light the eyes), <Char>_Hair shows for male and <Char>_HairF for female heroes, a <Char>_Helmet hides the hair while worn (hats and hoods do not). raceParts = the race kit: Race_Ears_<ears or human>, Race_Horns_<kind>, Race_Tail_<kind>, Race_Wings_<kind>, Race_Tusks, Race_Beard, Race_Extra_<race id> are moved onto the hero's skeleton from data/races.json look. _kkByClass = the KayKit Adventurers mapping before.",
 	"raceParts": "res://assets/models/char/KC_RaceParts.glb",
@@ -75,6 +84,15 @@
 	  "shaman": "kc_shaman",
 	  "samurai": "kc_samurai",
 	  "chronomancer": "kc_chronomancer",
+	  "vampire": "kc_vampire",
+	  "werewolf": "kc_werewolf",
+	  "ninja": "kc_ninja",
+	  "technomancer": "kc_technomancer",
+	  "summoner": "kc_summoner",
+	  "elementalist": "kc_elementalist",
+	  "boxer": "kc_boxer",
+	  "angel": "kc_angel",
+	  "demon": "kc_demon",
 	  "default": "kc_warrior"
 	},
 	"_kkByClass": {

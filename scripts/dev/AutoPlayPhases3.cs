@@ -249,8 +249,12 @@ public partial class AutoPlay
             if (Left < 15) { Cover("craft at " + st, "skipped: time"); continue; }
             if (!Stations.All.TryGetValue(st, out var def)) { Cover("craft at " + st, "skipped: no such station"); continue; }
             if (def.Tabs.Length == 0) { Cover("craft at " + st, "skipped: no recipe list"); continue; }
+            // the Smithing Bench smiths every craft through its minigame (SmithMinigame.cs): the bot's dev path finishes it at once with a
+            // good score (a success), so the crafted piece arrives as the click lands
+            SmithGame.DevAuto = true;
             try { await CraftAt(def); }
             catch (ObjectDisposedException e) { Timeline($"craft {st}: a node was freed ({e.Message}); next station"); }
+            finally { SmithGame.DevAuto = false; }
         }
         Cover("forge", "skipped: the forge is the weapon designer, not a recipe list");
         Cover("skill crafting table", "skipped: Spellcraft (tested by the menus phase), not a recipe list");

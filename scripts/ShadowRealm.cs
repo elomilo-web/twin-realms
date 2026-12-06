@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
@@ -186,7 +186,16 @@ void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment(){
   if (wp.x > vox_rect.x && wp.z > vox_rect.y && wp.x < vox_rect.z && wp.z < vox_rect.w) discard;
   ALBEDO = COLOR.rgb; ROUGHNESS = 0.95;
-  EMISSION = COLOR.rgb * (1.0 - COLOR.a) * 2.5;   // alpha 0 marks the lava sea
+  // alpha 0 marks the lava sea: the far lava matches the lava blocks (LavaLook, 2026-12-06): a deep red-orange body, brighter
+  // orange seams, dark crust, slow drift; kept low so ACES and the glow keep it orange (it was colour x 2.5 and read near white)
+  float lv = 1.0 - COLOR.a;
+  vec2 q = wp.xz * 0.35 + vec2(TIME * 0.05, TIME * 0.03);
+  float n1 = sin(q.x * 1.7 + sin(q.y * 1.3)) * sin(q.y * 1.9 + sin(q.x * 1.1 + TIME * 0.2));
+  float seam = 1.0 - smoothstep(0.0, 0.22, abs(n1));
+  float crust = smoothstep(0.25, 0.7, sin(q.x * 0.6 - TIME * 0.04) * sin(q.y * 0.7) * 0.5 + 0.5) * (1.0 - seam);
+  vec3 hot = mix(vec3(0.69, 0.05, 0.004) * 1.3, vec3(1.0, 0.43, 0.025) * 2.2, seam);
+  ALBEDO = mix(COLOR.rgb, mix(vec3(0.24, 0.05, 0.01), vec3(0.03, 0.012, 0.008), crust), lv);
+  EMISSION = hot * (1.0 - crust * 0.85) * lv;
 }";
 
     /// <summary>The node that runs the realm each frame: World.Realm follows the hero's place, and the portals (ShadowPortal.Tick).</summary>

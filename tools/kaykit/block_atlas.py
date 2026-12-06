@@ -415,6 +415,94 @@ def t_grass_top(col=GRASS, seed=47):
     return shade(alb, h), None
 
 
+def poly_items(n, seed, rmin, rmax, edge=26, gap=1.1):
+    """n chunky polygon spots (x, y, r, angle, sides) that do not overlap and keep off the bevel."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for _ in range(n * 40):
+        if len(out) >= n:
+            break
+        r = rng.uniform(rmin, rmax)
+        x, y = rng.uniform(edge + r * .6, S - edge - r * .6), rng.uniform(edge + r * .6, S - edge - r * .6)
+        if all(math.hypot(x - a, y - b) > (r + c) * gap for a, b, c, _, _ in out):
+            out.append((x, y, r, rng.uniform(0, math.pi), int(rng.integers(5, 8))))
+    return out
+
+
+def poly_dist(x, y, r, ang, sides, stretch=1.0):
+    """0 at the centre, 1 on the rim of a polygon (stretch > 1 = taller along y, for crystals); also the angle round the centre."""
+    dx, dy = xx - x, (yy - y) / stretch
+    d = np.zeros((S, S), np.float32)
+    for k in range(sides):
+        t = ang + k * 2 * math.pi / sides
+        d = np.maximum(d, (dx * math.cos(t) + dy * math.sin(t)) / (r * math.cos(math.pi / sides)))
+    return d, np.arctan2(dy, dx)
+
+
+def t_ore(host, col, seed, n=4, rmin=22, rmax=34, hi=None):
+    """Painted ore (2026-12-06): the host stone with chunky raised nuggets of the ore's own colour, a dark rim, a soft drop shadow and
+    a light upper-left highlight: readable at a glance in the bright toy style."""
+    c = rgb(col)
+    hi = rgb(hi) if hi else np.clip(c * 1.35 + .12, 0, 1)
+    dark = c * .5
+    out = host.copy()
+    shadow = np.zeros((S, S), np.float32)
+    for (x, y, r, ang, sides) in poly_items(n, seed, rmin, rmax):
+        d, _ = poly_dist(x, y, r, ang, sides)
+        ds, _ = poly_dist(x + 3, y + 4, r, ang, sides)
+        shadow = np.maximum(shadow, smooth(1.25, .9, ds))
+        m = smooth(1.0, .9, d)
+        h = smooth(1.0, .45, d) * 6 + 1.2 * noise(9, seed + int(x))
+        lit = shade(np.broadcast_to(c, (S, S, 3)).copy(), h, fade=(1, 1))
+        rim = smooth(.78, .97, d)[..., None]
+        lit = lit * (1 - rim) + dark * rim
+        gl = smooth(.55, .15, np.hypot((xx - (x - r * .35)) / r, (yy - (y - r * .35)) / r)) * (d < .8)
+        lit = lit * (1 - gl[..., None] * .7) + hi * gl[..., None] * .7
+        out = out * (1 - m[..., None]) + lit * m[..., None]
+        shadow = shadow * (1 - m)
+    out = out * (1 - .32 * shadow)[..., None]
+    return np.clip(out, 0, 1), None
+
+
+def t_gem(host, col, seed, n=3, rmin=20, rmax=30, sparkle=True):
+    """Painted gem ore (2026-12-06): faceted crystals set in the host stone: a flat bright table in the middle, facets lit from the
+    upper left, a dark rim, a white four-point sparkle on the first two."""
+    c = rgb(col)
+    out = host.copy()
+    L = np.array([-0.45, -0.6, 0.66], np.float32)
+    L /= np.linalg.norm(L)
+    shadow = np.zeros((S, S), np.float32)
+    rng = np.random.default_rng(seed + 9)
+    for i, (x, y, r, ang, _) in enumerate(poly_items(n, seed, rmin, rmax, gap=1.25)):
+        sides = 6
+        st = rng.uniform(1.1, 1.45)
+        d, a = poly_dist(x, y, r, ang, sides, st)
+        ds, _ = poly_dist(x + 3, y + 4, r, ang, sides, st)
+        shadow = np.maximum(shadow, smooth(1.25, .9, ds))
+        m = smooth(1.0, .92, d)
+        k = np.floor(((a - ang) % (2 * math.pi)) / (2 * math.pi / sides) + .5) % sides
+        t = ang + k * 2 * math.pi / sides
+        nn = np.stack([np.cos(t) * .75, np.sin(t) * .75, np.ones_like(t)], -1).astype(np.float32)
+        nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
+        b = np.clip(nn @ L, 0, 1)
+        table = smooth(.52, .46, d)
+        b = b * (1 - table) + (.95 + .1 * (yy < y)) * table
+        lit = c[None, None, :] * (.38 + .85 * b)[..., None]
+        lit = np.clip(lit + np.clip(b - .9, 0, 1)[..., None] * 1.2, 0, 1)
+        rim = smooth(.86, .99, d)[..., None]
+        lit = lit * (1 - rim) + (c * .35)[None, None, :] * rim
+        out = out * (1 - m[..., None]) + lit * m[..., None]
+        shadow = shadow * (1 - m)
+        if sparkle and i < 2:
+            sx, sy = x - r * .25, y - r * .3 * st
+            ax, ay = np.abs(xx - sx), np.abs(yy - sy)
+            star = np.maximum(smooth(1.6, .4, ay) * smooth(r * .55, 0, ax), smooth(1.6, .4, ax) * smooth(r * .55, 0, ay))
+            star = np.maximum(star, smooth(2.6, .8, np.hypot(ax, ay)))
+            out = out * (1 - star[..., None]) + star[..., None]
+    out = out * (1 - .35 * shadow)[..., None]
+    return np.clip(out, 0, 1), None
+
+
 def t_leaf(col="#46c048", seed=25):
     alb = tone(flat(col), noise(12, seed), .12)
     vein = smooth(4, 1.5, np.abs(xx - S / 2))
@@ -717,6 +805,19 @@ def main():
     # painted grass (2026-12-06): the top, and the side with the pack's wavy cap recoloured to the same green
     P["grass_top"] = t_grass_top()
     P["grass.side"] = (recolor(gs, gm, GRASS, .8), None)
+    # painted ores and gems (2026-12-06): host stone + chunky nuggets / faceted crystals of their own colour ("ore2_" / "gem2_" tiles;
+    # the older recoloured "p.<ore>" tiles above stay in their cells). Deep ores and gems sit in the dark stone.
+    ores2 = {"coal_ore": ("stone", "#2e2e36", "#6a6a78"), "copper_ore": ("stone", "#e8783a", None), "iron_ore": ("stone", "#d89a74", "#f6d2b8"),
+             "silver_ore": ("stone", "#c8d6e6", "#ffffff"), "gold_ore": ("stone", "#ffc72e", "#fff2a0"),
+             "mithril_ore": ("stone_dark", "#5fe6ff", "#d8ffff"), "adamant_ore": ("stone_dark", "#b65aff", "#f0d0ff")}
+    gems2 = {"crystal_ore": "#b88cff", "ruby_ore": "#ff2a48", "sapphire_ore": "#3a72ff", "emerald_ore": "#22d470", "topaz_ore": "#ffb21e",
+             "diamond_ore": "#c8faff", "onyx_ore": "#7446d0"}
+    for j, (k, (host, col, hi)) in enumerate(ores2.items()):
+        for vi, v in enumerate(("top", "side", "bottom")):
+            P[f"ore2_{k}.{v}"] = t_ore(pack[f"{host}.{v}"], col, 300 + j * 7 + vi, hi=hi)
+    for j, (k, col) in enumerate(gems2.items()):
+        for vi, v in enumerate(("top", "side", "bottom")):
+            P[f"gem2_{k}.{v}"] = t_gem(pack[f"stone_dark.{v}"] * .9, col, 400 + j * 7 + vi)
 
     for k, (c, a) in P.items():
         tiles["p." + k] = finish(c, a)

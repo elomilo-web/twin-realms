@@ -12,7 +12,7 @@ public partial class Player
 {
     Vector3? _fuAt; float _fuDelay;
     /// <summary>Kinds whose second section goes off around the hero rather than at the aim point.</summary>
-    static readonly HashSet<string> SelfKinds = new() { "nova", "spin", "orbit", "buff", "heal", "enchant", "ward", "blinkto", "boomerang" };
+    static readonly HashSet<string> SelfKinds = new() { "nova", "spin", "orbit", "buff", "heal", "enchant", "ward", "blinkto", "boomerang", "transform", "summon", "stance" };
 
     /// <summary>Hard stop on chained sections, whatever the data says (a spell holds at most Spellcraft.MaxSections).</summary>
     const int MaxChainDepth = 6;

@@ -244,6 +244,7 @@ public static class ShadowGen
                 if (col.IsTop > col.IsBot) { for (int y = col.IsBot; y < col.IsTop; y++) Put(lx, y, lz, y == col.IsTop - 1 ? Moss : Stone); if (col.IsCrystal) Put(lx, col.IsTop, lz, Crystal); }
                 if (col.At != null) Build(col.At, x, z, top, (y, id) => Put(lx, y, lz, id));
             }
+        CaveGen.ShadowOres(c, bedRows);   // 2026-12-06: the realm's own ores and gems (data/blocks_mining.json "gen"."shadowOres", CaveOres.cs)
         c.Top = Math.Max(c.Top, Math.Min(hiAll, maxY));
     }
 

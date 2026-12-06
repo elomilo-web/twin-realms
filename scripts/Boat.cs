@@ -65,7 +65,7 @@ public partial class Boat : Node3D, IInteractable
     /// <summary>The rider's controls this frame: throttle -1..1 (W/S), turn -1..1 (A/D; + turns right).</summary>
     public void Steer(float throttle, float turn, float dt)
     {
-        float max = 7.5f, target = throttle > 0 ? max * throttle : throttle < 0 ? 2.5f * throttle : 0f;
+        float max = 7.5f * LifeSkills.BoatMul, target = throttle > 0 ? max * throttle : throttle < 0 ? 2.5f * throttle : 0f;
         _speed = Mathf.MoveToward(_speed, target, (throttle != 0 ? 3.2f : 1.4f) * dt);
         float grip = Mathf.Clamp(.35f + Mathf.Abs(_speed) / 4f, 0f, 1f) * (_speed < -.1f ? -1f : 1f);
         _turn = Mathf.MoveToward(_turn, turn, 4f * dt);

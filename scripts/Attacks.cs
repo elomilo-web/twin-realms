@@ -7,7 +7,7 @@ using Godot;
 namespace TwinRealms;
 
 /// <summary>A weapon class's basic attack as the player built it.</summary>
-public class AttackBuild { public int Rank { get; set; } = 1; public List<string> Chain { get; set; } = new(); public List<string> Mods { get; set; } = new(); }
+public class AttackBuild { public int Rank { get; set; } = 1; public List<string> Chain { get; set; } = new(); public List<string> Mods { get; set; } = new(); public int ChainV { get; set; } }
 
 /// <summary>One step of a chain, resolved: the swing to play (timing, poses, arc, reach...) and everything the modifiers add.</summary>
 public class AttackStep
@@ -68,6 +68,15 @@ public static class Attacks
     public static int MaxRank => (int)JsonUtil.F(C, "maxRank", 5);
     static int ByRank(string key, int rank) { var a = C.GetProperty(key); return a[Math.Clamp(rank - 1, 0, a.GetArrayLength() - 1)].GetInt32(); }
     public static int ChainLen(int rank) => ByRank("chainByRank", rank);
+    /// <summary>How long this class's chain may be at a rank: the rank's length, or its start list if that is longer (fast styles: 5).</summary>
+    public static int ChainCap(string wt, int rank) { Load(); return Math.Max(ChainLen(rank), _styles.TryGetValue(wt, out var s) ? s.start.Count : 0); }
+    static int ChainVersion => (int)JsonUtil.F(C, "chainVersion", 1);
+    /// <summary>Longer chains swing faster (data chainPace): 1 + per x (length - 3), at most max.</summary>
+    static float ChainPace(int len)
+    {
+        if (len <= 3 || !C.TryGetProperty("chainPace", out var p)) return 1f;
+        return Mathf.Min(1f + JsonUtil.F(p, "per", .25f) * (len - 3), JsonUtil.F(p, "max", 1.5f));
+    }
     public static int Sockets(int rank) => ByRank("socketsByRank", rank);
     public static string StyleName(string wt) { Load(); return _styles.TryGetValue(wt, out var s) ? s.name : wt; }
     public static IEnumerable<StepDef> Steps(string wt) { Load(); if (_styles.TryGetValue(wt, out var s)) foreach (var k in s.order) yield return s.steps[k]; }
@@ -85,8 +94,15 @@ public static class Attacks
         Load(); var d = Game.D;
         if (!d.Attacks.TryGetValue(wt, out var b))
         {
-            b = new AttackBuild(); if (_styles.TryGetValue(wt, out var s)) b.Chain.AddRange(s.start.Take(ChainLen(1)));
+            b = new AttackBuild { ChainV = ChainVersion }; if (_styles.TryGetValue(wt, out var s)) b.Chain.AddRange(s.start.Take(Math.Max(ChainLen(1), s.start.Count)));
             d.Attacks[wt] = b;
+        }
+        else if (b.ChainV < ChainVersion && _styles.TryGetValue(wt, out var su))
+        {   // 2026-12-06 longer chains: a saved chain still on an older default (its steps an in-order part of the new start list, shorter)
+            // takes the new start list once; a chain the player built differently is kept as it is
+            b.ChainV = ChainVersion; int j = 0;
+            foreach (var id in b.Chain) { while (j < su.start.Count && su.start[j] != id) j++; if (j >= su.start.Count) { j = -1; break; } j++; }
+            if (j >= 0 && b.Chain.Count < su.start.Count) { b.Chain.Clear(); b.Chain.AddRange(su.start); }
         }
         if (_styles.TryGetValue(wt, out var st)) foreach (var k in st.start) if (!d.AtkSteps.Contains(wt + "." + k)) d.AtkSteps.Add(wt + "." + k);
         b.Chain.RemoveAll(x => Step(wt, x) == null); if (b.Chain.Count == 0 && _styles.TryGetValue(wt, out var s2)) b.Chain.Add(s2.start[0]);
@@ -118,7 +134,7 @@ public static class Attacks
         var b = Build(wt);
         if (id == null) { if (b.Chain.Count <= 1) return "A chain needs at least one step"; if (pos < b.Chain.Count) b.Chain.RemoveAt(pos); return null; }
         if (!StepKnown(wt, id)) return "Not learned";
-        if (pos >= b.Chain.Count) { if (b.Chain.Count >= ChainLen(b.Rank)) return "Chain is full (rank up for more)"; b.Chain.Add(id); }
+        if (pos >= b.Chain.Count) { if (b.Chain.Count >= ChainCap(wt, b.Rank)) return "Chain is full (rank up for more)"; b.Chain.Add(id); }
         else b.Chain[pos] = id;
         return null;
     }
@@ -160,7 +176,7 @@ public static class Attacks
             Act0 = src.Act0, Act1 = src.Act1, Step = F("step", src.Step),
         };
         if (has && raw.TryGetProperty("active", out var actv) && actv.ValueKind == JsonValueKind.Array && actv.GetArrayLength() >= 2) { a.Act0 = actv[0].GetSingle(); a.Act1 = actv[1].GetSingle(); }   // the step's own active window
-        r.Speed = F("speed", 1); r.Stamina = F("stamina", 1);
+        r.Speed = F("speed", 1) * (power ? 1f : ChainPace(b.Chain.Count)); r.Stamina = F("stamina", 1);
         r.Shots = (int)F("shots", 1); r.Spread = F("spread", 0); r.Aoe = F("aoe", 0); r.Pierce = has && raw.TryGetProperty("pierce", out var pv) && pv.ValueKind == JsonValueKind.True;
         if (has && raw.TryGetProperty("status", out var st)) foreach (var x in st.EnumerateObject()) r.Status.Add((x.Name, x.Value.GetSingle()));
         // modifiers

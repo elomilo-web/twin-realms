@@ -10,13 +10,15 @@
 # Changing the layout changes node ids: bump $version, and every hero gets all tree points back on load (Game.Load).
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
-$version = 3
-$RS = 1.75   # 23 wedges instead of 13: every radius grows so the wedges keep their width
+$version = 4   # 2026-12-06: nine new classes (every hero's tree points are refunded on load)
+$RS = 2.36   # 31 wedges (was 1.75 for 23, 1 for 13): every radius grows so the wedges keep their width
+$RA = 1.35   # the advanced tree's radii grow the same way (31 wedges instead of 23)
 
-$classes = @("warrior","gladiator","berserker","samurai","lancer","monk","rogue","wayfarer","assassin","fortune","warlock","necromancer","chronomancer","mage","elementalist","shaman","druid","shapeshifter","bard","cleric","paladin","spellblade","warden")
-$themed = @("gladiator","wayfarer","fortune","elementalist","shapeshifter")   # not classes: open to all, no free start
+$classes = @("warrior","gladiator","berserker","werewolf","boxer","samurai","ninja","lancer","monk","rogue","wayfarer","assassin","vampire","fortune","warlock","demon","necromancer","summoner","chronomancer","technomancer","mage","elementalist","shaman","druid","shapeshifter","bard","angel","cleric","paladin","spellblade","warden")
+$themed = @("gladiator","wayfarer","fortune","shapeshifter")   # (the Elementalist became a class 2026-12-06)   # not classes: open to all, no free start
 $names = @{ warrior="Warrior"; berserker="Berserker"; lancer="Lancer"; rogue="Ranger"; assassin="Assassin"; warlock="Warlock"; necromancer="Necromancer"; mage="Mage"; druid="Druid"; cleric="Cleric"; paladin="Paladin"; spellblade="Spellblade"; warden="Warden"
-  monk="Monk"; bard="Bard"; shaman="Shaman"; samurai="Samurai"; chronomancer="Chronomancer"; gladiator="Gladiator"; wayfarer="Wayfarer"; fortune="Fortune Seeker"; elementalist="Elementalist"; shapeshifter="Shapeshifter" }
+  monk="Monk"; bard="Bard"; shaman="Shaman"; samurai="Samurai"; chronomancer="Chronomancer"; gladiator="Gladiator"; wayfarer="Wayfarer"; fortune="Fortune Seeker"; elementalist="Elementalist"; shapeshifter="Shapeshifter"
+  vampire="Vampire"; werewolf="Werewolf"; ninja="Ninja"; technomancer="Technomancer"; summoner="Summoner"; boxer="Boxer"; angel="Angel"; demon="Demon" }
 $branchDesc = @{ gladiator="A themed path open to every class: power attacks, finishers and grit."; wayfarer="A themed path open to every class: speed, stamina and the road."
   fortune="A themed path open to every class: luck, gold and lucky strikes."; elementalist="A themed path open to every class: fire, frost and lightning together."; shapeshifter="A themed path open to every class: stronger, longer animal and spirit forms." }
 # 2026-12-05 number scale (scripts/DamageMath.cs, docs/STAT_MATH.md): the numbers below are written on the old scale; absolute keys are x0.4 here
@@ -46,19 +48,28 @@ $Theme = @{
  gladiator   = @{ col="#d08a3a"; small=@((M powerP 5),(M finisherP 5),(M tenacity 3),(M st 8)); nots=@(@("Showman",(M powerP 20 knockP 15)),@("Arena Veteran",(M tenacity 15 hpP 6)),@("Finishing Blow",(M finisherP 25 finisherStun 0.3))); key=@("Crowd Favourite",(M powerP 40 finisherP 30 tenacity 20 healIn -25)) }
  wayfarer    = @{ col="#5ab0a0"; small=@((M move 1.5),(M st 10),(M jumpP 4),(M swimP 6)); nots=@(@("Trailblazer",(M move 6 climbP 20 st 20)),@("Deep Lungs",(M breathP 40 swimP 25)),@("Horse Lord",(M rideP 20 xpP 6))); key=@("Wanderer",(M move 12 st 40 jumpP 25 xpP 10 hpP -8)) }
  fortune     = @{ col="#e8c84a"; small=@((M goldP 5),(M luck 1),(M crit 1),(M xpP 2)); nots=@(@("Lucky Find",(M luck 4 goldP 15)),@("Sharp Eye",(M crit 4 critD 15)),@("Quick Study",(M xpP 12 cdr 3))); key=@("Gambler's Luck",(M luck 10 goldP 40 crit 8 def -12 mr -12)) }
- elementalist= @{ col="#f07838"; small=@((M fireP 4),(M frostP 4),(M lightningP 4),(M magicPen 2)); nots=@(@("Pyre",(M fireP 12 burnChance 10)),@("Rime",(M frostP 12 chillChance 12)),@("Tempest",(M lightningP 12 shockChance 10))); key=@("Prismatic Core",(M fireP 22 frostP 22 lightningP 22 magicPenP 10 res_fire -15 res_frost -15 res_lightning -15)) }
+ # ---- 2026-12-06: the nine new classes (the three notables are the three paths; they raise the class skills of that path and the class keys cls_*)
+ elementalist= @{ col="#f07838"; small=@((M fireP 4),(M frostP 4),(M lightningP 4),(M magicPen 2)); nots=@(@("Pyre",(M fireP 12 burnChance 10 skill_magmaeruption 1 skill_elementbolt 1)),@("Rime",(M frostP 12 chillChance 12 skill_glacialspike 1 skill_earthbulwark 1)),@("Tempest",(M lightningP 12 shockChance 10 skill_thunderstorm 1 cls_resGain 15))); key=@("Prismatic Core",(M fireP 22 frostP 22 lightningP 22 magicPenP 10 skill_elementalavatar 1 cls_resGain 25 res_fire -15 res_frost -15 res_lightning -15)) }
+ vampire     = @{ col="#c01830"; small=@((M leech 0.4),(M shadowP 5),(M rapierP 6),(M evade 1.2)); nots=@(@("Sanguine Lord",(M leech 2 skill_bloodlash 1 skill_sanguineburst 1 cls_resGain 15)),@("Nightstalker",(M evade 6 move 4 skill_mistform 1 skill_batswarm 1)),@("Elder Blood",(M cls_formDur 25 cls_formP 15 skill_nightlord 1 skill_crimsonfeast 1))); key=@("Eternal Hunger",(M leech 4 cls_resP 40 shadowP 20 healIn -30 res_holy -20)) }
+ werewolf    = @{ col="#a0703a"; small=@((M clawsP 6),(M meleeP 4),(M hp 12),(M bleedP 5)); nots=@(@("Alpha",(M skill_bloodhowl 1 skill_packcall 1 cls_minionP 20 tenacity 10)),@("Feral",(M bleedChance 10 aspd 5 skill_rendingclaws 1 skill_feralfrenzy 1)),@("Moonbound",(M cls_formDur 25 cls_formP 15 skill_moonform 1 skill_savagebite 1))); key=@("Curse of the Moon",(M cls_resGain 40 cls_resP 30 meleeP 15 mr -15 def -10)) }
+ ninja       = @{ col="#d84a6a"; small=@((M daggerP 6),(M crit 1.2),(M evade 1.2),(M kunaiP 6)); nots=@(@("Shadow",(M stealthP 30 critD 20 skill_shadowfang 1 skill_vanish 1)),@("Jutsu",(M fireP 12 cls_resGain 15 skill_dragonflame 1 skill_smokebomb 1)),@("Clan",(M cls_minionP 20 skill_shadowclone 1 skill_shuriken 1 skill_bodyflicker 1))); key=@("Way of the Shinobi",(M crit 8 critD 40 cls_resMax 40 hpP -12)) }
+ technomancer= @{ col="#f0a030"; small=@((M lightningP 5),(M spellP 3),(M def 4),(M maceP 6)); nots=@(@("Mechanist",(M cls_formDur 25 cls_formP 15 def 8 skill_mechpilot 1 skill_forcefield 1)),@("Engineer",(M cls_minionP 20 skill_gatlingturret 1 skill_attackdrones 1)),@("Arcwright",(M lightningP 12 cls_resGain 15 skill_arcblaster 1 skill_rocketbarrage 1 skill_overclock 1))); key=@("Overdrive",(M cls_resMax 50 cls_resP 40 spellP 15 castSpd 10 res_fire -20)) }
+ summoner    = @{ col="#a080ff"; small=@((M cls_minionP 4),(M spellP 3),(M mp 12),(M shadowP 4)); nots=@(@("Beastcaller",(M cls_minionCap 1 skill_spiritwolves 1 skill_summongolem 1)),@("Pactbinder",(M fireP 12 skill_summonimp 1 skill_callphoenix 1)),@("Soulweaver",(M cls_minionP 20 shadowP 10 skill_empowerminions 1 skill_souldetonation 1 skill_soulbolt 1))); key=@("Legion",(M cls_minionCap 2 cls_minionP 30 spellP -15 hpP -10)) }
+ boxer       = @{ col="#ff6a3a"; small=@((M unarmedP 6),(M aspd 2.5),(M evade 1.2),(M hp 10)); nots=@(@("Slugger",(M powerP 15 knockP 15 skill_haymaker 1 skill_uppercut 1)),@("Out-Boxer",(M move 5 evade 6 skill_slipstep 1 skill_lunginghook 1)),@("Counter-Puncher",(M thorns 15 block 8 skill_counterguard 1 skill_onetwo 1))); key=@("Heavyweight",(M unarmedP 35 cls_resP 40 hpP 10 skill_hundredfists 1 aspd -8)) }
+ angel       = @{ col="#f8e8a0"; small=@((M holyP 5),(M healP 4),(M spearP 6),(M jumpP 4)); nots=@(@("Seraph",(M jumpP 30 move 5 skill_wingburst 1 skill_seraphdive 1)),@("Mercy",(M healP 15 cls_resGain 15 skill_seraphmend 1 skill_divineshield 1)),@("Judicator",(M holyP 12 judgedChance 10 skill_judgement 1 skill_lightjavelin 1))); key=@("Ascendant",(M cls_formDur 40 cls_formP 25 skill_ascension 1 holyP 15 res_shadow -15)) }
+ demon       = @{ col="#c83018"; small=@((M fireP 5),(M leech 0.4),(M scytheP 6),(M hp 10)); nots=@(@("Hellfire",(M fireP 12 burnChance 10 skill_hellfireorb 1 skill_brimstonerain 1)),@("Pactmaker",(M leech 1.5 cls_resGain 20 skill_infernalpact 1 skill_hellfireslash 1 skill_hellchain 1)),@("Archfiend",(M cls_formDur 25 cls_formP 15 skill_demonform 1 skill_abyssaleruption 1))); key=@("Lord of the Pit",(M fireP 25 shadowP 25 cls_resP 40 healIn -25 res_holy -25)) }
  shapeshifter= @{ col="#b08a50"; small=@((M formP 5),(M formDurP 6),(M hp 12),(M move 1.5)); nots=@(@("Stag's Grace",(M form_stag 1 move 4 jumpP 15)),@("Second Skin",(M formDurP 25 formCdr 15)),@("Predator",(M formP 15 crit 3))); key=@("Feral Heart",(M formP 40 formDurP 50 formCdr 20 spellP -20 mcost 15)) }
 }
 $generic = @((M hp 10),(M allP 2),(M mp 8),(M def 3),(M st 8),(M mr 3),(M res_fire 4),(M res_frost 4),(M res_lightning 4),(M res_poison 4),(M res_shadow 4),(M critD 4),(M xpP 2),(M skillP 3),(M aoeP 3),(M armorPen 1),(M magicPen 1),(M tenacity 3),(M cdr 1))
 $keyName = @{ meleeP="Might"; hp="Vigor"; def="Toughness"; block="Guard"; aspd="Haste"; greatswordP="Greatblade"; reach="Reach"; knockP="Impact"; spearP="Spearwork"; rangedP="Marksman"; crit="Precision"; move="Swiftness"; evade="Evasion"; critD="Cruelty"; daggerP="Knifework"; poisonP="Toxins"; statusP="Affliction"; shadowP="Darkness"; fireP="Flame"; magicPen="Arcane Edge"; leech="Thirst"; mp="Wisdom"; mr="Warding"; spellP="Sorcery"; regenMp="Clarity"; cdr="Focus"; regenHp="Renewal"; thorns="Brambles"; healP="Mercy"; holyP="Light"; res_shadow="Shadow Ward"; maceP="Maceplay"; magToDmg="Rune Edge"; lightningP="Storm"; axeP="Axemanship"; bleedP="Laceration"; armorPen="Piercing"; allP="Power"; st="Endurance"; res_fire="Fire Ward"; res_frost="Frost Ward"; res_lightning="Storm Ward"; res_poison="Poison Ward"; xpP="Learning"; skillP="Technique"; aoeP="Reach of Spells"; tenacity="Tenacity"
-  unarmedP="Open Palm"; castSpd="Tempo"; goldP="Coin"; katanaP="Bladework"; powerP="Heavy Hand"; finisherP="Flourish"; jumpP="Spring"; swimP="Stroke"; luck="Fortune"; frostP="Frost"; formP="Fang and Claw"; formDurP="Deep Change"; bowP="Bowcraft" }
+  unarmedP="Open Palm"; castSpd="Tempo"; goldP="Coin"; katanaP="Bladework"; powerP="Heavy Hand"; finisherP="Flourish"; jumpP="Spring"; swimP="Stroke"; luck="Fortune"; frostP="Frost"; formP="Fang and Claw"; formDurP="Deep Change"; bowP="Bowcraft"; rapierP="Fencing"; clawsP="Claws"; kunaiP="Kunai"; scytheP="Reaping"; cls_minionP="Command" }
 
 $nodes = New-Object System.Collections.ArrayList
 $adj = @{}
 function Add-Node($x, $y, $type, $name, $mods, $col, $arm, $desc = "") {
   $id = $nodes.Count
   $n = [ordered]@{ id=$id; x=[math]::Round($x,1); y=[math]::Round($y,1); type=$type; name=$name; mods=$mods; col=$col; arm=$arm }
-  if ($desc -ne "") { $n.desc = $desc }
+  if ($desc) { $n.desc = $desc }
   [void]$nodes.Add($n)
   $adj[$id] = New-Object System.Collections.Generic.HashSet[int]
   return $id
@@ -157,8 +168,8 @@ $Adv = @(
     a=@("Mastery of Hours",(M skill_chronobolt 2 skill_stasis 1 skill_temporalrift 1)); b=@("Time Dilation",(M move 8 aspd 8 evade 5)); c=@("Borrowed Tomorrow",(M cdr 10 mcost 20)); k=@("Timelord",(M cdr 15 castSpd 25 statusP 30 freezeChance 6 hpP -12)) }
  @{ id="archmage"; n="Archmage"; base="mage"; d="The Mage at full power: stronger spells, wider spells, and nothing between you and a blade."; gate=(M spellP 8 mp 20); small=@((M spellP 6),(M mp 15),(M regenMp 0.6))
     a=@("Arch-Spells",(M skill_fire 2 skill_nova 1 skill_zap 1)); b=@("Spell Weaving",(M castSpd 15 cdr 8 aoeP 15)); c=@("Overchannel",(M spellP 30 mcost 25)); k=@("Archmage",(M spellP 40 magicPenP 25 mpP 25 aoeP 20 def -20 hpP -10)) }
- @{ id="sovereign"; n="Elemental Sovereign"; base="elementalist"; d="The Elementalist who rules all three: fire, frost and lightning as one, and little use for steel."; gate=(M fireP 6 frostP 6 lightningP 6); small=@((M fireP 5),(M frostP 5),(M lightningP 5))
-    a=@("Elemental Schools",(M school_fire 1 school_frost 1 school_lightning 1)); b=@("Conflux",(M burnChance 12 chillChance 12 shockChance 12 statusP 20)); c=@("Unstable Core",(M aoeP 30 skillP 15 mcost 20)); k=@("Elemental Sovereign",(M fireP 35 frostP 35 lightningP 35 magicPenP 20 chain 1 physicalP -40 res_shadow -20)) }
+ @{ id="sovereign"; n="Elemental Sovereign"; base="elementalist"; d="The Elementalist who rules every stance: fire, frost, storm and earth as one, and little use for steel."; gate=(M fireP 6 frostP 6 lightningP 6); small=@((M fireP 5),(M frostP 5),(M lightningP 5))
+    a=@("Elemental Schools",(M school_fire 1 school_frost 1 school_lightning 1 skill_elementalshift 1)); b=@("Conflux",(M burnChance 12 chillChance 12 shockChance 12 statusP 20)); c=@("Unstable Core",(M aoeP 30 skillP 15 mcost 20)); k=@("Elemental Sovereign",(M fireP 35 frostP 35 lightningP 35 magicPenP 20 chain 1 physicalP -40 res_shadow -20)) }
  @{ id="stormcaller"; n="Stormcaller"; base="shaman"; d="The Shaman the sky answers: lightning that leaps and leaps again, and a spirit of stone to wear."; gate=(M lightningP 8 healP 6); small=@((M lightningP 6),(M healP 5),(M mp 15))
     a=@("Voice of the Storm",(M skill_stormtotem 2 skill_lavaburst 1 skill_healingspring 1)); b=@("Stone Spirit",(M form_golem 1 def 12 res_lightning 15)); c=@("Lightning Rod",(M lightningP 30 shockChance 20 res_lightning -30)); k=@("Stormcaller",(M lightningP 40 chain 3 shockChance 15 aoeP 20 mcost 20)) }
  @{ id="archdruid"; n="Archdruid"; base="druid"; d="The Druid as the wild itself: deeper regrowth, stronger forms, and wings. Fire is your enemy."; gate=(M poisonP 8 regenHp 1); small=@((M poisonP 6),(M regenHp 0.8),(M thorns 3))
@@ -173,6 +184,23 @@ $Adv = @(
     a=@("Holy Orders",(M skill_smite 2 skill_consecrate 1 skill_shieldbash 1)); b=@("Bulwark of Faith",(M block 15 mr 15 hpP 8)); c=@("Zeal",(M holyP 25 aspd 10 mcost 20)); k=@("Crusader",(M holyP 40 maceP 30 judgedChance 20 finisherStun 0.5 thorns 20 move -8)) }
  @{ id="runelord"; n="Runelord"; base="spellblade"; d="The Spellblade whose sword is a spell: Magic pours into every swing."; gate=(M magToDmg 0.2 spellP 5); small=@((M magToDmg 0.1),(M spellP 4),(M meleeP 4))
     a=@("Rune Mastery",(M skill_arcanestrike 2 skill_zap 1 skill_cleave 1)); b=@("Storm Blade",(M lightningP 20 shockChance 12 chain 1)); c=@("Arcane Overload",(M magToDmg 0.6 mcost 25)); k=@("Runelord",(M magToDmg 1 spellP 20 meleeP 20 mleech 2 hpP -12 def -15)) }
+ # ---- 2026-12-06: the nine new classes
+ @{ id="nosferatu"; n="Nosferatu"; base="vampire"; d="The Vampire as an old lord of the night: every wound a feast, and the sun your enemy."; gate=(M leech 1 shadowP 6); small=@((M leech 0.5),(M shadowP 6),(M evade 1.5))
+    a=@("Bloodline Arts",(M skill_bloodlash 2 skill_batswarm 1 skill_sanguineburst 1)); b=@("Lord of Bats",(M cls_formDur 30 evade 8 move 6)); c=@("Undying Thirst",(M leech 3 cls_resGain 30 healIn -30)); k=@("Nosferatu",(M leech 5 cls_resP 50 shadowP 35 critD 30 res_holy -30 res_fire -15)) }
+ @{ id="lycan"; n="Lycan Lord"; base="werewolf"; d="The Werewolf who rules the pack: a longer moon, a bigger pack and a hunger that never ends."; gate=(M clawsP 8 hp 20); small=@((M clawsP 6),(M meleeP 5),(M hp 15))
+    a=@("Hunter's Instinct",(M skill_rendingclaws 2 skill_pounce 1 skill_savagebite 1)); b=@("Pack Lord",(M cls_minionCap 1 cls_minionP 30 skill_packcall 1)); c=@("Lost to the Moon",(M cls_formP 30 cls_formDur 40 spellP -30 mr -10)); k=@("Lycan Lord",(M cls_resP 50 meleeP 25 hpP 15 leech 2 bleedChance 15 res_holy -15)) }
+ @{ id="shadowmaster"; n="Kage"; base="ninja"; d="The Ninja who leads the hidden village: a jutsu for everything and a shadow for every foe."; gate=(M crit 3 evade 2); small=@((M critD 6),(M daggerP 6),(M evade 1.5))
+    a=@("Forbidden Scrolls",(M skill_dragonflame 2 skill_shadowclone 1 skill_shuriken 1)); b=@("Shadow Village",(M cls_minionCap 1 cls_minionP 30 stealthP 40)); c=@("Final Gate",(M critD 50 cls_resGain 40 hpP -15)); k=@("Kage",(M crit 10 critD 60 cls_resMax 50 evade 10 move 8 def -20 hpP -10)) }
+ @{ id="mechlord"; n="Arch-Engineer"; base="technomancer"; d="The Technomancer whose workshop marches with him: bigger guns, more drones, a mech that never sleeps."; gate=(M lightningP 6 def 6); small=@((M lightningP 6),(M spellP 4),(M def 5))
+    a=@("Blueprints",(M skill_gatlingturret 2 skill_attackdrones 1 skill_rocketbarrage 1)); b=@("Titan Frame",(M cls_formDur 50 cls_formP 25 def 15)); c=@("Redline",(M cls_resP 50 cls_resGain 30 res_fire -25)); k=@("Arch-Engineer",(M cls_minionCap 2 cls_minionP 30 spellP 25 lightningP 25 move -8)) }
+ @{ id="archsummoner"; n="Grand Summoner"; base="summoner"; d="The Summoner with an army: more minions, stronger bindings, and a body that does nothing itself."; gate=(M cls_minionP 10 spellP 5); small=@((M cls_minionP 6),(M spellP 4),(M mp 15))
+    a=@("Greater Bindings",(M skill_summongolem 2 skill_summonimp 1 skill_spiritwolves 1)); b=@("Phoenix Pact",(M skill_callphoenix 2 fireP 20 res_fire 15)); c=@("Hollow Vessel",(M cls_minionP 40 hpP -15 def -10)); k=@("Grand Summoner",(M cls_minionCap 3 cls_minionP 40 spellP -20 meleeP -30)) }
+ @{ id="undisputed"; n="Undisputed"; base="boxer"; d="The Boxer with every belt: faster hands, a harder chin and a finisher nobody gets up from."; gate=(M unarmedP 10 aspd 3); small=@((M unarmedP 6),(M aspd 3),(M evade 1.5))
+    a=@("Championship Rounds",(M skill_onetwo 2 skill_haymaker 1 skill_hundredfists 1)); b=@("Iron Chin",(M tenacity 30 hpP 12 thorns 15)); c=@("All In",(M cls_resP 50 powerP 30 def -20)); k=@("Undisputed",(M unarmedP 50 aspd 15 cls_resGain 40 finisherStun 0.6 move 8 block -25)) }
+ @{ id="archangel"; n="Archangel"; base="angel"; d="The Angel at the head of the host: judgement from on high, and wings that never tire."; gate=(M holyP 8 healP 6); small=@((M holyP 6),(M healP 5),(M jumpP 6))
+    a=@("Choir of Heaven",(M skill_judgement 2 skill_lightjavelin 1 skill_seraphmend 1)); b=@("Sixfold Wings",(M cls_formDur 50 jumpP 40 move 8)); c=@("Martyr's Light",(M holyP 30 cls_resGain 30 hpP -15)); k=@("Archangel",(M holyP 40 healP 30 cls_formP 30 judgedChance 15 res_shadow 20 res_fire -15)) }
+ @{ id="archfiend"; n="Archdemon"; base="demon"; d="The Demon who rules a circle of hell: every price paid in blood buys twice as much."; gate=(M fireP 8 leech 1); small=@((M fireP 6),(M shadowP 6),(M leech 0.5))
+    a=@("Infernal Rites",(M skill_hellfireslash 2 skill_hellfireorb 1 skill_abyssaleruption 1)); b=@("Wings of the Pit",(M cls_formDur 40 cls_formP 25 res_fire 20)); c=@("Blood Price",(M cls_resGain 40 allP 15 healIn -30)); k=@("Archdemon",(M fireP 40 shadowP 40 cls_resP 50 leech 3 res_holy -40)) }
  @{ id="ironclad"; n="Ironclad"; base="warden"; d="The Warden as a walking wall: nothing gets through, and nothing hurries you."; gate=(M hp 30 def 8); small=@((M hp 20),(M axeP 7),(M bleedP 8))
     a=@("Line Holder",(M skill_warcry 2 skill_shieldbash 1 skill_taunt 1)); b=@("Rend",(M bleedChance 20 bleedP 30 armorPenP 15)); c=@("Rooted",(M def 30 tenacity 25 move -10)); k=@("Ironclad",(M def 45 hpP 20 thorns 30 res_fire 15 res_frost 15 res_lightning 15 aspd -12 move -8)) }
 )
@@ -181,22 +209,22 @@ $paths = [ordered]@{}
 foreach ($ap in $Adv) {
   $i = [array]::IndexOf($classes, $ap.base); if ($i -lt 0) { throw "advanced path $($ap.id): no base wedge $($ap.base)" }
   $a = -90 + $i * $d; $col = $Theme[$ap.base].col; $si = 0
-  $p = P 700 $a; $g = Add-Node $p[0] $p[1] "gate" $ap.n $ap.gate $col $ap.id $ap.d
+  $p = P (700 * $RA) $a; $g = Add-Node $p[0] $p[1] "gate" $ap.n $ap.gate $col $ap.id $ap.d
   $paths[$ap.id] = [ordered]@{ n = $ap.n; base = $ap.base; baseName = $names[$ap.base]; root = $g; d = $ap.d; col = $col }
   $prev = $g; $sp = @()
-  foreach ($r in 850, 1000, 1150, 1300, 1450, 1600) { $m = $ap.small[$si++ % 3]; $p = P $r $a; $x = Add-Node $p[0] $p[1] "small" (SmallName $m) $m $col $ap.id; Link $prev $x; $prev = $x; $sp += $x }
-  $p = P 1780 $a; $ks = Add-Node $p[0] $p[1] "key" $ap.k[0] $ap.k[1] $col $ap.id; Link $prev $ks
+  foreach ($r in 850, 1000, 1150, 1300, 1450, 1600) { $m = $ap.small[$si++ % 3]; $p = P ($r * $RA) $a; $x = Add-Node $p[0] $p[1] "small" (SmallName $m) $m $col $ap.id; Link $prev $x; $prev = $x; $sp += $x }
+  $p = P (1780 * $RA) $a; $ks = Add-Node $p[0] $p[1] "key" $ap.k[0] $ap.k[1] $col $ap.id; Link $prev $ks
   # skills notable off the second small; passive behind a small off the third; pact behind a small off the fifth
-  $p = P 1040 ($a - $d * 0.33); $x = Add-Node $p[0] $p[1] "notable" $ap.a[0] $ap.a[1] $col $ap.id; Link $sp[1] $x
-  $m = $ap.small[$si++ % 3]; $p = P 1200 ($a + $d * 0.28); $s1 = Add-Node $p[0] $p[1] "small" (SmallName $m) $m $col $ap.id; Link $sp[2] $s1
-  $p = P 1330 ($a + $d * 0.36); $x = Add-Node $p[0] $p[1] "notable" $ap.b[0] $ap.b[1] $col $ap.id; Link $s1 $x
-  $m = $ap.small[$si++ % 3]; $p = P 1500 ($a - $d * 0.24); $s2 = Add-Node $p[0] $p[1] "small" (SmallName $m) $m $col $ap.id; Link $sp[4] $s2
-  $p = P 1640 ($a - $d * 0.3); $x = Add-Node $p[0] $p[1] "notable" $ap.c[0] $ap.c[1] $col $ap.id "A pact: power with a price."; Link $s2 $x
+  $p = P (1040 * $RA) ($a - $d * 0.33); $x = Add-Node $p[0] $p[1] "notable" $ap.a[0] $ap.a[1] $col $ap.id; Link $sp[1] $x
+  $m = $ap.small[$si++ % 3]; $p = P (1200 * $RA) ($a + $d * 0.28); $s1 = Add-Node $p[0] $p[1] "small" (SmallName $m) $m $col $ap.id; Link $sp[2] $s1
+  $p = P (1330 * $RA) ($a + $d * 0.36); $x = Add-Node $p[0] $p[1] "notable" $ap.b[0] $ap.b[1] $col $ap.id; Link $s1 $x
+  $m = $ap.small[$si++ % 3]; $p = P (1500 * $RA) ($a - $d * 0.24); $s2 = Add-Node $p[0] $p[1] "small" (SmallName $m) $m $col $ap.id; Link $sp[4] $s2
+  $p = P (1640 * $RA) ($a - $d * 0.3); $x = Add-Node $p[0] $p[1] "notable" $ap.c[0] $ap.c[1] $col $ap.id "A pact: power with a price."; Link $s2 $x
 }
 foreach ($c in $classes) { if (-not ($Adv | Where-Object { $_.base -eq $c })) { throw "no advanced path for $c" } }
 foreach ($nd in $nodes) { $nd.adj = @($adj[$nd.id] | Sort-Object) }
 $out = [ordered]@{ _help = "Generated by tools/gen_tree.ps1 (edit that, then run it). The ADVANCED tree (A-15): a second layer of the skill tree window. unlock.points = points a hero must have invested in the base tree before any advanced node can be taken; a path's gate also needs its base path's keystone OR unlock.armNodes nodes of that base path. Advanced nodes cost the same skill tree points (data/progression.json levelUp.tree per level). paths: advanced id -> name, base path (arm in data/skilltree.json), root = its gate node (ids here are local; the game adds the base tree's node count). Node types: gate, small, notable, key (capstone)."
-  version = $version; unlock = [ordered]@{ points = 100; armNodes = 8 }; rings = @(700, 1780); paths = $paths; nodes = $nodes }
+  version = $version; unlock = [ordered]@{ points = 100; armNodes = 8 }; rings = @((700 * $RA), (1780 * $RA)); paths = $paths; nodes = $nodes }
 $json = $out | ConvertTo-Json -Depth 6 -Compress
 [IO.File]::WriteAllText((Join-Path $root "data\skilltree_adv.json"), $json, (New-Object Text.UTF8Encoding $false))
 "advanced nodes: $($nodes.Count), paths: $($paths.Count)"

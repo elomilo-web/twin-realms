@@ -9,7 +9,7 @@ namespace TwinRealms;
 /// </summary>
 public partial class Player
 {
-    readonly Dictionary<string, float> _skillCd = new(), _skillCdMax = new(), _autoCd = new();
+    readonly Dictionary<string, float> _skillCd = new(), _skillCdMax = new(), _autoCd = new(); readonly List<string> _cdKeys = new();
     SkillCalc? _castSkill, _atkSkill; bool _castFxDone;
     public readonly List<(string id, Dictionary<string, float> mods, float t)> Buffs = new();
     // leap / dash movement
@@ -215,8 +215,9 @@ public partial class Player
         BusyWatchdog(dt); RuneTick(dt);   // trigger runes: low health / mana and the combat timer (TriggerRunes.cs)
         if (_spinLeft > 0 && _atkSkill == null) _spinLeft = 0;            // a spin with no skill behind it is over
         if (_moveT > 0 && _moveSkill == null) _moveT = 0;                 // so is a leap or dash with none
-        foreach (var k in new List<string>(_skillCd.Keys)) _skillCd[k] = Mathf.Max(0, _skillCd[k] - dt);
-        foreach (var k in new List<string>(_autoCd.Keys)) _autoCd[k] = Mathf.Max(0, _autoCd[k] - dt);
+        _cdKeys.Clear(); foreach (var k in _skillCd.Keys) _cdKeys.Add(k); foreach (var k in _cdKeys) _skillCd[k] = Mathf.Max(0, _skillCd[k] - dt);   // reused key list: no allocation per frame
+        _cdKeys.Clear(); foreach (var k in _autoCd.Keys) _cdKeys.Add(k); foreach (var k in _cdKeys) _autoCd[k] = Mathf.Max(0, _autoCd[k] - dt);
+        ClassTick(dt);   // 2026-12-06 class resource, forms, minions (PlayerSkillsClass.cs)
         bool changed = false;
         for (int i = Buffs.Count - 1; i >= 0; i--) { var b = Buffs[i]; b.t -= dt; Buffs[i] = b; if (b.t <= 0) { Buffs.RemoveAt(i); changed = true; } }
         if (changed) Game.RecalcTree();
@@ -284,6 +285,7 @@ public partial class Player
     void Execute(SkillCalc c, Enemy? forced = null, bool echo = false)
     {
         using var _prof = Prof.Scope(Prof.PlayerCast);   // frame profiler part: one spell's effect made (Prof.cs)
+        if (!echo) ClassOnCast(c);   // 2026-12-06: class resource gained / spent, the Elementalist stance's element (PlayerSkillsClass.cs)
         var k = c.Def; var origin = MuzzlePos(); var col = Dmg.TypeColor(c.Type);
         SpellStyles.Note(c);   // F-12: impacts and beams of this skill look up its power
         if (!_castFxDone) CastFx(c, origin); _castFxDone = false;   // weapon skills and auto-casts: the cast animation plays at the impact

@@ -25,7 +25,7 @@ public static class SpellIcon
     {
         if (_has.TryGetValue(skill, out var b)) return b;
         string path = IconArt.Dir + skill + ".png";
-        b = ResourceLoader.Exists(path) || FileAccess.FileExists(path);
+        b = ResourceLoader.Exists(path) || FileAccess.FileExists(path) || IconArt.RuntimeIds.Contains(skill);   // (2026-12-06: new class skills are drawn at run time until their PNGs exist)
         if (!b && _warned.Add(skill)) GD.PushWarning($"[ICONS] no icon {path}: using the old vector glyph (run --gen-icons)");
         return _has[skill] = b;
     }
@@ -41,6 +41,7 @@ public static class SpellIcon
                 string path = IconArt.Dir + icon[(icon.IndexOf(':') + 1)..] + ".png";
                 if (ResourceLoader.Exists(path)) t = ResourceLoader.Load<Texture2D>(path);
                 else if (FileAccess.FileExists(path)) { var img = Image.LoadFromFile(ProjectSettings.GlobalizePath(path)); if (img != null) t = ImageTexture.CreateFromImage(img); }
+                else if (icon[(icon.IndexOf(':') + 1)..] is var rid && IconArt.RuntimeIds.Contains(rid)) t = ImageTexture.CreateFromImage(IconArt.Render(rid, Skills.Get(rid)?.Type ?? "physical", 64));   // no PNG yet: draw it now
             }
             else if (icon.StartsWith("ed:") && ParseEd(icon) is { } e) t = ImageTexture.CreateFromImage(IconArt.RenderEditor(e.shape, e.symbol, e.bg, e.fg, e.border, 64));
             else if (icon.StartsWith("png:") && FromB64(icon[4..]) is { } im) t = ImageTexture.CreateFromImage(im);

@@ -34,7 +34,9 @@
   "spellblade": { "spell": 1, "martial": 1 }, "paladin": { "spell": 1, "martial": 1 },
   "warrior": { "martial": 2 }, "berserker": { "martial": 2 }, "lancer": { "martial": 2 }, "warden": { "martial": 2 },
   "rogue": { "archery": 2 }, "assassin": { "martial": 1, "archery": 1 },
-  "monk": { "martial": 2 }, "bard": { "spell": 2 }, "shaman": { "spell": 1, "martial": 1 }, "samurai": { "martial": 2 }, "chronomancer": { "spell": 2 }
+  "monk": { "martial": 2 }, "bard": { "spell": 2 }, "shaman": { "spell": 1, "martial": 1 }, "samurai": { "martial": 2 }, "chronomancer": { "spell": 2 },
+  "vampire": { "spell": 1, "martial": 1 }, "werewolf": { "martial": 2 }, "ninja": { "martial": 1, "archery": 1 }, "technomancer": { "spell": 2 }, "summoner": { "spell": 2 },
+  "elementalist": { "spell": 2 }, "boxer": { "martial": 2 }, "angel": { "spell": 1, "martial": 1 }, "demon": { "spell": 1, "martial": 1 }
  },
  "classFamilies": {
   "_help": "which starter kits a class gets",
@@ -42,7 +44,9 @@
   "spellblade": ["spell", "martial"], "paladin": ["spell", "martial"],
   "warrior": ["martial"], "berserker": ["martial"], "lancer": ["martial"], "warden": ["martial"],
   "rogue": ["archery"], "assassin": ["martial", "archery"],
-  "monk": ["martial"], "bard": ["spell"], "shaman": ["spell"], "samurai": ["martial"], "chronomancer": ["spell"]
+  "monk": ["martial"], "bard": ["spell"], "shaman": ["spell"], "samurai": ["martial"], "chronomancer": ["spell"],
+  "vampire": ["spell", "martial"], "werewolf": ["martial"], "ninja": ["martial", "archery"], "technomancer": ["spell"], "summoner": ["spell"],
+  "elementalist": ["spell"], "boxer": ["martial"], "angel": ["spell", "martial"], "demon": ["spell", "martial"]
  },
  "start": {
   "_classHelp": "F-34: a key named after a class is that class's own kit (its class cards, 'cls' in cards); given with the family kits.",

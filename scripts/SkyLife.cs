@@ -145,6 +145,7 @@ public partial class SkyLife : Node
     static void Register()
     {
         if (_reg) return; _reg = true;
+        CaveGen.RegisterOreCommand();   // /ores (CaveOres.cs)
         Commands.Register("sky", "Wandering fliers near you (SkyLife): sky; sky <kind> calls one now (cave, mountain, wisp, drake)", a =>
         {
             Load();

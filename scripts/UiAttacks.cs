@@ -49,7 +49,7 @@ public partial class Ui
         var hdr = new HBoxContainer(); mid.AddChild(hdr);
         var tl = Lbl($"{Attacks.StyleName(w).ToUpper()}   " + string.Concat(Enumerable.Range(0, Attacks.MaxRank).Select(i => i < b.Rank ? "◆" : "◇")) + $"  {b.Rank}/{Attacks.MaxRank}", 20, UiTheme.Title, hdr); tl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         if (b.Rank < Attacks.MaxRank) hdr.AddChild(Btn($"Mastery up (1 point): chain {Attacks.ChainLen(b.Rank + 1)}, rune slots {Attacks.Sockets(b.Rank + 1)}", () => Did(Attacks.RankUp(w)), true));
-        Header($"Chain  {b.Chain.Count}/{Attacks.ChainLen(b.Rank)}", mid);
+        Header($"Chain  {b.Chain.Count}/{Attacks.ChainCap(w, b.Rank)}", mid);
         var chainScroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 120) }; mid.AddChild(chainScroll);
         var chainBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; chainBox.AddThemeConstantOverride("separation", 5); chainScroll.AddChild(chainBox);
         if (b.Chain.Count == 0) Lbl("No swings yet. Add a step from the right.", 14, Dim, chainBox);

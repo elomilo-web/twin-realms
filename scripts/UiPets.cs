@@ -38,6 +38,18 @@ public partial class Ui
         var act = d.Pets.Find(p => p.Id == d.ActivePet);
         if (act != null) { Header("Companion", lv); PetEntry(lv, act); }
         if (d.Pets.Count > (act != null ? 1 : 0)) { Header($"Soul Box ({d.Pets.Count - (act != null ? 1 : 0)})", lv); foreach (var p in d.Pets) if (p != act) PetEntry(lv, p); }
+        // forms still known from creatures bound before and since released or traded (Shapeshift.cs)
+        var gone = d.Shapes.Where(t => EnemyDb.Has(t) && !d.Pets.Exists(p => p.Species == t)).ToList();
+        if (gone.Count > 0)
+        {
+            Header($"Known forms ({gone.Count})", lv);
+            foreach (var t in gone)
+            {
+                var box = CardBox(lv, false); var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); box.AddChild(h);
+                var nl = Lbl(PetDb.Species(t).Name, 15, Parch, h); nl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                ShapeButton(h, t, null);
+            }
+        }
 
         // ---- centre: preview, identity, stats, actions
         var mid = new VBoxContainer { CustomMinimumSize = new Vector2(330, 0) }; mid.AddThemeConstantOverride("separation", 4); row.AddChild(mid);
@@ -140,6 +152,35 @@ public partial class Ui
         Lbl(sp.Name + (p.Ko() ? $"  (in cube {p.KoT:0} s)" : ""), 12, Dim, col);
         var pb = new ProgressBar { MinValue = 0, MaxValue = 1, Value = p.Ko() ? 0 : p.HpFrac, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 5), MouseFilter = Control.MouseFilterEnum.Ignore };
         pb.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(.7f, .2f, .18f) }); pb.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(.1f, .08f, .07f) }); col.AddChild(pb);
+        // Summon / Ride / Transform (Shapeshift.cs): greyed out with the reason as the tooltip when it cannot be done now
+        var pl = Player.Instance; var acts = new HBoxContainer(); acts.AddThemeConstantOverride("separation", 4); col.AddChild(acts);
+        bool act = p.Id == Game.D.ActivePet;
+        var sb = Btn(act ? "Dismiss" : "Summon", () => { PetWorld.SetActive(act ? "" : p.Id); OpenPets(p.Id); }, true);
+        sb.TooltipText = act ? "Send it back to the Soul Box" : p.Ko() ? $"Make it your companion (it is in its cube for {p.KoT:0} s more)" : "Call it out to follow and fight beside you";
+        acts.AddChild(sb);
+        bool riding = pl != null && pl.MountIsPet && act;
+        string? rw = pl == null ? "No hero" : riding ? null : Shapeshift.WhyRide(pl, p.Species, p, false);
+        var rb = Btn(riding ? "Dismount" : "Ride", () => { Close(); var h = Player.Instance; if (h == null) return; if (riding) h.ToggleMount(true); else h.RidePet(p); }, true);
+        rb.Disabled = rw != null; rb.TooltipText = rw ?? (riding ? "Get down" : $"Ride {p.Name()} ({PetDb.Mount(p.Species, p.Level, p).Speed:0.0} m/s" + (Shapeshift.Flies(p.Species) ? ", flies" : "") + (Shapeshift.Swimmer(p.Species) ? ", swims" : "") + $"). Then the mount key ({Inputs.KeyOf(Inputs.Mount)}) rides it again.");
+        acts.AddChild(rb);
+        ShapeButton(acts, p.Species, p);
+    }
+    /// <summary>The Transform / Revert button of a pet or a known form.</summary>
+    void ShapeButton(Node parent, string type, PetState? p)
+    {
+        var pl = Player.Instance; bool shaped = pl?.Form != null && pl.Form.Shape == type;
+        string? fw = pl == null ? "No hero" : shaped ? null : Shapeshift.WhyForm(pl, type, p, false);
+        var fb = Btn(shaped ? "Revert" : "Transform", () => { Close(); Player.Instance?.ShapeInto(type, p); }, true);
+        fb.Disabled = fw != null;
+        if (fw != null) fb.TooltipText = fw;
+        else if (shaped) fb.TooltipText = "Become yourself again";
+        else
+        {
+            var f = Shapeshift.FormOf(type, p?.Level ?? Game.D.Level);
+            fb.TooltipText = $"Become a {f.Name} for up to {f.Dur:0} s ({Shapeshift.Cost():0} mana, then {Shapeshift.Upkeep():0.0}/s): speed x{f.Speed:0.0}, jump x{f.Jump:0.0}{(f.Fly ? ", flies" : "")}{(f.Swim ? ", swims" : "")}.\n"
+                + $"Attacks: {string.Join(", ", f.Abilities.ConvertAll(a => a.Name))}.\nKey {Inputs.KeyOf(Inputs.ShapeLast)} takes the last form again and changes back.";
+        }
+        parent.AddChild(fb);
     }
     void Bar(Node parent, string label, float val, float max, Color c)
     {
@@ -225,15 +266,20 @@ public partial class Ui
             AddRow(v, $"Become {p.Name()} for {SoulMerge.Duration(p):0} s (key {Inputs.KeyOf(Inputs.PetMerge)}): its body, speed{(sf.Fly ? ", flight" : "")} and skills ({moves}) replace yours; blows land on its health ({SoulMerge.PoolMax(p):0}), and if that runs out it goes to its cube. Recharges in {SoulMerge.Cooldown(p):0} s." + (why != null ? $"\n{why}" : ""),
                 Parch, merged ? "Part" : "Merge now", () => { Close(); Player.Instance?.PetMergeToggle(); }, merged || why == null);
         }
-        if (p.Mountable())
+        Header("Riding", v);
         {
-            Header("Riding", v);
-            bool canNow = p.Id == Game.D.ActivePet && !p.Ko();
-            AddRow(v, $"{p.Name()} can carry you ({PetDb.R("mountSpeedBase", 9) + p.Stats().Spd * PetDb.R("mountSpeedPerSpd", .03f):0.0} m/s). Mount key: {Inputs.KeyOf(Inputs.Mount)}.", Parch, "Ride now", () =>
-            {
-                if (!canNow) { Note("Set it active first", new Color(1, .6f, .5f)); return; }
-                Close(); var pl = Player.Instance; if (pl != null) { if (pl.Mounted) pl.ToggleMount(true); pl.ToggleMount(); }
-            }, canNow);
+            var pl = Player.Instance; string? why = pl == null ? "No hero" : Shapeshift.WhyRide(pl, p.Species, p, false);
+            string how = Shapeshift.Humanoid(p.Species) ? (p.Sp().NaturalH >= Shapeshift.R("shoulderFromH", 2.1f) ? "on its shoulders" : "piggy-back") : Shapeshift.Back(p.Species) ? "on its back" : EnemyDb.Get(p.Species).Kind == "quad" ? "in the saddle" : "on top";
+            var ms = PetDb.Mount(p.Species, p.Level, p);
+            AddRow(v, $"{p.Name()} carries you {how} ({ms.Speed:0.0} m/s{(Shapeshift.Flies(p.Species) ? ", flies" : "")}{(Shapeshift.Swimmer(p.Species) ? ", swims" : "")}). The mount key ({Inputs.KeyOf(Inputs.Mount)}) rides the pet you rode last." + (why != null ? $"\n{why}" : ""),
+                Parch, "Ride now", () => { Close(); Player.Instance?.RidePet(p); }, why == null);
+        }
+        Header("Shapeshift", v);
+        {
+            var pl = Player.Instance; string? why = pl == null ? "No hero" : Shapeshift.WhyForm(pl, p.Species, p, false); bool shaped = pl?.Form != null && pl.Form.Shape == p.Species;
+            var f = Shapeshift.FormOf(p.Species, p.Level);
+            AddRow(v, $"Become a {f.Name} for up to {f.Dur:0} s: its body, speed x{f.Speed:0.0}{(f.Fly ? ", flight" : "")}{(f.Swim ? ", swimming" : "")} and its own attacks ({string.Join(", ", f.Abilities.ConvertAll(a => a.Name))}). {Shapeshift.Cost():0} mana, then mana drains; key {Inputs.KeyOf(Inputs.ShapeLast)} (or {Inputs.KeyOf(Inputs.Use)}) changes back." + (why != null ? $"\n{why}" : ""),
+                Parch, shaped ? "Revert" : "Transform", () => { Close(); Player.Instance?.ShapeInto(p.Species, p); }, why == null);
         }
     }
 }

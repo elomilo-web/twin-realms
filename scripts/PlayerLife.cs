@@ -61,6 +61,7 @@ public partial class Player
         if (h > maxStep || Mathf.Abs(d.Y) > maxStep * 3) { _jumpAir = false; return; }   // a teleport or a load: nothing counts
         if (Flying || Dead) { _jumpAir = false; return; }
         if (Mounted) LifeSkills.Moved("riding", h);
+        else if (InBoat != null) LifeSkills.Moved("sailing", h);   // 2026-12-06: distance in a boat
         else if (Swimming) LifeSkills.Moved("swimming", h + Mathf.Abs(d.Y) * .5f);
         else if (_onLadder) { if (d.Y > 0) LifeSkills.Moved("climbing", d.Y); }
         else if (IsOnFloor() && h > .0005f)
@@ -128,6 +129,8 @@ public partial class Player
     readonly HashSet<long> _placedCells = new();
     internal void DevNotePlaced(Vector3I c) => NotePlaced(c);
     void NotePlaced(Vector3I c) { if (_placedCells.Count > 4096) _placedCells.Clear(); _placedCells.Add(BlockArea.BKey(c.X, c.Y, c.Z)); }
+    /// <summary>2026-12-06: a block set down from the pack by hand (PlayerBlocks): carpentry XP and its free-block perk (before the block is taken).</summary>
+    void LifeBuilt(Vector3I c, byte bid) => LifeSkills.Built(c, Blocks.Def(bid));
     static float DigMul(BlockDef def) => Mathf.Max(.2f, 1 + StatPipeline.Key(def.Tool == "axe" ? "chopP" : "digP") / 100f);
     /// <summary>A block dug out by hand: mining (woodcutting for axe blocks) XP by hardness, and the perks: an extra drop, a gem.
     /// Blocks you placed yourself give nothing back (placing and digging the same block is not practice).</summary>
@@ -137,6 +140,7 @@ public partial class Player
         bool wood = def.Tool == "axe"; string sk = wood ? "woodcutting" : "mining";
         bool ore = def.Key.EndsWith("_ore");
         LifeSkills.Award(sk, .6f + Mathf.Max(0, def.Hardness) * (ore ? 3f : .8f));
+        if (!wood) LifeSkills.Dug(b, def);   // 2026-12-06 archaeology: soil, ruins, deep blocks; relic finds (LifeSkillsHooks.cs)
         var at = Blocks.Centre(b);
         string item = Blocks.DropItem(def.Drops);
         if (item != "" && GD.Randf() * 100f < StatPipeline.Key(wood ? "chopExtraChance" : "mineDropChance")) { GatherDb.Give(item, 1, at); MineBonus++; }

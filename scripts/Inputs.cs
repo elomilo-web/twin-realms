@@ -31,6 +31,7 @@ public static class Inputs
     public static bool IsBuildOnly(string id) => _buildOnly.Contains(id);
     public const string PetsUi = "ui_pets", ThrowCube = "throw_cube", CubeNext = "cube_next", PetStay = "pet_stay";   // pets (UiPets.cs, Cube.cs, Pet.cs)
     public const string PetMerge = "pet_merge";   // Soul Merge: become your active pet / change back (PlayerPetMerge.cs); default ; (every letter is taken)
+    public const string ShapeLast = "shape_last"; // Shapeshift: become the last creature form / change back (Shapeshift.cs); default ' beside ;
     public const string View = "toggle_view";   // third / first person (CameraRig.cs, Settings.FirstPerson)
     public const string Dive = "swim_down";     // swimming: dive / swim down (Roll does it too, so the pad's B / Circle dives) (PlayerSwim.cs)
     public const string Sneak = "sneak";        // sneak toggle: slower, monsters notice you from less far (PlayerLife.cs, F-25)
@@ -48,12 +49,12 @@ public static class Inputs
         (Sprint, "Sprint"), (Jump, "Jump"), (Roll, "Roll"), (Attack, "Attack (hold to keep the chain going)"), (Heavy, "Heavy attack"), (Guard, "Guard (any weapon; tap just before a blow to parry)"),
         (Spell1, "Skill 1"), (Spell2, "Skill 2"), (Spell3, "Skill 3"), (Spell4, "Skill 4"), ("spell5", "Skill 5"), ("spell6", "Skill 6"),
         (Macro1, "Macro 1 (tap: play once, hold: loop)"), (Macro2, "Macro 2 (tap: play once, hold: loop)"),
-        (PotHp, "Health potion"), (PotMp, "Mana potion"), (Use, "Interact"), (Realm, "Shift realm"), (Mount, "Horse"),
+        (PotHp, "Health potion"), (PotMp, "Mana potion"), (Use, "Interact"), (Realm, "Shift realm"), (Mount, "Ride (last mount, else the horse)"),
         (Lock, "Lock on / next target"), (Unlock, "Release lock-on"),
         (Pack, "Pack"), (Journal, "Journal"), (Map, "Map"), (Tree, "Skill tree"), (SkillsUi, "Skills"), (AttacksUi, "Basic attacks"), (ModsUi, "Skill runes"), (SpellcraftUi, "Spellcraft (says where: spells are crafted at a Skill Crafting Table)"), (Pause, "Menu"),
         (Flag, "Flag for review (screenshot + report)"),
         (BuildMode, "Build mode (dig and place blocks)"), (BlockRotate, "Rotate block (build mode)"),
-        (PetsUi, "Pets"), (ThrowCube, "Throw Soul Cube"), (CubeNext, "Next Soul Cube tier"), (PetStay, "Pet: follow / stay"), (PetMerge, "Soul Merge: become your pet / change back"),
+        (PetsUi, "Pets"), (ThrowCube, "Throw Soul Cube"), (CubeNext, "Next Soul Cube tier"), (PetStay, "Pet: follow / stay"), (PetMerge, "Soul Merge: become your pet / change back"), (ShapeLast, "Shapeshift: last creature form / change back"),
         (View, "Switch first / third person"), (Dive, "Swim down / dive (in water; Roll also dives)"),
         (Sneak, "Sneak / crouch (toggle; Caps Lock too by default)"),
         (Instrument, "Instrument: take out / put away (1-8 play, Shift an octave up)"),
@@ -78,6 +79,7 @@ public static class Inputs
         Bind(BuildMode, Key.N); Bind(BlockRotate, Key.Y);
         Bind(PetsUi, Key.P); Bind(ThrowCube, Key.V); Bind(CubeNext, Key.Comma); Bind(PetStay, Key.Period);
         Bind(PetMerge, Key.Semicolon);   // Soul Merge (PlayerPetMerge.cs): beside the other pet keys , and .
+        Bind(ShapeLast, Key.Apostrophe); // Shapeshift (Shapeshift.cs): beside Soul Merge
         Bind(View, Key.F5);   // Minecraft's view key (V throws Soul Cubes)
         Bind(Instrument, Key.Key9);   // F-40: next to the note keys 1-8 (7 is the fishing rod, which waits while an instrument is out)
         Bind(Rod, Key.Key7);          // the fishing rod (Fishing.cs); no pad default: it used to share D-pad Down with Skill 3

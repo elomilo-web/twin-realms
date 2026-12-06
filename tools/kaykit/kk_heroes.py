@@ -826,13 +826,169 @@ def build_parts(cls, c):
               tag(tube("tband", V(0, .02, 2.16), V(0, .02, 2.26), .415, .42, p["trim"], seg=24, bevel=0), "Head"),
               tag(cone("hg1", V(0, -.44, 2.38), V(0, -.44, 2.28), .08, p["trim"], seg=10), "Head"),
               tag(cone("hg2", V(0, -.44, 2.38), V(0, -.44, 2.48), .08, p["trim"], seg=10), "Head")]
+    # ---- 2026-12-06 class pass: nine new classes (data/classes.json)
+    elif cls == "vampire":   # velvet longcoat, red waistcoat, cravat, a towering collar and a crimson cape
+        p = P(cls, coat="3a0a18", vest="b0182c", trim="e0c070", pants="1e1418", cape="b0182c", lining="2a0a10")
+        B += legs({**c, **p}, boots="black") + torso({**c, "tunic": p["coat"]}) + arms({**c, "tunic": p["coat"]}, hand="white")
+        B += [chest(p["vest"], w=.6, d=.46, top=1.16, bot=.66)] + belt(c["black"], z=.64, h=.07, buckle=p["trim"])
+        B += skirt(p["coat"], top=.64, bot=.18, flare=1.22, front_slit=True)
+        B += [tag(box("cravat", V(0, -.262, 1.08), (.14, .04, .16), c["white"], bevel=.03, taper=(.6, 1)), "spine_03"),
+              tag(ball("brooch", V(0, -.29, 1.02), .045, p["vest"], scale=(1, .5, 1)), "spine_03")]
+        for z in (.8, .92): B.append(tag(ball("button", V(0, -.25, z), .028, p["trim"], scale=(1, .5, 1)), "spine_02"))
+        for s in (1, -1): B.append(tag(tube("cuff", V(s * .62, 0, 1.105), V(s * .72, 0, 1.105), .115, .14, p["vest"], bevel=.01), f"lowerarm_{'l' if s > 0 else 'r'}"))
+        C += cape(p["cape"], top=1.18, bot=.12, flare=1.45)
+        C += [tag(box("hicollar", V(0, .16, 1.38), (.86, .07, .44), p["lining"], bevel=.03, taper=(1.4, 1)), "spine_03")]
+        for s in (1, -1): C.append(tag(box("collarwing", V(s * .42, .02, 1.36), (.07, .32, .4), p["lining"], bevel=.03, rot=Q("Z", s * .5)), "spine_03"))
+        H += [tag(torus("circlet", V(0, .0, 1.97), .53, .03, p["trim"], scale=(1, .9, 1)), "Head"),
+              tag(ball("ruby", V(0, -.48, 1.97), .06, p["vest"], scale=(1, .6, 1.3)), "Head")]
+        hair = "tuft"
+    elif cls == "werewolf":   # bare-armed, a fur mantle, wolf ears and tail, claws on both hands
+        p = P(cls, vest="5a4030", pants="4a3a2a", fur="8a6a4a", inner="d89a8a", claw="f0e8d8")
+        B += legs({**c, **p}, boots="dfur") + torso({**c, "tunic": p["vest"]}) + arms({**c, "tunic": c["skin"]}, hand="skin")
+        B += [tag(ball("mantle", V(0, .04, 1.16), .36, p["fur"], scale=(1.3, 1.1, .5)), "spine_03")]
+        B += wrap_strap(c["dleather"], (.28, -.25, 1.15), (-.28, -.25, .62), w=.08) + belt(c["dleather"], z=.58, h=.12, buckle=c["bone"])
+        B += skirt(p["pants"], top=.56, bot=.3, flare=1.3) + bracers(c["dfur"])
+        for s in (1, -1):
+            sd = "l" if s > 0 else "r"
+            for i, dy in enumerate((-.07, 0, .07)):
+                B.append(tag(cone("claw", V(s * .86, -.04 + dy, 1.12), V(s * 1.0, -.08 + dy * 1.3, 1.08), .028, p["claw"], seg=6), f"hand_{sd}"))
+            # wolf ears on the head (always on: a helmet hides the hair, not these)
+            B.append(tag(cone("ear", V(s * .36, .05, 2.12), V(s * .5, .08, 2.62), .19, p["fur"], seg=4), "Head"))
+            B.append(tag(cone("earin", V(s * .36, -.06, 2.14), V(s * .48, -.03, 2.54), .11, p["inner"], seg=4), "Head"))
+        tail = [V(0, .3, .62), V(0, .56, .46), V(0, .82, .5), V(0, 1.0, .7)]
+        for i in range(3): B.append(tag(tube("tail", tail[i], tail[i + 1], .13 - i * .02, .11 - i * .02, p["fur"], seg=12, bevel=0), "pelvis"))
+        B.append(tag(ball("tailtip", tail[3], .1, c["fur"], scale=(1, 1, 1.3)), "pelvis"))
+        hair = "spiky"
+    elif cls == "ninja":   # black shinobi suit, a red scarf and headband, a face mask
+        p = P(cls, suit="22222e", scarf="c82424", wrap="3a3a4a", plate="c4ccd6")
+        B += legs({**c, "pants": p["suit"]}, boots="black") + torso({**c, "tunic": p["suit"]}) + arms({**c, "tunic": p["suit"]}, hand="black")
+        B += belt(p["scarf"], z=.6, h=.1) + skirt(p["suit"], top=.6, bot=.36, flare=1.12)
+        B += [tag(box("sashtail", V(.18, -.28, .46), (.08, .03, .3), p["scarf"], bevel=.01, rot=Q("Y", -.2)), "pelvis")]
+        B += [tag(tube("wrap", V(s * .58, 0, 1.105), V(s * .72, 0, 1.105), .108, .108, p["wrap"], bevel=.02), f"lowerarm_{'l' if s > 0 else 'r'}") for s in (1, -1)]
+        B += [tag(tube("shinwrap", V(s * .168, 0, .32), V(s * .17, 0, .18), .118, .112, p["wrap"], bevel=.02), f"calf_{'l' if s > 0 else 'r'}") for s in (1, -1)]
+        B += [tag(torus("scarf", V(0, .01, 1.22), .29, .09, p["scarf"], scale=(1.1, 1.05, 1)), "spine_03")]
+        B += [strap(c["dleather"], (-.26, -.27, 1.18), (.26, -.27, .66))]
+        B += [tag(box("tantosheath", V(-.1, .34, .9), (.08, .06, .7), c["black"], bevel=.02, rot=Q("Y", .7)), "spine_02", "spine_03")]
+        C += [tag(box("scarftail", V(.1, .34, 1.0), (.16, .03, .5), p["scarf"], bevel=.01, rot=Q("Y", -.3)), "spine_03", "spine_02"),
+              tag(box("scarftail2", V(-.06, .36, .92), (.14, .03, .45), p["scarf"], bevel=.01, rot=Q("Y", .2)), "spine_03", "spine_02")]
+        H += hood(p["suit"], tip=False)
+        H += [tag(box("mask", V(0, -.44, 1.5), (.84, .06, .26), p["suit"], bevel=.05), "Head"),
+              tag(torus("headband", V(0, 0, 1.92), .56, .045, p["scarf"], scale=(1, .92, 1)), "Head"),
+              tag(box("hbplate", V(0, -.52, 1.92), (.3, .04, .14), p["plate"], bevel=.02), "Head")]
+        hair = "spiky"
+    elif cls == "technomancer":   # work coat, a riveted vest, gauntlets, a backpack reactor and brass goggles
+        p = P(cls, coat="8a5a2a", vest="3a4a5a", pants="4a3a2a", brass="d8a040")
+        core = mat(f"{cls}_core", "5ad8ff", .3, 0.0, 2.0)
+        B += legs({**c, **p}, boots="boot") + torso({**c, "tunic": p["coat"]}) + arms({**c, "tunic": p["coat"]}, hand="dleather")
+        B += [chest(p["vest"], w=.64, d=.48, top=1.16, bot=.66)] + belt(c["dleather"], buckle=p["brass"]) + skirt(p["coat"], top=.62, bot=.26, flare=1.2)
+        for z in (.78, .9, 1.02):
+            for s in (1, -1): B.append(tag(ball("rivet", V(s * .2, -.25, z), .025, p["brass"]), "spine_02"))
+        B += gloves(c["dsteel"]) + [tag(ball("pauld", V(.28, 0, 1.18), .19, p["brass"], scale=(1.25, 1.15, .75), cut=-.25), "upperarm_l")]
+        B += [tag(ball("gaunt", V(-.62, 0, 1.105), .13, c["dsteel"], scale=(1.4, 1, 1)), "lowerarm_r"),
+              tag(ball("gauntcore", V(-.62, -.12, 1.11), .05, core), "lowerarm_r")]
+        B += [tag(box("pack", V(0, .4, .92), (.5, .26, .5), c["dsteel"], bevel=.06), "spine_02", "spine_03"),
+              tag(ball("packcore", V(0, .54, .92), .1, core, scale=(1, .5, 1)), "spine_02", "spine_03")]
+        for s in (1, -1): B.append(tag(tube("exhaust", V(s * .18, .42, 1.14), V(s * .2, .46, 1.38), .055, .065, p["brass"], seg=10), "spine_03"))
+        B += [strap(c["dleather"], (s * .2, -.27, 1.18), (s * .2, -.27, .68)) for s in (1, -1)]
+        H += [tag(torus("gogband", V(0, 0, 1.95), .55, .04, c["dleather"], scale=(1, .92, 1)), "Head")]
+        for s in (1, -1):
+            H.append(tag(tube("goggle", V(s * .17, -.46, 2.0), V(s * .17, -.56, 2.0), .12, .12, p["brass"], seg=16, bevel=.01), "Head"))
+            H.append(tag(ball("lens", V(s * .17, -.565, 2.0), .095, core, scale=(1, .3, 1)), "Head"))
+        hair = "spiky"
+    elif cls == "summoner":   # a long violet robe, a gold-trimmed hood, a grimoire at the hip
+        p = P(cls, robe="3a2a6a", trim="d8b050", cape="c8a040", pants="2a2040", page="f0e8d0", cover="6a2a4a")
+        glow = mat(f"{cls}_glyph", "b090ff", .3, 0.0, 2.0)
+        B += legs({**c, **p}, boots="dleather") + torso({**c, "tunic": p["robe"]}) + arms({**c, "tunic": p["robe"]})
+        B += skirt(p["robe"], top=.68, bot=.08, flare=1.35) + belt(p["trim"], z=.66, h=.08, buckle=glow)
+        B += [tag(tube("hem", V(0, .01, .08), V(0, .01, .14), .5, .48, p["trim"], seg=20, bevel=.01), "thigh_l", "thigh_r", "pelvis")]
+        B += [tag(box("book", V(.4, -.02, .62), (.1, .3, .38), p["cover"], bevel=.03), "pelvis"),
+              tag(box("pages", V(.41, -.02, .62), (.11, .27, .34), p["page"], bevel=.01), "pelvis"),
+              tag(ball("bookgem", V(.46, -.02, .62), .04, glow), "pelvis")]
+        B += necklace(p["trim"], pendant=glow, z=1.2)
+        for s in (1, -1): B.append(tag(tube("cuff", V(s * .62, 0, 1.105), V(s * .72, 0, 1.105), .12, .15, p["trim"], bevel=.01), f"lowerarm_{'l' if s > 0 else 'r'}"))
+        C += cape(p["cape"], collar=p["trim"])
+        H += hood(p["robe"], tip=True)
+        H += [tag(torus("hoodtrim", V(0, -.28, 1.72), .48, .03, p["trim"], scale=(1, .5, 1.05), rot=Q("X", math.pi / 2)), "Head"),
+              tag(ball("hoodgem", V(0, -.5, 2.08), .055, glow, scale=(1, .6, 1.3)), "Head")]
+    elif cls == "elementalist":   # an ember robe with a sky-blue sash and the four element stones
+        p = P(cls, robe="c85a28", sash="2a6ab0", trim="f2d060", pants="5a3a2a")
+        stones = [mat(f"{cls}_fire", "ff7a20", .3, 0, 1.5), mat(f"{cls}_frost", "8ad8ff", .3, 0, 1.5), mat(f"{cls}_storm", "c0a0ff", .3, 0, 1.5), mat(f"{cls}_earth", "8a6a3a", .5)]
+        B += legs({**c, **p}, boots="dleather") + torso({**c, "tunic": p["robe"]}) + arms({**c, "tunic": p["robe"]})
+        B += skirt(p["robe"], top=.68, bot=.1, flare=1.32) + belt(p["trim"], z=.66, h=.08)
+        B += wrap_strap(p["sash"], (.3, -.25, 1.15), (-.3, -.25, .62), w=.1)
+        for i, st in enumerate(stones):
+            a = math.pi * (.3 + .4 * i / 3)
+            B.append(tag(ball("stone", V(math.cos(a) * .36, -math.sin(a) * .28, .66), .055, st), "pelvis", "spine_01"))
+        B += [tag(torus("collar", V(0, .02, 1.2), .3, .07, p["sash"]), "spine_03")]
+        C += cape(p["sash"], top=1.18, bot=.3, flare=1.3)
+        H += [tag(torus("circlet", V(0, .0, 1.96), .53, .035, p["trim"], scale=(1, .9, 1)), "Head")]
+        for i, st in enumerate(stones): H.append(tag(ball("cgem", V(-.24 + i * .16, -.49, 1.97), .045, st, scale=(1, .6, 1.2)), "Head"))
+        hair = "tuft"
+    elif cls == "boxer":   # a singlet, boxing shorts, hand wraps and big gloves, a headband
+        p = P(cls, singlet="f0f0f0", shorts="c83030", band="c83030", glove="d02020", tape="f4f4f4", shoe="f4f4f4")
+        B += legs({**c, "pants": c["skin"], "boot": p["shoe"]}, boots="boot") + torso({**c, "tunic": p["singlet"]}) + arms({**c, "tunic": c["skin"]}, hand="skin")
+        B += [tag(box("stripe", V(0, -.25, .9), (.06, .02, .5), p["shorts"], bevel=.005), "spine_02")]
+        B += skirt(p["shorts"], top=.64, bot=.36, flare=1.28) + belt(p["tape"], z=.63, h=.1)
+        for s in (1, -1):
+            sd = "l" if s > 0 else "r"
+            B.append(tag(ball("bglove", V(s * .82, -.01, 1.105), .16, p["glove"], scale=(1.1, 1.0, 1.05)), f"hand_{sd}"))
+            B.append(tag(tube("bcuff", V(s * .62, 0, 1.105), V(s * .72, 0, 1.105), .12, .13, p["tape"], bevel=.02), f"lowerarm_{sd}"))
+        H += [tag(torus("headband", V(0, 0, 1.92), .56, .05, p["band"], scale=(1, .92, 1)), "Head"),
+              tag(box("bandtail", V(.1, .5, 1.85), (.08, .03, .28), p["band"], bevel=.01, rot=Q("Y", -.3)), "Head")]
+        hair = "spiky"
+    elif cls == "angel":   # white robe under a gold breastplate, feathered wings and a halo
+        p = P(cls, robe="f4f0e0", armor="e8d8a0", trim="e8c860", pants="d8d0c0", wing="ffffff")
+        halo = mat(f"{cls}_halo", "ffe07a", .3, 0, 2.5)
+        B += legs({**c, **p}, boots="leather") + torso({**c, "tunic": p["robe"]}) + arms({**c, "tunic": p["robe"]})
+        B += [chest(p["armor"], top=1.2, bot=.66)] + belt(p["trim"], z=.64, h=.08, buckle=halo) + skirt(p["robe"], top=.64, bot=.14, flare=1.32)
+        B += pauldrons(p["trim"], r=.17, flat=.7)
+        for s in (1, -1):
+            w = [(x * 1.45, z * 1.45) for x, z in ((0, 0), (.3, .22), (.62, .5), (.78, .42), (.7, .2), (.58, .02), (.42, -.18), (.22, -.3), (.06, -.18))]
+            B.append(tag(poly_extrude("wing", w, .06, p["wing"], plane="xz", at=(s * .12, .34, 1.0), rot=(Q("Z", math.pi) if s < 0 else None)), "spine_03", "spine_02"))
+            for i in range(3):
+                B.append(tag(poly_extrude("feather", [(0, 0), (.1, -.05), (.24, -.2), (.05, -.12)], .04, p["wing"], plane="xz",
+                                          at=(s * (.62 + i * .17), .36, 1.0 - i * .17), rot=(Q("Z", math.pi) if s < 0 else None)), "spine_03", "spine_02"))
+        B.append(tag(torus("halo", V(0, .05, 2.42), .34, .04, halo, scale=(1, .95, 1)), "Head"))   # always on, floating above the head
+        C += cape(p["trim"], top=1.18, bot=.5, flare=1.2)
+        H += [tag(torus("laurel", V(0, 0, 1.96), .54, .04, p["trim"], scale=(1, .92, 1)), "Head")]
+        for s in (1, -1):
+            for i in range(3): H.append(tag(poly_extrude("lleaf", [(0, 0), (.06, .06), (0, .16), (-.06, .06)], .02, p["trim"], plane="xz", at=(s * (.3 + i * .08), -.4 + i * .1, 1.98), rot=Q("Y", s * (.6 + i * .2))), "Head"))
+    elif cls == "demon":   # a dark harness, spiked pauldrons, horns, a spade tail and an ember cape
+        p = P(cls, harness="4a1010", pants="2a1010", cape="c02a10", trim="e04a1a", horn="2a1a1a")
+        ember = mat(f"{cls}_ember", "ff5a1a", .3, 0, 2.0)
+        B += legs({**c, **p}, boots="black") + torso({**c, "tunic": p["harness"]}) + arms({**c, "tunic": c["skin"]}, hand="black")
+        B += wrap_strap(c["black"], (.28, -.25, 1.15), (-.28, -.25, .62), w=.09) + belt(c["black"], z=.6, h=.12, buckle=ember)
+        B += skirt(p["pants"], top=.58, bot=.28, flare=1.3) + bracers(c["black"])
+        B += pauldrons(c["black"], r=.19, flat=.7, trim=p["trim"], spikes=p["horn"])
+        B += [tag(ball("sigil", V(0, -.27, .92), .06, ember, scale=(1, .4, 1)), "spine_02")]
+        for s in (1, -1):   # horns (always on: they grow from the head, not the hat)
+            B += horn(p["horn"], [V(s * .34, -.1, 2.12), V(s * .5, -.08, 2.32), V(s * .52, .02, 2.5), V(s * .42, .1, 2.62)], .1, .015)
+        tail = [V(0, .28, .58), V(0, .48, .42), V(0, .7, .4), V(0, .86, .5)]
+        for i in range(3): B.append(tag(tube("tail", tail[i], tail[i + 1], .06 - i * .012, .05 - i * .012, p["harness"], seg=10, bevel=0), "pelvis"))
+        B.append(tag(poly_extrude("spade", [(0, 0), (.12, .08), (0, .24), (-.12, .08)], .03, p["trim"], plane="yz", at=(0, .86, .48)), "pelvis"))
+        C += cape(p["cape"], top=1.18, bot=.15, flare=1.4)
+        H += [tag(torus("crown", V(0, 0, 1.96), .53, .04, p["horn"], scale=(1, .9, 1)), "Head")]
+        for i in range(5): H.append(tag(cone("cspike", V(-.3 + i * .15, -.4, 2.0), V(-.3 + i * .15, -.42, 2.18 - abs(i - 2) * .04), .04, p["horn"], seg=6), "Head"))
+        hair = "spiky"
     else:
         raise KeyError(cls)
     return {"Body": B, hatname: H, "Cape": C, "hair": hair}
 
 
 CLASSES = ["warrior", "rogue", "mage", "paladin", "berserker", "assassin", "spellblade", "cleric", "druid", "necromancer", "warlock",
-           "lancer", "warden", "monk", "bard", "shaman", "samurai", "chronomancer"]
+           "lancer", "warden", "monk", "bard", "shaman", "samurai", "chronomancer",
+           "vampire", "werewolf", "ninja", "technomancer", "summoner", "elementalist", "boxer", "angel", "demon"]
+NEW_CLASSES_2026_12_06 = ["vampire", "werewolf", "ninja", "technomancer", "summoner", "elementalist", "boxer", "angel", "demon"]
+
+
+def export_classes(classes):
+    """Builds and exports only these classes (KC_<Class>.glb); the skeleton is the shared one, so the race kit and gear need no re-export."""
+    written = []
+    for cl in classes:
+        wipe(); arm = build_class(cl)
+        p = os.path.join(OUT, f"KC_{_char(cl)}.glb"); export(arm, p); written.append(p)
+    wipe()
+    return written
 
 
 def _char(cls): return "".join(w.capitalize() for w in cls.split("_"))

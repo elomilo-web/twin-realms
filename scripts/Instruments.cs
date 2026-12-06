@@ -292,7 +292,7 @@ public partial class Instruments : Node3D
         bool blow = d.Kind == "blow";
         var p = Emit(pl, d, note, high, blow && !held ? d.Hold : -1f);
         if (blow && held) { Release(note); _held[note] = p; }
-        Lit[note] = .4f; LitHigh[note] = high; NotesPlayed++;
+        Lit[note] = .4f; LitHigh[note] = high; NotesPlayed++; LifeSkills.Played(note * 2 + (high ? 1 : 0));   // music XP (LifeSkillsHooks.cs)
         Net.I?.Tune(d.Idx, note, high);
         _lastNote = _clock; if (_sessNotes == 0 || _clock - _sessAt > InstrumentDb.Window) _sessNotes = 0; _sessNotes++; _sessAt = _clock;
     }
@@ -377,6 +377,7 @@ public partial class Instruments : Node3D
         _npcNext[r.Id] = _clock + InstrumentDb.Cooldown * (.8f + (float)_rng.NextDouble() * .6f);
         L.N.Say(line); L.N.Emote(happy ? "cheer" : "guard", 1.8f);   // "guard": folded arms
         Reactions++; LastReaction = $"{r.Name} ({r.Role}, standing {rep}{(night ? ", night" : "")}): \"{line}\"{(happy ? " cheers" : " grumbles")}";
+        LifeSkills.Applause(happy);   // music XP; tips with the musicTip perk (LifeSkillsHooks.cs)
         if (!happy) return;
         if (_clock - _coinAt > InstrumentDb.CoinEvery && _rng.NextDouble() < InstrumentDb.CoinChance)
         {

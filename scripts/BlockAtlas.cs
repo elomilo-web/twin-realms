@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
@@ -11,7 +11,7 @@ namespace TwinRealms;
 /// small float texture. The mesher puts a face's look index in UV2.x and sends it to one of two shared surfaces (opaque, see-through), so a
 /// chunk draws in 1-2 surfaces plus water instead of one per block face kind. The shader repeats exactly what the per-face
 /// StandardMaterial3D did (Blocks.KkTile: world triplanar at one tile per block, sharpness 40, nearest-with-mipmaps (anisotropic, as
-/// WorldEnv makes them when look.json env.anisoTiles), vertex colour times tint, emission = (tint + tile) * glow), the Shadow realm tint
+/// WorldEnv makes them when look.json env.anisoTiles), vertex colour times tint, emission = tint * tile * glow), the Shadow realm tint
 /// World.Track gives (realm_t) and the toon look Toon.Apply gives (look.json "toon"; perf.json blocks.atlasToon false = plain lit).
 /// Faces that are not tiles (water, the flat or old look) keep their own materials. Built on the main thread when BlockWorld makes its slots.
 /// </summary>
@@ -47,7 +47,7 @@ public static class BlockAtlas
         int cell = 0;
         foreach (var d in defs)
         {
-            if (d.Id == 0 || d.Fluid == "water") continue;
+            if (d.Id == 0 || d.Fluid is "water" or "lava") continue;   // water keeps its shader, lava its own (LavaLook)
             foreach (var f in new[] { Blocks.Face.Top, Blocks.Face.Side, Blocks.Face.Bottom })
             {
                 if (d.IsFluid && f != Blocks.Face.Side) continue;   // a fluid's one slot (id * 3) is made from its side face (BlockWorld.MakeSlots)
@@ -176,7 +176,7 @@ void fragment() {
 	SPECULAR = 0.5;
 	ROUGHNESS = v_par.y;
 " + (blend ? "	ALPHA = mix(v_tint.a, 1.0, realm_t) * albedo_tex.a;\n" : "")
-  + (useRim ? "	RIM = " + F(rim) + ";\n	RIM_TINT = " + F(rimTint) + ";\n" : "") + @"	EMISSION = (to_linear(tint) + samp.rgb) * v_par.z;
+  + (useRim ? "	RIM = " + F(rim) + ";\n	RIM_TINT = " + F(rimTint) + ";\n" : "") + @"	EMISSION = to_linear(tint) * samp.rgb * v_par.z;   // tint TIMES tile (2026-12-06: tint + tile added a white floor, so glowing blocks read white)
 }
 ";
     }

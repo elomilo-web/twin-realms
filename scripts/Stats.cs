@@ -10,7 +10,7 @@ public class QuestState { public int S; public int N; }   // S: 0 none, 1 active
 public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
 {
     void IJsonOnDeserializing.OnDeserializing() => StatScale = 0;   // a save without "StatScale" is from before the number scale
-    void IJsonOnDeserialized.OnDeserialized() => DamageMath.MigrateHero(this);
+    void IJsonOnDeserialized.OnDeserialized() { DamageMath.MigrateHero(this); Shapeshift.Migrate(this); }   // (Shapeshift: older saves learn the forms of the pets they own)
     public string Name = "Hero", Class = "warrior", Race = "human", Body = "male";   // Body: base model (male/female)
     public HeroLook Look = new();   // the character creator's choices (AvatarLook.cs, focus F-36): body, face, hair, skin, markings, voice. Older saves load with the plain race look.
     public static readonly string[] Slots = { "weapon", "shield", "head", "armor", "hands", "feet", "trinket", "cape" };
@@ -64,9 +64,11 @@ public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
     public int ToolsVer;   // 2026-12-05 tools became pack items (Tools.cs ToolDb.Ensure, data/tools.json): 0 = the old owned tiers above are turned into items once
     public int Rod = 0;                                 // fishing rod owned (Fishing.cs, F-23): 0 none, 1 rod; older saves load without one
     public Dictionary<string, int> Life = new();        // life skill XP by id ("fishing"; LifeSkills.cs, F-23/F-24); older saves load with none
+    public int LifeVer;                                  // 2026-12-06: the life-skill migration done (LifeSkills.Migrate seeds the new skills once); older saves load with 0
     public List<string> Recipes = new();                // cooking recipes learned (data/cooking.json; Cooking.cs, F-24); older saves load with the starting ones
     public List<string> BuildBar = new();                 // build-mode hotbar: up to 9 block keys (PlayerBlocks.cs), filled from the blocks owned
     public Dictionary<string, int> BoxMats = new();       // the Builder's Box storage (BuilderBox.cs): blocks and furniture by pack material id. Older saves load with none.
+    public Dictionary<string, string> SmithDesigns = new(); // 2026-12-06: named weapon ("F1;...") and armour ("A1;...") designs saved at the Smithing Bench (SmithBench.cs)
     public List<Item> BoxTools = new(); public int BoxRod; // 2026-12-05: life tools kept in the Builder's Box (tool items; the fishing rod as a count). Older saves load with none.
     // pickup filter (Pack > Pickup filter): items below PickRar or of a slot in PickSkip are left on the ground (PickScrap: disassembled instead). Set pieces are always picked up.
     public int PickRar = 0; public List<string> PickSkip = new(); public bool PickScrap = false;
@@ -86,6 +88,9 @@ public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
     // Pets (Bound Souls, scripts/PetDb.cs): every bound soul (party + Soul Box), the one out in the world, Soul Cubes by tier and the tier thrown. Older saves load with none.
     public List<PetState> Pets = new(); public string ActivePet = "";
     public Dictionary<string, int> Cubes = new(); public string CubeSel = "iron";
+    // Shapeshift (Shapeshift.cs, data/shapeshift.json): every creature type ever bound (its form stays known after the pet is gone), the last
+    // form taken (the Shapeshift key) and the pet id last ridden (the mount key). ShapeVer 0 = older save: Shapeshift.Migrate fills Shapes from the pets.
+    public List<string> Shapes = new(); public string LastForm = "", LastRide = ""; public int ShapeVer = 0;
     // Soul Duels (scripts/SoulDuel.cs): the ladder rank fought next (index into pets.json duel.ranks), duels won and lost. Pet trading escrow
     // (PetTrade.cs): pets taken out for a trade in flight (put back if it falls through). Older saves load with none.
     public int DuelRank = 0, SoulWins = 0, SoulLosses = 0;

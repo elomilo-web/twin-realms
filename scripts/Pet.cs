@@ -297,7 +297,7 @@ public static class PetWorld
     public static bool Riding;                      // the hero rides the active pet (Player.Mounted with a pet body)
     public static Enemy? HeroFoe; static float _heroFoeT;
 
-    public static PetState? Active { get { var d = Game.D; return d.ActivePet == "" ? null : d.Pets.Find(p => p.Id == d.ActivePet); } }
+    public static PetState? Active { get { var d = Game.D; if (d.ActivePet == "") return null; foreach (var p in d.Pets) if (p.Id == d.ActivePet) return p; return null; } }   // (a loop: read every tick, no closure)
     public static bool CanMount => Active is { } a && a.Mountable() && !a.Ko();
     public static float MountSpeed => Active is { } a ? PetDb.Mount(a.Species, a.Level, a).Speed : 10.5f;
     /// <summary>The active pet is out and within rules.mountNear metres of the hero (riding starts from beside it).</summary>
@@ -342,6 +342,7 @@ public static class PetWorld
         foreach (var pet in d.Pets) if (pet.KoT > 0) { pet.KoT -= dt; if (pet.KoT <= 0) { pet.KoT = 0; pet.HpFrac = 1; if (pet.Id == d.ActivePet) Ui.Note($"{pet.Name()} has recovered", new Color(.6f, 1f, .7f)); } }
         _heroFoeT -= dt; if (_heroFoeT <= 0) HeroFoe = null;
         if (SoulMerge.CdLeft > 0) SoulMerge.CdLeft = Mathf.Max(0, SoulMerge.CdLeft - dt);
+        if (Shapeshift.CdLeft > 0) Shapeshift.CdLeft = Mathf.Max(0, Shapeshift.CdLeft - dt);   // (Shapeshift.cs)
         var a = Active; bool valid = Out != null && GodotObject.IsInstanceValid(Out);
         if (a != null && valid && Out!.Visible && !Out.Dead) { a.Bond = Mathf.Min(100, a.Bond + dt / 60f * PetDb.R("bondPerMinute", .5f)); }
         bool want = a != null && !a.Ko() && !Riding && !p.Merged && Allowed && !p.Dead && Game.Root != null;   // (Soul Merge: the pet is inside the hero, PlayerPetMerge.cs)

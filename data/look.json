@@ -56,6 +56,7 @@
    "hair": { "day": ["7a6c84", "988aa0", "b8a4ac"], "night": ["5e62a0", "7c80b8", "9a92c4"] }
   }
  },
+ "lava": { "_help": "lava blocks (scripts/LavaLook.cs, 2026-12-06, the owner: lava is not white): body = molten colour, crack = the brighter seams between crust plates, crust = the dark plates; bodyEnergy / crackEnergy = emission strength (keep the crack under ~2.5 and body under the env glowThreshold 1.8 so ACES and the glow leave it orange, not white); crustAmount 0..1 = how much dark crust; scale = pattern size per block; flow / fall = drift speed on top / down falling sides (blocks per s); pulse = brightness throb. Light: the nearest lights lava surfaces (sampled every lightGrid blocks) carry a shadowless orange OmniLight3D (lightColor, lightRange m, lightEnergy); lights 0 = off. blocks.json lavaShader 0 = back to the old glowing tile.", "body": "d8400c", "crack": "ffb02a", "crust": "2a1610", "bodyEnergy": 1.3, "crackEnergy": 2.4, "crustAmount": 0.85, "scale": 0.55, "flow": 0.06, "fall": 0.5, "pulse": 0.15, "lights": 6, "lightGrid": 4, "lightColor": "ff7326", "lightRange": 9, "lightEnergy": 1.6 },
  "env": {
   "_help": "tonemapMode: 0 linear, 1 reinhard, 2 filmic, 3 aces, 4 agx. Bright chibi toy look (2026-12-04): ACES at a higher exposure, gentle contrast and a little extra saturation; a warm sun over a bright sky-blue fill so shadows stay soft and colourful, light haze, soft contact shadows (SSAO). The old 'KayKit, made darker' values are in _dark.",
   "tonemapMode": 3,

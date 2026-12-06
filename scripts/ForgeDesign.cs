@@ -242,13 +242,76 @@ public sealed class ForgeDesign
         return Mathf.Clamp(blade, .45f, 1.35f) * (.9f + .1f * Mathf.Clamp(others, .5f, 2f)) * (1f + .03f * spikes);
     }
 
+    // ---------------------------------------------------------------- measurements (2026-12-06: length, width, weight, reach, family)
+    /// <summary>Density of a material in g/cm3 (game values: gold is kept wieldable).</summary>
+    public static float Dens(string key) => key switch
+    {
+        "wood" => .7f, "leather" => .9f, "iron" => 7.8f, "steel" => 7.85f, "gold" => 11f, "silver" => 10.5f, "crystal" => 2.6f,
+        "mithril" => 3.2f, "runed" => 7f, _ => 4f,
+    };
+    /// <summary>What the drawing measures: hand to tip and overall length, the widest row of the blade / head (m), the weight (kg) from
+    /// every painted cell's volume and its part's material (blades thin, grips and pommels thick), and where the weight sits (balance:
+    /// metres above the hand).</summary>
+    public (float reach, float length, float width, float weight, float balance) Measure()
+    {
+        var (cs, cw) = CellSize(Wt); int top = TopRow, bot = BottomRow; if (top < 0) return (0, 0, 0, 0, 0);
+        float w = 0, moment = 0; int widest = 0;
+        for (int y = 0; y < H; y++)
+        {
+            int rowBlade = 0;
+            for (int x = 0; x < W; x++)
+            {
+                byte p = this[x, y]; if (p == Empty) continue; if (p == Blade) rowBlade++;
+                float thick = p switch { Blade => .0035f, Guard => .008f, Grip => .016f, _ => .014f };
+                float kg = cs * cw * thick * Dens(MatOf(p)) * 1000f; w += kg; moment += kg * (y - HandRow) * cs;
+            }
+            widest = Math.Max(widest, rowBlade);
+        }
+        foreach (var s in Stamps) w += .03f * s.Size * Dens(s.Mat);
+        return ((top - HandRow + .5f) * cs, (top - bot + 1) * cs, widest * cw, w, w > 0 ? moment / w : 0);
+    }
+    /// <summary>The family the drawn shape reads as (Sword, Greatsword, Dagger, Axe, Mace, Spear), from the blade / head's size, how far up
+    /// the handle it sits and whether it hangs to one side; and the weapon type of that family (from the types allowed).</summary>
+    public (string family, string type) GuessType(List<string> types)
+    {
+        int minY = H, maxY = -1, minX = W, maxX = -1, n = 0; float sx = 0;
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (this[x, y] == Blade) { n++; sx += x; minY = Math.Min(minY, y); maxY = Math.Max(maxY, y); minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); }
+        if (n == 0) return ("", Wt);
+        int bh = maxY - minY + 1, bw = maxX - minX + 1, shaft = minY - HandRow; float off = Math.Abs(sx / n - (W - 1) * .5f);
+        string fam = shaft > 10 && bh <= 12 ? (off > 1.5f ? "Axe" : bw >= 6 ? "Mace" : "Spear") : bh <= 9 ? "Dagger" : bh >= 18 ? "Greatsword" : "Sword";
+        bool big = TopRow >= 26;
+        string[] want = fam switch
+        {
+            "Axe" => big ? new[] { "greataxe", "axe" } : new[] { "axe", "greataxe" },
+            "Mace" => big ? new[] { "warhammer", "mace" } : new[] { "mace", "warhammer" },
+            "Spear" => new[] { "spear", "halberd" }, "Dagger" => new[] { "dagger", "kunai" },
+            "Greatsword" => new[] { "greatsword", "katana" }, _ => new[] { "sword" },
+        };
+        foreach (var t in want) if (types.Contains(t)) return (fam, t);
+        return (fam, Wt);
+    }
+    /// <summary>For combat and hitboxes (read only): the forged weapon's reach in metres from the hand, the blade's width, its weight and
+    /// how it swings: reach / arc / speed factors as Weapons.Sized applies them to the swing (from Item.Size, which the design sets).</summary>
+    public static (float reachM, float widthM, float weightKg, float reachMul, float arcMul, float speedMul)? HitboxOf(Item? it)
+    {
+        if (Of(it) is not { } d) return null; var m = d.Measure();
+        return (m.reach, m.width, m.weight, Weapons.SizeReach(it), Weapons.SizeArc(it), Weapons.SizeSpeed(it));
+    }
+    /// <summary>Damage from weight against the type's usual weight: heavier hits a little harder (up to +15%), lighter a little softer (to -15%).</summary>
+    public float WeightMul()
+    {
+        var m = Measure(); if (m.weight <= 0) return 1f;
+        float usual = Family(Wt) switch { "Dagger" => .5f, "Greatsword" => 2.6f, "Axe" => 2f, "Mace" => 2.4f, "Spear" => 2f, "Staff" => 1.6f, _ => 1.3f };
+        return Mathf.Clamp(1f + .15f * Mathf.Log(m.weight / usual) / Mathf.Log(2f), .85f, 1.15f);
+    }
+
     /// <summary>A new weapon item from this design at this level.</summary>
     public Item MakeItem(int level, string name)
     {
         int rar = Rarity(); string? elem = Element();
         var it = Items.Roll(level, 0, "weapon", rar, elem ?? "", Wt);
         it.Wt = Wt; it.Model = null; it.Size = SizeFactor();
-        it.Dmg = Math.Max(1, Mathf.RoundToInt(it.Dmg * DamageMul()));
+        it.Dmg = Math.Max(1, Mathf.RoundToInt(it.Dmg * DamageMul() * WeightMul()));
         int gems = Math.Min(6, Stamps.Count(s => s.Kind is "gem" or "orb"));
         if (gems > 0) { it.Mp += 4 * gems; if (it.Sp > 0) it.Sp = (float)Math.Round(it.Sp * (1 + .05f * gems), 3); }
         string fallback = $"Forged {Mat(MatOf(Blade)).Name} {Weapons.Get(Wt).Name}";

@@ -136,7 +136,7 @@ public partial class Ui
                 if (d.Gold < g) { Note("Not enough gold", new Color(1, .5f, .5f)); Sfx.UiError(); return; }
                 if (d.Mats.GetValueOrDefault(m) <= 0) return;
                 d.Gold -= g; d.Mats[m]--; if (d.Mats[m] <= 0) d.Mats.Remove(m);
-                Inscriptions.Inscribe(it, rid, l); LifeSkills.Award("smithing", 3 * l); Sfx.Play("level"); Sfx.Play("heal", .5f, 1.4f);
+                Inscriptions.Inscribe(it, rid, l); LifeSkills.Enchanted(m, l); Sfx.Play("level"); Sfx.Play("heal", .5f, 1.4f);   // enchanting XP; the rune may be kept (LifeSkillsHooks.cs)
                 Note($"{it.Name} now bears {Inscriptions.Get(rid)?.Name} {Inscriptions.LvName(l)}", (Inscriptions.Get(rid)?.Col ?? UiTheme.Highlight).Lightened(.3f));
                 Changed(it); OpenRuneTable();
             }, true);

@@ -3,12 +3,16 @@ using Godot;
 namespace TwinRealms;
 
 /// <summary>
-/// Riding (A-19): one code path for the bought horse and for a mountable pet. Mount key: the active pet if it is big enough, not
-/// knocked out and beside the hero, else the horse. The hero sits on the species' own model (an Enemy body) at its saddle point;
-/// speed, gallop (sprint key, drains the mount's stamina), jump and flight (dragons, wyverns: Jump in the air) come from the species
-/// and its level (PetDb.Mount, pets.json rules mount*). While ridden the pet does not fight by itself; the pet order key makes it use
-/// its strongest attack (PetWorld.RiderSkill). Death, dungeons, the arena, boats, deep water and MountBlock end the ride; the pet
-/// then follows again. Friends see the species through the pose packet (MountNetCode, RemoteHeroMount.cs).
+/// Riding (A-19, every creature since 2026-12-06): one code path for the bought horse and for any captured creature tall enough to carry
+/// the hero (Shapeshift.WhyRide). Mount key: the pet ridden last (PlayerStats.LastRide), else the active pet, else the horse; the Pets
+/// menu's Ride button rides that pet straight away (it comes out of its cube under you and becomes the active pet). The hero sits on the
+/// species' own model (an Enemy body): an animal at its saddle at riding size, a humanoid piggy-back or on its shoulders, a slime or golem
+/// on top, a dragon on its back (MountSeat, Shapeshift.cs); a short creature shrinks the rider. Speed, gallop (sprint key, drains the mount's
+/// stamina), jump and flight (flyers: Jump in the air) come from the species and its level (PetDb.Mount, pets.json rules mount*); swimmers
+/// (shapeshift.json "swim") keep their rider in deep water. While ridden the pet does not fight by itself; the pet order key makes it use
+/// its strongest attack (PetWorld.RiderSkill). Death, dungeons, the arena, boats, deep water (non-swimmers) and MountBlock end the ride; the
+/// pet then follows again. The body capsule and the camera grow with the mount. Friends see the species through the pose packet
+/// (MountNetCode, RemoteHeroMount.cs). Dev: /ride &lt;enemyId&gt;.
 /// </summary>
 public partial class Player
 {
@@ -28,53 +32,84 @@ public partial class Player
     /// <summary>For the pose packet: 0 on foot, 1 the plain horse, 10 + species number for a creature mount.</summary>
     float MountNetCode { get { if (!Mounted) return 0; int i = _mountSpecies == "" ? -1 : PetDb.MountIndex(_mountSpecies); return i < 0 ? 1 : 10 + i; } }
 
+    static readonly Color RideBlue = new(0.7f, 0.8f, 1);
+    Vector3 _riderBase = Vector3.One; bool _riderScaled;   // a short mount shrinks the rider (MountSeat.RiderScale); the rig's own scale comes back after
+
+    /// <summary>The mount key: get down, or ride the last pet ridden, else the active pet, else the horse.</summary>
     public void ToggleMount(bool forceOff = false)
     {
-        if (forceOff || Mounted)
-        {
-            bool was = Mounted; Mounted = false; _horse.Visible = false; if (Flying && !(Wings.Worn || Admin.CanFly)) Flying = false;
-            if (_petMount != null) { _petMount.QueueFree(); _petMount = null; _petBody = null; foreach (var c in _horse.GetChildren()) if (c is MeshInstance3D mi) mi.Visible = true; }
-            _mountY = .9f; MountSt = MountStMax = 0;
-            if (_mountIsPet) { PetWorld.Riding = false; if (was && PetWorld.Active is { } pa) pa.Stay = false; }   // the pet comes out beside us and follows again
-            _mountIsPet = false; _mountSpecies = "";
-            return;
-        }
-        var blue = new Color(0.7f, 0.8f, 1);
+        if (forceOff || Mounted) { Dismount(); return; }
         if (Dead) return;
-        if (MountBlock != "") { Ui.Note(MountBlock, blue); return; }
-        if (Dungeon.Active || Arenas.Active) { Ui.Note("No riding here", blue); return; }
+        if (MountBlock != "") { Ui.Note(MountBlock, RideBlue); return; }
+        if (Dungeon.Active || Arenas.Active) { Ui.Note("No riding here", RideBlue); return; }
         if (InBoat != null) return;
-        if (Swimming) { Ui.Note("You cannot mount in deep water", blue); return; }
-        var a = PetWorld.Active; bool pet = false; string why = "";
-        if (a != null)
-        {
-            if (!a.Mountable()) why = a.Sp().NaturalH < PetDb.R("mountMinHeight", .8f) ? $"{a.Name()} is too small to ride" : $"{a.Name()} cannot be ridden";
-            else if (a.Ko()) why = $"{a.Name()} is still in its cube ({a.KoT:0} s)";
-            else if (!PetWorld.NearHero(this)) why = $"{a.Name()} is too far away to mount (call it to you: {Inputs.KeyOf(Inputs.PetStay)})";
-            else pet = true;
-        }
-        if (!pet && !Game.D.Horse) { Ui.Note(why != "" ? why + ". (Brynn sells a horse.)" : "You do not own a horse. Brynn sells one. (A mountable pet can carry you too.)", blue); return; }
-        if (!pet && why != "") Ui.Note(why + ": you take your horse", blue);
+        var d = Game.D; string? why = null;
+        PetState? last = null; if (d.LastRide != "") foreach (var p in d.Pets) if (p.Id == d.LastRide) { last = p; break; }
+        var act = PetWorld.Active;
+        if (last != null) { why = Shapeshift.WhyRide(this, last.Species, last, false); if (why == null) { RidePet(last); return; } }
+        if (act != null && act != last) { string? w2 = Shapeshift.WhyRide(this, act.Species, act, false); if (w2 == null) { RidePet(act); return; } why ??= w2; }
+        if (!d.Horse) { Ui.Note(why != null ? why + ". (Brynn sells a horse.)" : "You do not own a horse. Brynn sells one. (A captured creature can carry you too: Pets menu, Ride.)", RideBlue); return; }
+        if (Swimming) { Ui.Note("You cannot mount in deep water", RideBlue); return; }
+        if (why != null) Ui.Note(why + ": you take your horse", RideBlue);
+        MountUp(EnemyDb.Has("horse") ? "horse" : "", d.Level, null);
+    }
+
+    /// <summary>Ride this pet now (the Pets menu's Ride, the mount key): it becomes the active pet and comes out of its cube under you.</summary>
+    public void RidePet(PetState p)
+    {
+        string? why = Shapeshift.WhyRide(this, p.Species, p, false);
+        if (why != null) { Ui.Note(why, RideBlue); return; }
+        if (Mounted) Dismount();
+        if (Game.D.ActivePet != p.Id) PetWorld.SetActive(p.Id);
+        Game.D.LastRide = p.Id;
+        MountUp(p.Species, p.Level, p);
+    }
+
+    /// <summary>/ride: any creature at the hero's level, no pet behind it. Returns the text for the command bar.</summary>
+    public string RideSpecies(string species, bool dev)
+    {
+        string? why = Shapeshift.WhyRide(this, species, null, dev);
+        if (why != null) { Ui.Note(why, RideBlue); return why; }
+        if (Form != null) FormRevert(true);
+        if (Mounted) Dismount();
+        MountUp(species, Game.D.Level, null);
+        return $"riding a {PetDb.Species(species).Name} (seat {_mountY:0.00} m, speed {_ms.Speed:0.0} m/s{(_ms.Flies ? ", flies" : "")}{(Shapeshift.Swimmer(species) ? ", swims" : "")})";
+    }
+
+    void MountUp(string species, int level, PetState? pet)
+    {
         if (Sneaking) ToggleSneak(false);
-        Mounted = true; _horse.Visible = true; _mountIsPet = pet; _mountTired = false;
-        string species = pet ? a!.Species : EnemyDb.Has("horse") ? "horse" : ""; int level = pet ? a!.Level : Game.D.Level;
-        _mountSpecies = species;
-        if (pet) { PetWorld.Riding = true; PetWorld.Despawn(); }
+        Mounted = true; _horse.Visible = true; _mountIsPet = pet != null; _mountTired = false; _mountSpecies = species;
+        if (pet != null) { PetWorld.Riding = true; PetWorld.Despawn(); }
+        float rs = 1f, top = 1.8f, rad = .4f;
         if (species != "")
-        {   // the species' own model at riding size under the hero; the box horse stays as the fallback when the data has no horse
-            var sp = PetDb.Species(species); _ms = PetDb.Mount(species, level, pet ? a : null);
+        {   // the species' own model under the hero; the box horse stays as the fallback when the data has no horse
+            _ms = PetDb.Mount(species, level, pet); _ms.Flies = Shapeshift.Flies(species);
             foreach (var c in _horse.GetChildren()) if (c is MeshInstance3D mi) mi.Visible = false;
-            var holder = new Node3D { Scale = Vector3.One * sp.MountScale }; _horse.AddChild(holder);
+            var holder = new Node3D(); _horse.AddChild(holder);
             _petBody = Enemy.MakeBody(species, level); holder.AddChild(_petBody); _petMount = holder;
-            if (_petBody.Creature is { } cm)
-            {   // a procedural animal knows its saddle point (behind the withers)
-                var sd = cm.Saddle * sp.MountScale; _mountY = Mathf.Clamp(sd.Y - .5f + sp.SaddleUp, .2f, 4f); holder.Position = new Vector3(0, 0, -sd.Z - sp.SaddleFwd);
-            }
-            else _mountY = Mathf.Clamp(_petBody.HeightM() * sp.MountScale * .62f + sp.SaddleUp, .5f, 2.6f);
+            float hip = MountSeat.Place(_petBody, species, holder); rs = MountSeat.RiderScale(species);
+            _mountY = Mathf.Clamp(hip - MountSeat.HipH * rs, .2f, 4.6f);
+            top = _petBody.HeightM() * holder.Scale.X; rad = EnemyDb.Get(species).R * holder.Scale.X;
         }
         else { _ms = new MountStats { Speed = 10.5f, Gallop = 13f, Jump = 1f, Stamina = 80 }; _mountY = .9f; }
+        _riderBase = _model.Scale; _riderScaled = rs < .999f; if (_riderScaled) _model.Scale = _riderBase * rs;   // (the rig carries the race's height and bulk)
         MountStMax = MountSt = Mathf.Max(10, _ms.Stamina);
-        Ui.Note(pet ? $"You ride {a!.Name()}" + (_ms.Flies ? " (Jump in the air to fly)" : "") : "You mount your horse", new Color(0.8f, 0.9f, 1));
+        // the capsule covers mount and rider; the camera rises with the seat and pulls back for a big mount
+        BodySize(Mathf.Clamp(Mathf.Max(top, _mountY + 1.7f * rs), 1.8f, 3.6f), Mathf.Clamp(rad, .4f, .7f));
+        ViewH = 1.6f * rs + _mountY * .8f; ViewExtra = Mathf.Clamp((Mathf.Max(top, _mountY + 1.6f) - 2.4f) * .6f, 0f, 5f);
+        string nm = pet != null ? pet.Name() : species != "" && species != "horse" ? PetDb.Species(species).Name : "";
+        Ui.Note(nm != "" ? $"You ride {nm}" + (_ms.Flies ? $" ({Inputs.KeyOf(Inputs.Jump)} in the air to fly)" : "") + (Shapeshift.Swimmer(species) ? " (it swims)" : "") : "You mount your horse", new Color(0.8f, 0.9f, 1));
+    }
+
+    void Dismount()
+    {
+        bool was = Mounted; Mounted = false; _horse.Visible = false; if (Flying && !(Wings.Worn || Admin.CanFly)) Flying = false;
+        if (_petMount != null) { _petMount.QueueFree(); _petMount = null; _petBody = null; foreach (var c in _horse.GetChildren()) if (c is MeshInstance3D mi) mi.Visible = true; }
+        _mountY = .9f; MountSt = MountStMax = 0; if (_riderScaled) { _model.Scale = _riderBase; _riderScaled = false; }
+        if (was && Form == null) BodyNormal();
+        if (_mountIsPet) { PetWorld.Riding = false; if (was && PetWorld.Active is { } pa) pa.Stay = false; }   // the pet comes out beside us and follows again
+        _mountIsPet = false; _mountSpecies = "";
     }
 
     /// <summary>Ground speed on the mount this frame: a canter, or a gallop while the sprint key is held and the mount has breath left.</summary>
@@ -104,9 +139,9 @@ public partial class Player
     internal void MountTick(float dt)
     {
         if (!Mounted) return;
-        string why = Swimming ? "Your mount will not swim: you slide off" : MountBlock != "" ? MountBlock : Dungeon.Active || Arenas.Active ? "No riding here" : "";
+        string why = Swimming && !Shapeshift.Swimmer(_mountSpecies) ? "Your mount will not swim: you slide off" : MountBlock != "" ? MountBlock : Dungeon.Active || Arenas.Active ? "No riding here" : "";
         bool lost = _mountIsPet && (PetWorld.Active == null || PetWorld.Active.Ko() || PetWorld.Active.Species != _mountSpecies);
-        if (Dead || InBoat != null || lost || why != "") { ToggleMount(true); if (why != "" && !Dead) Ui.Note(why, new Color(0.7f, 0.8f, 1)); return; }
+        if (Dead || InBoat != null || lost || why != "") { ToggleMount(true); if (why != "" && !Dead) Ui.Note(why, RideBlue); return; }
         _mountRest -= dt;
         if (_mountRest <= 0 && !Flying) MountSt = Mathf.Min(MountStMax, MountSt + PetDb.R("mountStaminaRegen", 7) * dt);
     }

@@ -320,6 +320,7 @@ public partial class Player
                 {
                     BlockUse.Placed(a, at.X, at.Y, at.Z, BlockUse.Me);   // doors and chests: you own them (and may lock them)
                     NotePlaced(at);   // digging your own block back gives no mining XP (F-25 anti-spam)
+                    LifeBuilt(at, bid);   // carpentry XP and its free-block perk (PlayerLife.cs, LifeSkillsHooks.cs)
                     Stead.Placed(at, bid);   // A-24: a planted crop starts to grow
                     BuilderBox.Take(Blocks.Item(_sel), 1); Game.Notify();   // from the pack, else the Builder's Box (BuilderBox.cs)
                     BlockFx.PlacePuff(at.X, at.Y, at.Z, bid); _swingT = .28f; _swingSerial++; FaceBlockAim(); _barRefresh = 0;

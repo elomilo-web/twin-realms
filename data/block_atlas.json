@@ -874,6 +874,174 @@
   "p.grass.side": [
    9,
    13
+  ],
+  "p.ore2_coal_ore.top": [
+   10,
+   13
+  ],
+  "p.ore2_coal_ore.side": [
+   11,
+   13
+  ],
+  "p.ore2_coal_ore.bottom": [
+   12,
+   13
+  ],
+  "p.ore2_copper_ore.top": [
+   13,
+   13
+  ],
+  "p.ore2_copper_ore.side": [
+   14,
+   13
+  ],
+  "p.ore2_copper_ore.bottom": [
+   15,
+   13
+  ],
+  "p.ore2_iron_ore.top": [
+   0,
+   14
+  ],
+  "p.ore2_iron_ore.side": [
+   1,
+   14
+  ],
+  "p.ore2_iron_ore.bottom": [
+   2,
+   14
+  ],
+  "p.ore2_silver_ore.top": [
+   3,
+   14
+  ],
+  "p.ore2_silver_ore.side": [
+   4,
+   14
+  ],
+  "p.ore2_silver_ore.bottom": [
+   5,
+   14
+  ],
+  "p.ore2_gold_ore.top": [
+   6,
+   14
+  ],
+  "p.ore2_gold_ore.side": [
+   7,
+   14
+  ],
+  "p.ore2_gold_ore.bottom": [
+   8,
+   14
+  ],
+  "p.ore2_mithril_ore.top": [
+   9,
+   14
+  ],
+  "p.ore2_mithril_ore.side": [
+   10,
+   14
+  ],
+  "p.ore2_mithril_ore.bottom": [
+   11,
+   14
+  ],
+  "p.ore2_adamant_ore.top": [
+   12,
+   14
+  ],
+  "p.ore2_adamant_ore.side": [
+   13,
+   14
+  ],
+  "p.ore2_adamant_ore.bottom": [
+   14,
+   14
+  ],
+  "p.gem2_crystal_ore.top": [
+   15,
+   14
+  ],
+  "p.gem2_crystal_ore.side": [
+   0,
+   15
+  ],
+  "p.gem2_crystal_ore.bottom": [
+   1,
+   15
+  ],
+  "p.gem2_ruby_ore.top": [
+   2,
+   15
+  ],
+  "p.gem2_ruby_ore.side": [
+   3,
+   15
+  ],
+  "p.gem2_ruby_ore.bottom": [
+   4,
+   15
+  ],
+  "p.gem2_sapphire_ore.top": [
+   5,
+   15
+  ],
+  "p.gem2_sapphire_ore.side": [
+   6,
+   15
+  ],
+  "p.gem2_sapphire_ore.bottom": [
+   7,
+   15
+  ],
+  "p.gem2_emerald_ore.top": [
+   8,
+   15
+  ],
+  "p.gem2_emerald_ore.side": [
+   9,
+   15
+  ],
+  "p.gem2_emerald_ore.bottom": [
+   10,
+   15
+  ],
+  "p.gem2_topaz_ore.top": [
+   11,
+   15
+  ],
+  "p.gem2_topaz_ore.side": [
+   12,
+   15
+  ],
+  "p.gem2_topaz_ore.bottom": [
+   13,
+   15
+  ],
+  "p.gem2_diamond_ore.top": [
+   14,
+   15
+  ],
+  "p.gem2_diamond_ore.side": [
+   15,
+   15
+  ],
+  "p.gem2_diamond_ore.bottom": [
+   0,
+   16
+  ],
+  "p.gem2_onyx_ore.top": [
+   1,
+   16
+  ],
+  "p.gem2_onyx_ore.side": [
+   2,
+   16
+  ],
+  "p.gem2_onyx_ore.bottom": [
+   3,
+   16
   ]
  }
 }

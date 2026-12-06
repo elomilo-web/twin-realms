@@ -4,7 +4,7 @@
  "stations": {
   "hand":    { "n": "Hand Crafting",  "block": "",               "grid": 2, "tabs": ["hand"] },
   "table":   { "n": "Crafting Table", "block": "crafting_table", "grid": 3, "tabs": ["blocks"] },
-  "smith":   { "n": "Smithing Table", "block": "smithing_table", "grid": 3, "tabs": ["gear", "elem", "sets"] },
+  "smith":   { "n": "Smithing Bench", "block": "smithing_table", "grid": 3, "tabs": ["gear", "elem", "sets"] },
   "jeweler": { "n": "Jeweler's Table", "block": "jeweler_table", "grid": 3, "tabs": ["gems"], "_note": "gems are very rare finds; here they are fused, broken, cut from dust and crafted from crystals and cores (data/gems.json jeweler). Block in data/blocks_home.json, placeable in data/placeables.json." },
   "alchemy": { "n": "Alchemy Table",  "block": "alchemy_table",  "grid": 3, "tabs": ["pots"] },
   "forge":   { "n": "Forge",          "block": "forge",          "grid": 0, "tabs": [] },

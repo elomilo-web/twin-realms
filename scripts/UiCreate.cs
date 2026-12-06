@@ -285,7 +285,7 @@ public partial class Ui
                     Info();
                 }, 3, 14, races.Select(r => r.Desc).ToList());
                 Cap(body, "CLASS");
-                Group(body, classes.Select(c => c.Name).ToList(), classes.FindIndex(c => c.Id == _pickClass), i => { _pickClass = classes[i].Id; Info(); }, 3, 14, classes.Select(c => c.Desc).ToList());
+                Group(body, classes.Select(c => c.Name).ToList(), classes.FindIndex(c => c.Id == _pickClass), i => { _pickClass = classes[i].Id; Info(); }, 4, 14, classes.Select(c => c.Desc).ToList());
                 body.AddChild(info); Later(info, Info);   // (the race and class texts on the next frame: the creator opens a frame sooner)
                 break;
             }

@@ -2,7 +2,10 @@
   "_help": "Basic attack skills (scripts/Attacks.cs, menu: O or Skills > Basic attacks). Each weapon class has one, used by the attack button whenever that class is equipped. The player builds its chain from unlocked steps (light attacks run the chain in order, then start over) and sockets modifiers into it, like supports on spells. Unlocking steps and modifiers and ranking up costs skill points (the same points as spells). Steps: base = which of the weapon's combo swings (data/weapons.json) to borrow timing and hand poses from, 'power' for the power attack; then any of dmg (x weapon damage), arc, range, knock, stun, up, lunge, spin, critBonus, finisher, speed (x attack speed), stamina (x cost), status {id: chance}, and for ranged classes shots, spread (degrees), pierce, aoe (m). The 'start' steps are free and form the first chain.",
   "maxRank": 5,
   "rankDmgP": 8,
-  "chainByRank": [3, 4, 5, 6, 7],
+  "chainByRank": [4, 5, 6, 6, 7],
+  "_chainHelp": "2026-12-06 (the owner: fluid 4-6 hit chains): melee start chains are 4 steps (light / fast styles 5), ranged 3, the finisher last. chainVersion: a saved chain still on an older default (its steps an in-order part of the new start list) is brought up to the new start list once. chainPace: every chain step swings 1 + per x (chain length - 3) faster (at most max), so a 4-5 hit string takes about as long as the old 3-hit one; the power attack is not affected. The chain may be as long as its start list even at rank 1.",
+  "chainVersion": 2,
+  "chainPace": { "per": 0.25, "max": 1.5 },
   "socketsByRank": [1, 1, 2, 2, 3],
   "_animHelp": "anim = the attack animation a step plays (data/avatar.json \"attackAnims\"); powerAnim = the power attack's. rec (optional, per step) = the follow-through animation during its recovery.",
   "critical": { "_help": "Dark Souls pass: the animation of a critical blow (riposte after a parry, backstab), an attackAnims id in data/avatar.json; multipliers and ranges in data/tuning.json game.parry / game.backstab.", "anim": "riposte" },
@@ -17,139 +20,163 @@
 	"recLight": "", "recHeavy": "recHook"
   },
   "styles": {
-	"colossal": { "name": "Colossal Sword Forms", "start": ["heave", "reverse", "grave"], "powerAnim": "slam", "steps": {
+	"colossal": { "name": "Colossal Sword Forms", "start": ["heave", "reverse", "upheave", "grave"], "powerAnim": "slam", "steps": {
+		"upheave": { "anim": "rising", "n": "Upheave", "d": "Up from the ground: throws a foe into the air.", "base": 1 },
 		"heave": { "anim": "bigSwing", "n": "Heave", "d": "A slow sweep that clears a circle.", "base": 0 },
 		"reverse": { "anim": "backhand", "n": "Reverse Heave", "d": "The heavy return.", "base": 1 },
 		"grave": { "anim": "slam", "n": "Grave Maker", "d": "An overhead fall of iron that stuns.", "base": 2, "finisher": true },
 		"rend": { "anim": "hook", "n": "Rending Arc", "d": "A cut that bleeds.", "base": 0, "dmg": 1.0, "status": { "bleed": 0.5 }, "cost": 1, "req": 4 },
 		"titan": { "anim": "chop", "n": "Titan's Fall", "d": "A huge, slow blow that breaks guards.", "base": 2, "dmg": 2.4, "arc": 40, "speed": 0.62, "stamina": 1.6, "status": { "shred": 0.6 }, "finisher": true, "cost": 2, "req": 9 } } },
-	"colossalaxe": { "name": "Colossal Axe Forms", "start": ["fell", "split", "ruin"], "powerAnim": "bigSwing", "steps": {
+	"colossalaxe": { "name": "Colossal Axe Forms", "start": ["fell", "split", "spinhew", "ruin"], "powerAnim": "bigSwing", "steps": {
+		"spinhew": { "anim": "combo3", "n": "Spinning Hew", "d": "A full turn with the axe.", "base": 1 },
 		"fell": { "anim": "bigSwing", "n": "Fell", "d": "A wide felling cut.", "base": 0 },
 		"split": { "anim": "backhand", "n": "Split", "d": "The return through the trunk.", "base": 1 },
 		"ruin": { "anim": "slam", "n": "Ruin", "d": "Down through anything.", "base": 2, "finisher": true },
 		"gore": { "anim": "hook", "n": "Gore", "d": "A deep bleeding hack.", "base": 0, "dmg": 1.05, "status": { "bleed": 0.7 }, "cost": 1, "req": 4 },
 		"cleaveworld": { "anim": "combo3", "n": "World Cleaver", "d": "A full turn with the axe out at arm's length.", "base": 2, "dmg": 1.8, "arc": 180, "spin": 360, "speed": 0.8, "finisher": true, "cost": 2, "req": 9 } } },
-	"colossalhammer": { "name": "Colossal Hammer Forms", "start": ["quake", "quake2", "crater"], "powerAnim": "slam", "steps": {
+	"colossalhammer": { "name": "Colossal Hammer Forms", "start": ["quake", "quake2", "upswing", "crater"], "powerAnim": "slam", "steps": {
+		"upswing": { "anim": "rising", "n": "Upswing", "d": "From the ground up: launches a foe.", "base": 1 },
 		"quake": { "anim": "slam", "n": "Quake", "d": "A blow that shakes the ground and stuns.", "base": 0 },
 		"quake2": { "anim": "backhand", "n": "Aftershock", "d": "The swing back up.", "base": 1 },
 		"crater": { "anim": "chop", "n": "Crater", "d": "Throws foes into the air.", "base": 2, "finisher": true },
 		"daze": { "anim": "hook", "n": "Daze", "d": "Stuns longer.", "base": 0, "dmg": 0.9, "stun": 1.0, "cost": 1, "req": 3 },
 		"starfall": { "anim": "slam", "n": "Starfall", "d": "A blow from on high over a wide ring.", "base": 2, "dmg": 2.3, "arc": 180, "speed": 0.65, "stamina": 1.6, "up": 10, "finisher": true, "cost": 2, "req": 9 } } },
-	"pan": { "name": "Kitchen Brawling", "start": ["bonk", "bonk2", "dinner"], "powerAnim": "slam", "steps": {
+	"pan": { "name": "Kitchen Brawling", "start": ["bonk", "bonk2", "spinbonk", "dinner"], "powerAnim": "slam", "steps": {
+		"spinbonk": { "anim": "combo3", "n": "Spinning Bonk", "d": "Round and round.", "base": 1 },
 		"bonk": { "anim": "bash", "n": "Bonk", "d": "A ringing knock on the head.", "base": 0 },
 		"bonk2": { "anim": "backhand", "n": "Backhand Bonk", "d": "And the other side.", "base": 1 },
 		"dinner": { "anim": "slam", "n": "Dinner Bell", "d": "A full swing that stuns.", "base": 2, "finisher": true },
 		"flip": { "anim": "rising", "n": "Pancake Flip", "d": "Knocks a foe off its feet.", "base": 1, "dmg": 0.9, "up": 6, "cost": 1, "req": 3 },
 		"searing": { "anim": "combo1", "n": "Hot Pan", "d": "Fresh off the fire: burns.", "base": 0, "dmg": 0.9, "status": { "burn": 0.5 }, "cost": 1, "req": 5 } } },
-	"broom": { "name": "Sweeping", "start": ["sweep", "sweep2", "dustup"], "powerAnim": "combo3", "steps": {
+	"broom": { "name": "Sweeping", "start": ["sweep", "sweep2", "lift", "dustup"], "powerAnim": "combo3", "steps": {
+		"lift": { "anim": "rising", "n": "Upsweep", "d": "Sweeps a foe off its feet.", "base": 1 },
 		"sweep": { "anim": "bigSwing", "n": "Sweep", "d": "A wide sweep that pushes foes back.", "base": 0 },
 		"sweep2": { "anim": "backhand", "n": "Back Sweep", "d": "And back the other way.", "base": 1 },
 		"dustup": { "anim": "combo3", "n": "Dust Devil", "d": "A spinning sweep that lifts foes.", "base": 2, "finisher": true },
 		"poke": { "anim": "thrust", "n": "Bristle Poke", "d": "A quick jab to the face: weakens.", "base": 0, "dmg": 0.8, "arc": 20, "speed": 1.4, "stamina": 0.6, "status": { "weaken": 0.5 }, "cost": 1, "req": 2 },
 		"witchwind": { "anim": "combo2", "n": "Witch Wind", "d": "Chills what it sweeps.", "base": 1, "dmg": 1.0, "status": { "chill": 0.5 }, "cost": 1, "req": 5 } } },
-	"ladder": { "name": "Ladder Work", "start": ["swing", "ram", "topple"], "powerAnim": "charge", "steps": {
+	"ladder": { "name": "Ladder Work", "start": ["swing", "ram", "drop", "topple"], "powerAnim": "charge", "steps": {
+		"drop": { "anim": "chop", "n": "Drop", "d": "Straight down on a head.", "base": 1 },
 		"swing": { "anim": "bigSwing", "n": "Wide Swing", "d": "Everyone near goes over.", "base": 0 },
 		"ram": { "anim": "thrust", "n": "Ram", "d": "A straight shove from very far.", "base": 1 },
 		"topple": { "anim": "combo3", "n": "Topple", "d": "A full turn that knocks a crowd flat.", "base": 2, "finisher": true },
 		"scale": { "anim": "charge", "n": "Scale the Wall", "d": "A running charge.", "base": 1, "dmg": 1.2, "lunge": 3.0, "cost": 1, "req": 4 },
 		"rungs": { "anim": "slam", "n": "Rung Crusher", "d": "Bring it down on their heads: stuns.", "base": 2, "dmg": 1.6, "stun": 1.2, "finisher": true, "cost": 2, "req": 7 } } },
-	"door": { "name": "Doorkeeping", "start": ["slam", "slam2", "barricade"], "powerAnim": "slam", "steps": {
+	"door": { "name": "Doorkeeping", "start": ["slam", "slam2", "shove", "barricade"], "powerAnim": "slam", "steps": {
+		"shove": { "anim": "bash", "n": "Shove", "d": "The door driven forward.", "base": 1 },
 		"slam": { "anim": "bigSwing", "n": "Slam", "d": "A door in the face.", "base": 0 },
 		"slam2": { "anim": "backhand", "n": "Back Slam", "d": "And again on the way back.", "base": 1 },
 		"barricade": { "anim": "slam", "n": "Barricade", "d": "Flat down on a foe: a long stun.", "base": 2, "finisher": true },
 		"knock": { "anim": "bash", "n": "Knock Knock", "d": "Two quick raps.", "base": 0, "dmg": 0.7, "speed": 1.4, "stamina": 0.7, "cost": 1, "req": 3 },
 		"gatecrash": { "anim": "charge", "n": "Gatecrasher", "d": "Run them over with it.", "base": 1, "dmg": 1.4, "lunge": 3.5, "knock": 14, "cost": 2, "req": 7 } } },
-	"anchor": { "name": "Deep Water", "start": ["haul", "haul2", "drop"], "powerAnim": "slam", "steps": {
+	"anchor": { "name": "Deep Water", "start": ["haul", "haul2", "upcast", "drop"], "powerAnim": "slam", "steps": {
+		"upcast": { "anim": "rising", "n": "Upcast", "d": "Hauled up from the deep: launches.", "base": 1 },
 		"haul": { "anim": "bigSwing", "n": "Haul", "d": "A slow, crushing swing.", "base": 0 },
 		"haul2": { "anim": "backhand", "n": "Heave Back", "d": "The return.", "base": 1 },
 		"drop": { "anim": "combo3", "n": "Drop Anchor", "d": "A full turn on the chain.", "base": 2, "finisher": true },
 		"undertow": { "anim": "hook", "n": "Undertow", "d": "Cold sea: chills.", "base": 0, "dmg": 1.0, "status": { "chill": 0.7 }, "cost": 1, "req": 4 },
 		"keelhaul": { "anim": "slam", "n": "Keelhaul", "d": "Straight down from overhead.", "base": 2, "dmg": 2.3, "arc": 40, "speed": 0.65, "stun": 1.5, "finisher": true, "cost": 2, "req": 8 } } },
-	"lamppost": { "name": "Street Fighting", "start": ["swat", "swat2", "lightsout"], "powerAnim": "combo3", "steps": {
+	"lamppost": { "name": "Street Fighting", "start": ["swat", "swat2", "jab", "lightsout"], "powerAnim": "combo3", "steps": {
+		"jab": { "anim": "thrust", "n": "Pole Jab", "d": "A straight jab with the post.", "base": 1 },
 		"swat": { "anim": "bigSwing", "n": "Swat", "d": "A long, wide swing.", "base": 0 },
 		"swat2": { "anim": "backhand", "n": "Back Swat", "d": "The return.", "base": 1 },
 		"lightsout": { "anim": "slam", "n": "Lights Out", "d": "A stunning blow from above.", "base": 2, "finisher": true },
 		"oil": { "anim": "hook", "n": "Spilled Oil", "d": "The lamp breaks open: burns.", "base": 0, "dmg": 1.0, "status": { "burn": 0.7 }, "cost": 1, "req": 4 },
 		"curfew": { "anim": "combo3", "n": "Curfew", "d": "Clears the whole street.", "base": 2, "dmg": 1.7, "arc": 180, "spin": 360, "finisher": true, "cost": 2, "req": 8 } } },
-	"fish": { "name": "Fishmonger's Fury", "start": ["slap", "slap2", "flop"], "powerAnim": "bigSwing", "steps": {
+	"fish": { "name": "Fishmonger's Fury", "start": ["slap", "slap2", "twirl", "flop"], "powerAnim": "bigSwing", "steps": {
+		"twirl": { "anim": "combo3", "n": "Twirl", "d": "A spinning slap.", "base": 1 },
 		"slap": { "anim": "slashA", "n": "Slap", "d": "A wet, cold slap.", "base": 0 },
 		"slap2": { "anim": "backhand", "n": "Other Cheek", "d": "And the other cheek.", "base": 1 },
 		"flop": { "anim": "slam", "n": "Flop", "d": "A heavy wet blow that stuns.", "base": 2, "finisher": true },
 		"brine": { "anim": "combo1", "n": "Brine", "d": "Very fast slaps.", "base": 0, "dmg": 0.7, "speed": 1.6, "stamina": 0.55, "cost": 1, "req": 2 },
 		"catch": { "anim": "bigSwing", "n": "Catch of the Day", "d": "A wide frozen sweep: chills.", "base": 2, "dmg": 1.5, "arc": 150, "status": { "chill": 0.8 }, "finisher": true, "cost": 2, "req": 6 } } },
-	"chair": { "name": "Tavern Brawling", "start": ["smash", "smash2", "pileup"], "powerAnim": "slam", "steps": {
+	"chair": { "name": "Tavern Brawling", "start": ["smash", "smash2", "lift", "pileup"], "powerAnim": "slam", "steps": {
+		"lift": { "anim": "rising", "n": "Chair Lift", "d": "Up under the chin: launches.", "base": 1 },
 		"smash": { "anim": "bigSwing", "n": "Chair Shot", "d": "A wide swing that staggers.", "base": 0 },
 		"smash2": { "anim": "backhand", "n": "Back Shot", "d": "And back.", "base": 1 },
 		"pileup": { "anim": "slam", "n": "Bar Fight", "d": "Over the head: a long stun.", "base": 2, "finisher": true },
 		"legsweep": { "anim": "hook", "n": "Leg Sweep", "d": "The legs take their feet away.", "base": 0, "dmg": 0.9, "up": 5, "cost": 1, "req": 3 },
 		"lastcall": { "anim": "combo3", "n": "Last Call", "d": "A full turn through the whole tavern.", "base": 2, "dmg": 1.6, "arc": 180, "spin": 360, "finisher": true, "cost": 2, "req": 7 } } },
-	"cittern": { "name": "Minstrelsy", "start": ["strum", "strum2", "crescendo"], "powerAnim": "slam", "steps": {
+	"cittern": { "name": "Minstrelsy", "start": ["strum", "strum2", "riff", "crescendo"], "powerAnim": "slam", "steps": {
+		"riff": { "anim": "thrust", "n": "Riff", "d": "A lunging jab with the neck.", "base": 1 },
 		"strum": { "anim": "slashA", "n": "Strum", "d": "A twanging blow that dazes.", "base": 0 },
 		"strum2": { "anim": "backhand", "n": "Chord", "d": "And the next chord.", "base": 1 },
 		"crescendo": { "anim": "slam", "n": "Crescendo", "d": "A finale over the head: stuns.", "base": 2, "finisher": true },
 		"dirge": { "anim": "combo1", "n": "Dirge", "d": "A mournful air: weakens.", "base": 0, "dmg": 0.85, "status": { "weaken": 0.6 }, "cost": 1, "req": 3 },
 		"encore": { "anim": "combo3", "n": "Encore", "d": "A spinning flourish for the whole crowd.", "base": 2, "dmg": 1.4, "arc": 180, "spin": 360, "finisher": true, "cost": 2, "req": 6 } } },
-	"torch": { "name": "Firebrand", "start": ["brand", "brand2", "flare"], "powerAnim": "bigSwing", "steps": {
+	"torch": { "name": "Firebrand", "start": ["brand", "brand2", "lunge", "flare"], "powerAnim": "bigSwing", "steps": {
+		"lunge": { "anim": "thrust", "n": "Firelunge", "d": "A lunging stab of flame.", "base": 1 },
 		"brand": { "anim": "slashA", "n": "Brand", "d": "A quick burning swipe.", "base": 0 },
 		"brand2": { "anim": "slashB", "n": "Second Brand", "d": "Back through the flames.", "base": 1 },
 		"flare": { "anim": "combo2", "n": "Flare", "d": "A wide arc of fire.", "base": 2, "finisher": true },
 		"singe": { "anim": "jab", "n": "Singe", "d": "Very fast; sets foes alight.", "base": 0, "dmg": 0.75, "speed": 1.5, "stamina": 0.6, "status": { "burn": 0.6 }, "cost": 1, "req": 2 },
 		"pyre": { "anim": "combo3", "n": "Pyre", "d": "A spinning ring of fire.", "base": 2, "dmg": 1.5, "arc": 180, "spin": 360, "status": { "burn": 0.8 }, "finisher": true, "cost": 2, "req": 6 } } },
-	"spade": { "name": "Gravedigging", "start": ["dig", "dig2", "bury"], "powerAnim": "slam", "steps": {
+	"spade": { "name": "Gravedigging", "start": ["dig", "dig2", "stab", "bury"], "powerAnim": "slam", "steps": {
+		"stab": { "anim": "thrust", "n": "Spade Stab", "d": "The blade driven forward.", "base": 1 },
 		"dig": { "anim": "chop", "n": "Dig", "d": "A chopping blow with the blade.", "base": 0 },
 		"dig2": { "anim": "backhand", "n": "Flat of the Spade", "d": "A ringing flat blow.", "base": 1 },
 		"bury": { "anim": "slam", "n": "Bury", "d": "Straight down: stuns.", "base": 2, "finisher": true },
 		"dirt": { "anim": "rising", "n": "Shovelful", "d": "Dirt in the eyes: weakens.", "base": 1, "dmg": 0.6, "status": { "weaken": 0.7 }, "cost": 1, "req": 3 },
 		"sexton": { "anim": "slam", "n": "Sexton's Blow", "d": "Hits the restless dead harder.", "base": 2, "dmg": 2.0, "status": { "shred": 0.5 }, "finisher": true, "cost": 2, "req": 7 } } },
-	"pitchfork": { "name": "Peasant Revolt", "start": ["jab", "jab2", "toss"], "powerAnim": "charge", "steps": {
+	"pitchfork": { "name": "Peasant Revolt", "start": ["jab", "jab2", "twirl", "toss"], "powerAnim": "charge", "steps": {
+		"twirl": { "anim": "combo3", "n": "Twirl", "d": "A spinning sweep of the tines.", "base": 1 },
 		"jab": { "anim": "thrust", "n": "Jab", "d": "Three tines, three wounds.", "base": 0 },
 		"jab2": { "anim": "combo2", "n": "Second Jab", "d": "Again.", "base": 1 },
 		"toss": { "anim": "rising", "n": "Hay Toss", "d": "Up and over: throws a foe.", "base": 2, "finisher": true },
 		"skewer": { "anim": "charge", "n": "Skewer", "d": "A running thrust that bleeds.", "base": 0, "dmg": 1.2, "lunge": 3.0, "status": { "bleed": 0.6 }, "cost": 1, "req": 4 },
 		"mob": { "anim": "combo3", "n": "Angry Mob", "d": "A spinning sweep that keeps them back.", "base": 2, "dmg": 1.3, "arc": 180, "spin": 360, "finisher": true, "cost": 2, "req": 7 } } },
-	"rapier": { "name": "Fencing", "start": ["lunge", "remise", "fleche"], "powerAnim": "dashSlash", "steps": {
+	"rapier": { "name": "Fencing", "start": ["lunge", "remise", "molinello", "montante", "fleche"], "powerAnim": "dashSlash", "steps": {
+		"molinello": { "anim": "combo2", "n": "Molinello", "d": "A circling cut.", "base": 1 },
+		"montante": { "anim": "rising", "n": "Montante", "d": "A rising cut that lifts a foe.", "base": 1 },
 		"lunge": { "anim": "thrust", "n": "Lunge", "d": "A fast straight thrust.", "base": 0 },
 		"remise": { "anim": "combo1", "n": "Remise", "d": "A second thrust on the same line.", "base": 1 },
 		"fleche": { "anim": "dashSlash", "n": "Fleche", "d": "A running thrust that finishes the phrase.", "base": 2, "finisher": true },
 		"feint": { "anim": "combo2", "n": "Feint", "d": "A flick of the point: weak, very quick.", "base": 0, "dmg": 0.7, "speed": 1.6, "stamina": 0.6, "cost": 1, "req": 2 },
 		"pinpoint": { "anim": "thrust", "n": "Pinpoint", "d": "Aimed at a gap: high crit chance.", "base": 1, "dmg": 1.1, "critBonus": 30, "cost": 1, "req": 4 },
 		"ballestra": { "anim": "dashSlash", "n": "Ballestra", "d": "A leaping lunge from far out.", "base": 2, "dmg": 1.5, "lunge": 2.6, "range": 4.6, "finisher": true, "cost": 2, "req": 7 } } },
-	"scimitar": { "name": "Saber Dance", "start": ["slash", "reverse", "crescent"], "powerAnim": "combo3", "steps": {
+	"scimitar": { "name": "Saber Dance", "start": ["slash", "reverse", "whirl", "rise", "crescent"], "powerAnim": "combo3", "steps": {
+		"whirl": { "anim": "combo3", "n": "Whirling Cut", "d": "A spinning cut.", "base": 1 },
+		"rise": { "anim": "rising", "n": "Rising Crescent", "d": "Up from below: launches.", "base": 0 },
 		"slash": { "anim": "slashA", "n": "Slash", "d": "A wide quick cut.", "base": 0 },
 		"reverse": { "anim": "slashB", "n": "Reverse Cut", "d": "The wide return.", "base": 1 },
 		"crescent": { "anim": "bigSwing", "n": "Crescent", "d": "A sweeping finisher.", "base": 2, "finisher": true },
 		"quickdraw": { "anim": "combo1", "n": "Quick Draw", "d": "A light fast cut.", "base": 0, "dmg": 0.75, "speed": 1.45, "stamina": 0.7, "cost": 1, "req": 2 },
 		"flay": { "anim": "combo3", "n": "Flay", "d": "Opens a long wound: may cause bleeding.", "base": 1, "dmg": 0.95, "status": { "bleed": 0.45 }, "cost": 1, "req": 4 },
 		"dervish": { "anim": "bigSwing", "n": "Dervish", "d": "A full turn that cuts all around.", "base": 2, "dmg": 1.25, "arc": 180, "spin": 360, "finisher": true, "cost": 2, "req": 7 } } },
-	"halberd": { "name": "Polearm Forms", "start": ["chop", "thrust", "sweep"], "powerAnim": "charge", "steps": {
+	"halberd": { "name": "Polearm Forms", "start": ["chop", "thrust", "hoist", "sweep"], "powerAnim": "charge", "steps": {
+		"hoist": { "anim": "rising", "n": "Hoist", "d": "The blade up from below: launches.", "base": 1 },
 		"chop": { "anim": "chop", "n": "Long Chop", "d": "The axe head, from far out.", "base": 0 },
 		"thrust": { "anim": "thrust", "n": "Spike Thrust", "d": "The spike, even farther.", "base": 1 },
 		"sweep": { "anim": "bigSwing", "n": "Great Sweep", "d": "A slow sweep that clears the ground.", "base": 2, "finisher": true },
 		"hook": { "anim": "hook", "n": "Hook", "d": "The back hook trips the foe.", "base": 0, "dmg": 0.9, "stun": 0.5, "cost": 1, "req": 3 },
 		"impale": { "anim": "charge", "n": "Impale", "d": "A driving thrust from long range.", "base": 1, "dmg": 1.3, "range": 6.0, "lunge": 1.5, "cost": 2, "req": 5 },
 		"reaping": { "anim": "combo3", "n": "Reaping Circle", "d": "A full circle of the shaft.", "base": 2, "dmg": 1.4, "arc": 180, "spin": 360, "knock": 7, "finisher": true, "cost": 2, "req": 8 } } },
-	"warhammer": { "name": "Hammer Forms", "start": ["pound", "pound2", "crusher"], "powerAnim": "slam", "steps": {
+	"warhammer": { "name": "Hammer Forms", "start": ["pound", "pound2", "spin", "crusher"], "powerAnim": "slam", "steps": {
+		"spin": { "anim": "combo3", "n": "Hammer Spin", "d": "A full turn with the hammer out.", "base": 1 },
 		"pound": { "anim": "slam", "n": "Pound", "d": "A short crushing blow.", "base": 0 },
 		"pound2": { "anim": "backhand", "n": "Back Swing", "d": "The heavy return.", "base": 1 },
 		"crusher": { "anim": "chop", "n": "Crusher", "d": "A finisher that stuns for a long time.", "base": 2, "finisher": true },
 		"daze": { "anim": "hook", "n": "Daze", "d": "A quick knock that stuns.", "base": 0, "dmg": 0.85, "stun": 0.8, "speed": 1.1, "cost": 1, "req": 3 },
 		"shockwave": { "anim": "slam", "n": "Shockwave", "d": "Strikes the ground: everything near is thrown back.", "base": 2, "dmg": 1.3, "arc": 180, "knock": 8, "finisher": true, "cost": 2, "req": 5 },
 		"meteor": { "anim": "chop", "n": "Meteor Blow", "d": "A huge slow blow that launches the foe.", "base": 2, "dmg": 2.2, "speed": 0.7, "stamina": 1.4, "up": 6, "stun": 1.5, "finisher": true, "cost": 2, "req": 8 } } },
-	"flail": { "name": "Flail Forms", "start": ["swing", "return", "orbit"], "powerAnim": "slam", "steps": {
+	"flail": { "name": "Flail Forms", "start": ["swing", "return", "upswing", "orbit"], "powerAnim": "slam", "steps": {
+		"upswing": { "anim": "rising", "n": "Upswing", "d": "The head flung up: launches.", "base": 1 },
 		"swing": { "anim": "slashA", "n": "Swing", "d": "The chain whips round.", "base": 0 },
 		"return": { "anim": "backhand", "n": "Return", "d": "It comes back wider.", "base": 1 },
 		"orbit": { "anim": "bigSwing", "n": "Orbit", "d": "A full circle of the chain.", "base": 2, "finisher": true },
 		"wrap": { "anim": "hook", "n": "Wrap", "d": "The chain wraps a limb: weakens the foe.", "base": 0, "dmg": 0.9, "status": { "weaken": 0.5 }, "cost": 1, "req": 3 },
 		"batter": { "anim": "combo3", "n": "Batter", "d": "Dents armor.", "base": 1, "dmg": 1.1, "status": { "shred": 0.5 }, "cost": 1, "req": 5 },
 		"maelstrom": { "anim": "bigSwing", "n": "Maelstrom", "d": "A stunning whirl of iron.", "base": 2, "dmg": 1.5, "arc": 180, "spin": 360, "stun": 0.8, "finisher": true, "speed": 0.85, "cost": 2, "req": 8 } } },
-	"scythe": { "name": "Reaping Forms", "start": ["reap", "reap2", "harvest"], "powerAnim": "bigSwing", "steps": {
+	"scythe": { "name": "Reaping Forms", "start": ["reap", "reap2", "rise", "harvest"], "powerAnim": "bigSwing", "steps": {
+		"rise": { "anim": "rising", "n": "Rising Reap", "d": "The blade up from the ground: launches.", "base": 1 },
 		"reap": { "anim": "bigSwing", "n": "Reap", "d": "A very wide cut.", "base": 0 },
 		"reap2": { "anim": "backhand", "n": "Back Reap", "d": "The wide return.", "base": 1 },
 		"harvest": { "anim": "combo3", "n": "Harvest", "d": "A full turn of the blade.", "base": 2, "finisher": true },
 		"gash": { "anim": "claw", "n": "Gash", "d": "The hooked tip tears: bleeding.", "base": 0, "dmg": 0.9, "status": { "bleed": 0.6 }, "cost": 1, "req": 3 },
 		"undercut": { "anim": "rising", "n": "Undercut", "d": "A rising cut that lifts the foe.", "base": 1, "dmg": 1.1, "up": 5, "cost": 2, "req": 5 },
 		"grimharvest": { "anim": "bigSwing", "n": "Grim Harvest", "d": "A great circle with a high crit chance.", "base": 2, "dmg": 1.6, "arc": 180, "spin": 360, "critBonus": 15, "finisher": true, "cost": 2, "req": 8 } } },
-	"claws": { "name": "Claw Forms", "start": ["rake", "rake2", "rend", "pounce"], "powerAnim": "dashSlash", "steps": {
+	"claws": { "name": "Claw Forms", "start": ["rake", "rake2", "rend", "upclaw", "pounce"], "powerAnim": "dashSlash", "steps": {
+		"upclaw": { "anim": "rising", "n": "Upclaw", "d": "Up from below: launches.", "base": 2 },
 		"rake": { "anim": "claw", "n": "Rake", "d": "A quick swipe.", "base": 0 },
 		"rake2": { "anim": "jab", "n": "Second Rake", "d": "The other hand.", "base": 1 },
 		"rend": { "anim": "claw", "n": "Rend", "d": "A wider tear.", "base": 2 },
@@ -157,33 +184,38 @@
 		"shred": { "anim": "combo1", "n": "Shred", "d": "Very fast, may cause bleeding.", "base": 0, "dmg": 0.7, "speed": 1.6, "stamina": 0.55, "status": { "bleed": 0.35 }, "cost": 1, "req": 2 },
 		"venomclaw": { "anim": "claw", "n": "Venom Claw", "d": "May poison.", "base": 1, "dmg": 0.85, "status": { "poison": 0.5 }, "cost": 1, "req": 4 },
 		"frenzy": { "anim": "combo2", "n": "Frenzy", "d": "Spinning claws all around.", "base": 3, "dmg": 1.3, "arc": 180, "spin": 360, "speed": 1.3, "finisher": true, "cost": 2, "req": 7 } } },
-	"greataxe": { "name": "Greataxe Forms", "start": ["cleave", "hew", "fell"], "powerAnim": "bigSwing", "steps": {
+	"greataxe": { "name": "Greataxe Forms", "start": ["cleave", "hew", "spin", "fell"], "powerAnim": "bigSwing", "steps": {
+		"spin": { "anim": "combo3", "n": "Spinning Cleave", "d": "A full turn with the axe.", "base": 1 },
 		"cleave": { "anim": "bigSwing", "n": "Cleave", "d": "A heavy wide cut.", "base": 0 },
 		"hew": { "anim": "backhand", "n": "Hew", "d": "The heavy return.", "base": 1 },
 		"fell": { "anim": "slam", "n": "Fell", "d": "An overhead finisher that stuns.", "base": 2, "finisher": true },
 		"maim": { "anim": "hook", "n": "Maim", "d": "A deep bleeding wound.", "base": 0, "dmg": 1.0, "status": { "bleed": 0.6 }, "cost": 1, "req": 3 },
 		"sunder": { "anim": "chop", "n": "Sunder", "d": "Splits armor.", "base": 1, "dmg": 1.1, "status": { "shred": 0.6 }, "cost": 1, "req": 5 },
 		"headsman": { "anim": "slam", "n": "Headsman", "d": "A huge, slow, narrow blow.", "base": 2, "dmg": 2.3, "arc": 35, "speed": 0.65, "stamina": 1.5, "finisher": true, "cost": 2, "req": 8 } } },
-	"whip": { "name": "Lash Forms", "start": ["crack", "crack2", "coil"], "powerAnim": "slam", "steps": {
+	"whip": { "name": "Lash Forms", "start": ["crack", "crack2", "spin", "coil"], "powerAnim": "slam", "steps": {
+		"spin": { "anim": "combo3", "n": "Spinning Lash", "d": "The whip all around.", "base": 1 },
 		"crack": { "anim": "slashA", "n": "Crack", "d": "A thin lash from very far.", "base": 0 },
 		"crack2": { "anim": "slashB", "n": "Second Crack", "d": "Another lash.", "base": 1 },
 		"coil": { "anim": "bigSwing", "n": "Coil", "d": "A wide sweep that staggers.", "base": 2, "finisher": true },
 		"snare": { "anim": "backhand", "n": "Snare", "d": "Wraps the legs: slows.", "base": 0, "dmg": 0.8, "status": { "chill": 0.7 }, "cost": 1, "req": 2 },
 		"sting": { "anim": "combo1", "n": "Sting", "d": "A light, very fast lash.", "base": 1, "dmg": 0.8, "speed": 1.5, "stamina": 0.7, "cost": 1, "req": 4 },
 		"thunderclap": { "anim": "slam", "n": "Thunderclap", "d": "A crack all around that stuns.", "base": 2, "dmg": 1.5, "arc": 180, "range": 5.5, "stun": 0.7, "finisher": true, "cost": 2, "req": 7 } } },
-	"crossbow": { "name": "Crossbow Drill", "start": ["bolt", "bolt2"], "powerAnim": "castB", "steps": {
+	"crossbow": { "name": "Crossbow Drill", "start": ["bolt", "bolt2", "bolt3"], "powerAnim": "castB", "steps": {
+		"bolt3": { "anim": "castB", "n": "Third Bolt", "d": "Reloaded and loosed.", "base": 0 },
 		"bolt": { "anim": "castB", "n": "Bolt", "d": "A heavy bolt.", "base": 0 },
 		"bolt2": { "anim": "castB", "n": "Second Bolt", "d": "Another bolt.", "base": 0 },
 		"snap": { "anim": "castB", "n": "Snap Shot", "d": "From the hip: weaker, quicker.", "base": 0, "dmg": 0.7, "speed": 1.5, "stamina": 0.7, "cost": 1, "req": 2 },
 		"broadhead": { "anim": "castB", "n": "Broadhead", "d": "A barbed bolt: bleeding.", "base": 0, "dmg": 1.1, "status": { "bleed": 0.6 }, "cost": 1, "req": 4 },
 		"explosive": { "anim": "castB", "n": "Explosive Bolt", "d": "Bursts on impact.", "base": 0, "dmg": 1.0, "aoe": 2.6, "finisher": true, "speed": 0.85, "cost": 2, "req": 7 } } },
-	"javelin": { "name": "Javelin Throws", "start": ["cast", "cast2"], "powerAnim": "slam", "steps": {
+	"javelin": { "name": "Javelin Throws", "start": ["cast", "cast2", "cast3"], "powerAnim": "slam", "steps": {
+		"cast3": { "anim": "slam", "n": "Third Cast", "d": "One more.", "base": 0 },
 		"cast": { "anim": "slam", "n": "Cast", "d": "A thrown javelin that goes through foes.", "base": 0 },
 		"cast2": { "anim": "slam", "n": "Second Cast", "d": "Another javelin.", "base": 0 },
 		"barbed": { "anim": "slam", "n": "Barbed Javelin", "d": "Tears on the way through: bleeding.", "base": 0, "dmg": 0.95, "status": { "bleed": 0.6 }, "cost": 1, "req": 3 },
 		"skewer": { "anim": "slam", "n": "Skewer", "d": "A harder, slower throw.", "base": 0, "dmg": 1.3, "pierce": true, "speed": 0.8, "cost": 1, "req": 5 },
 		"thunderspear": { "anim": "slam", "n": "Thunder Spear", "d": "Bursts where it lands and shocks.", "base": 0, "dmg": 1.3, "aoe": 3.0, "status": { "shock": 0.6 }, "finisher": true, "speed": 0.8, "cost": 2, "req": 8 } } },
-	"kunai": { "name": "Knife Throws", "start": ["flick", "flick2"], "powerAnim": "slam", "steps": {
+	"kunai": { "name": "Knife Throws", "start": ["flick", "flick2", "flick3"], "powerAnim": "slam", "steps": {
+		"flick3": { "anim": "jab", "n": "Third Flick", "d": "And a third.", "base": 0 },
 		"flick": { "anim": "jab", "n": "Flick", "d": "A quick thrown knife.", "base": 0 },
 		"flick2": { "anim": "bash", "n": "Second Flick", "d": "From the other side.", "base": 0 },
 		"spread": { "anim": "backhand", "n": "Spread", "d": "Three knives in a fan.", "base": 0, "dmg": 0.6, "shots": 3, "spread": 16, "cost": 1, "req": 2 },
@@ -191,9 +223,11 @@
 		"storm": { "anim": "bigSwing", "n": "Knife Storm", "d": "Six knives in a wide fan.", "base": 0, "dmg": 0.5, "shots": 6, "spread": 50, "finisher": true, "speed": 0.8, "cost": 2, "req": 7 } } },
 	"unarmed": {
 	  "name": "Fist Forms",
-	  "start": ["jab", "cross", "hook"],
+	  "start": ["jab", "cross", "upper", "rush", "hook"],
 	  "powerAnim": "slam",
 	  "steps": {
+		"upper": { "anim": "rising", "n": "Uppercut", "d": "Up under the chin: launches.", "base": 1 },
+		"rush": { "anim": "dashSlash", "n": "Rush", "d": "A dashing straight punch.", "base": 0 },
 		"jab": { "anim": "jab", "n": "Jab", "d": "A quick straight punch.", "base": 0 },
 		"cross": { "anim": "bash", "n": "Cross", "d": "The rear hand, a little harder.", "base": 1, "dmg": 1.05 },
 		"hook": { "anim": "hook", "n": "Hook", "d": "A swinging finisher that staggers.", "base": 2, "finisher": true },
@@ -203,9 +237,10 @@
 	},
 	"sword": {
 	  "name": "Sword Forms",
-	  "start": ["cut", "backcut", "thrust"],
+	  "start": ["cut", "backcut", "rising", "thrust"],
 	  "powerAnim": "combo3",
 	  "steps": {
+		"rising": { "anim": "rising", "n": "Rising Cut", "d": "An upward cut that launches a foe.", "base": 1 },
 		"cut": { "anim": "slashA", "n": "Cut", "d": "A quick diagonal cut.", "base": 0 },
 		"backcut": { "anim": "slashB", "n": "Backcut", "d": "The return stroke.", "base": 1, "dmg": 1.05 },
 		"thrust": { "anim": "thrust", "n": "Thrust", "d": "A stabbing finisher that staggers.", "base": 2, "finisher": true },
@@ -217,9 +252,10 @@
 	},
 	"katana": {
 	  "name": "Iaido Forms",
-	  "start": ["cut", "backcut", "thrust"],
+	  "start": ["cut", "backcut", "spincut", "thrust"],
 	  "powerAnim": "combo3",
 	  "steps": {
+		"spincut": { "anim": "combo3", "n": "Spinning Cut", "d": "A full turn through the foe.", "base": 1 },
 		"cut": { "anim": "slashA", "n": "Draw Cut", "d": "A quick diagonal cut.", "base": 0 },
 		"backcut": { "anim": "slashB", "n": "Backcut", "d": "The return stroke.", "base": 1, "dmg": 1.05 },
 		"thrust": { "anim": "thrust", "n": "Piercing Thrust", "d": "A stabbing finisher that staggers.", "base": 2, "finisher": true },
@@ -231,9 +267,10 @@
 	},
 	"greatsword": {
 	  "name": "Greatsword Forms",
-	  "start": ["sweep", "return", "cleaver"],
+	  "start": ["sweep", "return", "rise", "cleaver"],
 	  "powerAnim": "slam",
 	  "steps": {
+		"rise": { "anim": "rising", "n": "Rising Sweep", "d": "Up from the ground: launches a foe.", "base": 1 },
 		"sweep": { "anim": "bigSwing", "n": "Sweep", "d": "A wide horizontal sweep.", "base": 0 },
 		"return": { "anim": "backhand", "n": "Return Sweep", "d": "The heavy return.", "base": 1 },
 		"cleaver": { "anim": "hook", "n": "Cleaver", "d": "A crushing finisher in a full arc.", "base": 2, "finisher": true },
@@ -244,9 +281,10 @@
 	},
 	"axe": {
 	  "name": "Axe Forms",
-	  "start": ["hack", "hew", "splitter"],
+	  "start": ["hack", "hew", "spin", "splitter"],
 	  "powerAnim": "slam",
 	  "steps": {
+		"spin": { "anim": "combo3", "n": "Spinning Hack", "d": "A full turn with the axe.", "base": 1 },
 		"hack": { "anim": "chop", "n": "Hack", "d": "A short chop.", "base": 0 },
 		"hew": { "anim": "slashB", "n": "Hew", "d": "A wider swing.", "base": 1 },
 		"splitter": { "anim": "slam", "n": "Splitter", "d": "A finisher that stuns.", "base": 2, "finisher": true },
@@ -257,9 +295,10 @@
 	},
 	"mace": {
 	  "name": "Mace Forms",
-	  "start": ["bash", "bash2", "crush"],
+	  "start": ["bash", "bash2", "ram", "crush"],
 	  "powerAnim": "slam",
 	  "steps": {
+		"ram": { "anim": "bash", "n": "Ram", "d": "A lunging blow with the head.", "base": 1 },
 		"bash": { "anim": "slashA", "n": "Bash", "d": "A dazing blow.", "base": 0 },
 		"bash2": { "anim": "backhand", "n": "Second Bash", "d": "Another dazing blow.", "base": 1 },
 		"crush": { "anim": "slam", "n": "Crush", "d": "A finisher that stuns.", "base": 2, "finisher": true },
@@ -270,9 +309,10 @@
 	},
 	"dagger": {
 	  "name": "Dagger Forms",
-	  "start": ["jab", "slice", "fan"],
+	  "start": ["jab", "jab2", "slice", "rise", "fan"],
 	  "powerAnim": "dashSlash",
 	  "steps": {
+		"rise": { "anim": "rising", "n": "Rising Slash", "d": "Up from below: launches.", "base": 1 },
 		"jab": { "anim": "combo1", "n": "Jab", "d": "A quick stab.", "base": 0 },
 		"jab2": { "anim": "slashA", "n": "Second Jab", "d": "Another quick stab.", "base": 1 },
 		"slice": { "anim": "claw", "n": "Slice", "d": "A wider cut.", "base": 2 },
@@ -284,9 +324,10 @@
 	},
 	"spear": {
 	  "name": "Spear Forms",
-	  "start": ["prod", "prod2", "sweep"],
+	  "start": ["prod", "prod2", "vaultup", "sweep"],
 	  "powerAnim": "charge",
 	  "steps": {
+		"vaultup": { "anim": "rising", "n": "Rising Shaft", "d": "The shaft up under a foe: launches.", "base": 1 },
 		"prod": { "anim": "thrust", "n": "Prod", "d": "A long straight stab.", "base": 0 },
 		"prod2": { "anim": "combo2", "n": "Second Prod", "d": "Another long stab.", "base": 1 },
 		"sweep": { "anim": "bigSwing", "n": "Sweep", "d": "A wide finishing sweep.", "base": 2, "finisher": true },
@@ -297,8 +338,9 @@
 	},
 	"bow": {
 	  "name": "Archery",
-	  "start": ["shot", "shot2"],
+	  "start": ["shot", "shot2", "shot3"],
 	  "steps": {
+		"shot3": { "anim": "", "n": "Third Shot", "d": "And another.", "base": 0 },
 		"shot": { "n": "Shot", "d": "A plain arrow.", "base": 0 },
 		"shot2": { "n": "Follow-up Shot", "d": "Another arrow.", "base": 0 },
 		"quick": { "n": "Quick Shot", "d": "Fast and light.", "base": 0, "dmg": 0.75, "speed": 1.5, "stamina": 0.7, "cost": 1, "req": 2 },
@@ -309,9 +351,10 @@
 	},
 	"wand": {
 	  "name": "Wandcraft",
-	  "start": ["bolt", "bolt2"],
+	  "start": ["bolt", "bolt2", "bolt3"],
 	  "powerAnim": "castSlam",
 	  "steps": {
+		"bolt3": { "anim": "castA", "n": "Third Bolt", "d": "Another bolt.", "base": 0 },
 		"bolt": { "anim": "castA", "n": "Bolt", "d": "A magic bolt.", "base": 0 },
 		"bolt2": { "anim": "slashA", "n": "Second Bolt", "d": "Another bolt.", "base": 0 },
 		"spark": { "anim": "rising", "n": "Spark Spray", "d": "Three weak bolts.", "base": 0, "dmg": 0.5, "shots": 3, "spread": 18, "cost": 1, "req": 2 },
@@ -322,9 +365,10 @@
 	},
 	"staff": {
 	  "name": "Staffcraft",
-	  "start": ["orb", "orb2"],
+	  "start": ["orb", "orb2", "orb3"],
 	  "powerAnim": "castSlam",
 	  "steps": {
+		"orb3": { "anim": "castA", "n": "Third Orb", "d": "Another orb.", "base": 0 },
 		"orb": { "anim": "castA", "n": "Orb", "d": "A slow exploding orb.", "base": 0 },
 		"orb2": { "anim": "bigSwing", "n": "Second Orb", "d": "Another orb.", "base": 0 },
 		"frostorb": { "anim": "thrust", "n": "Frost Orb", "d": "Chills what it hits.", "base": 0, "dmg": 0.9, "status": { "chill": 0.6 }, "cost": 1, "req": 3 },
