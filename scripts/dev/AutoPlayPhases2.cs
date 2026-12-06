@@ -248,7 +248,7 @@ public partial class AutoPlay
             await Wait(.6f); await Shot("dead");
             var deadAt = P.GlobalPosition;
             if (!await Until(() => !P.Dead, 15f)) { Issue("critical", "no_respawn", "the hero did not respawn within 15 s of dying", shotOk: true); return; }
-            await Until(() => !LoadScreen.Busy, 20f); await Wait(1f); await Shot("respawned");
+            await Landed("respawn"); await Shot("respawned");
             if (P.Hp <= 0 || P.Hp > Game.D.MaxHp() + .5f) Issue("high", "respawn_bad_hp", $"respawned with {P.Hp:0}/{Game.D.MaxHp()} health");
             if (P.Statuses.List.Count > 0) Issue("low", "respawn_statuses", $"respawned with statuses: {string.Join(",", P.Statuses.List.Select(s => s.Def.Id))}");
             Did($"died at {Fmt(deadAt)}, respawned at {Fmt(P.GlobalPosition)} with {P.Hp:0} hp");
@@ -265,7 +265,7 @@ public partial class AutoPlay
         Timeline($"dungeon door '{door.Title}' {Flat(door.GlobalPosition - P.GlobalPosition):0} m away");
         double t0 = Now;
         if (!await UseThing(door, "the dungeon door " + door.Title, () => Dungeon.Active, arrive: 2.2f, timeout: 60f)) { Issue("high", "dungeon_enter_failed", $"Interact on the door of {door.Title} did not enter the dungeon", shotOk: true); return; }
-        Quiet(60); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f);
+        Quiet(60); await Landed("dungeon entry");
         Timeline($"in dungeon {Dungeon.Key} depth {Dungeon.Depth} after {Now - t0:0.0} s"); await Shot("dungeon_in");
         await ClearFloor(Left * .55f);
         // down: the descend pad (after the boss) to the next floor
@@ -273,7 +273,7 @@ public partial class AutoPlay
         if (down != null && Left > 40)
         {
             int depth0 = Dungeon.Depth;
-            if (await UseThing(down, "the descend pad", () => Dungeon.Depth > depth0, timeout: 60f)) { Quiet(60); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f); await Shot("dungeon_depth" + Dungeon.Depth); Did($"descended to depth {Dungeon.Depth}"); await ClearFloor(Math.Min(40f, Left - 30f), bossToo: false); }
+            if (await UseThing(down, "the descend pad", () => Dungeon.Depth > depth0, timeout: 60f)) { Quiet(60); await Landed("descend pad"); await Shot("dungeon_depth" + Dungeon.Depth); Did($"descended to depth {Dungeon.Depth}"); await ClearFloor(Math.Min(40f, Left - 30f), bossToo: false); }
             else Issue("medium", "descend_failed", "Interact on the descend pad did not go down", shotOk: true);
         }
         else if (Dungeon.Active) Timeline("no descend pad (the boss still lives)");
@@ -281,9 +281,9 @@ public partial class AutoPlay
         var exit = GetTree().GetNodesInGroup("interact").OfType<Pad>().Where(p => !p.Down && IsInstanceValid(p)).OrderBy(p => p.GlobalPosition.DistanceSquaredTo(P.GlobalPosition)).FirstOrDefault();
         if (exit != null && Dungeon.Active && Left > 15)
         {
-            if (await UseThing(exit, "the exit pad", () => !Dungeon.Active, timeout: Math.Max(10f, Left - 10f))) { await Until(() => !LoadScreen.Busy, 30f); Did("left by the exit pad"); }
+            if (await UseThing(exit, "the exit pad", () => !Dungeon.Active, timeout: Math.Max(10f, Left - 10f))) { await Landed("exit pad"); Did("left by the exit pad"); }
         }
-        if (Dungeon.Active) { Timeline("leaving the dungeon by code (time)"); Dungeon.Leave(false); await Until(() => !LoadScreen.Busy, 30f); }
+        if (Dungeon.Active) { Timeline("leaving the dungeon by code (time)"); Dungeon.Leave(false); await Landed("dungeon leave"); }
     }
 
     /// <summary>Fights through the floor: the nearest dungeon monster each time (walking there; a short-cut when it cannot be reached), the
@@ -293,7 +293,7 @@ public partial class AutoPlay
         double end = Now + budget; int fought = 0, killed = 0; bool bossDown = false;
         while (Now < end && Dungeon.Active && HasHero)
         {
-            if (P.Dead) { _deaths++; Timeline("died in the dungeon"); await Until(() => !P.Dead, 15f); await Until(() => !LoadScreen.Busy, 20f); return; }
+            if (P.Dead) { _deaths++; Timeline("died in the dungeon"); await Until(() => !P.Dead, 15f); await Landed("respawn"); return; }
             var boss = Foes(5000f, e => e.FromDungeon && e.Def.Boss).FirstOrDefault();
             bool goBoss = bossToo && boss != null && (fought >= 5 || end - Now < budget * .5f);
             var e = goBoss ? boss : NearestFoe(400f, x => x.FromDungeon && !x.Def.Boss) ?? (bossToo ? boss : null);
@@ -330,7 +330,7 @@ public partial class AutoPlay
             await Hop(spot, "onto the Lumen Aerie, to Scarletta's lair gate");
         }
         if (!await UseThing(gate, "Scarletta's lair gate", () => Dungeon.Active && Dungeon.Key == Dungeon.ScarlettaLair, arrive: 2.2f, timeout: 60f)) { Issue("high", "lair_enter_failed", "Interact on the lair gate did not enter the lair", shotOk: true); return; }
-        Quiet(90); await Until(() => !LoadScreen.Busy, 40f); await Wait(1f); await Shot("lair_in");
+        Quiet(90); await Landed("lair entry"); await Shot("lair_in");
         var boss = await Task.FromResult(Foes(5000f, e => e.Def.Boss && e.FromDungeon).FirstOrDefault());
         if (boss == null) { await Wait(2f); boss = Foes(5000f, e => e.Def.Boss && e.FromDungeon).FirstOrDefault(); }
         if (boss == null) { Issue("high", "lair_no_boss", "no boss in the lair"); return; }
@@ -367,7 +367,7 @@ public partial class AutoPlay
         if (IsInstanceValid(boss) && !down && boss.Hp >= hp0 - 1f) Issue("medium", "lair_boss_untouched", $"{boss.Def.N} took no damage in the time given (level {d.Level} hero)", shotOk: true);
         if (down) { await Wait(2f); await Shot("lair_won"); var chest = NearestIn<RaidChest>("interact", c => c.CanInteract, 200f); if (chest != null) await UseThing(chest, "the raid chest", () => !chest.CanInteract); }
         if (P.Dead) await Until(() => !P.Dead, 20f);
-        if (Dungeon.Active) { Dungeon.Leave(false); await Until(() => !LoadScreen.Busy, 30f); }
+        if (Dungeon.Active) { Dungeon.Leave(false); await Landed("lair leave"); }
     }
 
     // ================================================================ fast travel and the realm shift
@@ -385,7 +385,7 @@ public partial class AutoPlay
             {
                 Timeline($"fast travel to {poi.Name}"); double t0 = Now;
                 mv.Travel(poi);   // what a click on the place does (MapView: a click that did not drag)
-                await Wait(.5f); Quiet(60); await Until(() => !LoadScreen.Busy, 30f); await Wait(.5f);
+                await Wait(.5f); Quiet(60); await Landed("fast travel to " + poi.Name);
                 if (Ui.AnyOpen) await CloseMenu("map after travel");
                 float off = Flat(P.GlobalPosition - World.TravelPoint(poi));
                 if (off > 30f) Issue("high", "travel_failed", $"fast travel to {poi.Name} left the hero {off:0} m from it", shotOk: true);
@@ -495,17 +495,36 @@ public partial class AutoPlay
         Hold(Inputs.Forward, false);
         for (float t = 0; t < 7f && !crossed; t += .1f) { await Wait(.1f); crossed = LoadScreen.Busy || World.Realm == 1; }
         Timeline($"shadow portal: stood {Flat(inside - P.GlobalPosition):0.0} m from the spot inside; crossing {(crossed ? "started" : "did not start")}");
-        Quiet(40); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f);
+        Quiet(40); await Landed("shadow portal crossing");
         if (World.Realm != 1) { Issue("high", "portal_cross_failed", $"standing in the lit Shadow Portal did not take the hero to the Shadow Realm (realm {World.Realm})", shotOk: true); return; }
         await Shot("shadow_realm"); Did("crossed into the Shadow Realm by the portal");
         var e = NearestFoe(30f); if (e != null) await Fight(e, 15f, "mix");
         // back: the return portal stands beside the landing spot
         if (BlockWorld.I?.Area is { } b2 && FindBlock(b2, P.GlobalPosition, ShadowGen.Portal, 14) is { } rp)
         {
-            var at = Blocks.Centre(rp); Hold(Inputs.Forward, true);
-            for (float t = 0; t < 12f && World.Realm == 1 && !LoadScreen.Busy; t += .1f) { TurnToward(at, .4f); await Wait(.1f); }
-            Hold(Inputs.Forward, false); Quiet(40); await Until(() => !LoadScreen.Busy, 30f); await Wait(1f);
-            if (World.Realm == 1) Issue("medium", "portal_return_failed", "walking into the return portal did not bring the hero back to the Lands", shotOk: true);
+            // read the frame: which way the portal blocks run (axis), their extent, so the centre and the normal are known
+            bool alongX = b2.Get(rp.X + 1, rp.Y, rp.Z) == ShadowGen.Portal || b2.Get(rp.X - 1, rp.Y, rp.Z) == ShadowGen.Portal;
+            var ax = alongX ? new Vector3I(1, 0, 0) : new Vector3I(0, 0, 1);
+            var lo = rp; var hi = rp;
+            for (int i = 0; i < 8 && b2.Get(lo.X - ax.X, lo.Y, lo.Z - ax.Z) == ShadowGen.Portal; i++) lo -= ax;
+            for (int i = 0; i < 8 && b2.Get(hi.X + ax.X, hi.Y, hi.Z + ax.Z) == ShadowGen.Portal; i++) hi += ax;
+            int yb = rp.Y; for (int i = 0; i < 8 && b2.Get(rp.X, yb - 1, rp.Z) == ShadowGen.Portal; i++) yb--;
+            float s = Blocks.Size;
+            var centre = new Vector3((lo.X + hi.X + 1) * .5f * s, yb * s, (lo.Z + hi.Z + 1) * .5f * s);
+            var nrm = alongX ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
+            float rside = Mathf.Sign((P.GlobalPosition - centre).Dot(nrm) + 1e-3f);
+            var outside = centre + nrm * rside * 2f;
+            var rin = centre - nrm * rside * Mathf.Min(.4f, s * .3f);   // 0.3-0.4 m past the centre, kept inside the portal's own cell
+            Timeline($"return portal: frame along {(alongX ? "x" : "z")}, centre ({centre.X:0.0},{centre.Y:0.0},{centre.Z:0.0}), lining up 2 m out on the {(rside > 0 ? "+" : "-")} side");
+            await MoveTo(() => outside, .5f, 10f, shortcut: false, label: "in front of the return portal", report: false);
+            bool back = LoadScreen.Busy || World.Realm != 1;
+            Hold(Inputs.Forward, true);
+            for (float t = 0; t < 6f && !back && Flat(rin - P.GlobalPosition) > .2f; t += .1f) { TurnToward(rin, .4f); await Wait(.1f); back = LoadScreen.Busy || World.Realm != 1; }
+            Hold(Inputs.Forward, false);
+            Timeline($"return portal: standing {Flat(rin - P.GlobalPosition):0.0} m from the spot inside, waiting still");
+            for (float t = 0; t < 7f && !back; t += .1f) { await Wait(.1f); back = LoadScreen.Busy || World.Realm != 1; }
+            Quiet(40); await Landed("return portal crossing");
+            if (World.Realm == 1) Issue("medium", "portal_return_failed", $"standing in the return portal ({Flat(rin - P.GlobalPosition):0.0} m from its inside spot, 7 s) did not bring the hero back to the Lands", shotOk: true);
             else { await Shot("back_from_shadow"); Did("came back through the return portal"); }
         }
         else Issue("medium", "portal_return_missing", "no return portal within 7 m of where the hero landed in the Shadow Realm", shotOk: true);

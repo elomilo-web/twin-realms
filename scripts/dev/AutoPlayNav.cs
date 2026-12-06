@@ -36,6 +36,17 @@ public partial class AutoPlay
     {
         Shortcuts++; Timeline($"short-cut teleport to ({at.X:0},{at.Y:0},{at.Z:0}): {why}");
         ReleaseAll(); P.Teleport(at, P.Rotation.Y); await Wait(.4f); await GroundReady(at);
+        await Landed("hop");
+    }
+    /// <summary>After any teleport, fast travel or portal: waits until the loading screen has lifted and the hero stands on the floor (5 s
+    /// at most past the screen) before the next action, and logs the wait.</summary>
+    public async Task Landed(string what)
+    {
+        double t0 = Now;
+        await Until(() => !LoadScreen.Busy, 30f);
+        double t1 = Now;
+        bool floor = await Until(() => HasHero && (P.IsOnFloor() || P.Swimming), 5f, .05f);
+        Timeline($"{what}: settled after {Now - t0:0.0} s (loading screen {t1 - t0:0.0} s, {(floor ? "on the floor" : "not on the floor after 5 s")})");
     }
     public async Task GroundReady(Vector3 at, float timeout = 15f)
     {
