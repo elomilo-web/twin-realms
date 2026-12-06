@@ -97,14 +97,15 @@ public partial class Ui
 
     /// <summary>Over every crafting list: the "Only craftable" switch (remembered, UiPrefs) and how many of the list can be made now.
     /// The caller hides the rest when UiPrefs.CraftableOnly is on.</summary>
-    void CraftableBar(Node parent, int can, int all, Action rebuild)
+    void CraftableBar(Node parent, int can, int all, Action rebuild, string word = "craftable", string tip = "Hide what you cannot make right now (missing materials, level or station).")
     {
+        // (word: a shop list says "affordable": the tavern menu read "Only craftable / 5 of 5 craftable", autoplay 2026-12-06)
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); parent.AddChild(row);
-        var cb = new CheckBox { Text = "Only craftable", ButtonPressed = UiPrefs.CraftableOnly, FocusMode = Control.FocusModeEnum.None, TooltipText = "Hide what you cannot make right now (missing materials, level or station). Remembered between sessions." };
+        var cb = new CheckBox { Text = "Only " + word, ButtonPressed = UiPrefs.CraftableOnly, FocusMode = Control.FocusModeEnum.None, TooltipText = tip + " Remembered between sessions." };
         cb.AddThemeFontSizeOverride("font_size", UiTheme.Small);
         cb.Toggled += on => { Sfx.Play("click"); UiPrefs.CraftableOnly = on; rebuild(); };
         row.AddChild(cb);
-        var l = Lbl($"{can} of {all} craftable", UiTheme.Small, can > 0 ? Good : Dim, row); l.VerticalAlignment = VerticalAlignment.Center;
+        var l = Lbl($"{can} of {all} {word}", UiTheme.Small, can > 0 ? Good : Dim, row); l.VerticalAlignment = VerticalAlignment.Center;
     }
 
     // ---------------------------------------------------------------- pickup filter

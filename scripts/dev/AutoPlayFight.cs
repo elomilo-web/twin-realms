@@ -212,9 +212,17 @@ public partial class AutoPlay
                 if (style != "skills" && P.St < Game.D.MaxSt() * .12f)
                 {
                     float st0 = P.St, w0 = 0f; Timeline($"fight {name}: winded (stamina {P.St:0}/{Game.D.MaxSt():0}), backing off to recover");
-                    Hold(Inputs.Back, true); await Wait(.6f); Hold(Inputs.Back, false); w0 += .6f;
-                    while (HasHero && P.St < Game.D.MaxSt() * .5f && w0 < 6f && IsInstanceValid(e) && !e.Dead) { Hold(Inputs.Guard, e.Hunting); await Wait(.25f); w0 += .25f; }
-                    Hold(Inputs.Guard, false);
+                    // step away and circle out of reach (not behind the guard: blocked hits cost stamina, round 27 went 9 -> 0 guarding)
+                    string side = Rng.Next(2) == 0 ? Inputs.Left : Inputs.Right;
+                    Hold(Inputs.Back, true); await Wait(.8f); w0 += .8f;
+                    while (HasHero && P.St < Game.D.MaxSt() * .5f && w0 < 6f && IsInstanceValid(e) && !e.Dead)
+                    {
+                        float gapE = e.GlobalPosition.DistanceTo(P.GlobalPosition);
+                        Hold(Inputs.Back, gapE < 4f); Hold(side, gapE < 6f);
+                        var fl = e.GlobalPosition - P.GlobalPosition; TurnTo(Util.YawTo(fl.X, fl.Z), 6f);
+                        await Wait(.25f); w0 += .25f;
+                    }
+                    Hold(Inputs.Back, false); Hold(side, false);
                     Timeline($"fight {name}: stamina {st0:0} -> {(HasHero ? P.St : 0):0} in {w0:0.0} s");
                     t += w0; lastHit += w0; continue;
                 }

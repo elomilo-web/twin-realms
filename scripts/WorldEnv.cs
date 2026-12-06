@@ -186,6 +186,10 @@ void fragment(){
   float t = TIME; vec2 p = wp.xz; float e = 0.12;
   if (dbg_hide > 0.5) discard;
   if (vox_cut > 0.5 && p.x > vox_rect.x && p.y > vox_rect.y && p.x < vox_rect.z && p.y < vox_rect.w) discard;
+  // block water outside the square (the loaded ring around it ends in chunk steps): sea-level water leaves it to the far sea, which is drawn
+  // there at the same height. Its edge blocks' side faces (the white 'falling water' look) showed through the far sea as a bright stair
+  // line along the shore, and the two tops fought (autoplay 2026-12-06, fishing shot). Lakes and rivers stand higher and stay.
+  if (vox_cut < 0.5 && vox_rect.x < vox_rect.z && wp.y < 0.05 && !(p.x > vox_rect.x && p.y > vox_rect.y && p.x < vox_rect.z && p.y < vox_rect.w)) discard;
   float dist = length(VERTEX);
   float calm = 1.0 / (1.0 + dist / 140.0); calm *= calm * (1.0 - smoothstep(250.0, 1200.0, dist));   // far water is calm and flat: no tiling glints
   vec2 pa = p + vec2(t * 0.6, t * 0.25);

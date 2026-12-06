@@ -287,8 +287,8 @@ public partial class Ui
             foreach (var e in menu.EnumerateArray())
                 if (Cooking.All.TryGetValue(JsonUtil.S(e, "food"), out var r0)) dishes.Add((r0, Cost((int)JsonUtil.F(e, "price", 20))));
         int canBuy = dishes.Count(x => d.Gold >= x.price); bool only = UiPrefs.CraftableOnly;
-        CraftableBar(v, canBuy, dishes.Count, () => OpenTavernMenu(n));
-        if (only && canBuy == 0 && dishes.Count > 0) CraftHint(v, "Nothing on the menu you can pay for right now. Untick Only craftable to see every dish.", 13);
+        CraftableBar(v, canBuy, dishes.Count, () => OpenTavernMenu(n), "affordable", "Hide the dishes you cannot pay for right now.");
+        if (only && canBuy == 0 && dishes.Count > 0) CraftHint(v, "Nothing on the menu you can pay for right now. Untick Only affordable to see every dish.", 13);
         foreach (var (r, price) in dishes)
         {
             if (only && d.Gold < price) continue; var rr = r;
