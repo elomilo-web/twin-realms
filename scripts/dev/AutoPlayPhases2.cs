@@ -111,19 +111,21 @@ public partial class AutoPlay
     async Task PhaseLoot()
     {
         int chests = 0, gathered = 0;
-        for (int i = 0; i < 2 && Left > 30; i++)
+        // the time is shared out: each chest walk gets at most a quarter of what is left (round 9: two 40 s chest walks over winding hills
+        // left nothing for the gathering and the drops, and the phase overran); a walk that runs out takes the short-cut
+        for (int i = 0; i < 2 && Left > (i == 0 ? 30 : 50); i++)
         {
             var ch = NearestIn<Chest>("interact", c => c.CanInteract && !c.Locked, 400f);
             if (ch == null) { Timeline("no unopened chest within 400 m"); break; }
             int gold0 = Game.D.Gold;
-            if (await UseThing(ch, "a chest", () => !ch.CanInteract)) { chests++; await Wait(1.2f); await Shot("chest_open"); await PickUpLoot(8f); Timeline($"chest: gold {gold0} -> {Game.D.Gold}"); }
+            if (await UseThing(ch, "a chest", () => !ch.CanInteract, timeout: Mathf.Clamp(Left * .25f, 8f, 25f))) { chests++; await Wait(1.2f); await Shot("chest_open"); await PickUpLoot(8f); Timeline($"chest: gold {gold0} -> {Game.D.Gold}"); }
         }
         for (int i = 0; i < 3 && Left > 25; i++)
         {
             var g = NearestIn<Gatherable>("gather", x => x.CanInteract, 300f);
             if (g == null) { Timeline("no gathering node within 300 m"); break; }
             int m0 = Game.D.Mats.Values.Sum();
-            if (await UseThing(g, "a gathering node", () => Game.D.Mats.Values.Sum() > m0 || !g.CanInteract)) gathered++;
+            if (await UseThing(g, "a gathering node", () => Game.D.Mats.Values.Sum() > m0 || !g.CanInteract, timeout: Mathf.Clamp(Left * .25f, 6f, 20f))) gathered++;
         }
         // a hunt for drops: a few quick kills and walking over what falls
         int items0 = Game.D.Inv.Count, gold1 = Game.D.Gold;
@@ -183,7 +185,8 @@ public partial class AutoPlay
             var away = (u.GlobalPosition - new Vector3(isl0.X, u.GlobalPosition.Y, isl0.Z)) with { Y = 0 };
             if (away.LengthSquared() > .01f) { var pre = u.GlobalPosition + away.Normalized() * (u.Radius + 4f); await MoveTo(World.OnGround(pre.X, pre.Z, .6f), 2f, 45f, label: "the far side of the updraft to " + u.Target, report: false); }
         }
-        await MoveTo(() => u.GlobalPosition, 1.2f, 30f, label: "the updraft to " + u.Target);
+        // inside the column counts as there, at any height (round 9: lifted to y 167 the hero was "1 m" short of the base in 3D)
+        await MoveTo(() => Flat(u.GlobalPosition - P.GlobalPosition) < Mathf.Max(1.2f, u.Radius * .8f) ? P.GlobalPosition : u.GlobalPosition, 1.2f, 30f, label: "the updraft to " + u.Target);
         await Wait(.3f);
         if (Flat(u.GlobalPosition - P.GlobalPosition) > u.Radius) { await Hop(u.GlobalPosition + Vector3.Up * .6f, "into the updraft column"); }
         bool rose = await Until(() => P.GlobalPosition.Y > u.Top - 3f, 25f);

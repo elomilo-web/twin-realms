@@ -149,6 +149,7 @@ public partial class Ui
     }
 
     /// <summary>New hero for the selected slot: race, class, body, face, hair, skin and name, with a live preview.</summary>
+    static FontVariation? _crCapFont, _crHeadFont;
     public void ShowCreate()
     {
         using var _w = Work("ShowCreate");
@@ -163,7 +164,7 @@ public partial class Ui
         var v = Frame("title", $"NEW HERO - SLOT {Game.Slot + 1}", new Vector2(1060, 640), ShowCreate);
         var look = _pickLook; bool female = _pickBody == "female";
 
-        void Cap(Node p, string t) { var l = Lbl(t, 13, Gold, p); l.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 3 }); p.AddChild(new ColorRect { Color = Line with { A = .6f }, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore }); }
+        void Cap(Node p, string t) { var l = Lbl(t, 13, Gold, p); l.AddThemeFontOverride("font", _crCapFont ??= new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 3 }); p.AddChild(new ColorRect { Color = Line with { A = .6f }, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore }); }
         // a set of buttons where one is chosen: picking restyles them in place and refreshes the preview
         void Group(Node parent, IReadOnlyList<string> labels, int cur, Action<int> set, int columns = 0, int font = 14, IReadOnlyList<string>? tips = null)
         {
@@ -285,7 +286,7 @@ public partial class Ui
                 }, 3, 14, races.Select(r => r.Desc).ToList());
                 Cap(body, "CLASS");
                 Group(body, classes.Select(c => c.Name).ToList(), classes.FindIndex(c => c.Id == _pickClass), i => { _pickClass = classes[i].Id; Info(); }, 3, 14, classes.Select(c => c.Desc).ToList());
-                body.AddChild(info); Info();
+                body.AddChild(info); Later(info, Info);   // (the race and class texts on the next frame: the creator opens a frame sooner)
                 break;
             }
             case "body":
@@ -402,7 +403,7 @@ public partial class Ui
         _crPrev.Keys = CrKey;
         area.AddChild(_crPrev);
         head = Lbl($"{rr.Name.ToUpper()}  {Classes.Get(_pickClass).Name.ToUpper()}", 22, Gold, area); head.Position = new Vector2(16, 10); head.MouseFilter = Control.MouseFilterEnum.Ignore;
-        head.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 4 }); head.AddThemeColorOverride("font_outline_color", new Color(.08f, .04f, .02f)); head.AddThemeConstantOverride("outline_size", 5);
+        head.AddThemeFontOverride("font", _crHeadFont ??= new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 4 }); head.AddThemeColorOverride("font_outline_color", new Color(.08f, .04f, .02f)); head.AddThemeConstantOverride("outline_size", 5);
         var bar = new HBoxContainer { AnchorTop = 1, AnchorBottom = 1, AnchorRight = 1, OffsetLeft = 12, OffsetRight = -12, OffsetTop = -44, OffsetBottom = -10 }; bar.AddThemeConstantOverride("separation", 6); area.AddChild(bar);
         Button Bar(string text, string tip, Action a) { var b = Btn(text, a, true); b.TooltipText = tip; b.FocusMode = Control.FocusModeEnum.All; b.CustomMinimumSize = new Vector2(0, 32); bar.AddChild(b); return b; }
         bool pad = Inputs.UsingPad;
@@ -415,7 +416,7 @@ public partial class Ui
         var hint = Lbl(pad ? "RS turn  LT/RT zoom  LB/RB tabs  Start begin" : "Drag or Q/E turn  Wheel or +/- zoom  PgUp/PgDn tabs", 13, Dim, area);
         hint.AnchorLeft = 0; hint.AnchorRight = 1; hint.AnchorTop = 1; hint.AnchorBottom = 1; hint.OffsetLeft = 12; hint.OffsetRight = -14; hint.OffsetTop = -66; hint.OffsetBottom = -46;
         hint.HorizontalAlignment = HorizontalAlignment.Right; hint.MouseFilter = Control.MouseFilterEnum.Ignore;
-        _crPrev.Request(CrStats(), keep == null);
+        _crPrev.Request(CrStats());   // (never in the frame the window is built: the hero is made over the next frames, CreatorPreview.Rebuild)
         if (keep == null) _crPrev.ZoomTo = CrZoomFor(_crTab);
     }
 }
@@ -437,6 +438,7 @@ public partial class CreatorPreview : Control
     public override void _Ready()
     {
         using var _w = Ui.Work("CreatorPreview setup");
+        Modulate = Colors.Transparent;   // faded in when the first hero stands (FinishBuild)
         MouseFilter = MouseFilterEnum.Stop; ClipContents = true; MouseDefaultCursorShape = CursorShape.Drag;
         Yaw = P("startYaw", .35f);
         var c = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore }; c.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(c);
@@ -459,13 +461,14 @@ public partial class CreatorPreview : Control
         _vp.AddChild(_cam);
         if (!Avatar.Available)
         {
+            Modulate = Colors.White;
             _msg = new Label { Text = "The character models are not installed.", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
             _msg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(_msg);
         }
     }
 
     /// <summary>Show this hero (race, class, body, look and worn gear). now: build it this frame instead of after the short wait.</summary>
-    public void Request(PlayerStats ps, bool now = false) { _want = ps; _dirty = true; if (now) _wait = 0; }
+    public void Request(PlayerStats ps, bool now = false) { _want = ps; _dirty = true; if (now) _wait = 0; else if (_av == null) _wait = Mathf.Max(_wait, .05f); }   // (the first hero: a frame after the window)
 
     // the new hero is made over two frames (body this frame, hidden; clothes and the swap the next), so one rebuild never costs a whole
     // stutter: building and dressing in one frame made 239 ms frames while the creator's tabs and random looks were clicked (autoplay round 6)
@@ -494,6 +497,7 @@ public partial class CreatorPreview : Control
             av.Dress(s => ps.Eq.GetValueOrDefault(s), ps.WType(), Classes.Get(ps.Class).Tunic);
             if (_av != null && IsInstanceValid(_av)) { _av.GetParent()?.RemoveChild(_av); _av.QueueFree(); }   // the old one goes only once the new one stands
             av.Visible = true;
+            if (Modulate.A < .99f) { var tw = CreateTween(); tw.TweenProperty(this, "modulate", Colors.White, .25f); }
             _av = av; _scale = ap.Height * ap.HeadScale; _headBone = av.Skel?.FindBone("Head") ?? -1; _headY = 1.56f * ap.Height;
             // chibi heroes: the head top is kaykit.height (x race and creator height; a bigger head adds a little), the face sits well below it
             _kay = av.IsKay; _crown = Avatar.KayHeight * ap.Height * (1f + (ap.HeadScale - 1f) * .35f);

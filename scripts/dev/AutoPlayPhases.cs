@@ -130,15 +130,29 @@ public partial class AutoPlay
         var start = OpenGround(P.GlobalPosition.X, P.GlobalPosition.Z, 40f);
         await MoveTo(start, 3f, 40f, label: "open ground");
         // walk, then run (the default), then sprint: distance in a fixed time
-        foreach (var (mode, secs) in new[] { ("walk", 2.5f), ("sprint", 3f) })
+        // (Forward alone is the run: there is no walk key held; round 9 called it "walk")
+        foreach (var (mode, secs) in new[] { ("run", 2.5f), ("sprint", 3f) })
         {
-            MouseLook(Rng.Next(-900, 900), 0); var p0 = P.GlobalPosition; float st0 = P.St;
+            // along a clear, level line (~30 m; round 9: a random heading ran into a cliff and read as a slow sprint); the speed counts only
+            // frames on the floor with nothing tall ahead, and a test that rose or fell over 1.5 m is not judged
+            var line = ClearRun(30f);
+            if (line is { } lp) { for (int i = 0; i < 8; i++) { TurnToward(lp, .6f); await Wait(.03f); } } else MouseLook(Rng.Next(-900, 900), 0);
+            var p0 = P.GlobalPosition; float st0 = P.St, yMin = p0.Y, yMax = p0.Y, dist = 0, timeOn = 0; var lastP = p0;
             Hold(Inputs.Forward, true); if (mode == "sprint") Hold(Inputs.Sprint, true);
-            await Wait(secs); Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
-            float sp = Flat(P.GlobalPosition - p0) / secs;
-            Timeline($"{mode}: {sp:0.0} m/s, stamina {st0:0} -> {P.St:0}"); Did($"{mode} {sp:0.0} m/s");
-            if (sp < 1f) Issue("high", "move_no_progress", $"{mode} for {secs} s moved the hero only {sp * secs:0.0} m", shotOk: true);
-            if (mode == "sprint" && sp < Feel.Run * .9f) Issue("medium", "sprint_slow", $"sprinting at {sp:0.0} m/s, under the run speed {Feel.Run:0.0}");
+            for (float t = 0; t < secs; t += .05f)
+            {
+                if (line is { } lq) TurnToward(lq, .3f);
+                await Wait(.05f);
+                var now = P.GlobalPosition; yMin = Mathf.Min(yMin, now.Y); yMax = Mathf.Max(yMax, now.Y);
+                if (t > .4f && P.IsOnFloor() && !TallAhead()) { dist += Flat(now - lastP); timeOn += .05f; }   // (after the start-up)
+                lastP = now;
+            }
+            Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
+            float sp = timeOn > .5f ? dist / timeOn : Flat(P.GlobalPosition - p0) / secs;
+            bool level = yMax - yMin <= 1.5f && line != null;
+            Timeline($"{mode}: {sp:0.0} m/s over {timeOn:0.0} s on clear floor{(level ? "" : $" (not judged: {(line == null ? "no clear line" : $"rose/fell {yMax - yMin:0.0} m")})")}, stamina {st0:0} -> {P.St:0}"); Did($"{mode} {sp:0.0} m/s");
+            if (Flat(P.GlobalPosition - p0) < secs) Issue("high", "move_no_progress", $"{mode} for {secs} s moved the hero only {Flat(P.GlobalPosition - p0):0.0} m", shotOk: true);
+            if (mode == "sprint" && level && sp < Feel.Run * .9f) Issue("medium", "sprint_slow", $"sprinting at {sp:0.0} m/s on clear level floor, under the run speed {Feel.Run:0.0}");
             if (mode == "sprint" && P.St >= st0 - .5f && st0 > 5) Issue("low", "sprint_no_stamina", "sprinting 3 s used no stamina");
             await Wait(.4f);
         }
@@ -161,6 +175,7 @@ public partial class AutoPlay
         Did("crouched and sneaked");
         // climb: a point up to 60 m off that is 4+ m higher, walked (jumping steps) without short-cuts
         var up = HigherGround(P.GlobalPosition, 4f);
+        if (up is { } u0 && await BlockPath(P.GlobalPosition, u0, 2.5f) == null) { Timeline($"higher ground at {Fmt(u0)}: no walkable block path to it; climb skipped"); up = null; }   // (round 9: 35 s spent on an unreachable top)
         if (up is { } u)
         {
             float y0 = P.GlobalPosition.Y; bool got = await MoveTo(u, 2.5f, 35f, shortcut: false, label: "higher ground");
@@ -274,7 +289,7 @@ public partial class AutoPlay
             for (int k = 0; k < 3 && Left > 12; k++)   // (paced on the phase's time: this walk ran the camera phase into its watchdog)
             {
                 float a = (float)Rng.NextDouble() * Mathf.Tau; var to = World.OnGround(v.X + Mathf.Cos(a) * v.R * .5f, v.Z + Mathf.Sin(a) * v.R * .5f, .6f);
-                await MoveTo(to, 2f, Mathf.Clamp(Left - 10f, 4f, 15f), shortcut: false, label: "between the houses");
+                await MoveTo(to, 5f, Mathf.Clamp(Left - 10f, 4f, 15f), shortcut: false, label: "between the houses");   // (within 5 m is between them: narrow gaps stopped the walk 4-5 m short, round 9)
                 for (int i = 0; i < 30; i++) { MouseLook(90f, (float)Math.Sin(i * .4) * 10f); await Wait(.05f); }
                 await Wheel(false, 10); for (int i = 0; i < 20; i++) { MouseLook(90f, 0); await Wait(.05f); } await Wheel(true, 10);
             }
@@ -439,7 +454,17 @@ public partial class AutoPlay
             if (Left < 40) break;
             int slot = P.BarAddTool(BuilderBox.ToolKey(pk)); if (slot == 0) slot = P.BarAssign(BuilderBox.ToolKey(pk), 8);
             if (slot is >= 1 and <= 9) { await Key(Godot.Key.Key1 + (slot - 1)); await Wait(.3f); }
-            MouseLook(Rng.Next(-400, 400), 0); SetPitch(-1.05f); await Wait(.3f);
+            // aim at fresh ground within reach: each tier dug the same spot deeper, and by the seventh the crosshair looked down a 6-block
+            // pit whose floor was out of reach (round 9, shot 0065: an Adamant Pickaxe "dug nothing"). Turn until the build target is a
+            // block near the hero's feet level; none after a few turns: a few steps aside and look again.
+            bool aimed = false;
+            for (int k = 0; k < 8 && !aimed; k++)
+            {
+                MouseLook(k == 0 ? 0 : 500 + Rng.Next(0, 300), 0); SetPitch(-1.05f); await Wait(.25f);
+                aimed = P.BlockTarget is { } bt && bt.b.Y >= Blocks.Cell(P.GlobalPosition.Y) - 2 && BlockWorld.I?.Area?.Get(bt.b.X, bt.b.Y, bt.b.Z) is byte bid && bid != 0 && bid != 255;
+                if (!aimed && k == 3) { Hold(Inputs.Forward, true); await Wait(.8f); Hold(Inputs.Forward, false); }
+            }
+            if (!aimed) { Timeline($"dig with {pk.Name}: no ground block within reach in front after 8 turns; skipped"); continue; }
             int m0 = Mats(), s0 = Solid(); float t = 0; Hold(Inputs.Attack, true);
             while (t < 9f && Mats() <= m0 && Solid() >= s0) { await Wait(.1f); t += .1f; }
             Hold(Inputs.Attack, false);

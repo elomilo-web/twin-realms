@@ -148,7 +148,7 @@ public partial class AutoPlay
     static double Mon(Performance.Monitor m) => Performance.GetMonitor(m);
     void BeginPhaseStats(string name, string what)
     {
-        _ps = new PhaseStats { Name = name, What = what, T0 = Now, Nodes0 = (long)Mon(Performance.Monitor.ObjectNodeCount), Orphans0 = (long)Mon(Performance.Monitor.ObjectOrphanNodeCount), Objects0 = (long)Mon(Performance.Monitor.ObjectCount), Resources0 = (long)Mon(Performance.Monitor.ObjectResourceCount), Mem0 = Mon(Performance.Monitor.MemoryStatic) / 1048576.0, Vid0 = Mon(Performance.Monitor.RenderVideoMemUsed) / 1048576.0, Presses0 = Presses, Clicks0 = Clicks, Swings0 = Swings, Kills0 = Kills, Shortcuts0 = Shortcuts, Unsticks0 = Unsticks, Casts0 = SkillCasts };
+        _ps = new PhaseStats { Name = name, What = what, T0 = Now, Nodes0 = (long)Mon(Performance.Monitor.ObjectNodeCount), Orphans0 = (long)Mon(Performance.Monitor.ObjectOrphanNodeCount), Objects0 = (long)Mon(Performance.Monitor.ObjectCount), Resources0 = (long)Mon(Performance.Monitor.ObjectResourceCount), Mem0 = Mon(Performance.Monitor.MemoryStatic) / 1048576.0, Vid0 = Mon(Performance.Monitor.RenderVideoMemUsed) / 1048576.0, Presses0 = Presses, Clicks0 = Clicks, Swings0 = Swings, Kills0 = Kills, Shortcuts0 = Shortcuts, Unsticks0 = Unsticks, Casts0 = SkillCasts }; _lateAtStart = LateBuild.Count > 0 || SceneryLod.Pending > 0;
         Stats.Add(_ps); _itemsAtStart = QuietPhases.Contains(name) ? ItemSet() : null;
     }
     static readonly HashSet<string> QuietPhases = new() { "move", "camera", "travel", "updraft", "sleep", "mount" };
@@ -168,7 +168,8 @@ public partial class AutoPlay
         p.Presses = Presses - p.Presses0; p.Clicks = Clicks - p.Clicks0; p.Swings = Swings - p.Swings0; p.KillsN = Kills - p.Kills0; p.ShortcutsN = Shortcuts - p.Shortcuts0; p.UnsticksN = Unsticks - p.Unsticks0; p.Casts = SkillCasts - p.Casts0;
         // leaks: what one phase left behind (the dungeon and lair phases free their floor on the way out, so their numbers should fall back)
         if (p.Orphans1 - p.Orphans0 > 300) Issue("medium", "leak_orphans", $"phase {p.Name}: orphan nodes {p.Orphans0} -> {p.Orphans1} (nodes made and never freed or added)");
-        if (p.Nodes1 - p.Nodes0 > 4000 && p.Name is not ("create" or "start")) Issue("low", "leak_nodes", $"phase {p.Name}: nodes {p.Nodes0} -> {p.Nodes1}");
+        bool lateNow = LateBuild.Count > 0 || SceneryLod.Pending > 0;   // the far lands still building (they come in after the world shows): not a leak
+        if (p.Nodes1 - p.Nodes0 > 4000 && p.Name is not ("create" or "start") && !lateNow && !_lateAtStart) Issue("low", "leak_nodes", $"phase {p.Name}: nodes {p.Nodes0} -> {p.Nodes1}");
         if (p.Resources1 - p.Resources0 > 3000 && p.Name is not ("create" or "start")) Issue("low", "leak_resources", $"phase {p.Name}: resources (meshes, materials, textures) {p.Resources0} -> {p.Resources1}");
         if (p.Mem1 - p.Mem0 > 300 && p.Name is not ("create" or "start")) Issue("low", "leak_memory", $"phase {p.Name}: engine memory {p.Mem0:0} -> {p.Mem1:0} MB");
         if (_itemsAtStart != null && HasHero)
@@ -179,6 +180,7 @@ public partial class AutoPlay
         _itemsAtStart = null;
         Say($"phase {p.Name}: {p.Fps:0} fps, worst frame {p.WorstMs:0} ms, {p.Spikes50} frames over 50 ms");
     }
+    bool _lateAtStart;
     public void Did(string what) { _ps?.Did.Add(what); Timeline("did: " + what); }
 
     // ================================================================ every frame: frame time; four times a second: the detectors
