@@ -113,6 +113,7 @@ public partial class Weather : Node3D
 
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Weather);   // frame profiler (Prof.cs)
         float dt = (float)delta;
         bool dungeon = Dungeon.Active;
         if (_forced >= 0f) { _rain = _forced; _over = _forced; }

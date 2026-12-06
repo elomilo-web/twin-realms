@@ -57,7 +57,7 @@ public partial class Ui : CanvasLayer
     void OnChanged() { if (_rebuild != null && _panel != null) _rebuild(); }
     public override void _ExitTree() { Game.Changed -= OnChanged; Net.OnlineChanged -= OnOnlineChanged; if (I == this) I = null; }
 
-    public override void _Process(double delta) { Feel.Tick(); UpdateTick(); PadTick(delta); }   // PadTick: controller focus upkeep (UiPad.cs) // Ui always processes, so hit-stop always ends; UpdateTick: download progress (Updater.cs)
+    public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.Ui); Feel.Tick(); UpdateTick(); PadTick(delta); }   // PadTick: controller focus upkeep (UiPad.cs) // Ui always processes, so hit-stop always ends; UpdateTick: download progress (Updater.cs)
 
     Label Lbl(string t, int size, Color? c = null, Node? parent = null)
     {

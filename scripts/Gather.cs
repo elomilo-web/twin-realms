@@ -249,6 +249,7 @@ public partial class Gatherable : Node3D, IInteractable
 
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Gather);   // frame profiler (Prof.cs): every gatherable summed
         UpdateRealm(false);
         if (!Visible) return;
         var pl = Player.Instance;

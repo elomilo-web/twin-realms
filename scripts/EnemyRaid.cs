@@ -705,14 +705,17 @@ void fragment() {
     }
     void RaidPuppetTick(float dt)
     {
-        if (_rm == RM.Sleep) return; var all = RaidHeroes(); Vector3 dummy = Vector3.Zero;
+        if (_rm == RM.Sleep) { RaidAnimate(); return; }   // (still walks if the host moves it: a friend's copy before the fight's first move)
+        var all = RaidHeroes(); Vector3 dummy = Vector3.Zero;
         RaidFrame(dt, false, all, null, 0, _yaw, Vector3.Zero, ref dummy);
         RaidAnimate();
     }
     void RaidAnimate()
     {
         if (_av == null) return;
-        if (_rm is RM.Judge or RM.Recover && !_av.Busy) _av.Move(new Vector2(Velocity.X, Velocity.Z).Length() / Mathf.Max(.5f, _scale * .6f), true, true, false);
+        // walk / run / guard idle from the ground speed whenever no move of its own plays (2026-12-05: Sleep too, so remote copies walk;
+        // standing still it is the same guard idle as before); a move's clips keep the body while they run (Busy)
+        if (_rm is RM.Sleep or RM.Judge or RM.Recover && !_av.Busy) _av.Move(new Vector2(Velocity.X, Velocity.Z).Length() / Mathf.Max(.5f, _scale * .6f), true, true, false);
         if (Raid!.BossWings) _av.FlapWings(Game.PlayTime * .25f, false);
     }
     /// <summary>The boss room intro: they rise, flare in their colours and roar (every machine plays it on its own copy).</summary>

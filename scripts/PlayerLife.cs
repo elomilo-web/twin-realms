@@ -91,7 +91,7 @@ public partial class Player
     bool UnawareFoeNear()
     {
         float near = LifeSkills.T("creeping.near", 1f);
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
             if (n is Enemy e && !e.Dead && e.Active && e.Unaware && e.GlobalPosition.DistanceTo(GlobalPosition) < e.NoticeRange * near) return true;
         return false;
     }

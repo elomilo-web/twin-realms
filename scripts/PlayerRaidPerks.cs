@@ -43,7 +43,7 @@ public partial class Player
             {
                 _emberT = .45f; float r = Tune.F("raid.emberRadius", 6f), dmg = D.WpnDmg() * Tune.F("raid.emberDamage", .25f);
                 Fx.Burst(GlobalPosition + Vector3.Up * .5f, new Color(1f, .5f, .15f), 8, 2f, .9f, .12f, -8f);
-                foreach (var n in GetTree().GetNodesInGroup("enemies"))
+                foreach (var n in Enemy.All)
                     if (n is Enemy e && !e.Dead && e.GlobalPosition.Y < GlobalPosition.Y + .5f && new Vector2(e.GlobalPosition.X - GlobalPosition.X, e.GlobalPosition.Z - GlobalPosition.Z).Length() < r && GlobalPosition.Y - e.GlobalPosition.Y < 30f)
                         e.TakeHit(new HitInfo { Damage = dmg, Type = "fire", From = GlobalPosition, IsPlayer = true, Attacker = this, Fire = true, NoText = false }.With("burn", .5f));
             }
@@ -56,7 +56,7 @@ public partial class Player
             {
                 _novaReady = Game.PlayTime + Tune.F("raid.novaCooldown", 4f); float r = Tune.F("raid.novaRadius", 7f), dmg = D.WpnDmg() * Tune.F("raid.novaDamage", 1.2f);
                 Vfx.FrostNova(GlobalPosition, r); Rig?.Shake(.25f); Sfx.Play("zap", .5f);
-                foreach (var n in GetTree().GetNodesInGroup("enemies"))
+                foreach (var n in Enemy.All)
                     if (n is Enemy e && !e.Dead && e.GlobalPosition.DistanceTo(GlobalPosition) < r)
                         e.TakeHit(new HitInfo { Damage = dmg, Type = "frost", From = GlobalPosition, IsPlayer = true, Attacker = this, Knock = 4f }.With("chill", 1f));
                 _diveT = 0;

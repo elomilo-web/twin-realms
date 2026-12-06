@@ -440,7 +440,7 @@ public partial class Player : CharacterBody3D, IDamageable
         {
             // the foe in front within reach + 2.2 m: face it, and step in on it during the wind-up (Magnet)
             float best = _atk.Range + 2.2f;
-            foreach (var n in GetTree().GetNodesInGroup("enemies"))
+            foreach (var n in Enemy.All)
             {
                 if (n is not Enemy e || e.Dead || !e.Active) continue;
                 var d = e.GlobalPosition - GlobalPosition; d.Y = 0; float dd = d.Length() - e.Def.R * e.ScaleF();
@@ -624,6 +624,7 @@ public partial class Player : CharacterBody3D, IDamageable
     public static bool Frozen;
     public override void _PhysicsProcess(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Player);   // frame profiler (Prof.cs; F3, tools/perf.ps1)
         PetWorld.Tick(this, (float)delta);   // the active pet: knock-out timers, spawning it beside us (Pet.cs)
         _sprinting = false;   // A-02: set again below only while the walking code says so
         { float fy = GlobalPosition.Y; StandY = IsOnFloor() || Flying || Swimming || Mounted || _liftT > 0 ? fy : Mathf.Min(StandY, fy); }   // A-04
@@ -706,7 +707,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (_combatScan <= 0)
         {
             _combatScan = .5f;
-            foreach (var n in GetTree().GetNodesInGroup("enemies")) if (n is Enemy ce && ce.Hunting && !ce.Dead && ce.GlobalPosition.DistanceSquaredTo(GlobalPosition) < 18f * 18f) { _combatT = Mathf.Max(_combatT, 1.5f); break; }
+            foreach (var n in Enemy.All) if (n is Enemy ce && ce.Hunting && !ce.Dead && ce.GlobalPosition.DistanceSquaredTo(GlobalPosition) < 18f * 18f) { _combatT = Mathf.Max(_combatT, 1.5f); break; }
         }
         // hero light: off in daylight, a warm pool of light at night, in the Shadow realm and underground
         float dark = Dungeon.Active ? 1f : Mathf.Clamp((World.Night - .25f) / .5f, 0, 1);

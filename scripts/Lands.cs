@@ -1127,6 +1127,7 @@ public partial class Updraft : Node3D
     public float Top, Radius = 3.8f; public string Target = "";
     public override void _PhysicsProcess(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Lands);   // frame profiler (Prof.cs)
         var p = Player.Instance; if (p == null || p.Dead) return;
         var pp = p.GlobalPosition; var c = GlobalPosition;
         if (new Vector2(pp.X - c.X, pp.Z - c.Z).Length() < Radius && pp.Y > c.Y - 2f && pp.Y < Top + 8f) p.Lift(Top);

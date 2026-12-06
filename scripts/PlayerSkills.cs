@@ -243,7 +243,7 @@ public partial class Player
     Enemy? NearestFoe(float r, Vector3? at = null, HashSet<Enemy>? skip = null)
     {
         Enemy? best = null; float bd = r; var o = at ?? GlobalPosition;
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
             if (n is Enemy e && !e.Dead && e.Active && !e.Def.Flee && (skip == null || !skip.Contains(e))) { float d = (e.GlobalPosition - o).Length(); if (d < bd) { bd = d; best = e; } }
         return best;
     }
@@ -483,14 +483,14 @@ public partial class Player
     void TauntAround(SkillCalc c)
     {
         float str = c.Dmg * c.Def.Taunt, dur = Mathf.Max(1f, c.Dur); int n = 0;
-        foreach (var node in GetTree().GetNodesInGroup("enemies"))
+        foreach (var node in Enemy.All)
             if (node is Enemy e && !e.Dead && e.Active && !e.Def.Flee && new Vector2(e.GlobalPosition.X - GlobalPosition.X, e.GlobalPosition.Z - GlobalPosition.Z).Length() < c.Radius && e.Taunt(Net.MyId, str, dur)) n++;
         Vfx.Ring(GlobalPosition + Vector3.Up * .2f, c.Radius, new Color(1f, .6f, .3f), .6f);
         if (n > 0) FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.6f, 0), $"Taunted {n}", new Color(1f, .75f, .35f), .6f);
     }
     void AreaHit(SkillCalc c, Vector3 at, float r, float mul, bool fx = false)
     {
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
             if (n is Enemy e && !e.Dead && e.Active && new Vector2(e.GlobalPosition.X - at.X, e.GlobalPosition.Z - at.Z).Length() - e.Def.R * e.ScaleF() < r && Mathf.Abs(e.GlobalPosition.Y - at.Y) < 4f)
             {
                 var h = c.Hit(c.Dmg * mul, at, mul > 0 && Crit(c)); if (mul <= 0) { h.Damage = 0.01f; h.NoText = true; h.Knock = 0; }
@@ -502,7 +502,7 @@ public partial class Player
     Enemy? ArcHit(SkillCalc c, Vector3 fw, float arc, float range)
     {
         Enemy? first = null; float fd = 1e9f; int hits = 0;
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
         {
             if (n is not Enemy e || e.Dead || !e.Active) continue;
             var d = e.GlobalPosition - GlobalPosition; d.Y = 0; float dist = d.Length() - e.Def.R * e.ScaleF();
@@ -548,7 +548,7 @@ public partial class Player
     }
     void PathHit(SkillCalc c, Vector3 a, Vector3 b, float mul)
     {
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
             if (n is Enemy e && !e.Dead && e.Active)
             {
                 var p = e.GlobalPosition; var ab = b - a; ab.Y = 0; float t = ab.LengthSquared() > .01f ? Mathf.Clamp(new Vector3(p.X - a.X, 0, p.Z - a.Z).Dot(ab) / ab.LengthSquared(), 0, 1) : 0;
@@ -641,14 +641,14 @@ public partial class SkillZone : Node3D
         {
             // seeking modifiers: the zone drifts after the nearest foe
             Enemy? best = null; float bd = 14f;
-            foreach (var n in GetTree().GetNodesInGroup("enemies")) if (n is Enemy e && !e.Dead && e.Active) { float dd = new Vector2(e.GlobalPosition.X - GlobalPosition.X, e.GlobalPosition.Z - GlobalPosition.Z).Length(); if (dd < bd) { bd = dd; best = e; } }
+            foreach (var n in Enemy.All) if (n is Enemy e && !e.Dead && e.Active) { float dd = new Vector2(e.GlobalPosition.X - GlobalPosition.X, e.GlobalPosition.Z - GlobalPosition.Z).Length(); if (dd < bd) { bd = dd; best = e; } }
             if (best != null && bd > .4f) { var to = best.GlobalPosition - GlobalPosition; to.Y = 0; var np = GlobalPosition + to.Normalized() * Mathf.Min(bd, 2.5f * dt); np.Y = Dungeon.Active ? GlobalPosition.Y : World.GroundAt(np.X, np.Z); GlobalPosition = np; }
         }
         if (_t > Calc.Dur) { if (_fx != null) _fx.Emitting = false; Fx?.Stop(); Scale = Scale.Lerp(Vector3.Zero, .2f); if (_t > Calc.Dur + .4f) QueueFree(); }
     }
     void Hit(float mul)
     {
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
             if (n is Enemy e && !e.Dead && e.Active && new Vector2(e.GlobalPosition.X - GlobalPosition.X, e.GlobalPosition.Z - GlobalPosition.Z).Length() - e.Def.R < Calc.Radius && Mathf.Abs(e.GlobalPosition.Y - GlobalPosition.Y) < 4f)
             {
                 bool cr = Calc.Def.Crit || GD.Randf() < Game.D.CritChance() + Calc.CritC / 100f;

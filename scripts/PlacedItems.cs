@@ -648,6 +648,7 @@ public partial class PlacedNode : StaticBody3D, IInteractable
     public void Wobble() { _wob = .35f; }
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Placed);   // frame profiler (Prof.cs)
         float dt = (float)delta; Age += dt; _t += dt;
         if (_look == null) return;
         if (_wob > 0) { _wob -= dt; float k = Mathf.Max(0, _wob / .35f); _look.Rotation = new Vector3(Mathf.Sin(_t * 40f) * .07f * k, 0, Mathf.Cos(_t * 37f) * .05f * k); if (_wob <= 0) _look.Rotation = Vector3.Zero; }

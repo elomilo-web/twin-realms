@@ -98,6 +98,7 @@ public partial class Underwater : CanvasLayer
     }
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Water);   // frame profiler (Prof.cs)
         var cam = GetViewport()?.GetCamera3D();
         CamUnder = cam != null && !Dungeon.Active && Water.Under(cam.GlobalPosition);
         K = Mathf.MoveToward(K, CamUnder ? 1f : 0f, (float)delta * 6f);

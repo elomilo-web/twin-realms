@@ -385,6 +385,7 @@ public partial class StructureFar : Node3D
     public int Shown;
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Structures);   // frame profiler (Prof.cs)
         for (int n = 0; n < 3 && Q.TryDequeue(out var it); n++)
         {
             var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, it.a); m.SurfaceSetMaterial(0, Structures.FarMat);

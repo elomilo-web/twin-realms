@@ -117,7 +117,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         // moves on physics ticks, drawn interpolated every frame (the scene root has interpolation off: CameraRig)
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.On; ResetPhysicsInterpolation();
         _gravity =(float)ProjectSettings.GetSetting("physics/3d/default_gravity");
-        if (!PetBody) AddToGroup("enemies");   // a pet's body (Pet.cs, the pets menu preview, a ridden pet) is only the model
+        if (!PetBody) { AddToGroup("enemies"); _reg = true; _EnterTree(); }   // a pet's body (Pet.cs, the pets menu preview, a ridden pet) is only the model
         CollisionLayer = PetBody ? 0u : 2u; CollisionMask = PetBody ? 0u : 1u | 2u;
         _scale = Def.Scale <= 0 ? 1f : Def.Scale;
         float r = Def.R, s = _scale;
@@ -214,7 +214,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         bool vis = _body.Visible; var old = _body; RemoveChild(old); old.QueueFree();
         _mats.Clear(); _baseCols.Clear(); _legs.Clear(); _parts.Clear();
         _mdl = null; _mdlAp = null; _av = null; _cm = null; _aCur = "";
-        BuildShape(); _body.Visible = vis;
+        BuildShape(); _body.Visible = vis; _bodyRun = true; _tk = (-1, 0, default);   // (a fresh body processes; its materials take the tint again)
         return true;
     }
     /// <summary>World Lab calm: a hunting monster stops and walks home.</summary>
@@ -451,9 +451,12 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 foreach (var key in keys) foreach (var nm in names) if (Bare(nm).Contains(key, System.StringComparison.OrdinalIgnoreCase)) return nm;
                 return "";
             }
-            _aIdle = Pick("Flying_Idle", "Idle", "Flying");   // (the dragon model has only a flying loop) _aMove = Pick("Run", "Gallop", "Fast_Flying", "Flying", "Walk");
+            _aIdle = Pick("Flying_Idle", "Idle", "Flying");   // (the dragon model has only a flying loop)
+            // 2026-12-05 ("most mobs are missing a walk animation"): this line had slipped into the comment above, so no model monster ever moved its legs
+            _aMove = Pick("Run", "Gallop", "Fast_Flying", "Flying", "Walk"); _aWalk = Pick("Walk");
             _aAtk = Pick("Attack", "Bite_Front", "Weapon", "Punch", "Headbutt"); _aHit = Pick("HitRecieve", "HitReact", "Hit"); _aDie = Pick("Death");
             foreach (var nm in new[] { _aIdle, _aMove }) if (nm != "" && _mdlAp.GetAnimation(nm) is { } a) a.LoopMode = Animation.LoopModeEnum.Linear;
+            SetupGait(path, any ? box.Size.Y * k : want);   // walk (own or made from the run), natural speeds, the root layer (EnemyGait.cs)
             if (_aIdle != "") _mdlAp.Play(_aIdle, 0); _aCur = _aIdle;
         }
         return true;
@@ -472,7 +475,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
     {
         if (_cm != null) { AnimateCreature(); return; }   // procedural animals animate themselves from our state (EnemyCreature.cs)
         var ap = _mdlAp; if (ap == null) return;
-        string want; float speed = 1f; bool restart = false; float hs = new Vector2(Velocity.X, Velocity.Z).Length();
+        string want; float speed = 1f; bool restart = false; float hs = new Vector2(Velocity.X, Velocity.Z).Length(), dt = (float)GetPhysicsProcessDeltaTime();
+        bool moving = GaitPick(hs, dt, out var gait, out float gaitRate); GaitLayer(dt);   // walk / run by the smoothed ground speed (EnemyGait.cs)
         if (_state == State.Dead) want = _aDie;
         else if (_state == State.Wind && _aAtk != "")
         {
@@ -483,11 +487,17 @@ public partial class Enemy : CharacterBody3D, IDamageable
         else
         {
             if ((_aCur == _aAtk || _aCur == _aHit) && ap.IsPlaying() && ap.CurrentAnimationPosition < ap.CurrentAnimationLength * .95f && hs < .4f) return;   // let the blow play out
-            if (hs > .4f && _aMove != "") { want = _aMove; speed = Mathf.Clamp(hs / Mathf.Max(1f, Def.Spd * .7f), .6f, 2f); }
+            if (moving) { want = gait; speed = gaitRate; }   // the rate keeps the feet on the ground: speed / the clip's natural speed
             else want = _aIdle;
         }
         if (want == "") return;
-        if (want != _aCur || restart) { ap.Play(want, restart ? .05f : .15f); if (restart) ap.Seek(0, true); _aCur = want; }
+        if (want != _aCur || restart)
+        {   // walk <-> run keeps the stride phase (the new loop starts on the same foot); other changes blend over data/mobanim.json blend
+            bool loco = _aCur != "" && want != _aCur && (_aCur == _aWalk || _aCur == _aRun) && (want == _aWalk || want == _aRun);
+            float ph = loco && ap.IsPlaying() ? (float)(ap.CurrentAnimationPosition / Mathf.Max(.01, ap.CurrentAnimationLength)) : -1f;
+            ap.Play(want, restart ? .05f : GF("blend", .2f)); if (restart) ap.Seek(0, true); else if (ph >= 0) ap.Seek(ph * ap.GetAnimation(want).Length, false);
+            _aCur = want;
+        }
         ap.SpeedScale = speed;
     }
 
@@ -583,7 +593,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public void Stun(float t) { ClearTele(); if (Dead) return; if (Duelist) { DuelParried(t); return; } _hitSerial++; if (Puppet) { if (DuelPeer == 0) Net.I?.SendEnemyStun(this, t); return; } _stun = Mathf.Max(_stun, t); if (_state != State.Sleep) _state = State.Stagger; }
     public void Ignite(float t, float dps) => Status.Add("burn", t / 3f, 1, dps);
     public void Slow(float t) => Status.Add("chill", t / 3f, 0, 0);
-    public void Wake() { if (Calm) return; if (Def.Flee && !Dead) { _state = State.Flee; return; } if (_evadeT > 0 && _state == State.Return) return; if (_state == State.Sleep || _state == State.Idle || _state == State.Return) { if (Overworld && !Puppet && Hp >= MaxHp - .5f) Rescale(false); _state = State.Chase; if (_state == State.Chase && Def.Kind == "dragon") Sfx.Play("roar"); } }
+    public void Wake() { _sleepT = 0; if (Calm) return; if (Def.Flee && !Dead) { _state = State.Flee; return; } if (_evadeT > 0 && _state == State.Return) return; if (_state == State.Sleep || _state == State.Idle || _state == State.Return) { if (Overworld && !Puppet && Hp >= MaxHp - .5f) Rescale(false); _state = State.Chase; if (_state == State.Chase && Def.Kind == "dragon") Sfx.Play("roar"); } }
 
     // ------------------------------------------------------------------ defenses and statuses
     public readonly StatusSet Status = new();
@@ -655,6 +665,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public void TakeHit(HitInfo h)
     {
         if (Dead) return;
+        _sleepT = 0;   // struck while asleep (perf: the sleep re-check): think again next tick
         if (IsDummy) { DummyHit(h); return; }   // a training dummy: counts the hit, never dies (TrainingDummy.cs)
         if (h.IsPlayer && !h.Remote) Targeting.NoteHostile(this);   // auto target "monsters you hit"
         if (h.IsPlayer && !h.Remote && h.Attacker is not Pet) Titles.OnHeroHit(this, h);   // raid title passives: Noonfire, Rime Touch (Titles.cs)
@@ -793,15 +804,54 @@ public partial class Enemy : CharacterBody3D, IDamageable
         Hp = MaxHp; Rescale(false); GlobalPosition = _home; ResetPhysicsInterpolation(); _state = Def.Kind == "dragon" ? State.Sleep : State.Idle; _deadT = 0; _stun = 0; Status.Clear();
         CollisionLayer = 2; CollisionMask = 1 | 2; _label.Visible = true; _body.Visible = true; _body.Rotation = Vector3.Zero; Velocity = Vector3.Zero; _flT = 0; if (_killT > 0) { _killT = 0; KillFlash(false); }
         _body.Position = Vector3.Zero; _body.Scale = Vector3.One; for (int i = 0; i < _mats.Count; i++) { _mats[i].Transparency = BaseMaterial3D.TransparencyEnum.Disabled; _mats[i].AlbedoColor = _baseCols[i]; }
+        _tk = (-1, 0, default);
+    }
+
+    // ---- performance (data/perf.json enemies; the frame-time bench, tools/perf.ps1)
+    /// <summary>Dev checks that film monsters (MobAnimCheck): every monster thinks, moves and animates every tick, whatever the camera does.</summary>
+    public static bool NoLod;
+    float _sleepT, _sleepDist, _lodAcc; int _lodN; bool _sleepBin, _asleep, _bodyRun = true, _dotDied; System.Action<string, float, Color>? _dotCb;
+    /// <summary>The tint last written to the materials (flash 1/0, wind-up red, status tint): -1 = write again.</summary>
+    (int f, float w, Color st) _tk = (-1, 0, default);
+    /// <summary>The drawn body's processing (animation players, skeletons, character model) on or off; set only on a change.</summary>
+    void BodyRun(bool on)
+    {
+        if (on == _bodyRun || _body == null || !IsInstanceValid(_body)) return;
+        _bodyRun = on; _body.ProcessMode = on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+    }
+    // ---- the registry: every monster in the "enemies" group, without asking the engine for the group (GetNodesInGroup built a new
+    // engine array of ~300 nodes on every call, and projectiles, targeting, the hero and the HUD called it many times a tick)
+    static readonly List<Enemy> _all = new(); static Enemy[] _snap = System.Array.Empty<Enemy>(); static bool _snapDirty; bool _reg;
+    /// <summary>The monsters now in the tree (the "enemies" group, same members). A snapshot array: safe to iterate while monsters spawn or die.</summary>
+    public static Enemy[] All { get { if (_snapDirty) { _snap = _all.ToArray(); _snapDirty = false; } return _snap; } }
+    public override void _EnterTree() { if (_reg && !_all.Contains(this)) { _all.Add(this); _snapDirty = true; } }
+    public override void _ExitTree() { if (_all.Remove(this)) _snapDirty = true; }
+    Godot.Collections.Array<Rid>? _selfEx;
+    /// <summary>The ray-exclude list holding only this body, made once (each new Array crossed into the engine on every ray).</summary>
+    Godot.Collections.Array<Rid> SelfEx() => _selfEx ??= new Godot.Collections.Array<Rid> { GetRid() };
+    static ulong _camFrame; static Vector3 _camPos, _camFwd; static bool _camOk;
+    /// <summary>Well outside the camera's view (more than ~78 degrees off its axis, or no camera): read once a physics frame for all monsters.</summary>
+    bool OffView()
+    {
+        ulong f = Engine.GetPhysicsFrames();
+        if (f != _camFrame) { _camFrame = f; var cam = GetViewport()?.GetCamera3D(); _camOk = cam != null; if (cam != null) { _camPos = cam.GlobalPosition; _camFwd = -cam.GlobalBasis.Z; } }
+        if (!_camOk) return false;
+        var d = GlobalPosition + Vector3.Up - _camPos; float l = d.Length();
+        return l > 1f && d.Dot(_camFwd) / l < .2f;
     }
 
     // ------------------------------------------------------------------ AI
     public override void _PhysicsProcess(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Enemies);   // frame profiler: all enemies summed (Prof.cs)
         float dt = (float)delta;
         if (PetBody) { PetBodyTick(dt); return; }
         if (IsDummy) { DummyTick(dt); return; }   // a training dummy: no AI, never dies (TrainingDummy.cs)
-        bool act = (AnyRealm || Def.Realm == ShadowRealm.RealmFor(GlobalPosition)) && TimeOk();   // 2026-12-05: the realm of the place it stands in (ShadowRealm.cs)   // (animals of the day or the night: EnemyCreature.cs)
+        // asleep for distance or the active cap (below): look again only every enemies.sleepCheck s (data/perf.json). The bench found ~300
+        // overworld monsters each paying the realm, hero and distance checks every tick just to go back to sleep. It still counts itself
+        // into the active-cap bins each tick (Zones.Culled), so the cap holds.
+        if (_sleepT > 0) { _sleepT -= dt; if (_sleepBin) Zones.Culled(_sleepDist); return; }
+        bool act =(AnyRealm || Def.Realm == ShadowRealm.RealmFor(GlobalPosition)) && TimeOk();   // 2026-12-05: the realm of the place it stands in (ShadowRealm.cs)   // (animals of the day or the night: EnemyCreature.cs)
         if (act != Active) { Active = act; Visible = act; if (!Dead) { CollisionLayer = act ? 2u : 0u; } }
         if (!Active) return;
         // who to chase: our own hero, or in a hosted world the nearest living hero out in the overworld
@@ -812,9 +862,26 @@ public partial class Enemy : CharacterBody3D, IDamageable
         // far monsters are not drawn or run (small wildlife even sooner); Scarletta's chamber is a kilometre wide, so she never sleeps for distance
         // active cap (zones.json rules.maxActive): beyond the nearest N idle overworld monsters the rest sleep too; fighting ones always run
         bool capped = Overworld && !Def.Boss && !Ambusher && !Dead && Zones.Culled(distP) && (_state is State.Idle or State.Sleep);
-        if ((capped || distP > (Def.Look != "" ? 100f : 150f)) && !Arena && !Dead && !Scarletta && !IsRaid) { Visible = false; if (_mdlAp != null) _mdlAp.Active = false; return; }
-        if (!Visible && Active) { Visible = true; if (_mdlAp != null) _mdlAp.Active = true; }
+        if ((capped || distP > (Def.Look != "" ? 100f : 150f)) && !Arena && !Dead && !Scarletta && !IsRaid)
+        {   // asleep: hidden, and its drawn body (animation player, skeleton, character model) stops processing too (it was the bulk of the frame)
+            if (!_asleep) { _asleep = true; Visible = false; if (_mdlAp != null) _mdlAp.Active = false; BodyRun(false); }
+            _sleepT = PerfCfg.F("enemies.sleepCheck", .3f) * (.75f + GD.Randf() * .5f); _sleepDist = distP; _sleepBin = Overworld && !Def.Boss && !Ambusher;
+            return;
+        }
+        if (_asleep || (!Visible && Active)) { _asleep = false; Visible = true; if (_mdlAp != null) _mdlAp.Active = true; BodyRun(true); }
         PlateTick(dt, distP);
+        // level of detail (data/perf.json enemies): an idle monster far off or out of the camera's view thinks and moves every lodEvery-th
+        // tick with the summed time (its move scaled to match), and one out of view does not animate; fights, puppets and near ones run every tick
+        float lodK = 1f;
+        bool idleFar = !NoLod && !Puppet && !Hunting && (_state is State.Idle or State.Sleep) && distP > PerfCfg.F("enemies.lodNear", 12f) && _launch <= 0 && _flash <= 0;
+        bool offView = idleFar && OffView();
+        BodyRun(!(offView && PerfCfg.On("enemies.offViewStill")));
+        if (idleFar && (offView || distP > PerfCfg.F("enemies.lodDist", 30f)) && PerfCfg.F("enemies.lodEvery", 3f) > 1)
+        {
+            _lodAcc += dt; if (++_lodN < (int)PerfCfg.F("enemies.lodEvery", 3f)) return;
+            lodK = _lodAcc / Mathf.Max(1e-4f, dt); dt = _lodAcc; _lodN = 0; _lodAcc = 0;
+        }
+        else if (_lodAcc > 0) { dt += _lodAcc; _lodAcc = 0; _lodN = 0; }
 
         var v = Velocity;
         if (!IsOnFloor()) v.Y -= _gravity * dt; else v.Y = 0;
@@ -829,8 +896,14 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (_state != State.Dead) FlinchTick(dt);
         KnockdownTick(dt);   // face down after a backstab (EnemyBackstab.cs)
         if (_killT > 0) { _killT -= dt; if (_killT <= 0) KillFlash(false); }
-        if (_flash > 0) { _flash -= dt; foreach (var m in _mats) m.AlbedoColor = Colors.White; }
-        else { var st = Status.Tint; for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = (_state == State.Wind ? _baseCols[i].Lerp(new Color(1, 0.2f, 0.1f), 1f - Mathf.Clamp(_timer / Mathf.Max(0.01f, WindTotal), 0, 1)) : _baseCols[i]).Lerp(new Color(st.R, st.G, st.B), st.A); }
+        // the hit flash, the wind-up's red and a status tint: written only when they change (writing every material of every monster
+        // each tick made the renderer rebuild those materials all the time: the bench's fight spent most of its frame on monsters)
+        if (_flash > 0) { _flash -= dt; if (_tk.f != 1) { _tk = (1, 0, default); foreach (var m in _mats) m.AlbedoColor = Colors.White; } }
+        else
+        {
+            var st = Status.Tint; float w = _state == State.Wind ? 1f - Mathf.Clamp(_timer / Mathf.Max(0.01f, WindTotal), 0, 1) : 0f;
+            if (_tk != (0, w, st)) { _tk = (0, w, st); for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = (w > 0 ? _baseCols[i].Lerp(new Color(1, 0.2f, 0.1f), w) : _baseCols[i]).Lerp(new Color(st.R, st.G, st.B), st.A); }
+        }
 
         if (_state == State.Dead)
         {
@@ -879,16 +952,17 @@ public partial class Enemy : CharacterBody3D, IDamageable
 
         // damage over time / slow
         // statuses: damage over time (mitigated by resistances only), freeze/stun, slows and roots
-        bool died = false;
-        Status.Tick(dt, (type, amount, col) =>
+        // (the callback is made once per monster: a lambda here allocated a closure for every monster on every tick)
+        _dotDied = false;
+        Status.Tick(dt, _dotCb ??= (type, amount, col) =>
         {
-            if (died) return;
+            if (_dotDied) return;
             if (Scarletta && type == "poison") { int hn = Mathf.Max(1, Mathf.RoundToInt(amount)); Hp = Mathf.Min(MaxHp, Hp + hn); FloatText.Spawn(this, GlobalPosition + new Vector3(GD.Randf() - .5f, HeightM() + 0.1f, 0), "+" + hn, new Color(.5f, 1f, .4f), 0.7f); return; }   // rot feeds her
             float d = type == "true" ? amount : amount * (1 - Mathf.Clamp(ResPct(type), -100, 90) / 100f) * Status.TakenMul;
             int n = Mathf.Max(1, Mathf.RoundToInt(d)); Hp -= n; FloatText.Spawn(this, GlobalPosition + new Vector3(GD.Randf() - .5f, HeightM() + 0.1f, 0), n.ToString(), col, 0.7f);
-            if (Hp <= 0) { died = true; Die(null); }
+            if (Hp <= 0) { _dotDied = true; Die(null); }
         });
-        if (died) return;
+        if (_dotDied) return;
         if (Duelist) { DuelTick(dt, pl, v); return; }   // the Shadow Duel boss has its own brain (EnemyDuelist.cs)
         if (Scarletta) { ScarTick(dt, v); return; }    // so does Scarletta (EnemyScarletta.cs)
         if (IsRaid) { RaidTick(dt, v); return; }       // and the raid bosses of data/raids.json (EnemyRaid.cs)
@@ -1047,8 +1121,9 @@ public partial class Enemy : CharacterBody3D, IDamageable
         FloorSnapLength = BlockStep.DownMax;
         if (BlockWorld.Enabled && BlockStep.StepUp(this, v, .42f, Mathf.Clamp(HeightM() * .9f, .8f, 1.75f)) is var stepUpM && stepUpM > 0) { _stepE.Add(stepUpM); _body.Position += Vector3.Down * stepUpM; }
         float stepY0 = GlobalPosition.Y; bool stepFloor0 = IsOnFloor();
-        Velocity = v;
+        Velocity = v * lodK;   // (level of detail: one move standing for lodK ticks)
         MoveAndSlide();
+        if (lodK != 1f) Velocity /= lodK;
         if (stepFloor0 && IsOnFloor() && stepY0 - GlobalPosition.Y is var stepDrop && stepDrop > .2f && stepDrop <= BlockStep.DownMax + .05f) { _stepE.Add(-stepDrop); _body.Position += Vector3.Up * stepDrop; }
         else if (BlockWorld.Enabled && !Flier) BlockStep.StickDown(this, stepFloor0);   // rolled off a block edge: down like a stair
         if (NavContactStep() is var navUp && navUp > 0) { _stepE.Add(navUp); _body.Position += Vector3.Down * navUp; }   // pressed into a step it can climb (EnemyNav.cs)
@@ -1231,7 +1306,10 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (before.DistanceTo(goal) > 8f) { GlobalPosition = goal; ResetPhysicsInterpolation(); } else GlobalPosition = before.Lerp(goal, 1f - Mathf.Exp(-10f * dt));
         _yaw = Mathf.LerpAngle(_yaw, _netYaw, 1f - Mathf.Exp(-10f * dt)); Rotation = new Vector3(0, _yaw, 0);
         if (_state == State.Wind) _timer = Mathf.Max(0, _timer - dt);
-        if (_mdlAp != null || _cm != null) { Velocity = (GlobalPosition - before) / Mathf.Max(dt, .001f); AnimateModel(); }   // models animate from the host's movement
+        // every body animates from the host's movement: models, procedural animals and (2026-12-05) character-model foes, which stood frozen
+        // in their idle before; Scarletta's and the raid bosses' puppet ticks drive their own bodies from this Velocity
+        Velocity = before.DistanceTo(GlobalPosition) > 7.9f ? Vector3.Zero : (GlobalPosition - before) / Mathf.Max(dt, .001f);   // (a snap is not a sprint)
+        if (_av != null && !Scarletta && !IsRaid) AnimateAvatar(); else if (_mdlAp != null || _cm != null) AnimateModel();
         if (_legs.Count > 0)
         {
             float hs = new Vector2(GlobalPosition.X - before.X, GlobalPosition.Z - before.Z).Length() / Mathf.Max(dt, .001f), amt = Mathf.Clamp(hs / Mathf.Max(1f, Def.Spd * 0.6f), 0, 1);

@@ -35,7 +35,7 @@ public static class Targeting
     {
         var cam = p.Rig?.Camera; if (cam == null) return null;
         var inv = cam.GlobalTransform.AffineInverse(); Enemy? best = null; float bs = 1e9f;
-        foreach (var n in p.GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
         {
             if (n is not Enemy e || e == skip || !Valid(e, p, range) || e.Proxy) continue;
             if (side != 0) { var l = inv * (e.GlobalPosition + Vector3.Up); if (l.Z > 0 || l.X * side <= 0) continue; }
@@ -117,7 +117,7 @@ public static class Targeting
     {
         var cam = p.Rig?.Camera; if (cam == null) return null;
         Enemy? best = null; float bs = 1e9f; Enemy? first = null; float fs = 1e9f;
-        foreach (var n in p.GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
         {
             if (n is not Enemy e || e.Dead || !e.Active || !e.Visible || e.Def.Flee) continue;
             float dist = (e.GlobalPosition - p.GlobalPosition).Length();
@@ -138,7 +138,7 @@ public static class Targeting
         {
             // pad aim assist: the foe nearest the screen centre within ~12 degrees wins
             Enemy? ab = null; float aa = Mathf.DegToRad(12f);
-            foreach (var n in p.GetTree().GetNodesInGroup("enemies"))
+            foreach (var n in Enemy.All)
             {
                 if (n is not Enemy e || !Valid(e, p, AutoRange) || e.Proxy) continue;
                 if (OnScreen(cam, e.GlobalPosition + Vector3.Up, out float ang) && ang < aa) { aa = ang; ab = e; }
@@ -151,7 +151,7 @@ public static class Targeting
             if (Valid(_hostile, p, AutoRange) && World.Clock - _hostileT < 8f) return _hostile;
         }
         Enemy? best = null; float bs = 1e9f;
-        foreach (var n in p.GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
         {
             if (n is not Enemy e || !Valid(e, p, AutoRange) || e.Proxy) continue;
             float dist = (e.GlobalPosition - p.GlobalPosition).Length();

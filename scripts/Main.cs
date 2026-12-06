@@ -16,12 +16,15 @@ public partial class Main : Node3D
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--item-uses") >= 0) { ItemUses.Run(); GetTree().Quit(); return; }   // tools: every item and what it is for -> .devloop/item_uses.md (scripts/dev/ItemUses.cs)
         if (AnimTool.Wanted()) { Game.Root = this; AddChild(new AnimTool { Name = "AnimTool" }); return; }   // tools: measure attack clips (impact timing)
         GD.Print("[MAIN] scene start"); GetTree().Root.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;   // only hero and monster bodies interpolate (CameraRig, Enemy)
+        // physics ticks one frame may run to catch up (data/perf.json engine): Godot's 8 let a slow frame run 8 ticks, which made the next frame
+        // slower still (the bench's fight ran ~6 a frame); fewer lets the game slow down a little under load instead of spiralling
+        Engine.MaxPhysicsStepsPerFrame = (int)PerfCfg.F("engine.maxPhysicsSteps", 8);
         Inputs.Setup(); Game.Root = this; Dungeon.Active = false; Arenas.Active = false; Threat.Reset(); World.Realm = 0; World.RealmT = 0; Ui.InGame = false;
         // "Quit to title" reloads this scene: forget the nodes of the old world, which are freed by now (applying the settings below touched the old sun and crashed)
         World.I = null; FloraField.I = null; Player.Instance = null; Enemy.CurrentBoss = null; Player.BuildMode = false;
         BlockWorld.InitGlobals();   // the terrain, water and grass shaders read the block world's cut-out square
         if (ServerWanted()) { RunServer(); return; }
-        bool testing = AnimeTool.Wanted() || Observer.Wanted() || Bot.Wanted() || Shots.Wanted() || Showcase.Wanted() || FitBot.Wanted() || MpBot.Wanted() != null || OnlineBot.Wanted() || DevCapture.Wanted() || SceneryShots.Wanted();
+        bool testing = AnimeTool.Wanted() || Observer.Wanted() || Bot.Wanted() || Shots.Wanted() || Showcase.Wanted() || FitBot.Wanted() || MpBot.Wanted() != null || OnlineBot.Wanted() || DevCapture.Wanted() || SceneryShots.Wanted() || PerfBench.Wanted() || MobAnimCheck.Wanted();
         if (testing) Game.SetPath = "user://test_settings.json";
         Game.LoadSettings();
         if (testing) Inputs.ResetAll(false);   // test bots press the default keys
@@ -66,6 +69,12 @@ public partial class Main : Node3D
             Game.SavePath = "user://test_save.json"; Game.Set = new Settings { Master = 0 }; Sfx.ApplyVolumes(); Game.ApplyDisplay();
             Game.NewGame("warrior", "Scenery"); Game.D.PosX = 0; Game.D.PosZ = 9; Begin(); AddChild(new SceneryShots { Name = "SceneryShots" }); return;
         }
+        if (MobAnimCheck.Wanted())
+        {   // the monster walk check (scripts/dev/MobAnimCheck.cs, tools/mobanim.ps1): default graphics, a fresh hero, never saved
+            Game.SavePath = "user://test_save.json"; Game.Set = new Settings { Master = 0 }; Sfx.ApplyVolumes(); Game.ApplyDisplay();
+            Game.NewGame("warrior", "MobAnim"); Game.D.PosX = 0; Game.D.PosZ = 9; Begin(); AddChild(new MobAnimCheck { Name = "MobAnimCheck" }); return;
+        }
+        if (PerfBench.Wanted()) { PerfBench.Boot(); Begin(); AddChild(new PerfBench { Name = "PerfBench" }); return; }   // the frame-time bench (scripts/dev/PerfBench.cs, tools/perf.ps1): fixed segments, never saved
         if (MpBot.Wanted() is string m) { Game.SavePath = $"user://mp_{m}_save.json"; Net.ChestPath = "user://mp_test_party_chest.json"; }
         if (Observer.Wanted()) { Game.NewGame("warrior", "Observer"); Begin(); AddChild(new Observer { Name = "Observer" }); return; }
         if (Perf.Wanted()) { Game.SavePath = "user://test_save.json"; Game.SetPath = "user://perf_settings.json"; Game.Set = new Settings(); Game.ApplyDisplay(); Game.NewGame("warrior", "Perf"); Begin(); AddChild(new Perf { Name = "Perf" }); return; }   // performance probe, fresh default settings
@@ -179,10 +188,10 @@ public partial class Main : Node3D
         player.Rig = rig; AddChild(player); AddChild(rig); rig.ExcludeFromCollision(player);
         if (server) return;
         AddChild(new BlockWorld());   // the ground around the player as blocks (BlockWorld.cs)
-        AddChild(new Hud { Name = "Hud" });
+        AddChild(new Hud { Name = "Hud" }); AddChild(new ProfHud { Name = "ProfHud" }); AddChild(new DynRes { Name = "DynRes" });   // F3: the frame profiler overlay (Prof.cs); dynamic resolution (DynRes.cs, off by default)
         AddChild(new Ambient { Name = "Ambient" }); AddChild(new Weather { Name = "Weather" });
         AddChild(new FishField { Name = "FishField" }); AddChild(new Fishing { Name = "Fishing" }); AddChild(new Instruments { Name = "Instruments" });   // fish in the water and the fishing rod (F-22, F-23)
-        Ui.InGame = true; if (!AnimeTool.Quiet && !SceneryShots.Wanted()) Input.MouseMode = Input.MouseModeEnum.Captured;   // (AnimeTool's picture-only modes never take the mouse)
+        Ui.InGame = true; if (!AnimeTool.Quiet && !SceneryShots.Wanted() && !PerfBench.Wanted() && !MobAnimCheck.Wanted()) Input.MouseMode = Input.MouseModeEnum.Captured;   // (AnimeTool's picture-only modes never take the mouse)
         if (LoadScreen.Busy) LoadScreen.SetProgress(.97f, "Lighting the lamps");
         Warmup.Run(this);   // fire each lazily-built effect once so the first real use does not hitch (Warmup.cs)
         if (LoadScreen.I != null) MoveChild(LoadScreen.I, -1);   // last child: its _Input sees (and swallows) keys before the hero and the HUD
@@ -202,13 +211,14 @@ public partial class Main : Node3D
     /// <summary>Out of focus or minimised: drop to a few frames a second so the game does not keep the CPU and graphics card busy in the background (test bots excepted).</summary>
     public override void _Notification(int what)
     {
-        if (Bot.Wanted() || MpBot.Wanted() != null || Perf.Wanted()) return;
+        if (Bot.Wanted() || MpBot.Wanted() != null || Perf.Wanted() || PerfBench.Wanted()) return;
         if (what == NotificationApplicationFocusOut) Game.SetBackground(true);
         else if (what == NotificationApplicationFocusIn) Game.SetBackground(false);
     }
     public override void _Process(double delta)
     {
         if (!_live || Net.Dedicated) return;
+        using var _prof = Prof.Scope(Prof.Main);   // frame profiler (Prof.cs): arenas, threat, autosave
         float dt = (float)delta; Game.PlayTime += dt; Game.D.Played += dt; Arenas.Tick(dt); Threat.Tick(dt);
         if (Dungeon.Active) Dungeon.LairTick();   // raid lair: the boss room intro (DungeonLair.cs)
         _autosave += dt; if (_autosave > (Game.Online ? OnlineCfg.SaveEvery : 60f) && !Arenas.Active) { _autosave = 0; Game.Save(); }

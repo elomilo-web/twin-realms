@@ -793,6 +793,7 @@ void fragment(){
     public override void _Process(double delta)
     {
         if (!_built) return;   // still being built behind the loading screen
+        using var _prof = Prof.Scope(Prof.World);   // frame profiler (Prof.cs)
         float dt = (float)delta;
         Clock += dt; ShiftCd = Mathf.Max(0, ShiftCd - dt);
         if (!Dungeon.Active && !FreezeTime) TimeOfDay = (TimeOfDay + dt / DayPace(TimeOfDay)) % 1f;

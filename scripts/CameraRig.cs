@@ -153,6 +153,7 @@ public partial class CameraRig : Node3D
 
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Camera);   // frame profiler (Prof.cs)
         Follow(delta);
         // first-person arm sway: from how fast the view turned this frame (yaw left = +), lagging the arms the other way, eased
         float sdt = Mathf.Max((float)delta, .0001f);

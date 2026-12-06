@@ -20,8 +20,8 @@ public partial class Enemy
         if (!FromDungeon || dist < 4f) return true;
         _seeT -= dt; if (_seeT > 0) return _saw; _seeT = .25f + GD.Randf() * .1f;
         var from = GlobalPosition + Vector3.Up * Mathf.Min(1.4f, HeightM() * .8f); var to = hero.GlobalPosition + Vector3.Up * 1.2f;
-        var q = PhysicsRayQueryParameters3D.Create(from, to, 1); q.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
-        _saw = GetWorld3D().DirectSpaceState.IntersectRay(q).Count == 0;
+        var q = PhysicsRayQueryParameters3D.Create(from, to, 1); q.Exclude = SelfEx();
+        _saw =GetWorld3D().DirectSpaceState.IntersectRay(q).Count == 0;
         return _saw;
     }
     /// <summary>This monster noticed a hero (or was struck): the idle monsters around it (9 m) join the fight, and so do its
@@ -29,7 +29,7 @@ public partial class Enemy
     void Alert()
     {
         float r = IsShade ? Tune.F("raid.shadeAlert", 45f) : 9f, pr = Zones.PackAlert;   // shades call every shade in the hall
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in All)
         {
             if (n is not Enemy e || e == this || e.Dead || e.Puppet || e.Def.Flee || e.FromDungeon != FromDungeon) continue;
             float d2 = e.GlobalPosition.DistanceSquaredTo(GlobalPosition);
@@ -100,7 +100,7 @@ public partial class Enemy
         {
             _losT = .3f + GD.Randf() * .1f;
             var from = GlobalPosition + Vector3.Up * Mathf.Min(1.4f, HeightM() * .8f); var to = pl.GlobalPosition + Vector3.Up * 1.2f;
-            var q = PhysicsRayQueryParameters3D.Create(from, to, 1); q.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+            var q = PhysicsRayQueryParameters3D.Create(from, to, 1); q.Exclude = SelfEx();
             _losOk = GetWorld3D().DirectSpaceState.IntersectRay(q).Count == 0;
         }
         float reach = Def.Ranged != null ? (Def.Range > 0 ? Def.Range : 20f) : Def.Reach + _guNear;

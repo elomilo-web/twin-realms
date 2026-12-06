@@ -178,6 +178,7 @@ public partial class Projectile : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Projectiles);   // frame profiler (Prof.cs): every shot summed
         float dt = (float)delta;
         if (_age == 0) ElementTrail();
         Life -= dt; _age += dt;
@@ -186,7 +187,7 @@ public partial class Projectile : Node3D
         {
             // seek the nearest living enemy ahead (within 22 m and 80 degrees), turning a few radians per second
             Enemy? best = null; float bd = 22f; var dirN = Vel.Normalized();
-            foreach (var n in GetTree().GetNodesInGroup("enemies")) if (n is Enemy e && !e.Dead && e.Active && !Hits.Contains(e)) { var d = e.GlobalPosition + Vector3.Up * e.HeightM() * .5f - GlobalPosition; float l = d.Length(); if (l < bd && dirN.AngleTo(d / l) < 1.4f) { bd = l; best = e; } }
+            foreach (var n in Enemy.All) if (n is Enemy e && !e.Dead && e.Active && !Hits.Contains(e)) { var d = e.GlobalPosition + Vector3.Up * e.HeightM() * .5f - GlobalPosition; float l = d.Length(); if (l < bd && dirN.AngleTo(d / l) < 1.4f) { bd = l; best = e; } }
             if (best != null) { var want = (best.GlobalPosition + Vector3.Up * best.HeightM() * .5f - GlobalPosition).Normalized() * Vel.Length(); Vel = Vel.Lerp(want, Mathf.Clamp(6f * dt, 0, 1)); }
         }
         var from = GlobalPosition; var to = from + Vel * dt;
@@ -214,7 +215,7 @@ public partial class Projectile : Node3D
         Enemy? hitE = null;
         if (!end && Own == 'p')
         {
-            foreach (var n in GetTree().GetNodesInGroup("enemies"))
+            foreach (var n in Enemy.All)
             {
                 if (n is not Enemy e || e.Dead || !e.Active || Hits.Contains(e)) continue;
                 var d = e.GlobalPosition - to; float dy = to.Y - e.GlobalPosition.Y;
@@ -248,7 +249,7 @@ public partial class Projectile : Node3D
                 Vfx.Explosion(to, Aoe); if (Wpn == "") Sfx.Play("hit");
                 Breakables.Blast(to, Aoe);   // A-36: the blast breaks props in its reach
                 if (Calc != null) SpellStyles.Aoe(to, Aoe, Calc.Type, SpellStyles.PowerOf(Calc), .15f);   // F-12: the blast's rune circle shows its reach Player.Instance?.Rig?.Shake(0.18f);
-                foreach (var n in GetTree().GetNodesInGroup("enemies"))
+                foreach (var n in Enemy.All)
                 {
                     if (n is not Enemy e || e.Dead || !e.Active) continue;
                     var d = e.GlobalPosition - to; d.Y = 0; float dist = d.Length() - e.Def.R;
@@ -268,7 +269,7 @@ public partial class Projectile : Node3D
                 {
                     // chain: a new projectile leaps from this foe to the nearest one not yet hit
                     Enemy? nx = null; float bd = 14f;
-                    foreach (var n in GetTree().GetNodesInGroup("enemies")) if (n is Enemy e && !e.Dead && e.Active && !Hits.Contains(e)) { float d = (e.GlobalPosition - hitE.GlobalPosition).Length(); if (d < bd) { bd = d; nx = e; } }
+                    foreach (var n in Enemy.All) if (n is Enemy e && !e.Dead && e.Active && !Hits.Contains(e)) { float d = (e.GlobalPosition - hitE.GlobalPosition).Length(); if (d < bd) { bd = d; nx = e; } }
                     if (nx != null)
                     {
                         var start = hitE.GlobalPosition + Vector3.Up * hitE.HeightM() * .6f; var dir = (nx.GlobalPosition + Vector3.Up * nx.HeightM() * .5f - start).Normalized();

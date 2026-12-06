@@ -254,7 +254,7 @@ public partial class Net : Node
     // ================================================================== per-frame sync
     public override void _PhysicsProcess(double delta)
     {
-        if (!Active) return; float dt = (float)delta; var me = Player.Instance;
+        if (!Active) return; using var _prof = Prof.Scope(Prof.Net); float dt = (float)delta; var me = Player.Instance;
         if (me == null) return;
         if (Heroes.Count != Math.Max(0, Players.Count - (Players.ContainsKey(MyId) ? 1 : 0))) SyncHeroes();
         if (!_askedAmbush) AskAmbushes();   // once our world exists: the ambushers already roaming

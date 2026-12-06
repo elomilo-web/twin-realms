@@ -566,12 +566,13 @@ public partial class BreakField : Node
     public override void _Process(double delta)
     {
         if (GetTree().Paused && !Net.Dedicated) return;
+        using var _prof = Prof.Scope(Prof.Breakables);   // frame profiler (Prof.cs)
         _rt -= delta; if (_rt <= 0) { _rt = Net.Dedicated ? 2 : 3; Breakables.RespawnTick(); }
         if (Net.Dedicated) return;
         _st -= delta; if (_st > 0) return; _st = .25;
         if (Player.Instance is { } p && GodotObject.IsInstanceValid(p)) Breakables.StreamTick(p.GlobalPosition);
     }
-    public override void _PhysicsProcess(double delta) { if (!Net.Dedicated && !GetTree().Paused) Breakables.SwingTick((float)delta); }
+    public override void _PhysicsProcess(double delta) { using var _prof = Prof.Scope(Prof.Breakables); if (!Net.Dedicated && !GetTree().Paused) Breakables.SwingTick((float)delta); }
 }
 
 /// <summary>A breakable or lootable prop in the world (layer 2: bodies bump into it, blades and the camera pass, so a swing is never stopped by a crate).</summary>
@@ -610,6 +611,7 @@ public partial class Breakable : StaticBody3D, IInteractable
     }
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Breakables);
         float dt = (float)delta; _t += dt;
         if (_wob > 0) { _wob -= dt; float k = _wob / .35f; Rotation = new Vector3(Mathf.Sin(_t * 40f) * .08f * k, R.Yaw, Mathf.Cos(_t * 37f) * .06f * k); if (_wob <= 0) Rotation = new Vector3(0, R.Yaw, 0); }
         if (_glow != null && _glow.Visible) { _glow.Position = new Vector3(0, _glowY + Mathf.Sin(_t * 2f) * .06f, 0); _glow.RotateY(dt * 1.5f); }

@@ -34,7 +34,7 @@ public partial class NpcSchedule : Node
 
     static NpcSchedule? _i;
     public override void _Ready() => _i = this;
-    public override void _Process(double delta) { Story.Tick((float)delta); _t -= delta; if (_t > 0) return; _t = Dt; Tick(); }   // Story: quest objectives and time limits (F-31)
+    public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.NpcSchedule); Story.Tick((float)delta); _t -= delta; if (_t > 0) return; _t = Dt; Tick(); }   // Story: quest objectives and time limits (F-31)
     /// <summary>The NPC's node, if it has one now (for /npc and the later Phase 6 items).</summary>
     public static Npc? NodeOf(string id) => _i != null && IsInstanceValid(_i) && _i._live.TryGetValue(id, out var l) && IsInstanceValid(l.N) ? l.N : null;
     public static NpcLive? LiveOf(string id) => _i != null && IsInstanceValid(_i) && _i._live.TryGetValue(id, out var l) && IsInstanceValid(l.N) ? l : null;

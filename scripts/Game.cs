@@ -25,6 +25,8 @@ public class Settings
     public bool AutoQuality = true;        // "Auto": the preset and 3D resolution are picked from the screen size (Game.PickAuto)
     public float ViewDist = 1200f;         // metres: how far the camera draws, trees and scenery fade before it
     public float Grass = 1f;               // grass amount 0..1 (0 = none)
+    public int Aa = 0;                     // anti-aliasing: 0 by the preset, 1 TAA, 2 MSAA 2x, 3 FXAA (WorldEnv.ApplyQuality)
+    public bool DynRes = false;            // dynamic resolution: the 3D resolution drops while the frame rate is under target (DynRes.cs, data/perf.json dynres)
     public int SetVer = 0;
     public bool ShowFps = false;
     public float Shake = 1f;              // camera shake strength

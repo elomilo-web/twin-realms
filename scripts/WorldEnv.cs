@@ -220,20 +220,32 @@ void fragment(){
         // screen-space effects: half resolution below Ultra (project.godot sets the Ultra quality), volumetric fog froxels smaller on High
         RenderingServer.EnvironmentSetSsaoQuality(q switch { <= 1 => RenderingServer.EnvironmentSsaoQuality.Low, 2 => RenderingServer.EnvironmentSsaoQuality.High, _ => RenderingServer.EnvironmentSsaoQuality.Ultra }, q <= 1, .5f, 2, 50f, 300f);
         RenderingServer.EnvironmentSetSsilQuality(RenderingServer.EnvironmentSsilQuality.Ultra, false, .5f, 4, 50f, 300f);   // (SSIL is on Ultra only)
-        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(128, 128);   // (volumetric fog is High/Ultra only)
+        // (volumetric fog is High/Ultra only.) High: a coarser froxel grid and fewer GI probe rays (data/perf.json quality); with the fog's
+        // temporal reprojection and the GI's convergence over frames the picture is the same, the GPU's fog and GI passes about half
+        int fogN = q >= 3 ? 128 : (int)PerfCfg.F("quality.fogSizeHigh", 128);
+        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(fogN, fogN);
+        int rays = (int)ProjectSettings.GetSetting("rendering/global_illumination/sdfgi/probe_ray_count", 3);   // (project.godot: 3 = 32 rays)
+        RenderingServer.EnvironmentSetSdfgiRayCount((RenderingServer.EnvironmentSdfgiRayCount)(q >= 3 ? rays : (int)PerfCfg.F("quality.giRaysHigh", rays)));
         Sun.DirectionalShadowMaxDistance = Mathf.Min(dist, q switch { 0 => 60f, 1 => 110f, 2 => 200f, _ => LF("shadowDistance", 260f) });
         Sun.DirectionalShadowMode = q == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
         Sun.DirectionalShadowSplit1 = q <= 1 ? .08f : .1f; Sun.DirectionalShadowSplit2 = q <= 1 ? .22f : .2f; Sun.DirectionalShadowSplit3 = q <= 1 ? .45f : .5f;
-        RenderingServer.DirectionalShadowAtlasSetSize(q switch { 0 => 2048, 1 => 2048, _ => 8192 }, true);
+        RenderingServer.DirectionalShadowAtlasSetSize(q switch { 0 => 2048, 1 => 2048, 2 => (int)PerfCfg.F("quality.sunAtlasHigh", 8192), _ => 8192 }, true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(q switch { 0 => RenderingServer.ShadowQuality.Hard, 1 => RenderingServer.ShadowQuality.SoftVeryLow, 2 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh });
         RenderingServer.PositionalSoftShadowFilterSetQuality(q switch { 0 => RenderingServer.ShadowQuality.Hard, 1 => RenderingServer.ShadowQuality.SoftVeryLow, 2 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh });
         var vp = GetViewport();
-        vp.PositionalShadowAtlasSize = q switch { 0 => 1024, 1 => 2048, _ => 8192 };
+        vp.PositionalShadowAtlasSize = q switch { 0 => 1024, 1 => 2048, 2 => (int)PerfCfg.F("quality.lampAtlasHigh", 8192), _ => 8192 };
         // upscaling (Game.ApplyDisplay): FSR 2 does its own temporal smoothing, so no MSAA or TAA on top; FSR 1 keeps FXAA only
         bool fsr = GetTree().Root.Scaling3DMode is Viewport.Scaling3DModeEnum.Fsr or Viewport.Scaling3DModeEnum.Fsr2 && GetTree().Root.Scaling3DScale < .99f;
         bool fsr2 = fsr && GetTree().Root.Scaling3DMode == Viewport.Scaling3DModeEnum.Fsr2;
-        vp.Msaa3D = fsr ? Viewport.Msaa.Disabled : q switch { 0 => Viewport.Msaa.Disabled, 1 or 2 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
+        vp.Msaa3D = fsr ? Viewport.Msaa.Disabled : q switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, 2 => PerfCfg.On("quality.msaaHigh", true) ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled, _ => Viewport.Msaa.Msaa4X };
         vp.UseTaa = q >= 2 && !fsr2; vp.ScreenSpaceAA = q <= 1 ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        // Settings > Display > Anti-aliasing (Settings.Aa): 0 = by the preset (above), 1 = TAA (smooth edges and foliage, a touch soft),
+        // 2 = MSAA 2x (crisp geometry edges, no smoothing of textures), 3 = FXAA (cheapest). An upscaler (FSR) keeps its own.
+        if (!fsr && Game.Set.Aa > 0)
+        {
+            vp.UseTaa = Game.Set.Aa == 1; vp.Msaa3D = Game.Set.Aa == 2 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled;
+            vp.ScreenSpaceAA = Game.Set.Aa == 3 ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        }
         vp.MeshLodThreshold = q switch { 0 => 8f, 1 => 3f, 2 => 1f, _ => .5f };
         // view distance: the camera far plane, and tree/rock patches fade out before it (scaled from their own range)
         foreach (var c in GetTree().Root.FindChildren("*", "Camera3D", true, false)) if (c is Camera3D cam) cam.Far = FarPlane;
@@ -271,6 +283,7 @@ void fragment(){
 
     void UpdateVisuals(float dt, bool force)
     {
+        using var _prof = Prof.Scope(Prof.WorldEnv);   // frame profiler (Prof.cs)
         UpdateDof();
         // ripple fix: the KayKit block tiles (Blocks.KkTile) and the pixel creature atlas use nearest-with-mipmaps filtering. Seen at a
         // grazing angle across a flat field of 0.5 m blocks, the plain (isotropic) mip choice drew moire waves and hard mip-step rings

@@ -132,6 +132,8 @@ public partial class Ui
                 Header("Quality", list);
                 SliderRow(list, "3D resolution", "Lower it for more speed (upscaled with AMD FSR). Menus and text stay sharp. Moving it leaves Auto quality.", s.RenderScale, .5f, 1f, .05f, Pct, x => { s.RenderScale = x; s.AutoQuality = false; }, true);
                 Choice(list, "Graphics quality", "Lighting, shadows, smoothing and detail. Lower it for more frames per second. Auto picks the preset and 3D resolution for your screen size.", new[] { "Low", "Medium", "High", "Ultra", "Auto" }, s.AutoQuality ? 4 : s.Quality, i => { s.AutoQuality = i == 4; if (i < 4) s.Quality = i; }, true);
+                Choice(list, "Anti-aliasing", "Smooths jagged edges. Auto follows the graphics quality. TAA smooths edges and leaves (a touch soft), MSAA keeps edges crisp, FXAA is the cheapest.", new[] { "Auto", "TAA", "MSAA 2x", "FXAA" }, Math.Clamp(s.Aa, 0, 3), i => s.Aa = i, true);
+                Choice(list, "Dynamic resolution", "Lowers the 3D resolution for a moment when the frame rate drops (busy fights), and raises it again after. Menus and text stay sharp.", OffOn, s.DynRes ? 1 : 0, i => s.DynRes = i == 1, true);
                 Choice(list, "Outlines", "Ink lines around shapes (a cartoon look).", OffOn, s.Outlines ? 1 : 0, i => s.Outlines = i == 1, true);
                 Header("Distance", list);
                 SliderRow(list, "View distance", "How far you can see. Trees and scenery fade out before it. Shorter is faster.", s.ViewDist, 300f, 3000f, 50f, x => $"{x:0} m", x => s.ViewDist = x, true);
@@ -180,7 +182,7 @@ public partial class Ui
             switch (_setTab)
             {
                 case "ui": s.UiScale = def.UiScale; s.MenuScale = def.MenuScale; s.TextScale = def.TextScale; s.HudScale.Clear(); HudCanvas.Poke(); break;
-                case "display": s.WindowMode = def.WindowMode; s.VSync = def.VSync; s.MaxFps = def.MaxFps; s.RenderScale = def.RenderScale; s.Outlines = def.Outlines; s.ShowFps = def.ShowFps; s.Quality = def.Quality; s.ViewDist = def.ViewDist; s.Grass = def.Grass; break;
+                case "display": s.WindowMode = def.WindowMode; s.VSync = def.VSync; s.MaxFps = def.MaxFps; s.RenderScale = def.RenderScale; s.Outlines = def.Outlines; s.ShowFps = def.ShowFps; s.Quality = def.Quality; s.ViewDist = def.ViewDist; s.Grass = def.Grass; s.Aa = def.Aa; s.DynRes = def.DynRes; break;
                 case "game": s.Sens = def.Sens; s.InvertY = def.InvertY; s.Fov = def.Fov; s.Shake = def.Shake; s.AutoTarget = def.AutoTarget; s.OthersFx = def.OthersFx; s.OthersNumbers = def.OthersNumbers; s.OthersStatus = def.OthersStatus; s.AutoHp = def.AutoHp; s.AutoMp = def.AutoMp; s.AutoPotDelay = def.AutoPotDelay; break;
                 default: s.Master = def.Master; s.Music = def.Music; s.Ambient = def.Ambient; s.Sfx = def.Sfx; s.Steps = def.Steps; s.UiVol = def.UiVol; s.Voice = def.Voice; s.MusicOff = new(); break;
             }

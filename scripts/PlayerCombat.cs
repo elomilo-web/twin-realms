@@ -190,7 +190,7 @@ public partial class Player
         var red = new Color(1f, .25f, .2f);
         for (int i = 0; i < n && i < _swN; i++) { HitboxDebug.Seg(cur[i].a, cur[i].b, red); HitboxDebug.Seg(_swPrev[i].b, cur[i].b, red with { A = .6f }); }
         var center = GlobalPosition;
-        foreach (var node in GetTree().GetNodesInGroup("enemies"))
+        foreach (var node in Enemy.All)
         {
             if (node is not Enemy e || e.Dead || !e.Active || _swHit.Contains(e.GetInstanceId())) continue;
             if (e.GlobalPosition.DistanceSquaredTo(center) > 100f + e.Def.R * e.Def.R * 4f) continue;
@@ -305,7 +305,7 @@ public partial class Player
     {
         kind = ""; Enemy? best = null; float bd = 99f; var me = GlobalPosition; float camYaw = Rig?.Yaw ?? _modelYaw;
         if (_bkForce != null && IsInstanceValid(_bkForce) && !_bkForce.Dead) { kind = "backstab"; return _bkForce; }   // the held backstab (PlayerCombatBackstab.cs)
-        foreach (var node in GetTree().GetNodesInGroup("enemies"))
+        foreach (var node in Enemy.All)
         {
             // 2026-12-05: every ordinary foe can be riposted / backstabbed (was: character-model humanoids only); bosses never (Enemy.CritOk)
             if (node is not Enemy e || e.Dead || !e.Active || !e.CritOk || e.KnockedDown) continue;
@@ -510,7 +510,7 @@ public partial class Player
         if (!_swOn) return;   // (the sweep holds the struck list; the blade's window is open through the drop)
         float keepM = _swMult, keepK = _swKnock, keepU = _swUp;
         _swMult *= mul; _swKnock = Mathf.Max(_swKnock, Tune.F("aerial.shockKnock", 5f)); _swUp = Mathf.Max(_swUp, Tune.F("aerial.shockUp", 2f));
-        foreach (var node in GetTree().GetNodesInGroup("enemies"))
+        foreach (var node in Enemy.All)
         {
             if (node is not Enemy e || e.Dead || !e.Active || _swHit.Contains(e.GetInstanceId())) continue;
             var d = e.GlobalPosition - GlobalPosition; if (Mathf.Abs(d.Y) > 1.6f) continue; d.Y = 0;

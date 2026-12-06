@@ -174,6 +174,7 @@ public partial class BlockWorld : Node3D
     // ---------------------------------------------------------------- streaming
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Blocks);   // frame profiler (Prof.cs): streaming, commits, fluids, lights
         if (Net.Dedicated) return;
         if (!Structures.Ready) return;   // the world build is still stamping its block structures (F-19)
         if (Area == null && !Dungeon.Active && World.I != null) UseOverworld();
@@ -208,10 +209,11 @@ public partial class BlockWorld : Node3D
             Task.Run(() => { try { cc.Pending = BlockMesher.Build(a, cc); cc.State = 4; } catch (Exception e) { GD.PrintErr("[BLOCKS] mesh: " + e.Message); cc.State = 2; } });
         }
         // put finished meshes in the scene, a few per frame
-        int shown = 0;
+        // (and within data/perf.json blocks.commitBudgetMs: a second chunk waits for the next frame when the first took the budget)
+        int shown = 0; long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); double budget = PerfCfg.F("blocks.commitBudgetMs", 0);
         foreach (var c in a.Chunks.Values)
         {
-            if (shown >= _perFrame) break;
+            if (shown >= _perFrame || (shown > 0 && budget > 0 && (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > budget)) break;
             if (c.State != 4 || c.Pending == null) continue;
             var md = c.Pending; c.Pending = null; Show(a, c, md); shown++;
             if (c.Version != md.Version) _dirty.Add(c);
@@ -220,6 +222,7 @@ public partial class BlockWorld : Node3D
         // edited chunks: rebuild at once (a dug block should vanish this frame)
         if (_dirty.Count > 0)
         {
+            using var _pr = Prof.Scope(Prof.BlocksRemesh);   // main-thread re-mesh of edited chunks (includes their commit)
             int n = 0; foreach (var c in _dirty.ToList()) { if (n++ >= 4) break; _dirty.Remove(c); if (c.State < 5) continue; Show(a, c, BlockMesher.Build(a, c)); }
         }
         if (Blocks.HasLights) LightTick(a, p.GlobalPosition, (float)delta);
@@ -242,6 +245,7 @@ public partial class BlockWorld : Node3D
     /// <summary>Puts a chunk's mesh and collision in the scene (main thread).</summary>
     void Show(BlockArea a, BlockChunk c, BlockMeshData md)
     {
+        using var _prof = Prof.Scope(Prof.BlocksCommit);   // frame profiler: mesh arrays, collision shape, tufts (main thread)
         var mesh = new ArrayMesh();
         foreach (var (slot, s) in md.Surfs)
         {
@@ -266,7 +270,18 @@ public partial class BlockWorld : Node3D
             if (ts.Count > 0)
             {
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = Flora.GrassMesh, InstanceCount = ts.Count };
-                for (int i = 0; i < ts.Count; i++) { mm.SetInstanceTransform(i, ts[i]); mm.SetInstanceColor(i, tcs[i]); }
+                // one buffer for all instances (12 transform floats by rows + 4 colour floats each): two engine calls per tuft made a chunk
+                // with 600 tufts cost 1200 crossings into the engine
+                var buf = new float[ts.Count * 16];
+                for (int i = 0; i < ts.Count; i++)
+                {
+                    var t = ts[i]; var b = t.Basis; int o = i * 16; Color cl = tcs[i];
+                    buf[o] = b.Row0.X; buf[o + 1] = b.Row0.Y; buf[o + 2] = b.Row0.Z; buf[o + 3] = t.Origin.X;
+                    buf[o + 4] = b.Row1.X; buf[o + 5] = b.Row1.Y; buf[o + 6] = b.Row1.Z; buf[o + 7] = t.Origin.Y;
+                    buf[o + 8] = b.Row2.X; buf[o + 9] = b.Row2.Y; buf[o + 10] = b.Row2.Z; buf[o + 11] = t.Origin.Z;
+                    buf[o + 12] = cl.R; buf[o + 13] = cl.G; buf[o + 14] = cl.B; buf[o + 15] = cl.A;
+                }
+                mm.Buffer = buf;
                 if (TuftMat == null) { TuftMat = (ShaderMaterial)Flora.GrassMat.Duplicate(); TuftMat.SetShaderParameter("vox_cut", 0f); }   // the field grass hides itself inside the block square; tufts must not
                 c.Node.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = TuftMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 45f, VisibilityRangeEndMargin = 6f });
             }
@@ -297,6 +312,7 @@ public partial class BlockWorld : Node3D
     void LightTick(BlockArea a, Vector3 pp, float dt)
     {
         _lightT -= dt; if (_lightT > 0) return; _lightT = .3f;
+        using var _prof = Prof.Scope(Prof.BlocksLights);
         var want = new List<(Vector3I p, float d)>();
         foreach (var (k, list) in _lightBlocks.ToList())
         {
@@ -309,11 +325,14 @@ public partial class BlockWorld : Node3D
         foreach (var p in _lightNodes.Keys.ToList())
             if (!keep.Contains(p)) { if (IsInstanceValid(_lightNodes[p])) _lightNodes[p].QueueFree(); _lightNodes.Remove(p); }
         // each light flickers in energy and colour (Torch); only the nearest few also carry the small flame and smoke particles
-        int flames = (int)Blocks.F("world.torchFlames", 8);
+        // new lights are made a few a look (data/perf.json lights.newPerLook), nearest first, and the next look comes sooner while some wait:
+        // making all 24 torches (light, materials, particles) in one frame after a teleport or into a town was a 40 ms hitch
+        int flames = (int)Blocks.F("world.torchFlames", 8), made = 0, cap = (int)PerfCfg.F("lights.newPerLook", 4);
         for (int i = 0; i < want.Count; i++)
         {
             var p = want[i].p; bool fl = i < flames;
             if (_lightNodes.TryGetValue(p, out var have)) { if (IsInstanceValid(have)) have.SetFlames(fl); continue; }
+            if (cap > 0 && made++ >= cap) { _lightT = PerfCfg.F("lights.soonAfter", .05f); continue; }
             var d = Blocks.Def(a.Get(p.X, p.Y, p.Z));
             var pos = d.Shape == "post" ? BlockMesher.TorchFlame(p.X, p.Y, p.Z, a.GetMeta(p.X, p.Y, p.Z)) - new Vector3(0, .04f, 0) : Blocks.W(p.X + .5f, p.Y + .62f, p.Z + .5f);
             var t = new Torch { Col = d.LightCol, Range = d.LightRange, Energy = d.LightEnergy, Size = .5f * Blocks.Size, Position = pos, HueFlicker = true, Flames = fl };

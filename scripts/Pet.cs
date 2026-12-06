@@ -50,6 +50,7 @@ public partial class Pet : CharacterBody3D, IDamageable
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Pets);   // frame profiler (Prof.cs)
         float dt = (float)delta; var p = Player.Instance; if (p == null || !IsInstanceValid(p)) return;
         S.HpFrac = MaxHp > 0 ? Mathf.Clamp(Hp / MaxHp, 0, 1) : 1;
         if (_ko) { _koT += dt; Body.PetVel = Vector3.Zero; if (_koT > 1.6f) Visible = false; return; }
@@ -129,7 +130,7 @@ public partial class Pet : CharacterBody3D, IDamageable
                 if (want == null)
                 {
                     float best = PetDb.R("aggroRange", 12);
-                    foreach (var n in GetTree().GetNodesInGroup("enemies"))
+                    foreach (var n in Enemy.All)
                     {
                         if (n is not Enemy e || !Ok(e) || e.Def.Flee || e.Def.Realm != World.Realm && !e.AnyRealm) continue;
                         float d = Mathf.Min(e.GlobalPosition.DistanceTo(GlobalPosition), e.GlobalPosition.DistanceTo(hero)); if (d < best) { best = d; want = e; }
@@ -221,7 +222,7 @@ public partial class Pet : CharacterBody3D, IDamageable
         if (sk.Fx is "breath" or "nova")
         {
             var f = new Vector3(-Mathf.Sin(_yaw), 0, -Mathf.Cos(_yaw));
-            foreach (var n in GetTree().GetNodesInGroup("enemies"))
+            foreach (var n in Enemy.All)
             {
                 if (n is not Enemy e || e.Dead || !e.Visible || e.CatchBusy || e.PetBody) continue; var d = e.GlobalPosition - GlobalPosition; d.Y = 0;
                 if (d.Length() > sk.Range + e.Def.R) continue;
@@ -301,7 +302,7 @@ public static class PetWorld
         if (foe == null || foe.Dead || foe.PetBody || foe.GlobalPosition.DistanceTo(p.GlobalPosition) > range + foe.Def.R * foe.ScaleF())
         {   // nothing aimed at: the nearest foe in front
             foe = null; float bd = range; var f = p.Facing();
-            foreach (var n in p.GetTree().GetNodesInGroup("enemies"))
+            foreach (var n in Enemy.All)
             {
                 if (n is not Enemy e || e.Dead || !e.Visible || !e.Active || e.PetBody || e.Def.Flee) continue; var to = e.GlobalPosition - p.GlobalPosition; to.Y = 0; float d = to.Length() - e.Def.R * e.ScaleF();
                 if (d < bd && (d < 1.5f || to.Normalized().Dot(f) > .3f)) { bd = d; foe = e; }

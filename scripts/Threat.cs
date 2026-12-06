@@ -154,7 +154,7 @@ public static class Threat
     static bool Fighting(Vector3 at)
     {
         if (World.I == null) return false;
-        foreach (var n in World.I.GetTree().GetNodesInGroup("enemies")) if (n is Enemy e && !e.Dead && e.Hunting && !e.Ambusher && e.GlobalPosition.DistanceSquaredTo(at) < 625f) return true;
+        foreach (var n in Enemy.All) if (n is Enemy e && !e.Dead && e.Hunting && !e.Ambusher && e.GlobalPosition.DistanceSquaredTo(at) < 625f) return true;
         return false;
     }
 

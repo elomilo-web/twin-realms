@@ -182,7 +182,7 @@ public static partial class ChannelFx
     /// <summary>Ticks every state once per frame; freed with the scene, which drops every state (their nodes went with it).</summary>
     sealed partial class Driver : Node
     {
-        public override void _Process(double delta) => Tick((float)Mathf.Min(delta, .1));
+        public override void _Process(double delta) { using var _prof = Prof.Scope(Prof.ChannelFx); Tick((float)Mathf.Min(delta, .1)); }
         public override void _ExitTree() { if (_drv == this) { _act.Clear(); _end.Clear(); _drv = null; } }
     }
     static bool Ready()

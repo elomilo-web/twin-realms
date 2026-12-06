@@ -143,7 +143,7 @@ public partial class HitboxDebug : MeshInstance3D
         if (p != null)
         {
             Capsule(_m, p.HurtBody(), new Color(.3f, 1f, .4f));
-            foreach (var node in GetTree().GetNodesInGroup("enemies"))
+            foreach (var node in Enemy.All)
                 if (node is Enemy e && !e.Dead && e.Visible && e.GlobalPosition.DistanceSquaredTo(p.GlobalPosition) < 30 * 30) { Capsule(_m, e.HurtBody(), new Color(1f, .9f, .3f)); n++; }
         }
         V(_m, Vector3.Zero, Colors.Black); V(_m, Vector3.Zero, Colors.Black);   // never an empty surface

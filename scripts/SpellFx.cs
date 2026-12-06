@@ -325,6 +325,7 @@ public partial class SpellFxSprite : MeshInstance3D
 
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.SpellFx);   // frame profiler (Prof.cs): all spell effects summed
         if (Ground && !NoHug) HugGround();
         _t += delta; if (Life > 0 && _t >= Life) FadeOut();
         int f = (int)(_t * Fps);

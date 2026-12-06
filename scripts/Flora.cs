@@ -398,9 +398,11 @@ public partial class FloraField : Node3D
         _reach = 0; foreach (var l in Flora.Layers) if (l.Per > 0) _reach = Mathf.Max(_reach, l.Range); _reach += Flora.Chunk * .75f;
     }
 
+    double _chunkMs = 2;   // a chunk's usual build time (smoothed), for the budget
     public override void _Process(double delta)
     {
         if (Dungeon.Active) return;
+        using var _prof = Prof.Scope(Prof.Flora);   // frame profiler (Prof.cs)
         var cam = GetViewport()?.GetCamera3D(); if (cam == null) return;
         var p = cam.GlobalPosition; float C = Flora.Chunk;
         int pcx = Mathf.FloorToInt(p.X / C), pcz = Mathf.FloorToInt(p.Z / C), rad = Mathf.CeilToInt(_reach / C);
@@ -417,9 +419,15 @@ public partial class FloraField : Node3D
             // a few per frame; many at once after a teleport (nothing built near the camera yet)
             // a time budget per frame, not a count: one chunk of dense grass can take several milliseconds, and a long stall
             // (dozens of chunks after a teleport) froze the game long enough to drop multiplayer connections
-            double budgetMs = D2(_want[0], p, C) < (C * 1.5f) * (C * 1.5f) ? 12 : 4;
+            // (data/perf.json flora: the budgets; a chunk is not started when the usual chunk's cost would overrun them, so a frame ends near its
+            // budget instead of a whole chunk past it: the bench saw 37 ms frames from a 12 ms budget)
+            double budgetMs = D2(_want[0], p, C) < (C * 1.5f) * (C * 1.5f) ? PerfCfg.F("flora.nearBudgetMs", 12) : PerfCfg.F("flora.budgetMs", 4);
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            for (int i = 0; i < _want.Count && (i == 0 || sw.Elapsed.TotalMilliseconds < budgetMs); i++) { var k = _want[i]; var n = Flora.BuildChunk(k.Item1, k.Item2); AddChild(n); _chunks[k] = n; }
+            for (int i = 0; i < _want.Count && (i == 0 || sw.Elapsed.TotalMilliseconds + _chunkMs * .8 < budgetMs); i++)
+            {
+                double t0 = sw.Elapsed.TotalMilliseconds; var k = _want[i]; var n = Flora.BuildChunk(k.Item1, k.Item2); AddChild(n); _chunks[k] = n;
+                _chunkMs = Mathf.Lerp((float)_chunkMs, (float)(sw.Elapsed.TotalMilliseconds - t0), .25f);
+            }
             if (sw.Elapsed.TotalMilliseconds > MaxMs) MaxMs = sw.Elapsed.TotalMilliseconds;
         }
         // drop chunks well behind the reach

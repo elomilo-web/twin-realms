@@ -140,7 +140,7 @@ public partial class Player
             {
                 var from = origin; var aim = AimPoint(c.Range).point; var dir = Flat(aim - from); if (dir.LengthSquared() < .01f) dir = Facing(); dir = dir.Normalized();
                 Enemy? first = null; float fd = 1e9f;
-                foreach (var n in GetTree().GetNodesInGroup("enemies"))
+                foreach (var n in Enemy.All)
                 {
                     if (n is not Enemy e || e.Dead || !e.Active) continue; var rel = Flat(e.GlobalPosition - from); float along = rel.Dot(dir);
                     if (along < 0 || along > c.Range) continue; if ((rel - dir * along).Length() > 1.3f + e.Def.R * e.ScaleF()) continue;
@@ -344,7 +344,7 @@ public partial class Sentry : Node3D
         if (_t > C.Dur) { Scale = Scale.Lerp(Vector3.Zero, .2f); if (_t > C.Dur + .4f) QueueFree(); return; }
         if (_fire > 0) return; _fire = Mathf.Max(.15f, C.Tick);
         Enemy? best = null; float bd = C.Range;
-        foreach (var n in GetTree().GetNodesInGroup("enemies")) if (n is Enemy e && !e.Dead && e.Active) { float d = e.GlobalPosition.DistanceTo(GlobalPosition); if (d < bd) { bd = d; best = e; } }
+        foreach (var n in Enemy.All) if (n is Enemy e && !e.Dead && e.Active) { float d = e.GlobalPosition.DistanceTo(GlobalPosition); if (d < bd) { bd = d; best = e; } }
         if (best == null) return;
         var from = _top.GlobalPosition; var dir = (best.GlobalPosition + Vector3.Up * best.HeightM() * .5f - from).Normalized(); int n2 = Mathf.Max(1, (int)C.Def.XOr("volley", 1));
         for (int i = 0; i < n2; i++)
@@ -378,7 +378,7 @@ public partial class SkillBeam : Node3D
         _fx?.Set(from, from + dir * len); if (C.Dur - _t < .25f) _fx?.Stop();
         _l.GlobalPosition = from + dir * Mathf.Min(len, 3f);
         _tick -= dt; if (_tick > 0) return; _tick = Mathf.Max(.1f, C.Tick);
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
         {
             if (n is not Enemy e || e.Dead || !e.Active) continue; var c = e.GlobalPosition + Vector3.Up * e.HeightM() * .5f; float along = (c - from).Dot(dir);
             if (along < 0 || along > len) continue; if ((c - (from + dir * along)).Length() < .9f + e.Def.R * e.ScaleF() + e.HeightM() * .3f) SkillHits.Hit(C, e, from, 1f);

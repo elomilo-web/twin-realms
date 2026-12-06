@@ -542,6 +542,7 @@ public partial class SiteField : Node
     public override void _Process(double delta)
     {
         _t -= delta; if (_t > 0) return; _t = .5;
+        using var _prof = Prof.Scope(Prof.Sites);   // frame profiler (Prof.cs)
         if (Player.Instance is { } p && GodotObject.IsInstanceValid(p)) WorldSites.StreamTick(p.GlobalPosition);
     }
 }

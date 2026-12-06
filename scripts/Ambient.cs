@@ -198,6 +198,7 @@ public partial class Ambient : Node3D
 
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Ambient);   // frame profiler (Prof.cs)
         float dt = (float)delta; var pl = Player.Instance; if (pl == null) return;
         bool over = !Dungeon.Active && World.I != null && World.I.Over.Visible; Visible = over; if (!over) { _fireflies.Emitting = _spores.Emitting = false; SetRealmFx(0); return; }
         SetRealmFx(World.RealmT);

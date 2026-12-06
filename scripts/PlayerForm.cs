@@ -262,7 +262,7 @@ public partial class Player
             case "melee":
             {
                 int hits = 0; float half = Mathf.DegToRad(Mathf.Clamp(a.Arc, 10, 180));
-                foreach (var n in GetTree().GetNodesInGroup("enemies"))
+                foreach (var n in Enemy.All)
                 {
                     if (n is not Enemy e || e.Dead || !e.Active) continue;
                     var d = e.GlobalPosition - GlobalPosition; d.Y = 0; float dist = d.Length() - e.Def.R * e.ScaleF();
@@ -355,7 +355,7 @@ public partial class Player
             case "track":
             {
                 Enemy? best = null; float bd = a.Range;
-                foreach (var n in GetTree().GetNodesInGroup("enemies"))
+                foreach (var n in Enemy.All)
                     if (n is Enemy e && !e.Dead && e.Active) { float dd = e.GlobalPosition.DistanceTo(GlobalPosition); if (dd < bd) { bd = dd; best = e; } }
                 if (best == null) { Ui.Note($"No scent within {a.Range:0} m", new Color(.8f, .85f, .9f)); break; }
                 var to = best.GlobalPosition - GlobalPosition; string[] pts = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
@@ -369,7 +369,7 @@ public partial class Player
     /// <summary>Everything within r of a point takes the ability's hit.</summary>
     void FormArea(FormDef f, FormAbility a, Vector3 at, float r)
     {
-        foreach (var n in GetTree().GetNodesInGroup("enemies"))
+        foreach (var n in Enemy.All)
             if (n is Enemy e && !e.Dead && e.Active && !e.PetBody && new Vector2(e.GlobalPosition.X - at.X, e.GlobalPosition.Z - at.Z).Length() - e.Def.R * e.ScaleF() < r && Mathf.Abs(e.GlobalPosition.Y - at.Y) < 4f)
                 e.TakeHit(FormHit(f, a));
     }

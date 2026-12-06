@@ -1,0 +1,75 @@
+{
+  "_help": "Performance: the frame-time bench (tools/perf.ps1 -> scripts/dev/PerfBench.cs, bot_out/perf/<tag>.txt/.json) and, later, the run-time performance knobs. The F3 overlay (scripts/Prof.cs) shows the same per-system timings in normal play.",
+  "bench": {
+    "_help": "warmup / seconds: per segment, seconds run before measuring and seconds measured. spin: camera turn while standing (radians a second, so every segment sees all sides). flightSpeed: m/s of the fixed flight over open land (8.4 = sprint; higher stresses chunk streaming more). flightWarmup: seconds flown before measuring. fightCount / fightLevel / fightTypes: the monsters kept alive round the hero in the fight (dead ones are replaced from fightTypes in turn). fightRing: [min, max] metres they spawn at. spells: cast in turn every castEvery seconds by the bench hero (a Mage; cooldowns cleared, mana kept full). channel / channelEvery / channelHold: a hotbar spell held as a channel every channelEvery seconds for channelHold seconds. dungeon: the dungeon key entered for the dungeon segment. seed: random seed set before every segment.",
+    "warmup": 3,
+    "seconds": 16,
+    "spin": 0.25,
+    "flightSpeed": 8.4,
+    "flightWarmup": 3,
+    "fightCount": 25,
+    "fightLevel": 3,
+    "fightRing": [6, 14],
+    "fightTypes": ["goblin", "bandit", "brute", "archer", "orcWarrior", "hobgoblin", "wolf", "slime", "skeleton", "giantRat", "myconid", "raptor", "giantSpider", "spikeSlime", "earthGolem"],
+    "spells": ["fire", "zap", "nova", "meteor", "icelance", "hex", "firewall", "maelstrom", "starfall", "emberhalo"],
+    "castEvery": 0.45,
+    "channel": "fire",
+    "channelEvery": 8,
+    "channelHold": 3,
+    "dungeon": "barrow",
+    "seed": 12345
+  },
+  "engine": {
+    "_help": "maxPhysicsSteps: physics ticks (60 a second) one drawn frame may run to catch up (Godot default 8). Below ~20 fps the game time slows instead of every frame running more ticks and getting slower still (the frame spiral the bench's fight showed). 3 = the game keeps true speed down to 20 fps.",
+    "maxPhysicsSteps": 3
+  },
+  "quality": {
+    "_help": "The High preset (what Auto picks at 1080p and 1440p; WorldEnv.ApplyQuality). Ultra keeps the full values. msaaHigh: MSAA 2x on top of TAA (false = TAA alone: TAA already smooths the edges, MSAA doubled the cost of every one of the millions of triangles). fogSizeHigh: the volumetric fog's froxel grid (width = height = depth slices; Ultra 128); its temporal reprojection hides the coarser grid. giRaysHigh: SDFGI probe rays (0 = 4, 1 = 8, 2 = 16, 3 = 32 = project.godot); fewer rays converge over a few more frames. sunAtlasHigh: the sun's shadow map (4 splits share it; 4096 still gives ~1 cm texels near the hero). lampAtlasHigh: the shadow atlas of lamps (few lamps cast shadows).",
+    "msaaHigh": false,
+    "fogSizeHigh": 96,
+    "giRaysHigh": 2,
+    "sunAtlasHigh": 4096,
+    "lampAtlasHigh": 4096
+  },
+  "dynres": {
+    "_help": "Dynamic resolution (Settings > Display, off by default; scripts/DynRes.cs). targetFps: below it the 3D resolution steps down by step (to min at least) after downAfter seconds; above targetFps x upMargin for upAfter seconds it steps back up to the chosen 3D resolution. settle: seconds after a change before the next (each change reallocates the render buffers).",
+    "targetFps": 60,
+    "min": 0.6,
+    "step": 0.1,
+    "downAfter": 0.75,
+    "upAfter": 3,
+    "upMargin": 1.3,
+    "settle": 1
+  },
+  "blocks": {
+    "_help": "Block chunks put into the scene (BlockWorld.cs; blocks.json world.meshPerFrame = most per frame). commitBudgetMs: after this many milliseconds of commits in a frame the next chunk waits for the next frame (the first always goes in; 0 = no budget).",
+    "commitBudgetMs": 5
+  },
+  "flora": {
+    "_help": "Plants streamed round the camera (Flora.cs FloraField). nearBudgetMs: milliseconds a frame may spend building plant chunks while the camera's own chunk is missing (after a teleport); budgetMs: otherwise. A chunk is only started when the usual chunk fits in what is left (the first always runs).",
+    "nearBudgetMs": 8,
+    "budgetMs": 3
+  },
+  "lights": {
+    "_help": "Block lights (torches and lamps placed as blocks; BlockWorld.LightTick looks every .3 s and keeps the nearest 24 lit). newPerLook: most new light nodes made in one look (0 = all at once, the old way: a ~40 ms hitch arriving in a town). soonAfter: seconds to the next look while some are still waiting.",
+    "newPerLook": 4,
+    "soonAfter": 0.05
+  },
+  "torches": {
+    "_help": "Torches and campfires (Props.cs Torch). flameFar: metres from the camera beyond which the flame and smoke particles stop (drawn and simulated); the light and the glowing ember stay. 0 = always on.",
+    "flameFar": 55
+  },
+  "npcs": {
+    "_help": "Villagers (Props.cs Npc). animFar: metres from the camera beyond which a villager's model stops animating (it is small there and the pose holds). animCheck: seconds between those looks. One well outside the camera's view (more than ~78 degrees off its axis) also stops; a speaking villager always animates.",
+    "animFar": 60,
+    "animCheck": 0.25
+  },
+  "enemies": {
+    "_help": "Monster cost (Enemy.cs, read through scripts/PerfCfg.cs). sleepCheck: seconds between looks for a monster asleep for distance or the active cap (zones.json maxActive); it was every tick (+-25% jitter spreads them). lodNear: metres inside which an idle monster always runs every tick. lodDist: beyond this (or out of the camera's view) an idle, unhurt monster thinks and moves only every lodEvery-th physics tick with the summed time (1 = off). offViewStill: true = an idle monster well outside the camera's view does not animate (its body's processing is paused; the pose holds and nobody sees it). Fighting monsters, puppets of a host and anything hit always run every tick.",
+    "sleepCheck": 0.3,
+    "lodNear": 12,
+    "lodDist": 30,
+    "lodEvery": 3,
+    "offViewStill": true
+  }
+}

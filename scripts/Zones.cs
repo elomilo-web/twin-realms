@@ -254,5 +254,5 @@ public sealed class Camp { public Vector2 C; public readonly List<CampSlot> M = 
 public partial class CampStreamer : Node
 {
     double _t;
-    public override void _Process(double delta) { _t -= delta; if (_t > 0) return; _t = .15; Zones.StreamTick(GetParent()); }
+    public override void _Process(double delta) { _t -= delta; if (_t > 0) return; _t = .15; using var _prof = Prof.Scope(Prof.Zones); Zones.StreamTick(GetParent()); }
 }

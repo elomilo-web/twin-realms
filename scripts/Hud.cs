@@ -14,6 +14,7 @@ public partial class Hud : CanvasLayer
     public override void _Ready() { _inst = this; Layer = 5; _c = new HudCanvas { MouseFilter = Control.MouseFilterEnum.Ignore }; _c.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); AddChild(_c); }
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Hud);   // frame profiler (Prof.cs; the drawing itself is hud_draw)
         var p = Player.Instance; if (p == null) return;
         if (Dungeon.Active) Dungeon.Reveal(p.GlobalPosition);   // the dungeon map fills in as you explore
         if (!Dungeon.Active) foreach (var poi in World.Pois)
@@ -54,7 +55,7 @@ public partial class HudCanvas : Control
             return _vig = new GradientTexture2D { Gradient = g, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(.5f, .5f), FillTo = new Vector2(1f, .5f), Width = 256, Height = 256 };
         }
     }
-    Image? _img;
+    Image? _img; Color[]? _mapPx; int _mapW = 1; readonly Vector2[] _quad = new Vector2[4];   // (minimap: the map's pixels, and one dungeon cell's corners)
     Font F => ThemeDB.FallbackFont;
     float _deathFade;
     string _tipName = ""; Rect2 _tipAt;
@@ -106,7 +107,7 @@ public partial class HudCanvas : Control
             }
         }
         _huntT -= dt;
-        if (_huntT <= 0) { _huntT = .3f; _hunt.Clear(); foreach (var n in GetTree().GetNodesInGroup("enemies")) if (n is Enemy en && !en.Dead && en.Active && en.Hunting && en.GlobalPosition.DistanceTo(pp) < 40f) _hunt.Add(en); }
+        if (_huntT <= 0) { _huntT = .3f; _hunt.Clear(); foreach (var n in Enemy.All) if (n is Enemy en && !en.Dead && en.Active && en.Hunting && en.GlobalPosition.DistanceTo(pp) < 40f) _hunt.Add(en); }
         for (int i = 0; i < _hunt.Count; i++)
         {
             var en = _hunt[i]; if (!IsInstanceValid(en) || en.Dead) continue;
@@ -182,6 +183,7 @@ public partial class HudCanvas : Control
 
     public override void _Draw()
     {
+        using var _prof = Prof.Scope(Prof.HudDraw);   // frame profiler (Prof.cs): the whole HUD is redrawn every frame
         var p = Player.Instance; if (p == null || LairIntro.Active || SoulDuel.Active) return;   // the HUD steps aside during the boss intro and Soul Duels
         var d = Game.D; var sz = Size; float u = sz.X / 100f; int fs(float k) => Mathf.Max(11, (int)(u * k));
         var pad = u * 1.4f;
@@ -645,6 +647,7 @@ public partial class HudCanvas : Control
 
     void DrawMini(Player p, Vector2 c, float rad)
     {
+        using var _prof = Prof.Scope(Prof.Minimap);
         DrawCircle(c, rad + 4, UiTheme.Glow); DrawCircle(c, rad, new Color("040b16"));
         // a rotated frame (camera-up) shared by the land, the dungeon and the markers
         float yaw = p.Rig?.Yaw ?? 0f; var f = new Vector2(-Mathf.Sin(yaw), -Mathf.Cos(yaw)); var r = new Vector2(-f.Y, f.X);
@@ -660,7 +663,8 @@ public partial class HudCanvas : Control
             {
                 if (!Dungeon.Seen(x, z)) continue; bool fl = Dungeon.Floor(x, z); if (!fl && !Dungeon.Wall(x, z)) continue;
                 var wc = Dungeon.CellCentre(x, z); if ((To(wc.X, wc.Y) - c).Length() > rad - cellPx * .75f) continue;
-                DrawColoredPolygon(new[] { To(wc.X - half, wc.Y - half), To(wc.X + half, wc.Y - half), To(wc.X + half, wc.Y + half), To(wc.X - half, wc.Y + half) }, fl ? new Color(.42f, .45f, .5f) : new Color(.16f, .17f, .22f));
+                _quad[0] = To(wc.X - half, wc.Y - half); _quad[1] = To(wc.X + half, wc.Y - half); _quad[2] = To(wc.X + half, wc.Y + half); _quad[3] = To(wc.X - half, wc.Y + half);   // (one reused array, not one per cell per frame)
+                DrawColoredPolygon(_quad, fl ? new Color(.42f, .45f, .5f) : new Color(.16f, .17f, .22f));
             }
             foreach (var (pos, down) in Dungeon.Pads)
             {
@@ -670,13 +674,20 @@ public partial class HudCanvas : Control
         }
         else if (World.MapTex != null)
         {
-            _img ??= World.MapTex.GetImage(); var img = _img;
+            // the map's pixels read once into a managed array (Image.GetPixel crossed into the engine ~600 times a frame)
+            if (_img == null || _mapPx == null)
+            {
+                _img = World.MapTex.GetImage(); var im = (Image)_img.Duplicate(); if (im.IsCompressed()) im.Decompress(); im.Convert(Image.Format.Rgba8);
+                var b = im.GetData(); _mapW = im.GetWidth(); _mapPx = new Color[b.Length / 4];
+                for (int i = 0; i < _mapPx.Length; i++) _mapPx[i] = new Color(b[i * 4] / 255f, b[i * 4 + 1] / 255f, b[i * 4 + 2] / 255f, b[i * 4 + 3] / 255f);
+            }
+            int S = _mapW, SH = _mapPx.Length / Mathf.Max(1, S);
             for (int iy = 0; iy < n; iy++) for (int ix = 0; ix < n; ix++)
             {
                 var o = new Vector2((ix + .5f) * step - rad, (iy + .5f) * step - rad); if (o.Length() > rad - 1) continue;
                 var w = o / rad * span / 2; var wp = new Vector2(p.GlobalPosition.X, p.GlobalPosition.Z) + r * w.X - f * w.Y;
-                var muv = World.MapUV(wp.X, wp.Y); int S = img.GetWidth(); int px = Mathf.Clamp((int)(muv.X * S), 0, S - 1), pz = Mathf.Clamp((int)(muv.Y * S), 0, S - 1);
-                DrawRect(new Rect2(c + o - new Vector2(step, step) / 2, new Vector2(step + .5f, step + .5f)), img.GetPixel(px, pz));
+                var muv = World.MapUV(wp.X, wp.Y); int px = Mathf.Clamp((int)(muv.X * S), 0, S - 1), pz = Mathf.Clamp((int)(muv.Y * S), 0, SH - 1);
+                DrawRect(new Rect2(c + o - new Vector2(step, step) / 2, new Vector2(step + .5f, step + .5f)), _mapPx[pz * S + px]);
             }
             foreach (var poi in World.Pois)
             {

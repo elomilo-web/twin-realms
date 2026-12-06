@@ -24,7 +24,14 @@ public partial class Torch : Node3D
     public bool HueFlicker, Flames = true;
     OmniLight3D? _l; float _ph; readonly System.Collections.Generic.List<CpuParticles3D> _fx = new();
     /// <summary>Turns the flame and smoke particles on or off (the nearest torches keep theirs).</summary>
-    public void SetFlames(bool on) { Flames = on; foreach (var p in _fx) if (IsInstanceValid(p)) { p.Emitting = on; p.Visible = on; } }
+    public void SetFlames(bool on) { Flames = on; ShowFlames(on && !_far); }
+    bool _far, _fxOn = true; float _farT;
+    /// <summary>The particles drawn and simulated, or neither: a CpuParticles3D simulates on the main thread even when nobody sees it.</summary>
+    void ShowFlames(bool on)
+    {
+        if (on == _fxOn) return; _fxOn = on;
+        foreach (var p in _fx) if (IsInstanceValid(p)) { p.Emitting = on; p.Visible = on; p.ProcessMode = on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled; }
+    }
     /// <summary>A campfire prop (a big flame low over the ground, not a block light): you can cook at it (Cooking.FireNear, F-24).</summary>
     public bool IsCampfire => !HueFlicker && Size >= 1.1f && (GlobalPosition.Y - World.GroundAt(GlobalPosition.X, GlobalPosition.Z) < 1f || GlobalPosition.Y - World.OnGround(GlobalPosition.X, GlobalPosition.Z).Y < 1f);
     public override void _Ready()
@@ -49,6 +56,15 @@ public partial class Torch : Node3D
     public override void _Process(double delta)
     {
         if (_l == null) return;
+        using var _prof = Prof.Scope(Prof.Torches);   // frame profiler (Prof.cs): every torch summed
+        // flames and smoke only near the camera (data/perf.json torches.flameFar): beyond it the sprites are a few pixels and the light and
+        // ember core carry the look; the CPU particles of every torch in a town cost a share of the frame
+        if ((_farT -= (float)delta) <= 0 && GetViewport()?.GetCamera3D() is { } cam)
+        {
+            _farT = .4f + GD.Randf() * .2f; float far = PerfCfg.F("torches.flameFar", 55f);
+            bool isFar = far > 0 && cam.GlobalPosition.DistanceSquaredTo(GlobalPosition) > far * far;
+            if (isFar != _far) { _far = isFar; ShowFlames(Flames && !isFar); }
+        }
         // shared time-based noise (three sines per torch, phase-shifted): no per-torch state beyond the phase
         float t = Game.PlayTime, f = Mathf.Sin(t * 9f + _ph) * 0.14f + Mathf.Sin(t * 23f + _ph) * 0.07f + (HueFlicker ? Mathf.Sin(t * 3.1f + _ph * 2f) * .05f : 0f);
         _l.LightEnergy = Energy * (.93f + f);
@@ -204,7 +220,7 @@ public partial class Npc : Node3D, IInteractable
     {
         if (_av == null || !IsInstanceValid(_av) || Down || !Avatar.Available) return false;
         var old = _av; _av = null; RemoveChild(old); old.QueueFree();
-        BuildAvatar(new System.Random(Id.GetHashCode()));
+        BuildAvatar(new System.Random(Id.GetHashCode())); _animOff = false; _animT = 0;   // (the new model runs; the next look decides)
         return true;
     }
     void BuildAvatar(System.Random rg)
@@ -344,6 +360,7 @@ public partial class Npc : Node3D, IInteractable
 
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Npcs);   // frame profiler (Prof.cs): every villager summed
         if (Down)
         {   // knocked out: lies there, then gets up with its strength back
             BubbleTick((float)delta);
@@ -355,6 +372,7 @@ public partial class Npc : Node3D, IInteractable
         if (_emoteT > 0 && (_emoteT -= (float)delta) <= 0 && !_walking) _av?.Play(_idle);
         var p = Player.Instance; if (p == null) return; _t += (float)delta;
         var d = p.GlobalPosition - GlobalPosition;
+        if (_av != null && (_animT -= (float)delta) <= 0) AnimLod();
         if (FaceAt is { } fa) { var fd = fa - GlobalPosition; if (!_walking && new Vector2(fd.X, fd.Z).LengthSquared() > .01f) Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Util.YawTo(fd.X, fd.Z), 0.12f), 0); }
         else if (d.Length() < 8f && !_walking) Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Util.YawTo(d.X, d.Z), 0.08f), 0);
         if (d.Length() > 40f || _av != null) return;   // the model breathes through its idle clip
@@ -362,6 +380,23 @@ public partial class Npc : Node3D, IInteractable
         float b = Mathf.Sin(_t * 1.6f + _phase), w = Mathf.Sin(_t * .45f + _phase);
         _upper.Position = new Vector3(0, .86f + b * .008f, 0); _upper.Rotation = new Vector3(b * .015f, 0, w * .035f);
         _armL.Rotation = new Vector3(Mathf.Sin(_t * .7f + _phase) * .06f, 0, -.12f - b * .02f); _armR.Rotation = new Vector3(Mathf.Sin(_t * .8f + _phase + 1) * .05f, 0, .12f + b * .02f);
+    }
+    float _animT; bool _animOff;
+    /// <summary>
+    /// The model's animation (skeleton, clips) stops while nobody can see it: farther than npcs.animFar from the camera or well outside its view
+    /// (data/perf.json). Thirty villagers animating behind the camera cost a share of the town's frame for nothing; the pose holds and picks up again.
+    /// </summary>
+    void AnimLod()
+    {
+        _animT = PerfCfg.F("npcs.animCheck", .25f) * (.8f + GD.Randf() * .4f);
+        bool off = false;
+        if (GetViewport()?.GetCamera3D() is { } cam && !Speaking)
+        {
+            var c = GlobalPosition + Vector3.Up - cam.GlobalPosition; float l = c.Length();
+            off = l > PerfCfg.F("npcs.animFar", 60f) || (l > 3f && c.Dot(-cam.GlobalBasis.Z) / l < .2f);
+        }
+        if (off == _animOff || _av == null) return;
+        _animOff = off; _av.ProcessMode = off ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
     }
     public string NextLine() { if (Lines.Length == 0) return "..."; return Lines[_line++ % Lines.Length]; }
     public void Interact()

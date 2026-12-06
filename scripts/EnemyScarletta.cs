@@ -589,7 +589,8 @@ void fragment() {
     void ScarAnimate()
     {
         if (_av == null) return;
-        if (_sm is SM.Judge or SM.Recover && !_av.Busy) _av.Move(new Vector2(Velocity.X, Velocity.Z).Length() / Mathf.Max(.5f, _scale * .6f), true, true, false);
+        // (2026-12-05: Sleep too, so a remote copy the host moves walks; standing it is the same guard idle; her moves keep the body while Busy)
+        if (_sm is SM.Sleep or SM.Judge or SM.Recover && !_av.Busy) _av.Move(new Vector2(Velocity.X, Velocity.Z).Length() / Mathf.Max(.5f, _scale * .6f), true, true, false);
         _av.FlapWings(Game.PlayTime * .25f, false);
     }
 

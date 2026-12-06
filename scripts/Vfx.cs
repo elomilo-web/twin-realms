@@ -683,6 +683,7 @@ public partial class SwordTrail : MeshInstance3D
     void Draw()
     {
         if (!IsInsideTree()) return;
+        using var _prof = Prof.Scope(Prof.Vfx);   // frame profiler (Prof.cs)
         float dt = _dt;
         if (Emit && Base != null && Tip != null && IsInstanceValid(Base) && IsInstanceValid(Tip)) { var bp = Base.GlobalPosition; var tp = Tip.GlobalPosition; if (_pts.Count == 0 || _pts[^1].t < _now || _pts[^1].b != tp) { if (_pts.Count > 0 && _pts[^1].t >= _now) _pts.RemoveAt(_pts.Count - 1); _pts.Add((bp, tp, _now)); } }
         while (_pts.Count > 0 && _now - _pts[0].t > Life) _pts.RemoveAt(0);
@@ -737,6 +738,7 @@ public partial class LightningBolt : MeshInstance3D
     }
     public override void _Process(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Vfx);
         _t += (float)delta; if (_t > Life) { QueueFree(); return; }
         if (_t > _next) Build();
     }

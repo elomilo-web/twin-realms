@@ -39,11 +39,12 @@ public partial class Enemy
         // things that are not blocks (village buildings and props, tree trunks, rocks): two short rays, low and at chest height;
         // block-world faces are left to the step rule above (a step is not a wall), bodies (heroes, pets, monsters) are not walls
         var space = GetWorld3D()?.DirectSpaceState; if (space == null) return true;
-        foreach (float hy in new[] { .45f, Mathf.Clamp(HeightM() * .6f, BlockStep.Max + .1f, 1.6f) })
+        for (int ri = 0; ri < 2; ri++)   // (no per-call arrays: this runs for every walking monster many times a second)
         {
+            float hy = ri == 0 ? .45f : Mathf.Clamp(HeightM() * .6f, BlockStep.Max + .1f, 1.6f);
             if (hy > HeightM() + .2f) continue;
             var from = o + Vector3.Up * hy; var q = PhysicsRayQueryParameters3D.Create(from, from + dir * (r + .6f), 1);
-            q.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+            q.Exclude = SelfEx();
             var hit = space.IntersectRay(q); if (hit.Count == 0) continue;
             if (hit["collider"].AsGodotObject() is Node n && (n is CharacterBody3D || n.HasMeta("blocks"))) continue;
             if (((Vector3)hit["normal"]).Y > .7f) continue;   // a slope to walk up, not a wall
