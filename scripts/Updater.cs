@@ -181,7 +181,7 @@ public partial class Ui
 
     void ShowNotes()
     {
-        if (_lnNotes == null) return;
+        if (_lnNotes == null || !IsInstanceValid(_lnNotes)) return;   // (the server's reply can land after the launcher was closed: autoplay 2026-12-06)
         string md = Net.ServerNotes != "" ? Net.ServerNotes : Updater.LocalNotes();
         _lnNotes.Text = md == "" ? "[color=#7fa6c8]Patch notes appear here once the launcher has reached the server.[/color]" : Updater.NotesToBb(md);
     }
@@ -189,7 +189,7 @@ public partial class Ui
     /// <summary>Status line, progress bar and which buttons are usable, from the current stage.</summary>
     void RefreshLauncher()
     {
-        if (_lnStatus == null || _lnBar == null || _lnOnline == null || _lnOffline == null || _lnRetry == null) return;
+        if (_lnStatus == null || _lnBar == null || _lnOnline == null || _lnOffline == null || _lnRetry == null || !IsInstanceValid(_lnStatus)) return;
         bool ready = _lnStage == "ready";
         _lnOffline.Disabled = !ready;
         _lnOnline.Disabled = !(ready && Updater.OnlineOk && _lnLogged && !_lnBusy);
@@ -199,7 +199,7 @@ public partial class Ui
         if (ready) { _lnBar.Indeterminate = false; _lnBar.Value = 100; }
     }
 
-    void Status(string text, Color? c = null) { if (_lnStatus == null) return; _lnStatus.Text = text; _lnStatus.TooltipText = text; _lnStatus.AddThemeColorOverride("font_color", c ?? Colors.White); }
+    void Status(string text, Color? c = null) { if (_lnStatus == null || !IsInstanceValid(_lnStatus)) return; _lnStatus.Text = text; _lnStatus.TooltipText = text; _lnStatus.AddThemeColorOverride("font_color", c ?? Colors.White); }
 
     // ================================================================== version check and update
     void StartCheck()
@@ -215,7 +215,7 @@ public partial class Ui
 
     void OnServerVersion(int protocol, string version, string build, string zip)
     {
-        if (_lnStage != "check" || !_lnOn) return;
+        if (_lnStage != "check" || !_lnOn || _lnStatus == null || !IsInstanceValid(_lnStatus)) return;   // (the launcher closed before the reply)
         _upNewVer = version; _upBuild = build; string local = Updater.LocalBuild();
         ShowNotes();
         GD.Print($"[UPDATE] server: protocol {protocol}, version {version}, build {build}; this game: protocol {Net.Protocol}, build {(local == "" ? "source" : local)}");
@@ -251,6 +251,7 @@ public partial class Ui
     {
         GD.Print("[UPDATE] " + why);
         _lnStage = "ready"; Updater.OnlineOk = false; Updater.OnlineWhy = why;
+        if (_lnStatus == null || !IsInstanceValid(_lnStatus)) return;   // the launcher is already closed (its 30 s timer outlived it)
         Status(why + " Online play is locked; you can still play offline.", new Color(.85f, .66f, .3f));
         RefreshLauncher(); BuildAccount();
     }

@@ -330,7 +330,13 @@ public partial class AutoPlay
         // first person and back
         await TapA(Inputs.View); await Wait(.6f);
         if (P.Rig?.FirstPerson != true) Issue("medium", "first_person_failed", "the view key did not switch to first person");
-        else { for (int i = 0; i < 20; i++) { MouseLook(60f, 0); await Wait(.04f); } await Shot("first_person"); }
+        else
+        {
+            for (int i = 0; i < 20; i++) { MouseLook(60f, 0); await Wait(.04f); }
+            await Wait(.4f); await Shot("first_person");   // (idle: no weapon in view by design, tuning fpGear.hide)
+            // a swing brings the weapon into view (the owner, 2026-12-04: "hide weapon in hand in first person but show it on swing")
+            Hold(Inputs.Attack, true); await Wait(.22f); await Shot("first_person_swing"); Hold(Inputs.Attack, false); Swings++; await Wait(.6f);
+        }
         await TapA(Inputs.View); await Wait(.5f);
         if (P.Rig?.FirstPerson == true) { Issue("medium", "first_person_stuck", "the view key did not switch back to third person"); Game.Set.FirstPerson = false; }
         Did("first person and back");

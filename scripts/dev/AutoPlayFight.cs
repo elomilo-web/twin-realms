@@ -207,6 +207,17 @@ public partial class AutoPlay
                 if (!IsInstanceValid(e) || e.Dead) break;
                 if (RangedHero && d < 4f) { Hold(Inputs.Back, true); await Wait(.35f); Hold(Inputs.Back, false); t += .35f; }
                 double r = Rng.NextDouble(); float spent;
+                // winded: a player backs off behind the guard until stamina comes back, rather than mashing refused swings
+                // (round 26: 14 s of 'Out of stamina' at a slime was reported as a fight that did no damage)
+                if (style != "skills" && P.St < Game.D.MaxSt() * .12f)
+                {
+                    float st0 = P.St, w0 = 0f; Timeline($"fight {name}: winded (stamina {P.St:0}/{Game.D.MaxSt():0}), backing off to recover");
+                    Hold(Inputs.Back, true); await Wait(.6f); Hold(Inputs.Back, false); w0 += .6f;
+                    while (HasHero && P.St < Game.D.MaxSt() * .5f && w0 < 6f && IsInstanceValid(e) && !e.Dead) { Hold(Inputs.Guard, e.Hunting); await Wait(.25f); w0 += .25f; }
+                    Hold(Inputs.Guard, false);
+                    Timeline($"fight {name}: stamina {st0:0} -> {(HasHero ? P.St : 0):0} in {w0:0.0} s");
+                    t += w0; lastHit += w0; continue;
+                }
                 if (style == "skills" || (style == "mix" && r < .22)) spent = await UseSomeSkill(e);
                 else if (r < .5 || style == "melee" && r < .6) spent = await LightChain(Rng.Next(2, 5));
                 else if (r < .62) { await TapA(Inputs.Heavy); Heavies++; await Wait(.7f); spent = .8f; }

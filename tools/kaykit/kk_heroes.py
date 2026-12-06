@@ -923,7 +923,7 @@ def race_parts(c):
     skin, hair = c["skin"], c["hair"]
     pink = mat("EarInner", "f4a0a0", .8)
     horn_m = mat("Horn", "f0e2c0", .5); dhorn = mat("DarkHorn", "3a3040", .5); oni_m = mat("OniHorn", "f6d060", .5)
-    wing = mat("FaeWing", "a8e8ff", .3, emit=0.4); tusk = mat("Tusk", "fff6e0", .4); scale_m = mat("Scales", "d2784a", .6)
+    wing = mat("FaeWing", "a8e8ff", .3, emit=0.4); tusk = mat("Tusk", "fff6e0", .4); scale_m = mat("Scales", "b8583a", .45)
     gold = c["gold"]
     # ears (human ears are a part too, so special ears can replace them)
     R["Race_Ears_human"] = [tag(ball("ear", V(s * .5, .04, 1.66), .1, skin, scale=(.55, .9, 1.2)), "Head") for s in (1, -1)]
@@ -994,7 +994,10 @@ def race_parts(c):
     R["Race_Extra_lumen"] = [tag(torus("halo", V(0, .05, 2.48), .34, .04, mat("Halo", "fff2a0", .3, emit=2.0)), "Head")]
     R["Race_Extra_undying"] = [tag(box("stitch", V(.22, fy + .005, 1.9), (.18, .02, .025), c["black"], bevel=.005, rot=Q("Y", .5)), "Head")] + \
         [tag(box("st", V(.22 + dx, fy + .004, 1.9 - dx * .5), (.02, .02, .07), c["black"], bevel=0, rot=Q("Y", .5)), "Head") for dx in (-.05, 0, .05)]
-    R["Race_Extra_drakeling"] = [tag(ball("scale", V(s * .34, fy + .02, 1.62 + dz), .035, scale_m, scale=(1, .4, 1)), "Head") for s in (1, -1) for dz in (0, .07)]
+    # cheek scales: a row of three flat, shrinking scales curving down the outer cheek (2026-12-06: two stacked round beads beside each eye
+    # read as stuck-on orange balls in the creator close-up)
+    R["Race_Extra_drakeling"] = [tag(ball("scale", V(s * x, fy + y, z), r, scale_m, scale=(1.2, .28, .72)), "Head")
+                                 for s in (1, -1) for (x, y, z, r) in ((.355, .022, 1.685, .037), (.378, .03, 1.638, .032), (.396, .042, 1.595, .026))]
     R["Race_Extra_shadowkin"] = [tag(ball("mark", V(0, fy + .005, 1.9), .05, mat("ShadowMark", "c08cff", .3, emit=1.5), scale=(1, .3, 1.4)), "Head")]
     R["Race_Extra_tidekin"] = [tag(box("gill", V(s * .44, -.1, 1.46 + dz), (.02, .12, .02), c["black"], bevel=0), "Head") for s in (1, -1) for dz in (0, .05)]
     return R

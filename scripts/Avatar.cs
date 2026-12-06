@@ -1388,14 +1388,13 @@ public partial class HeadLook : SkeletonModifier3D
         if (_fw > .001f && _uaR >= 0)
         {
             var sw = fp && Player.Instance?.Rig is { } swr ? swr.ArmSway : Vector2.Zero;
-            var qU = new Quaternion(Vector3.Up, (FpIn + sw.X) * _fw) * new Quaternion(Vector3.Right, (-FpUpper + sw.Y) * _fw); var qL = new Quaternion(Vector3.Right, -FpLower * _fw);
+            float fpIn = Tune.F("fpGear.armIn", FpIn), fpUp = Tune.F("fpGear.armUp", FpUpper), fpLo = Tune.F("fpGear.elbow", FpLower);
+            var qU = new Quaternion(Vector3.Up, (fpIn + sw.X) * _fw) * new Quaternion(Vector3.Right, (-fpUp + sw.Y) * _fw); var qL = new Quaternion(Vector3.Right, -fpLo * _fw);
             Set(sk, _uaR, qU);
             if (_laR >= 0) Set(sk, _laR, qL);
             if (_hR >= 0) Set(sk, _hR, (_laR >= 0 ? qL * qU : qU).Inverse());   // the hand keeps its animated angle, so the held item still points ahead
-        }
-    }
-    int _uaR = -2, _laR = -1, _hR = -1; float _fw;
-    const float FpUpper = 1.3f, FpLower = .55f, FpIn = .35f;   // radians forward about the shoulder / elbow, and in toward the middle (skeleton space)
+        }    }
+    int _uaR = -2, _laR = -1, _hR = -1; float _fw;    const float FpUpper = 1.3f, FpLower = .55f, FpIn = .35f;   // radians forward about the shoulder / elbow, and in toward the middle (skeleton space)
 
     void Apply(Skeleton3D sk, int b, float frac)
     {
