@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Runtime.InteropServices;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -285,8 +286,10 @@ public partial class BlockWorld : Node3D
         {
             if (s.I.Count == 0) continue;
             var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max);
-            arr[(int)Mesh.ArrayType.Vertex] = s.V.ToArray(); arr[(int)Mesh.ArrayType.Normal] = s.N.ToArray(); arr[(int)Mesh.ArrayType.Color] = s.C.ToArray(); arr[(int)Mesh.ArrayType.Index] = s.I.ToArray();
-            if (s.Atlas) arr[(int)Mesh.ArrayType.TexUV2] = s.U2.ToArray();   // the face's look in the block texture array (BlockAtlas)
+            // the lists' own storage straight into the engine's packed arrays (no ToArray copy: round 24, blocks.commit 49 MB/min)
+            arr[(int)Mesh.ArrayType.Vertex] = Variant.CreateFrom(CollectionsMarshal.AsSpan(s.V)); arr[(int)Mesh.ArrayType.Normal] = Variant.CreateFrom(CollectionsMarshal.AsSpan(s.N));
+            arr[(int)Mesh.ArrayType.Color] = Variant.CreateFrom(CollectionsMarshal.AsSpan(s.C)); arr[(int)Mesh.ArrayType.Index] = Variant.CreateFrom(CollectionsMarshal.AsSpan(s.I));
+            if (s.Atlas) arr[(int)Mesh.ArrayType.TexUV2] = Variant.CreateFrom(CollectionsMarshal.AsSpan(s.U2));   // the face's look in the block texture array (BlockAtlas)
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
             Material? m = slot == BlockAtlas.KeyOpaque ? BlockAtlas.Opaque : slot == BlockAtlas.KeyBlend ? BlockAtlas.Blend : slot >= 0 && slot < _slots.Length ? _slots[slot] : null;
             if (m != null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, m);

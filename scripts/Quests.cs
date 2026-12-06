@@ -64,10 +64,39 @@ public static class Respawner
         var p = Player.Instance; if (p == null) return;
         if (Dungeon.Active) { Dungeon.Leave(true); LoadScreen.After(() => Ui.Note("You were dragged out of the dungeon", new Color(1f, .6f, .5f))); return; }
         if (!Net.Active) World.ForceRealm(0);   // in multiplayer the realm belongs to the whole lobby
-        var pos = World.OnGround(Game.D.PosX, Game.D.PosZ, 0.5f); if (new Vector2(Game.D.PosX, Game.D.PosZ).Length() < 1f) pos = World.OnGround(0, 9, 0.5f);
+        // the last bed slept in, if it still stands; else the default spawn (Oakhaven)
+        bool atBed = BedStands(out var bed); bool lost = !atBed && Game.D.BedId != "";
+        if (lost) Game.D.BedId = "";
+        var pos = atBed ? World.OnGround(bed.X, bed.Z, 0.5f) : World.OnGround(DefaultX, DefaultZ, 0.5f);
         bool far = p.GlobalPosition.DistanceTo(pos) > 60f;   // waking far away: the loading screen while the blocks there stream in
-        if (far) LoadScreen.Cut("Your Resting Place", "you wake again", "Waking the dead");
+        if (far) LoadScreen.Cut(atBed ? "Your Bed" : "Oakhaven", "you wake again", "Waking the dead");
         p.Revive(pos); p.Teleport(pos, 0f);
-        LoadScreen.Lift(() => Ui.Note("You wake at your last resting place", new Color(.8f, .8f, 1f)), .6f, 8f);
+        string note = atBed ? "You wake beside your bed" : lost ? "Your bed is gone: you wake in Oakhaven" : "You wake in Oakhaven (sleep in a bed to wake there instead)";
+        LoadScreen.Lift(() => Ui.Note(note, new Color(.8f, .8f, 1f)), .6f, 8f);
+    }
+
+    public const float DefaultX = 0, DefaultZ = 9;   // where a new hero starts
+    /// <summary>Sleeping in a bed makes it the respawn point (the home bed, or a placed bed by its record id).</summary>
+    public static void SetBed(string id, Vector3 at)
+    {
+        bool changed = Game.D.BedId != id;
+        Game.D.BedId = id; Game.D.BedX = at.X; Game.D.BedY = at.Y; Game.D.BedZ = at.Z;
+        if (changed) Ui.Note("This bed is now your respawn point", new Color(.75f, .9f, 1f));
+    }
+    /// <summary>The respawn bed, if one was slept in and still stands (a placed bed picked up or broken no longer counts);
+    /// 'at' is the spot to wake on: beside the bed, not inside its solid frame.</summary>
+    public static bool BedStands(out Vector3 at)
+    {
+        at = new Vector3(Game.D.BedX, Game.D.BedY, Game.D.BedZ);
+        string id = Game.D.BedId; if (id == "" || Net.IsClient) return false;
+        if (id == "home") return true;
+        foreach (var r in Game.D.Placed ??= new())
+            if (r != null && r.Id == id && r.World == "" && r.Area == "overworld")
+            {
+                // a bed is 1 x 2 m, long along its own Z: wake 1.1 m off its side
+                var side = new Vector3(Mathf.Cos(r.Yaw), 0, -Mathf.Sin(r.Yaw)) * 1.1f;
+                at = new Vector3(r.X, r.Y, r.Z) + side; return true;
+            }
+        return false;
     }
 }

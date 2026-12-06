@@ -58,6 +58,42 @@ public partial class HudCanvas : Control
     Image? _img; Color[]? _mapPx; int _mapW = 1; readonly Vector2[] _quad = new Vector2[4];   // (minimap: the map's pixels, and one dungeon cell's corners)
     Font F => ThemeDB.FallbackFont;
     float _deathFade;
+
+    // ---- no per-frame garbage (autoplay round 24: hud_draw made 71 MB a minute): numbers, letters and composed lines are cached and
+    // rebuilt only when what they show changes; the polygon and fan buffers are reused
+    static readonly string[] _nums = new string[1000];
+    static string Num(int n) => n >= 0 && n < 1000 ? (_nums[n] ??= n.ToString()) : n.ToString();
+    static readonly Dictionary<char, string> _chars = new();
+    static string Ch(char c) { if (!_chars.TryGetValue(c, out var s)) _chars[c] = s = c.ToString(); return s; }
+    static readonly string[] _tenths = { "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0" };
+    static readonly string[] _xn = new string[64];
+    static string XN(int n) => n >= 0 && n < 64 ? (_xn[n] ??= "x" + n) : "x" + n;
+    static readonly string[] SpellAct = { "spell1", "spell2", "spell3", "spell4", "spell5", "spell6" };
+    static readonly Vector2[] Dirs4 = { Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down };
+    static readonly Color[] RaidBarCols = { new("ff5a4f"), new("ff9a3a"), new("f2d14b"), new("8fe04f"), new("4fd0c0"), new("5b86ff"), new("b866f5"), new("ff6ad0"), new("ffffff") };
+    /// <summary>A text rebuilt only when its key changes.</summary>
+    sealed class TextCache { long _k = long.MinValue; public string S = ""; public bool Stale(long k) { if (k == _k) return false; _k = k; return true; } }
+    readonly TextCache _cName = new(), _cLv = new(), _cHp = new(), _cFps = new(), _cTgt = new(), _cSneak = new(), _cCharge = new(), _cCharge2 = new(), _cUnspent = new(), _cMacro = new(), _cChan = new(), _cDown = new();
+    string _nameSrc = "", _promptSrc = "\u0001", _promptKey = "", _promptAct = "";
+    (string text, Color col)? _durWarn; float _durT;
+    /// <summary>A hotbar skill slot's look, refreshed 4 times a second or when the slot's skill changes (Skills.Compute and the caster
+    /// check allocate: six of each per frame were most of the HUD's garbage).</summary>
+    sealed class SlotLook { public string Id = "\u0001", Icon = "", Full = "", Why = "", Cnt = ""; public float Mp, St; public bool Has; }
+    readonly SlotLook[] _slotLook = { new(), new(), new(), new(), new(), new() };
+    float _slotT;
+    void RefreshSlot(SlotLook s, string? id)
+    {
+        s.Id = id ?? ""; var sk = string.IsNullOrEmpty(id) ? null : Skills.Get(id!); s.Has = sk != null;
+        if (sk == null) { s.Icon = s.Full = s.Why = s.Cnt = ""; s.Mp = s.St = 0; return; }
+        var sc = Skills.Compute(id!); s.Icon = Icons.ForSkill(sk); s.Mp = sc.Mp; s.St = sc.St; s.Cnt = sc.Mp > 0 ? $"{sc.Mp:0}" : $"{sc.St:0}";
+        s.Full = sk.Name; s.Why = Proficiency.SpellBlock(sk) ?? "";
+    }
+    // the quest tracker's lines (rebuilt 4 times a second, not every frame)
+    readonly List<(string name, string line, int sig)> _aq = new(); readonly List<string> _aqShow = new(); string _aqTitle = ""; float _aqT;
+    // reused polygon buffers (SlantBar, the cooldown fan)
+    readonly Vector2[] _pa = new Vector2[4], _pb = new Vector2[4], _p5 = new Vector2[5], _fan = new Vector2[26], _tri = new Vector2[3];
+    static readonly Color[] _triCol = { new(0, 0, 0, .62f), new(0, 0, 0, .62f), new(0, 0, 0, .62f) };
+    readonly List<long> _lobbyIds = new();
     string _tipName = ""; Rect2 _tipAt;
     readonly System.Collections.Generic.Dictionary<(string, int, int), string> _short = new();
     /// <summary>A hotbar label that fits w: the full name, else its first word, else cut with an ellipsis (cached).</summary>
@@ -200,15 +236,18 @@ public partial class HudCanvas : Control
         float pw = Mathf.Max(300, u * 28), ph = fs(1.2f) + 76, px = pad, py = pad;
         Zoom("bars", new Vector2(px, py));   // Settings > Interface: the player bars grow from the top-left corner
         Glass(new Rect2(px, py, pw, ph));
-        Txt(new Vector2(px + 12, py + fs(1.2f) + 6), d.Name.ToUpper(), fs(1.2f), UiTheme.Title);
+        if (!ReferenceEquals(d.Name, _nameSrc)) { _nameSrc = d.Name; _cName.S = d.Name.ToUpper(); }
+        Txt(new Vector2(px + 12, py + fs(1.2f) + 6), _cName.S, fs(1.2f), UiTheme.Title);
         if (Titles.Get(d.Title) is { } title)   // the worn title, in pale gold after the name
-            Txt(new Vector2(px + 20 + F.GetStringSize(d.Name.ToUpper(), HorizontalAlignment.Left, -1, fs(1.2f)).X, py + fs(1.2f) + 6), title.Name, fs(.95f), new Color(1f, .93f, .72f));
-        Txt(new Vector2(px + 12, py + fs(1.2f) + 6), $"Lv {d.Level}", fs(1.1f), UiTheme.Accent, HorizontalAlignment.Right, pw - 24);
+            Txt(new Vector2(px + 20 + F.GetStringSize(_cName.S, HorizontalAlignment.Left, -1, fs(1.2f)).X, py + fs(1.2f) + 6), title.Name, fs(.95f), new Color(1f, .93f, .72f));
+        if (_cLv.Stale(d.Level)) _cLv.S = $"Lv {d.Level}";
+        Txt(new Vector2(px + 12, py + fs(1.2f) + 6), _cLv.S, fs(1.1f), UiTheme.Accent, HorizontalAlignment.Right, pw - 24);
         float hpF = Mathf.Clamp(p.Hp / d.MaxHp(), 0, 1); var hpCol = hpF > .25f ? new Color("8e1c1a") : new Color("c0281f");   // gothic: crimson health, brighter when low
         float bx0 = px + 12, bw0 = pw - 24, by0 = py + fs(1.2f) + 14;
         SlantBar(new Rect2(bx0, by0, bw0, 14), hpF, hpCol, 10, 10, _gHp);
         Txt(new Vector2(bx0, by0 + 30), "HP", fs(.85f), UiTheme.Dim);
-        Txt(new Vector2(bx0, by0 + 30), $"{Mathf.CeilToInt(p.Hp)} / {d.MaxHp()}", fs(.95f), Colors.White, HorizontalAlignment.Right, bw0 - 8);
+        { float mh = d.MaxHp(); int ch = Mathf.CeilToInt(p.Hp); if (_cHp.Stale(((long)ch << 32) ^ (long)System.BitConverter.SingleToInt32Bits(mh))) _cHp.S = $"{ch} / {mh}"; }
+        Txt(new Vector2(bx0, by0 + 30), _cHp.S, fs(.95f), Colors.White, HorizontalAlignment.Right, bw0 - 8);
         SlantBar(new Rect2(bx0 + 28, by0 + 36, bw0 * .62f, 7), p.Mp / d.MaxMp(), new Color("3c5c98"), 5, 0, _gMp);
         SlantBar(new Rect2(bx0 + 28, by0 + 47, bw0 * .62f, 5), p.St / d.MaxSt(), new Color("5c7a3c"), 4, 0, _gSt);
         Txt(new Vector2(bx0, by0 + 44), "MP", fs(.75f), UiTheme.Dim);
@@ -218,18 +257,24 @@ public partial class HudCanvas : Control
         // realm, clock, place and gold sit under the compass (the notes column starts just below the status window)
         float cBarH = fs(1.4f) + 16, infoY = pad + cBarH + fs(.85f) + 8;
         Zoom("map", new Vector2(sz.X / 2, pad)); DrawInfoLine(p, sz.X / 2, infoY, fs(.85f), hrs); Unzoom();   // with the compass, from the top centre
-        if (Game.Set.ShowFps) Txt(new Vector2(sz.X - pad - 200, sz.Y - 4), $"{Engine.GetFramesPerSecond():0} FPS", 11, UiTheme.Dim, HorizontalAlignment.Right, 200);
+        if (Game.Set.ShowFps) { int fpsN = (int)System.Math.Round(Engine.GetFramesPerSecond()); if (_cFps.Stale(fpsN)) _cFps.S = $"{fpsN} FPS"; Txt(new Vector2(sz.X - pad - 200, sz.Y - 4), _cFps.S, 11, UiTheme.Dim, HorizontalAlignment.Right, 200); }
         if (Arenas.Active) Txt(new Vector2(sz.X / 2 - u * 20, infoY + fs(1.2f) + 4), Arenas.Status, fs(1.15f), UiTheme.Highlight, HorizontalAlignment.Center, u * 40);
         // quest tracker, top right
-        var aq = new System.Collections.Generic.List<(string name, string line, int sig)>();
-        foreach (var q in Quests.Active()) { var s = Game.Q(q.Id); aq.Add((q.Name, s.S == 2 ? "Return to " + Quests.GiverName(q.Giver) : q.Goal + (q.Need > 1 ? $" {s.N}/{q.Need}" : ""), q.Id.GetHashCode() * 31 + s.N * 7 + s.S)); }
-        foreach (var q in Story.With(1))
-        {   // F-31: story quests: the first objective still open, else who to speak to
-            if (Story.Now(q) is not { } st) continue; string line = st.Text; int sg = q.Id.GetHashCode() * 31 + st.Id.GetHashCode();
-            for (int i = 0; i < st.Objs.Count; i++) { int hv = Story.Have(q, st, i); sg = sg * 31 + hv; if (hv < st.Objs[i].N && line == st.Text) line = Story.ObjText(q, st, i); }
-            if (line == st.Text && st.Talks.Count > 0 && Story.ObjsDone(q, st)) line = "Speak to " + (NpcDb.Get(st.Talks[0].Npc)?.Name ?? st.Talks[0].Npc);
-            float left = Story.HoursLeft(q); if (left >= 0) line += $"  ({left:0.0} h left)";
-            aq.Insert(0, (q.Name, line, sg));
+        var aq = _aq; _aqT -= dtv;
+        if (_aqT <= 0)
+        {   // (4 times a second: the lines are composed strings)
+            _aqT = .25f; aq.Clear();
+            foreach (var q in Quests.Active()) { var s = Game.Q(q.Id); aq.Add((q.Name, s.S == 2 ? "Return to " + Quests.GiverName(q.Giver) : q.Goal + (q.Need > 1 ? $" {s.N}/{q.Need}" : ""), q.Id.GetHashCode() * 31 + s.N * 7 + s.S)); }
+            foreach (var q in Story.With(1))
+            {   // F-31: story quests: the first objective still open, else who to speak to
+                if (Story.Now(q) is not { } st) continue; string line = st.Text; int sg = q.Id.GetHashCode() * 31 + st.Id.GetHashCode();
+                for (int i = 0; i < st.Objs.Count; i++) { int hv = Story.Have(q, st, i); sg = sg * 31 + hv; if (hv < st.Objs[i].N && line == st.Text) line = Story.ObjText(q, st, i); }
+                if (line == st.Text && st.Talks.Count > 0 && Story.ObjsDone(q, st)) line = "Speak to " + (NpcDb.Get(st.Talks[0].Npc)?.Name ?? st.Talks[0].Npc);
+                float left = Story.HoursLeft(q); if (left >= 0) line += $"  ({left:0.0} h left)";
+                aq.Insert(0, (q.Name, line, sg));
+            }
+            _aqShow.Clear(); for (int i = 0; i < aq.Count && i < 3; i++) _aqShow.Add(i > 0 ? aq[i].name + ": " + aq[i].line : aq[i].line);
+            _aqTitle = aq.Count > 0 ? aq[0].name.ToUpper() : "";
         }
         if (aq.Count > 0)
         {
@@ -247,17 +292,18 @@ public partial class HudCanvas : Control
         {
             float tw = u * 24, ty = u * 7.6f + (Arenas.Active ? fs(1.4f) : 0) + (UiScale.Hud("map") - 1f) * (infoY + 4 - pad);   // below the compass, however big it is
             Zoom("target", new Vector2(sz.X / 2, ty - fs(1.2f)));   // grows down from the top centre
-            Txt(new Vector2(sz.X / 2 - tw / 2, ty), $"{tgt.Def.N}  Lv {tgt.Level}", fs(1.2f), tgt.Def.Boss ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, tw);
+            if (_cTgt.Stale((long)tgt.GetInstanceId() * 1009 + tgt.Level)) _cTgt.S = $"{tgt.Def.N}  Lv {tgt.Level}";
+            Txt(new Vector2(sz.X / 2 - tw / 2, ty), _cTgt.S, fs(1.2f), tgt.Def.Boss ? UiTheme.Highlight : Colors.White, HorizontalAlignment.Center, tw);
             float extra = 0;
             if (tgt.HpBars > 1)
             {
                 // a raid boss: her health split into bars; the current one drains over the colour of the next, "x N" bars left
-                Color[] bc = { new("ff5a4f"), new("ff9a3a"), new("f2d14b"), new("8fe04f"), new("4fd0c0"), new("5b86ff"), new("b866f5"), new("ff6ad0"), new("ffffff") };
+                var bc = RaidBarCols;
                 float seg = tgt.MaxHp / tgt.HpBars; int left = Mathf.Clamp(Mathf.CeilToInt(tgt.Hp / seg - .0001f), 0, tgt.HpBars); float fr = left <= 0 ? 0 : (tgt.Hp - (left - 1) * seg) / seg;
                 var br = new Rect2(sz.X / 2 - tw / 2, ty + 6, tw, Mathf.Max(9, u * .95f));
                 if (left > 1) SlantBar(br, 1f, bc[(left - 2) % bc.Length].Darkened(.25f), 6, 0);
                 SlantBar(br, fr, bc[(left - 1 + bc.Length) % bc.Length], 6, left > 1 ? 0 : 10);
-                Txt(new Vector2(br.End.X + 8, br.Position.Y + br.Size.Y), "x" + left, fs(1.2f), UiTheme.Highlight);
+                Txt(new Vector2(br.End.X + 8, br.Position.Y + br.Size.Y), XN(left), fs(1.2f), UiTheme.Highlight);
                 extra += br.Size.Y - Mathf.Max(7, u * .75f);
                 if (tgt.BloomFrac >= 0)
                 {
@@ -515,13 +561,9 @@ public partial class HudCanvas : Control
         if (pulse > 0) DrawRect(new Rect2(x - 8, y - 2, qw + 8, h + 4), new Color(Gold, pulse * .18f));
         var gold = Gold.Lightened(pulse * .4f) with { A = _qA }; var par = Parch with { A = _qA };
         DrawRect(new Rect2(x - 7, y, 2, h), gold);
-        Txt(new Vector2(x, y + nameSz), q0.name.ToUpper(), nameSz, gold);
-        for (int i = 0; i < rows; i++)
-        {
-            string line = aq[i].line;
-            if (i > 0) line = aq[i].name + ": " + line;
-            Txt(new Vector2(x, y + nameSz + 6 + (i + 1) * (lineSz + 4) - 4), line, lineSz, par, HorizontalAlignment.Left, qw);
-        }
+        Txt(new Vector2(x, y + nameSz), _aqTitle, nameSz, gold);   // (composed with the lines, 4 times a second)
+        for (int i = 0; i < rows && i < _aqShow.Count; i++)
+            Txt(new Vector2(x, y + nameSz + 6 + (i + 1) * (lineSz + 4) - 4), _aqShow[i], lineSz, par, HorizontalAlignment.Left, qw);
     }
 
     /// <summary>Glass box like the menus: translucent navy, cyan edge, bright corner ticks.</summary>
@@ -614,7 +656,9 @@ public partial class HudCanvas : Control
         // bar: crimson fill, amber ghost via SlantBar, then a gold double rule
         var r = new Rect2(x0, by, bw, bh);
         DrawRect(r.Grow(3), new Color(.03f, .02f, .02f, .85f * fa));
-        SlantBar(r, frac * fa, new Color("7a0f14"), 0, 0, _gBoss * fa);
+        // the fill never grows from empty: it shows the boss's health at once and only fades in (it used to sweep 0 -> hp over .6 s
+        // every time the bar appeared or the target came back to the boss, so the health looked like it counted up)
+        SlantBar(r, frac, new Color(.48f, .06f, .08f, fa), 0, 0, _gBoss);
         DrawRect(r.Grow(3), gold, false, 1f);
         // status chips under the bar
         float tx = x0, ic = Mathf.Max(18, u * 1.6f);

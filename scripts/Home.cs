@@ -67,6 +67,7 @@ public partial class HomeBed : Node3D, IInteractable
     public void Interact()
     {
         if (World.Clock < _next) { Ui.Note("You have only just slept", new Color(.8f, .85f, 1f)); return; }
+        if (!Net.IsClient) Respawner.SetBed("home", GlobalPosition + new Vector3(1.2f, 0, 0));   // wake beside it, not inside its frame
         _next = World.Clock + 5f; Threat.Sleep();
     }
 }

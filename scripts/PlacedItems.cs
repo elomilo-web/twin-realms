@@ -311,6 +311,9 @@ public static class PlacedItems
             case "party": Sfx.Play("chest_open", .8f); if (Net.I != null && Net.Active) Net.I.OpenChest(); else Ui.I?.OpenPartyChest(); break;
             case "bed":
                 if (World.Clock < _bedNext) { Ui.Note("You have only just slept", new Color(.8f, .85f, 1f)); return; }
+                // the hero's own bed out in the overworld becomes the respawn point (a friend's world or a dungeon's bed does not)
+                if (WorldTag == "" && r.Area == "overworld" && mine) Respawner.SetBed(r.Id, n.GlobalPosition);
+                else Ui.Note("You can rest here, but you will not wake here", new Color(.8f, .85f, 1f));
                 _bedNext = World.Clock + 5f; Threat.Sleep(); break;
         }
     }

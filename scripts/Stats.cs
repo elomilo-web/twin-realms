@@ -44,6 +44,8 @@ public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
     public float Played = 0;                              // seconds played with this hero
     public bool Horse = false;
     public float PosX = 0, PosZ = 6, Time = 0.33f;
+    // respawn point: the last bed slept in ("home" = the home's own bed, else a placed bed's record id); "" = the default spawn
+    public string BedId = ""; public float BedX, BedY, BedZ;
     public Dictionary<string, Item?> Eq = new() { ["weapon"] = null, ["armor"] = null, ["shield"] = null, ["trinket"] = null };
     public List<Item> Inv = new();
     public List<int> Tree = new();

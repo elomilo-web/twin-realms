@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
 
@@ -347,9 +347,12 @@ void fragment(){
         return holder;
     }
 
+    static readonly List<Transform3D> _xs = new(); static readonly List<Color> _cs = new();
     static void Scatter(Node3D holder, Layer l, float x0, float z0, float chunk, System.Random r)
     {
-        var xs = new List<Transform3D>(); var cs = new List<Color>(); float F() => (float)r.NextDouble();
+        // (cleared scratch lists, main thread only, and one buffer set instead of two engine calls per plant: round 24 allocation cut;
+        // flora led 36 GC-paused frames, the collections landing in its scope)
+        var xs = _xs; var cs = _cs; xs.Clear(); cs.Clear(); float F() => (float)r.NextDouble();
         bool home = Mathf.Abs(x0) < World.Half && Mathf.Abs(z0) < World.Half;
         for (int i = 0; i < l.Per; i++)
         {
@@ -367,7 +370,16 @@ void fragment(){
         }
         if (xs.Count == 0) return;
         var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = l.Mesh, InstanceCount = xs.Count };
-        for (int i = 0; i < xs.Count; i++) { mm.SetInstanceTransform(i, xs[i]); mm.SetInstanceColor(i, cs[i]); }
+        var buf = new float[xs.Count * 16];   // 12 transform floats by rows + 4 colour floats each
+        for (int i = 0; i < xs.Count; i++)
+        {
+            var t = xs[i]; var b = t.Basis; int o = i * 16; var cl = cs[i];
+            buf[o] = b.Row0.X; buf[o + 1] = b.Row0.Y; buf[o + 2] = b.Row0.Z; buf[o + 3] = t.Origin.X;
+            buf[o + 4] = b.Row1.X; buf[o + 5] = b.Row1.Y; buf[o + 6] = b.Row1.Z; buf[o + 7] = t.Origin.Y;
+            buf[o + 8] = b.Row2.X; buf[o + 9] = b.Row2.Y; buf[o + 10] = b.Row2.Z; buf[o + 11] = t.Origin.Z;
+            buf[o + 12] = cl.R; buf[o + 13] = cl.G; buf[o + 14] = cl.B; buf[o + 15] = cl.A;
+        }
+        mm.Buffer = buf;
         holder.AddChild(new MultiMeshInstance3D
         {
             Multimesh = mm, MaterialOverride = l.Mat, CastShadow = l.Shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
@@ -415,7 +427,7 @@ public partial class FloraField : Node3D
         }
         if (_want.Count > 0)
         {
-            _want.Sort((a, b) => D2(a, p, C).CompareTo(D2(b, p, C)));
+            _sortP = p; _sortC = C; _want.Sort(_byNear);   // (a cached comparer: no closure a frame)
             // a few per frame; many at once after a teleport (nothing built near the camera yet)
             // a time budget per frame, not a count: one chunk of dense grass can take several milliseconds, and a long stall
             // (dozens of chunks after a teleport) froze the game long enough to drop multiplayer connections
@@ -436,5 +448,7 @@ public partial class FloraField : Node3D
         foreach (var kv in _chunks) if (D2(kv.Key, p, C) > drop) (gone ??= new()).Add(kv.Key);
         if (gone != null) foreach (var k in gone) { _chunks[k].QueueFree(); _chunks.Remove(k); }
     }
+    static Vector3 _sortP; static float _sortC;
+    static readonly System.Comparison<(int, int)> _byNear = (a, b) => D2(a, _sortP, _sortC).CompareTo(D2(b, _sortP, _sortC));
     static float D2((int, int) k, Vector3 p, float C) { float dx = (k.Item1 + .5f) * C - p.X, dz = (k.Item2 + .5f) * C - p.Z; return dx * dx + dz * dz; }
 }

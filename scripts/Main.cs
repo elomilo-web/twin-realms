@@ -1,4 +1,4 @@
-using Godot;
+﻿using Godot;
 
 namespace TwinRealms;
 
@@ -9,9 +9,9 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
-        // round 23: the steady 50-70 ms hitches were gen-1 garbage collections. Sustained low latency keeps blocking full (gen-2)
-        // collections off while it can (background gen-2 instead); gen-0/1 still block, so allocations are cut where they happen (Prof [ALLOC])
-        try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; } catch (System.Exception) { }
+        // round 23 set SustainedLowLatency for the gen-1 hitches; round 24 then had 700 ms frames (deferred full collections paid at once,
+        // with the large chunk-mesh arrays piling up): back to the default interactive mode; allocations are cut where they happen instead
+        try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.Interactive; } catch (System.Exception) { }
         GD.Print($"[GC] latency mode {System.Runtime.GCSettings.LatencyMode}, server {System.Runtime.GCSettings.IsServerGC}, concurrent {System.AppContext.GetData("System.GC.Concurrent") ?? "default (on)"}");
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--list-anims") >= 0) { Avatar.ListSources(); GetTree().Quit(); return; }
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--scaling-table") >= 0) { GD.Print(Progression.Table()); GetTree().Quit(); return; }   // tools: monster health/damage vs the reference hero (data/progression.json)
