@@ -329,7 +329,7 @@ public partial class AutoPlay
         foreach (float up in new[] { Blocks.Size, 0f })
         {
             var at = Blocks.Centre(door) + Vector3.Up * up;
-            for (int i = 0; i < 6; i++) { TurnToward(at, .5f); await Wait(.03f); } LookAtPoint(at); await Wait(.1f);
+            for (int i = 0; i < 40; i++) { if (TurnToward(at, .5f) < .02f) break; await Wait(.03f); } LookAtPoint(at); await Wait(.1f);   // until faced (turns are rate-capped)
             prompts += (prompts == "" ? "" : " / ") + (P.Prompt == "" ? "no prompt" : $"'{P.Prompt}'") + $", focus {InteractFocus.Current?.Name ?? "nothing"}";
             await TapA(Inputs.Use); await Wait(.35f);
             if (BlockUse.IsOpen(a.Get(door.X, door.Y, door.Z))) break;
@@ -443,11 +443,11 @@ public partial class AutoPlay
             // the reticle's ray onto the thing's own middle (its mesh bounds), a few passes as the camera settles: aiming over a low node
             // let the ray land on a berry bush behind it (round 2, shot 0123)
             var aim = AimPoint(thing);
-            for (int i = 0; i < 8; i++) { TurnToward(aim, .5f); await Wait(.03f); }
+            for (int i = 0; i < 40; i++) { if (TurnToward(aim, .5f) < .02f) break; await Wait(.03f); }   // until faced (turns are rate-capped)
             for (int i = 0; i < 3; i++) { LookAtPoint(aim); await Wait(.08f); }
             // a person: the view along the hero's own line to them (the over-the-shoulder crosshair left the camera 12 degrees off the
             // merchant in a crowd of eight, and another villager won the focus; round 24)
-            if (thing is Npc && IsInstanceValid(thing)) { var fl = thing.GlobalPosition - P.GlobalPosition; for (int i = 0; i < 3; i++) { TurnTo(Util.YawTo(fl.X, fl.Z), 10f); await Frame(); } await Wait(.05f); }
+            if (thing is Npc && IsInstanceValid(thing)) { var fl = thing.GlobalPosition - P.GlobalPosition; for (int i = 0; i < 90; i++) { if (TurnTo(Util.YawTo(fl.X, fl.Z), 10f) < .02f) break; await Frame(); } await Wait(.05f); }
             if (!IsInstanceValid(thing)) return done == null || done();
             var foc = InteractFocus.Current;
             bool mine = foc != null && IsInstanceValid(foc) && (foc == thing || thing.IsAncestorOf(foc) || foc.IsAncestorOf(thing));

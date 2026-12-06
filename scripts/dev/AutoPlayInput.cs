@@ -66,8 +66,9 @@ public partial class AutoPlay
         if (_pivotF?.GetValue(rig) is Node3D pv) pv.Rotation = new Vector3(p, 0, 0);
     }
     public float Yaw => HasHero && P.Rig != null ? P.Rig.Rotation.Y : 0f;
-    /// <summary>The fastest the bot turns the camera, rad/s (about 200 degrees a second: brisk, but a person's turn, never a snap).</summary>
-    public const float TurnRate = 3.5f;
+    /// <summary>The fastest the bot turns the camera, rad/s (about 290 degrees a second: brisk, but a person's turn, never a snap).
+    /// Loops that must end facing something turn until TurnTo returns a small angle left, not a fixed number of steps.</summary>
+    public const float TurnRate = 5f;
     ulong _lastTurnMs;
     /// <summary>Turns the camera toward a yaw at most maxStep radians (a hand on the mouse turns, it does not snap). Returns the angle left.</summary>
     public float TurnTo(float yaw, float maxStep = 10f)
