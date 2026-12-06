@@ -13,8 +13,10 @@ public static partial class Dungeon
     public static Node3D? Root; static Enemy? _boss; static int _bossRoom; static List<Room> _rooms = new(); static float _baseLvl; static Vector3 _ret;
     static JsonDocument? _doc;
     /// <summary>Grid size in cells. A raid lair has a finer, larger grid: a kilometre-wide boss room behind modest halls.</summary>
-    public static int GW => InLair ? 150 : 40;
-    public static int GH => InLair ? 190 : 40;
+    /// (An ordinary floor's square side comes from Generate: 40, or the smaller vertical floor's, DungeonShape.cs GridFor.)
+    public static int GW => InLair ? 150 : _gn;
+    public static int GH => InLair ? 190 : _gn;
+    static int _gn = 40;
     /// <summary>Metres per grid cell (4 in dungeons, 8 in a raid lair).</summary>
     public static float Tile => InLair ? 8f : 4f;
     /// <summary>Wall height: a raid lair has a vault high enough for a giant boss who flies.</summary>
@@ -23,8 +25,9 @@ public static partial class Dungeon
     public static readonly Vector3 Origin = new Vector3(3000, 0, 3000);
     /// <summary>A room's cells (X, Z, W x H) and centre. Ordinary floors (DungeonShape.cs) add: Kind 0 main, 1 side room, 2 secret room,
     /// 3 alcove; Shape rect / L / cross / circle (Corner = which corner an L loses); Lv = its level; Ceil = extra vault (blocks);
-    /// Feat = its feature (ledge, pit, chasm, dais, channel) over cells FX, FZ, FW x FH, with FDir / FS the stair's way or side.</summary>
-    public class Room { public int X, Z, W, H, Cx, Cz; public int Kind, Lv, Ceil, Corner, FX, FZ, FW, FH, FDir, FS; public string Shape = "rect", Feat = ""; }
+    /// Feat = its feature (ledge, pit, chasm, dais, channel) over cells FX, FZ, FW x FH, with FDir / FS the stair's way or side.
+    /// Vertical floors: Base = its floor (blocks above y 0, its layer's), Atrium = a well open up to the top layer (flat high ceiling).</summary>
+    public class Room { public int X, Z, W, H, Cx, Cz; public int Kind, Lv, Ceil, Corner, FX, FZ, FW, FH, FDir, FS, Base; public bool Atrium; public string Shape = "rect", Feat = ""; }
 
     // ---- the floor map: uncovered as you explore (the minimap and the map screen draw it)
     static bool[] _grid = new bool[0], _seen = new bool[0];
@@ -166,9 +169,10 @@ public static partial class Dungeon
     {
         var th = Theme(key); int seed = Seed;   // shared floors use the host's seed so every machine builds the same rooms
         var ri = Rng(seed); var rf = new Random(seed + 1); float rnd() => (float)rf.NextDouble();
-        var grid = new bool[GW * GH]; _rooms = new(); _shaped = false; _ways.Clear();
         // the block world: floors, walls and ceiling as blocks of the theme (data/dungeons.json "blocks"); a raid lair keeps its built halls
         bool blocks = BlockWorld.Enabled && !IsLair(key) && th.TryGetProperty("blocks", out var bt) && bt.ValueKind == JsonValueKind.Object;
+        _gn = GridFor(blocks);   // a vertical floor is a smaller square (DungeonShape.cs)
+        var grid = new bool[GW * GH]; _rooms = new(); _shaped = false; _ways.Clear();
         int bi;
         // an ordinary floor: shaped rooms, loops, side rooms, alcoves; on blocks also levels, stairs, vaults and features (DungeonShape.cs)
         if (!IsLair(key)) bi = Layout(th, ri, rnd, grid, blocks, seed);
@@ -270,7 +274,7 @@ public static partial class Dungeon
             }
             if (DL("roomFill", 0f) > 0f)   // soft shadowless warm fill at the room centre so floors and far walls read
             {   // (shaped floors: at the room's own level, half way up its vault, in the room's mood colour: data/dungeons.json themes.*.moods)
-                float fy = r.Lv * LvStepM() + 3f + r.Ceil * Blocks.Size * .5f;
+                float fy = (_shaped ? RoomBase(r) * Blocks.Size : 0f) + 3f + r.Ceil * Blocks.Size * .5f;
                 Root.AddChild(new OmniLight3D { LightColor = RoomMood(th, ri_), OmniRange = DL("roomFillRange", 11f) + r.Ceil * Blocks.Size * .5f, LightEnergy = DL("roomFill", 1.1f), ShadowEnabled = false, Position = new Vector3((r.X + r.W / 2f) * Tile, fy, (r.Z + r.H / 2f) * Tile) });
             }
             var rr = new Random(ri_ * 77 + depth * 13 + 5);

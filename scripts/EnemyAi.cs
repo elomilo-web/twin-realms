@@ -71,6 +71,14 @@ public partial class Enemy
         var w = Dungeon.WayTo(GlobalPosition, _home) - GlobalPosition; w.Y = 0;
         if (w.LengthSquared() > .04f) back = w;
     }
+    /// <summary>Chasing on a layered dungeon floor (DungeonShape.cs vertical): a hero on another layer (more than 1.6 m above or below)
+    /// is reached by the stairs, the next cell on the grid way, not by pressing against the cliff under a balcony. Else straight at them.</summary>
+    Vector3 ChaseDir(Vector3 toP, Node3D? pl)
+    {
+        if (!FromDungeon || !Dungeon.Active || pl == null || Mathf.Abs(pl.GlobalPosition.Y - GlobalPosition.Y) < 1.6f) return toP.Normalized();
+        var w = Dungeon.WayTo(GlobalPosition, pl.GlobalPosition) - GlobalPosition; w.Y = 0;
+        return w.LengthSquared() > .04f ? w.Normalized() : toP.Normalized();
+    }
     /// <summary>Just gave up a chase: does not notice heroes on its own for rules.giveUpCalm seconds (a blow still wakes it).</summary>
     bool Calmed => Time.GetTicksMsec() < _calmUntil;
     /// <summary>Gave up: forget the hero, run home evading blows, and stay calm for a moment.</summary>

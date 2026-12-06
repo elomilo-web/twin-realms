@@ -4,6 +4,8 @@
   "offset": 16,
   "minGap": 60,
   "waterClear": 0.8,
+  "_waterReachHelp": "the whole footprint must be dry (ground waterClear over any lake, river or sea) out to radius x waterReach, sampled every ~3 m (a crypt's chamber reaches ~1.2 radii back)",
+  "waterReach": 1.25,
   "slope": 2.5,
   "slopeR": 6,
   "margins": { "town": 30, "poi": 14, "place": 22, "road": 9, "bridge": 26 },

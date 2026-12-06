@@ -220,7 +220,10 @@ public partial class ItemPreview : Node
         int disk = 0;
         foreach (var w in _workers)
         {
-            if (w.Busy) { if (++w.Wait < 2) continue; Finish(w); }
+            // 2026-12-05 (the owner: "all the preview of equipment are showing other equipment in the picture as well"): a refit pass leaves
+            // the worker busy with its model still on the stage; starting the next key on it then drew both models into one picture (a
+            // helmet with the body or a weapon in it). A busy worker takes nothing new.
+            if (w.Busy) { if (++w.Wait < 2) continue; Finish(w); if (w.Busy) continue; }
             int tries = 0;
             while (_queue.Count > 0 && tries < 6)
             {
@@ -247,6 +250,7 @@ public partial class ItemPreview : Node
         try { model = Build(key); }
         catch (Exception e) { GD.PushWarning($"[PREVIEW] {key}: {e.Message}"); }
         if (model == null) { Store(key, null); return false; }
+        foreach (var old in w.Stage.GetChildren()) { w.Stage.RemoveChild(old); old.QueueFree(); }   // one model per picture, always: only this item
         w.Stage.AddChild(model);
         if (!Frame(w, model)) { w.Stage.RemoveChild(model); model.QueueFree(); Store(key, null); return false; }
         w.Key = key; w.Busy = true; w.Wait = 0; w.Pass = 0; w.Vp.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;

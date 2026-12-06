@@ -55,16 +55,18 @@ public partial class Loot : Node3D
     public static void DropFrom(Vector3 pos, int level, float itemChance, float bonus, int gold, float potChance)
     {
         // luck (pooled across the party) finds more and rarer items; gold find is our own
+        bool sure = itemChance >= 1f;   // bosses: the cube / gem rolls below key off a sure drop
+        itemChance = LootTables.GearChance(itemChance);   // 2026-12-05: gear from ordinary kills is far rarer (data/loot.json gearDrops)
         float luck = Luck.Party(); itemChance = Luck.Chance(itemChance, luck); bonus = Luck.Bonus(bonus, luck);
         gold = Mathf.RoundToInt(gold * (1 + Mathf.Max(0, Game.TS["goldP"]) / 100f));
         if (gold > 0) Drop(pos, gold: gold);
         if (GD.Randf() < itemChance) Drop(pos, item: LootTables.Roll(level, bonus));   // in a dungeon: that dungeon's own drop table
         if (GD.Randf() < potChance) Drop(pos, pot: GD.Randf() < .6f ? "hp" : "mp");
         // Soul Cubes (data/pets.json rules): now and then from monsters, more in dungeons, often from bosses
-        float cc = gold > 30 && itemChance >= 1 ? PetDb.R("bossCubeDropChance", .6f) : Dungeon.Active ? PetDb.R("dungeonCubeDropChance", .08f) : PetDb.R("cubeDropChance", .03f);
+        float cc = gold > 30 && sure ? PetDb.R("bossCubeDropChance", .6f) : Dungeon.Active ? PetDb.R("dungeonCubeDropChance", .08f) : PetDb.R("cubeDropChance", .03f);
         if (GD.Randf() < cc) { var l = new Loot { Cube = PetDb.RollCube() }; Game.Root!.AddChild(l); l.GlobalPosition = pos + new Vector3((GD.Randf() - .5f) * 1.5f, 0.6f, (GD.Randf() - .5f) * 1.5f); }
         // gems (data/gems.json drop): now and then, more in dungeons and better the deeper you go; bosses often
-        if (GemDb.RollDrop(gold > 30 && itemChance >= 1) is { } gem) { var l = new Loot { Gem = gem }; Game.Root!.AddChild(l); l.GlobalPosition = pos + new Vector3((GD.Randf() - .5f) * 1.5f, 0.6f, (GD.Randf() - .5f) * 1.5f); }
+        if (GemDb.RollDrop(gold > 30 && sure) is { } gem) { var l = new Loot { Gem = gem }; Game.Root!.AddChild(l); l.GlobalPosition = pos + new Vector3((GD.Randf() - .5f) * 1.5f, 0.6f, (GD.Randf() - .5f) * 1.5f); }
     }
     /// <summary>A pet's auto-loot brings it in (same rules as walking over it).</summary>
     public void PetPickup(Player pl) { if (_t > .4f && !Hold) Collect(pl); }

@@ -319,6 +319,23 @@ void fragment(){
         _env.AmbientLightColor = LC("ambientDayColor", "9eafc8").Lerp(LC("ambientNightColor", "38426f"), 1 - day).Lerp(new Color(.9f, .55f, .5f), dusk * .45f * (1f - gold * .7f)).Lerp(LC("goldAmbient", "7f93c4"), gold * day * .6f).Lerp(LC("ambientShadowColor", "8088b0"), RealmT);
         _env.AmbientLightEnergy = Mathf.Lerp(LF("ambientNight", .45f), LF("ambientDay", .62f), day) * Mathf.Lerp(1f, Mathf.Max(LF("ambientShadow", 1.25f), 0.6f * LF("ambientDay", .62f) / Mathf.Max(.01f, Mathf.Lerp(LF("ambientNight", .45f), LF("ambientDay", .62f), day))), RealmT);
         _env.AdjustmentSaturation = Mathf.Lerp(LF("saturation", 1.2f), LF("saturationShadow", .9f), RealmT);
+        if (Lighting.On)
+        {   // the day as keyframes (data/lighting.json, Lighting.cs): a warm, never-white sun, blue shadow fill, readable moonlit night.
+            // Pulls the formula above toward the keys; fades out in the Shadow Realm (ShadowRealm.Look below has its own look). Rain still
+            // dims and greys it after this, and the sun keeps turning in sunStep steps (the ripple fix is untouched).
+            var k = Lighting.At(TimeOfDay); float w = Lighting.Mix * (1f - RealmT), ws = w * Lighting.SkyMix;
+            Sun.LightColor = Sun.LightColor.Lerp(k.Sun, w); Sun.LightEnergy = Mathf.Lerp(Sun.LightEnergy, k.SunEnergy, w);
+            _env.AmbientLightColor = _env.AmbientLightColor.Lerp(k.Ambient, w); _env.AmbientLightEnergy = Mathf.Lerp(_env.AmbientLightEnergy, k.AmbientEnergy, w);
+            _env.FogLightColor = _env.FogLightColor.Lerp(k.Fog, w);
+            // with SDFGI on (look.json gi) the shadowed ground is lit by the GI, not the ambient colour: the night keys raise it too (scenery bot 2026-12-05: night fill 1.1 -> 2.8 only lifted dark views from luma 14 to 20)
+            if (k.GiEnergy >= 0) _env.SdfgiEnergy = Mathf.Lerp(LF("giEnergy", .9f), k.GiEnergy, w);
+            _env.TonemapMode = (Godot.Environment.ToneMapper)Lighting.Tonemap;
+            _env.TonemapExposure = Mathf.Lerp(LF("exposure", 1f), k.Exposure, w); _env.TonemapWhite = Mathf.Lerp(LF("white", 7f), k.White, w);
+            _env.AdjustmentContrast = Mathf.Lerp(LF("contrast", 1.12f), k.Contrast, w); _env.AdjustmentBrightness = Mathf.Lerp(LF("brightness", 1f), k.Brightness, w);
+            _env.AdjustmentSaturation = Mathf.Lerp(_env.AdjustmentSaturation, k.Saturation, w);
+            top = top.Lerp(k.SkyTop, ws); hor = hor.Lerp(k.SkyHorizon, ws);
+            _sky.SetShaderParameter("top_col", top); _sky.SetShaderParameter("hor_col", hor); _sky.SetShaderParameter("sun_col", dayCol.Lerp(k.Sun, w));
+        }
         { float wr = Weather.Rain, wc = Weather.Cloud, wg = Mathf.Max(wr, wc * .5f);   // weather mood (Weather.cs): heavier cloud, dimmer cooler light, thicker fog
           // (look.json env rain*: how much rain dims the sun / fill light, thickens the fog and greys the colours; defaults = the old mood)
           _sky.SetShaderParameter("cover", Mathf.Lerp(LF("cloudCover", .48f), LF("rainCover", .95f), wc)); Sun.LightEnergy *= 1f - LF("rainSunDim", .25f) * wg; Sun.LightColor = Sun.LightColor.Lerp(LC("rainSunColor", "9eadc2"), .3f * wg);

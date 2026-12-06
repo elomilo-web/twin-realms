@@ -21,7 +21,7 @@ public partial class Main : Node3D
         World.I = null; FloraField.I = null; Player.Instance = null; Enemy.CurrentBoss = null; Player.BuildMode = false;
         BlockWorld.InitGlobals();   // the terrain, water and grass shaders read the block world's cut-out square
         if (ServerWanted()) { RunServer(); return; }
-        bool testing = AnimeTool.Wanted() || Observer.Wanted() || Bot.Wanted() || Shots.Wanted() || Showcase.Wanted() || FitBot.Wanted() || MpBot.Wanted() != null || OnlineBot.Wanted() || DevCapture.Wanted();
+        bool testing = AnimeTool.Wanted() || Observer.Wanted() || Bot.Wanted() || Shots.Wanted() || Showcase.Wanted() || FitBot.Wanted() || MpBot.Wanted() != null || OnlineBot.Wanted() || DevCapture.Wanted() || SceneryShots.Wanted();
         if (testing) Game.SetPath = "user://test_settings.json";
         Game.LoadSettings();
         if (testing) Inputs.ResetAll(false);   // test bots press the default keys
@@ -61,6 +61,11 @@ public partial class Main : Node3D
         if (Showcase.Wanted()) { Game.NewGame("warrior", "Showcase"); Begin(); AddChild(new Showcase { Name = "Showcase" }); return; }   // a few pretty pictures
         if (FitBot.Wanted()) { AddChild(new FitBot { Name = "FitBot" }); return; }   // gear fit studio: no world, no title
         if (Shots.Wanted()) { Game.NewGame("warrior", "Shots"); Begin(); AddChild(new Shots { Name = "Shots" }); return; }
+        if (SceneryShots.Wanted())
+        {   // the scenery light bot (scripts/dev/SceneryShots.cs, tools/scenery.ps1): default graphics, a fresh hero at the start, never saved
+            Game.SavePath = "user://test_save.json"; Game.Set = new Settings { Master = 0 }; Sfx.ApplyVolumes(); Game.ApplyDisplay();
+            Game.NewGame("warrior", "Scenery"); Game.D.PosX = 0; Game.D.PosZ = 9; Begin(); AddChild(new SceneryShots { Name = "SceneryShots" }); return;
+        }
         if (MpBot.Wanted() is string m) { Game.SavePath = $"user://mp_{m}_save.json"; Net.ChestPath = "user://mp_test_party_chest.json"; }
         if (Observer.Wanted()) { Game.NewGame("warrior", "Observer"); Begin(); AddChild(new Observer { Name = "Observer" }); return; }
         if (Perf.Wanted()) { Game.SavePath = "user://test_save.json"; Game.SetPath = "user://perf_settings.json"; Game.Set = new Settings(); Game.ApplyDisplay(); Game.NewGame("warrior", "Perf"); Begin(); AddChild(new Perf { Name = "Perf" }); return; }   // performance probe, fresh default settings
@@ -177,17 +182,19 @@ public partial class Main : Node3D
         AddChild(new Hud { Name = "Hud" });
         AddChild(new Ambient { Name = "Ambient" }); AddChild(new Weather { Name = "Weather" });
         AddChild(new FishField { Name = "FishField" }); AddChild(new Fishing { Name = "Fishing" }); AddChild(new Instruments { Name = "Instruments" });   // fish in the water and the fishing rod (F-22, F-23)
-        Ui.InGame = true; if (!AnimeTool.Quiet) Input.MouseMode = Input.MouseModeEnum.Captured;   // (AnimeTool's picture-only modes never take the mouse)
+        Ui.InGame = true; if (!AnimeTool.Quiet && !SceneryShots.Wanted()) Input.MouseMode = Input.MouseModeEnum.Captured;   // (AnimeTool's picture-only modes never take the mouse)
         if (LoadScreen.Busy) LoadScreen.SetProgress(.97f, "Lighting the lamps");
         Warmup.Run(this);   // fire each lazily-built effect once so the first real use does not hitch (Warmup.cs)
         if (LoadScreen.I != null) MoveChild(LoadScreen.I, -1);   // last child: its _Input sees (and swallows) keys before the hero and the HUD
         string keys = $"{Inputs.KeyOf(Inputs.Pack)} pack, {Inputs.KeyOf(Inputs.Tree)} skill tree, {Inputs.KeyOf(Inputs.SkillsUi)} skills, {Inputs.KeyOf(Inputs.Journal)} quests, {Inputs.KeyOf(Inputs.Lock)} lock on";
         bool refunded = Game.TreeRefunded; Game.TreeRefunded = false;
+        string? profNote = Proficiency.LoadNote; Proficiency.LoadNote = null;   // gear taken off on load: the class cannot use it (Proficiency.cs)
         // the loading screen stays until the blocks around the hero exist (or 20 s), then the welcome banner
         LoadScreen.Lift(() =>
         {
             Ui.Banner(World.GetPoi("village")?.Name ?? "Oakhaven", keys);
             if (refunded) Ui.Note("The skill tree has grown five times larger. Your tree points were refunded: press K.", new Color(1f, .85f, .4f));
+            if (profNote != null) Ui.Note(profNote, new Color(1f, .7f, .45f));
         }, 0f, 20f);
         Game.Save();
     }

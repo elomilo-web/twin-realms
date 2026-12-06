@@ -362,8 +362,12 @@ public static class CaveGen
         {
             int sx = r.I(_dgSizeLo, _dgSizeHi), sz = r.I(_dgSizeLo, _dgSizeHi), H = 5; if (sx > S || sz > S) return;
             int x0 = r.I(0, S - sx), z0 = r.I(0, S - sz), y0 = r.I(Math.Max(_dgYMin, bedTop + Math.Max(1, _lava)), _dgYMax);
-            int minTop = int.MaxValue; for (int z = z0; z < z0 + sz; z++) for (int x = x0; x < x0 + sx; x++) minTop = Math.Min(minTop, cols[z * S + x].Top);
-            if (y0 + H > minTop - 1 - _dgGuard) continue;
+            int minTop = int.MaxValue; bool wet = false;
+            for (int z = z0; z < z0 + sz; z++) for (int x = x0; x < x0 + sx; x++) { var cl = cols[z * S + x]; minTop = Math.Min(minTop, cl.Top); wet |= cl.Water > cl.Top; }
+            if (wet || y0 + H > minTop - 1 - _dgGuard) continue;   // never under a lake, river or the sea
+            // nor through a water pocket or lava: the room clears its inside to air and would leave a dry hole beside standing fluid
+            bool fluid = false; for (int y = y0 - 1; y <= y0 + H && !fluid; y++) for (int z = Math.Max(0, z0 - 1); z <= Math.Min(S - 1, z0 + sz) && !fluid; z++) for (int x = Math.Max(0, x0 - 1); x <= Math.Min(S - 1, x0 + sx) && !fluid; x++) { byte id = c.Has(y) ? c.Id[c.Index(x, y, z)] : (byte)0; fluid = id == Blocks.Water || id == Blocks.Lava; }
+            if (fluid) continue;
             // it must touch a cave (an air cell inside the box), so it can be found
             int air = 0; for (int y = y0 + 1; y < y0 + H - 1; y++) for (int z = z0 + 1; z < z0 + sz - 1; z++) for (int x = x0 + 1; x < x0 + sx - 1; x++) if (c.Id[c.Index(x, y, z)] == 0) air++;
             int shellAir = 0; for (int y = y0; y < y0 + H; y++) for (int z = z0; z < z0 + sz; z++) for (int x = x0; x < x0 + sx; x++) if ((x == x0 || x == x0 + sx - 1 || z == z0 || z == z0 + sz - 1) && c.Id[c.Index(x, y, z)] == 0) shellAir++;

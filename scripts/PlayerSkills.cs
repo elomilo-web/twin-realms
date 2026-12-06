@@ -115,6 +115,7 @@ public partial class Player
         if (k.Kind == "resurrect") { TryResurrect(id, c); return true; }   // a channel, not a cast (PlayerDowned.cs)
         if (!PayCast(id, c, quiet ? CastPath.Macro : CastPath.Hotbar, quiet)) return false;
         PendCast(id, c.Mp, c.St);
+        if (Proficiency.IsSpell(k)) RuneEvent("spell");   // "when you cast a spell" trigger runes (TriggerRunes.cs)
         FaceAim();
         if (WeaponKinds.Contains(k.Kind) && !W.Ranged)
         {
@@ -205,7 +206,7 @@ public partial class Player
     bool SkillTick(float dt)
     {
         Statuses.Block ??= ImmuneTo; ExtraTick(dt);   // immunities, shields and heals over time (PlayerSkillsExtra.cs)
-        BusyWatchdog(dt);
+        BusyWatchdog(dt); RuneTick(dt);   // trigger runes: low health / mana and the combat timer (TriggerRunes.cs)
         if (_spinLeft > 0 && _atkSkill == null) _spinLeft = 0;            // a spin with no skill behind it is over
         if (_moveT > 0 && _moveSkill == null) _moveT = 0;                 // so is a leap or dash with none
         foreach (var k in new List<string>(_skillCd.Keys)) _skillCd[k] = Mathf.Max(0, _skillCd[k] - dt);
@@ -263,7 +264,7 @@ public partial class Player
         if (c.Def.Kind is "leap" or "dash") { Slam(c, GlobalPosition, 1f); return; }   // movement skills never move you by themselves: they slam where you stand
         Execute(c, foe);
     }
-    void TriggerAuto(string trigger) { foreach (var id in Game.D.Bar) if (!string.IsNullOrEmpty(id)) AutoFire(id, trigger); }
+    void TriggerAuto(string trigger) { foreach (var id in Game.D.Bar) if (!string.IsNullOrEmpty(id)) AutoFire(id, trigger); RuneEvent(trigger); }   // "hit" / "crit": also the worn trigger runes (TriggerRunes.cs)
 
     // ---------------------------------------------------------------- execution
     (Vector3 pt, Enemy? e) Aim(float range, Enemy? forced = null)

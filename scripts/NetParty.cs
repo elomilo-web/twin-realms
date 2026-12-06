@@ -32,6 +32,7 @@ public partial class Net
     public void DropLoot(Vector3 pos, int level, float chance, float bonus, int gold, float potChance, long killer)
     {
         var rec = Recipients(killer, pos); var party = PartyOf(killer); string mode = party?.Loot ?? "solo";
+        chance = LootTables.GearChance(chance);   // 2026-12-05: gear from ordinary kills is far rarer, as offline (data/loot.json gearDrops)
         if (rec.Count > 1) chance = Mathf.Min(1f, chance * Progression.PartyDropMul);   // parties find a little more
         float luck = Luck.ForPeer(killer); chance = Luck.Chance(chance, luck); bonus = Luck.Bonus(bonus, luck);   // the killer's party's pooled luck (Affixes.cs)
         if (gold > 0)

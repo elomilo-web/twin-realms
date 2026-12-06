@@ -68,7 +68,7 @@ public static class Game
     /// </summary>
     public static void RecalcTree() { TreeDb.Load(); StatPipeline.Rebuild(D, TS); }
     /// <summary>Saved data changed: refresh the stat table (equipment may have changed, and with it set bonuses), then the UI.</summary>
-    public static void Notify() { RecalcTree(); Changed?.Invoke(); }
+    public static void Notify() { Proficiency.Check(D); RecalcTree(); Changed?.Invoke(); }   // (Check: a refunded tree node can take a proficiency away)
 
     // ---- save file: one file holds up to three heroes (character slots). Older single-hero saves load into slot 1.
     public const int MaxSlots = 3;
@@ -159,6 +159,7 @@ public static class Game
             D.Tree.RemoveAll(id => TreeDb.Get(id) == null);   // (an id no layout has: dropped, never a crash)
             BlockWorld.CheckGrid(D);   // block changes saved on another block size are dropped (half-size blocks, 2026-12-04)
             ToolDb.Ensure(D);   // 2026-12-05: the owned tool tiers of before become pack items once (Tools.cs)
+            Proficiency.LoadNote = Proficiency.Settle(D);   // 2026-12-05: worn gear the class cannot use goes to the pack / home storage (Proficiency.cs)
             Skills.GrantStarting(D); RecalcTree(); return true;
         }
         catch (Exception e) { GD.PushError("load failed: " + e.Message); return false; }

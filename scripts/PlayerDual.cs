@@ -36,12 +36,14 @@ public partial class Player
 
     static int ChainLenOf(WeaponDef w) => Attacks.HasStyle(w.Id) ? Attacks.Build(w.Id).Chain.Count : w.Combo.Count;
 
-    /// <summary>A skill's weapon requirement (its tags): "bow" needs a bow or crossbow, "dual" needs a weapon in each hand.</summary>
+    /// <summary>A skill's weapon requirement (its tags): "bow" needs a bow or crossbow, "dual" needs a weapon in each hand; spells need a
+    /// caster weapon (the caster rule, Proficiency.SpellBlock). Every cast path checks here: hotbar, macros, auto-casts, channels.</summary>
     public bool WeaponTagOk(SkillDef k, out string why)
     {
         why = "";
         if (k.Tags.Contains("bow") && Game.D.WType() is not ("bow" or "crossbow")) { why = k.Name + " needs a bow"; return false; }
         if (k.Tags.Contains("dual") && !DualWielding) { why = k.Name + " needs a weapon in each hand (Shift+click a one-handed weapon to put it in the off hand)"; return false; }
+        if (Proficiency.SpellBlock(k) is { } sb) { why = sb; return false; }   // spells need a caster weapon, unless attuned / anyWeapon / Unbound Casting (Proficiency.cs)
         return true;
     }
 

@@ -40,6 +40,27 @@ public partial class Player
         return HasShield ? c : c * Tune.F("guard.weaponStaminaMul", 1.35f);
     }
 
+    // ------------------------------------------------------------------ parry spam (the owner: "spamming parry actually less likley to parry")
+    float _guardSpam, _parryWin, _spamCueT; ulong _guardLastMs;
+    /// <summary>Every physics frame before the guard is raised: a guard press within guard.spamWindow s of the last raises the spam level
+    /// (which decays at guard.spamDecay a second), so mashing the key cannot fish for parries. Counted on the press, not the raise, so presses
+    /// during a swing count too.</summary>
+    void GuardSpamTick(bool captured, float dt)
+    {
+        _guardSpam = Mathf.Max(0, _guardSpam - Tune.F("guard.spamDecay", .8f) * dt); _spamCueT -= dt;
+        if (!captured || !Input.IsActionJustPressed(Inputs.Guard)) return;
+        ulong now = Time.GetTicksMsec();
+        if (_guardLastMs > 0 && now - _guardLastMs < (ulong)(Tune.F("guard.spamWindow", 1.2f) * 1000f)) _guardSpam += 1;
+        _guardLastMs = now;
+        if (_guardSpam >= Tune.F("guard.spamCue", 1f) && _spamCueT <= 0)
+        {   // the small cue: the guard is tired, a parry now is unlikely
+            _spamCueT = Tune.F("guard.spamCueGap", 1f);
+            FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.1f, 0), "Guard tired", new Color(.7f, .72f, .78f), .7f);
+        }
+    }
+    /// <summary>The parry window of a guard raised now: ParryWindow x guard.spamStep^level, none from guard.spamZero up.</summary>
+    float SpamParryWindow() => _guardSpam >= Tune.F("guard.spamZero", 2.2f) ? 0f : ParryWindow * Mathf.Pow(Mathf.Clamp(Tune.F("guard.spamStep", .5f), 0, 1), _guardSpam);
+
     // ------------------------------------------------------------------ dodge buffer
     ulong _rollBufUntil;
     /// <summary>The dodge key was pressed within roll.buffer s (a press late in a swing's active window rolls as soon as it may).</summary>

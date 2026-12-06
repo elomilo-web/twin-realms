@@ -88,11 +88,12 @@ public static class FishDb
     /// <summary>True when a point is inside water: water blocks where the block world is loaded, else below the lake/river/sea surface and above the ground.</summary>
     public static bool InWater(Vector3 p)
     {
-        if (BlockWorld.Drawn(p.X, p.Z))
+        if (BlockWorld.Drawn(p.X, p.Z) || Dungeon.Active)
         {
             byte b = BlockWorld.At(p);
             if (b != 255) return b != 0 && Blocks.Def(b).Fluid == "water";
         }
+        if (Dungeon.Active) return false;   // a dungeon instance lies out on the map's open sea: only its own water blocks count (Water.cs)
         return p.Y < Lands.WaterAt(p.X, p.Z) - .05f && p.Y > World.GroundAt(p.X, p.Z) + .15f;
     }
     /// <summary>The water surface over (x, z) near height y: the land water level, or the top of a column of water blocks (placed ponds).</summary>

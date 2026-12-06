@@ -96,6 +96,9 @@ public static class BlockAudit
     /// May this account make this change in the shared overworld? Null = yes. Town zones are checked by the caller (NetBlocks.cs).
     /// Non-admins never remove a block of the generated world, and never remove or replace a block another player placed
     /// (opening and closing a door is not replacing it).
+    /// Block tiers (2026-12-05, docs/MINING.md) are not judged here: the server knows no held tools, and a dig below the block's tier is
+    /// still a legal removal. The drop is decided where it always was, by the digging game (ToolDb.Dig / BlockFx.Dig), so the one rule
+    /// (ToolDb.Yields) decides yield in single player, as a host and as a client alike.
     /// </summary>
     public static string? Judge(string acct, bool admin, int x, int y, int z, byte id)
     {

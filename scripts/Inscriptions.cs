@@ -20,6 +20,8 @@ public static class Inscriptions
     public sealed class RuneDef
     {
         public string Id = "", Name = "", Desc = ""; public string[] On = Array.Empty<string>(); public Color Col = Colors.White;
+        /// <summary>A trigger rune (data/runes_trigger.json, TriggerRunes.cs): no stat keys; it casts a skill when its condition happens.</summary>
+        public bool Trigger;
         public readonly List<Dictionary<string, float>> Levels = new(); public readonly List<Dictionary<string, int>> Cost = new();
         public int MaxLv => Math.Max(1, Levels.Count);
     }
@@ -60,6 +62,7 @@ public static class Inscriptions
             }
             _r[d.Id] = d;
         }
+        TriggerRunes.AddTo(_r);   // trigger runes are inscribed the same way (data/runes_trigger.json)
     }
     public static IReadOnlyDictionary<string, RuneDef> All { get { Load(); return _r; } }
     public static RuneDef? Get(string id) { Load(); return _r.TryGetValue(id, out var d) ? d : null; }
@@ -129,6 +132,7 @@ public static class Inscriptions
         if (have >= lv) return $"It already bears {d.Name} {LvName(have)}";
         if (have == 0 && Used(it) >= Slots(it)) return $"No free rune slot ({Used(it)}/{Slots(it)}): erase a rune first";
         foreach (var (a, b) in _conf) { string o = a == id ? b : b == id ? a : ""; if (o != "" && Level(it, o) > 0) return $"{d.Name} cannot share an item with {Get(o)?.Name ?? o}"; }
+        if (d.Trigger && have == 0 && it.Ins != null && it.Ins.Keys.Count(o => Get(o)?.Trigger == true) >= TriggerRunes.PerItem) return $"An item holds {TriggerRunes.PerItem} trigger rune{(TriggerRunes.PerItem == 1 ? "" : "s")} at most: erase the other first";
         return null;
     }
     public static void Inscribe(Item it, string id, int lv) { it.Ins ??= new(); it.Ins[id] = lv; }
@@ -148,7 +152,8 @@ public static class Inscriptions
     /// <summary>What a rune does at a level, in words.</summary>
     public static string EffectText(string id, int lv)
     {
-        var d = Get(id); if (d == null || d.Levels.Count == 0) return ""; var m = d.Levels[Math.Clamp(lv, 1, d.Levels.Count) - 1];
+        var d = Get(id); if (d == null || d.Levels.Count == 0) return ""; if (d.Trigger) return TriggerRunes.Text(id, lv);
+        var m = d.Levels[Math.Clamp(lv, 1, d.Levels.Count) - 1];
         return string.Join(", ", m.Select(kv => KeyText(kv.Key, kv.Value, lv)));
     }
     /// <summary>Extra tooltip lines (ItemTip): a tool's tier, speed and harvest level, then the rune slots and each inscription.</summary>

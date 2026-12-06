@@ -64,6 +64,7 @@ public partial class Player
         if (Mp < c.Mp) { Ui.Note("Not enough mana", new Color(0.4f, 0.65f, 1f)); return false; }
         if (St < c.St) { Ui.Note("Not enough stamina", new Color(0.6f, 0.9f, .7f)); return false; }
         Mp -= c.Mp; if (c.St > 0) UseStamina(c.St);
+        if (Proficiency.IsSpell(k)) RuneEvent("spell");   // "when you cast a spell" trigger runes (TriggerRunes.cs); the caster rule is in WeaponTagOk above
         _chOn = true; _chOut = false; _chId = id; _chType = c.Type; _chT = 0; _chFrac = 0; _chTier = 0; _chIdle = 0; _chNetT = 0;
         _chBaseMp = c.Mp; _chFull = SpellChannel.FullTime(k); _chMove = SpellChannel.MoveWhile(k); _chAimed = _aimDisc != null;
         // a locked foe is the channel's target: if it dies or vanishes first, the channel breaks (the soft target does not count)
@@ -147,7 +148,7 @@ public partial class Player
             _chanShot = p =>
             {
                 if (vr.Scale > 1.01f) p.Scale = Vector3.One * vr.Scale;
-                if (br > 0) { var prev = p.OnEnd; p.OnEnd = at => { prev?.Invoke(at); ChannelBlast.At(at, br, col); }; }
+                if (br > 0) { var prev = p.OnEnd; p.OnEnd = at => { prev?.Invoke(at); ChannelBlast.At(at, br, col, p.Vel); }; }
             };
         try
         {
@@ -171,7 +172,7 @@ public partial class Player
         {
             float range = c.Range > 3 ? c.Range : 28f;
             for (float t = .25f; t < Mathf.Max(.3f, c.Dur); t += SpellChannel.BeamEvery)
-                GetTree().CreateTimer(t).Timeout += () => { if (!Dead && IsInstanceValid(this)) ChannelBlast.At(AimPoint(range).point, br, col); };
+                GetTree().CreateTimer(t).Timeout += () => { if (!Dead && IsInstanceValid(this)) { var ap = AimPoint(range).point; ChannelBlast.At(ap, br, col, ap - (GlobalPosition + Vector3.Up)); } };
         }
         // ---- a second, larger ring
         if (full && vr.SecondRing > 0 && k.Kind == "nova")

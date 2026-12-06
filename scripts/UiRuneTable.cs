@@ -9,6 +9,7 @@ namespace TwinRealms;
 /// The Rune Table (data/stations.json "rune", block rune_table in data/blocks_zz_runes.json): its crafting grid makes the inscription runes
 /// (tab "irunes": InscribeRuneRows, from data/runes_inscribe.json costs), and its Inscribe bench (OpenRuneTable) puts a tool, weapon or
 /// armour piece on the table and inscribes runes from the pack into its free slots, or erases them. Inscriptions.cs holds the rules.
+/// Trigger runes (TriggerRunes.cs) are inscription runes too: their own recipe group, inscribed and erased here like the rest.
 /// </summary>
 public partial class Ui
 {
@@ -26,15 +27,15 @@ public partial class Ui
     static void InscribeRuneRows(List<CraftRec> recs)
     {
         Inscriptions.Load(); var d = Game.D;
-        foreach (var cat in new[] { "tool", "weapon", "armor" })
-            foreach (var rd in Inscriptions.All.Values.Where(x => x.On.FirstOrDefault() == cat))
+        foreach (var cat in new[] { "tool", "weapon", "armor", "trigger" })
+            foreach (var rd in Inscriptions.All.Values.Where(x => cat == "trigger" ? x.Trigger : !x.Trigger && x.On.FirstOrDefault() == cat))   // trigger runes: their own group (TriggerRunes.cs)
                 for (int lv = 1; lv <= rd.MaxLv && lv <= rd.Cost.Count; lv++)
                 {
                     var r = rd; int l = lv; string mat = Inscriptions.MatId(r.Id, lv); var cost = new Dictionary<string, int>(r.Cost[lv - 1]);
                     recs.Add(new CraftRec
                     {
-                        Group = cat switch { "tool" => "Tool runes   inscribe on pickaxes, axes, shovels and hoes", "weapon" => "Weapon runes", _ => "Armour runes   helmets, armour, gloves, boots, capes and shields" },
-                        Title = Inscriptions.RuneName(r.Id, lv), Sub = $"{Inscriptions.EffectText(r.Id, lv)}. You carry {d.Mats.GetValueOrDefault(mat)}" + (r.On.Length > 1 ? $"  (goes on {string.Join(", ", r.On)})" : ""),
+                        Group = cat switch { "tool" => "Tool runes   inscribe on pickaxes, axes, shovels and hoes", "weapon" => "Weapon runes", "trigger" => "Trigger runes   cast a skill by themselves when something happens (you need not know the skill)", _ => "Armour runes   helmets, armour, gloves, boots, capes and shields" },
+                        Title = Inscriptions.RuneName(r.Id, lv), Sub = $"{Inscriptions.EffectText(r.Id, lv).TrimEnd('.')}. You carry {d.Mats.GetValueOrDefault(mat)}" + (r.On.Length > 1 ? $"  (goes on {string.Join(", ", r.On)})" : ""),
                         Cost = cost, Col = r.Col, Tier = lv, Preview = "mat:" + mat, Icon = "trinket", Btn = "Carve", Repeat = true,
                         Do = () =>
                         {

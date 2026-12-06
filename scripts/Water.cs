@@ -9,10 +9,16 @@ namespace TwinRealms;
 /// </summary>
 public static class Water
 {
+    /// <summary>Read the water blocks here. A dungeon floor is an instance far out at Dungeon.Origin, which on the overworld map is open
+    /// sea (ground -9, sea .25), and no overworld block square is drawn there; the smooth sea used to answer for it, so the whole floor
+    /// below y .25 counted as under water (the hero swam on dry stone, nothing drawn, monsters walking "under" it). In an instance only
+    /// its own blocks hold water (chasms, channels).</summary>
+    static bool Blocky(float x, float z) => BlockWorld.Enabled && (Dungeon.Active || BlockWorld.Drawn(x, z));
     /// <summary>Water surface height above or around point p (null when p is not in or just above water).</summary>
     public static float? SurfaceAt(Vector3 p)
     {
-        if (BlockWorld.Enabled && BlockWorld.Drawn(p.X, p.Z) && BlockWorld.At(p) != 255)
+        if (Dungeon.Active && !BlockWorld.Enabled) return null;
+        if (Blocky(p.X, p.Z) && BlockWorld.At(p) != 255)
         {
             int x = Blocks.Cell(p.X), z = Blocks.Cell(p.Z), y0 = Blocks.Cell(p.Y), P = Blocks.Per;
             // the top water cell of the column near p: from a little above p downwards to the first water, then up to its top (block rows; the answer in metres)
@@ -24,6 +30,7 @@ public static class Water
             }
             return null;
         }
+        if (Dungeon.Active) return null;   // (blocks not streamed in yet: never the overworld's sea)
         float w = Lands.WaterAt(p.X, p.Z), g = World.GroundAt(p.X, p.Z);
         if (w > g + .05f && p.Y < w + 1.2f && p.Y > g - 1f) return w;
         return null;
@@ -31,7 +38,7 @@ public static class Water
     /// <summary>Water depth at (x, z) under a surface (0 when no water): how far down the bed is.</summary>
     public static float DepthAt(float x, float z, float surf)
     {
-        if (BlockWorld.Enabled && BlockWorld.Drawn(x, z))
+        if (Blocky(x, z))
         {
             float st = Blocks.Size;   // one block at a time, the answer in metres
             for (int k = 0; k < 12 * Blocks.Per; k++)
@@ -41,13 +48,25 @@ public static class Water
             }
             return 12;
         }
-        return Mathf.Max(0, Lands.WaterAt(x, z) - World.GroundAt(x, z));
+        return Dungeon.Active ? 0 : Mathf.Max(0, Lands.WaterAt(x, z) - World.GroundAt(x, z));
+    }
+    /// <summary>Dry land for a site: no lake, river or sea (ground at least clear m over the water) anywhere on a disc of radius r round
+    /// (x, z), sampled every ~3 m out to the edge (overworld site placement: crypts, cellars and camps must not stand in or reach into water).</summary>
+    public static bool DryDisc(float x, float z, float r, float clear)
+    {
+        if (World.GroundAt(x, z) < Lands.WaterAt(x, z) + clear) return false;
+        for (float rr = Mathf.Min(3f, r); rr <= r + .01f; rr += 3f)
+        {
+            int n = Mathf.Max(8, Mathf.CeilToInt(Mathf.Tau * rr / 3f));
+            for (int i = 0; i < n; i++) { float a = i * Mathf.Tau / n, sx = x + Mathf.Cos(a) * rr, sz = z + Mathf.Sin(a) * rr; if (World.GroundAt(sx, sz) < Lands.WaterAt(sx, sz) + clear) return false; }
+        }
+        return true;
     }
     /// <summary>Open water a boat can sit on at (x, z) next to a surface at about surf (deep enough, nothing solid just above it).</summary>
     public static bool Floatable(float x, float z, float surf)
     {
         var s = SurfaceAt(new Vector3(x, surf, z)); if (s == null || Mathf.Abs(s.Value - surf) > .6f) return false;
-        if (BlockWorld.Enabled && BlockWorld.Drawn(x, z)) { byte up = BlockWorld.At(new Vector3(x, s.Value + .3f, z)); if (up != 0 && up != 255 && BlockWorld.FluidAt(new Vector3(x, s.Value + .3f, z)) == "") return false; }
+        if (Blocky(x, z)) { byte up = BlockWorld.At(new Vector3(x, s.Value + .3f, z)); if (up != 0 && up != 255 && BlockWorld.FluidAt(new Vector3(x, s.Value + .3f, z)) == "") return false; }
         return DepthAt(x, z, s.Value) >= .7f;
     }
     /// <summary>Point p is under the water surface.</summary>

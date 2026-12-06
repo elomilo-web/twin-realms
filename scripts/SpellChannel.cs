@@ -159,5 +159,7 @@ public static class SpellChannel
     public static bool FellTrees { get { Load(); return Flag(_blast, "trees") ?? true; } }
     public static int CellsPerFrame { get { Load(); return Mathf.Clamp((int)N(_blast, "cellsPerFrame", 600), 50, 20000); } }
     public static float Guard { get { Load(); return N(_blast, "guard", .9f); } }
+    /// <summary>Layers of blocks a blast may take below the surface it hits (the owner: "only break up 2 two layers deep").</summary>
+    public static int BlastDepth { get { Load(); return Mathf.Clamp((int)N(_blast, "depth", 2), 1, 16); } }
     public static float BeamEvery { get { Load(); return Mathf.Max(.2f, N(_blast, "beamEvery", .6f)); } }
 }

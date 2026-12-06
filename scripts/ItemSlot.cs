@@ -102,6 +102,7 @@ public partial class ItemSlot : Control
                 if (Item.Up > 0) Num(new Vector2(0, 14), $"+{Item.Up}", HorizontalAlignment.Right, r.Size.X - 4, 11, UiTheme.Highlight);
             }
             Durability.DrawBar(this, Item, body);   // A-13: the durability bar (hidden at full; a red slash when worn out), above the caption
+            if (Proficiency.Why(Game.D, Item) != null) { DrawRect(r.Grow(-1), new Color(1f, .2f, .15f, .14f)); DrawRect(r.Grow(-1), new Color(1f, .3f, .25f, .8f), false, 1.5f); Num(new Vector2(4, 14), "✕", HorizontalAlignment.Left, -1, 12, new Color(1f, .4f, .35f)); }   // the class cannot use it (Proficiency.cs)
             // gem sockets: a dot per socket down the right edge, filled in the gem's colour
             float sy = Wide ? 8 : 20, sstep = Item.Sockets > 0 ? Mathf.Min(8, (body.Size.Y - sy - 4) / Item.Sockets) : 8;
             for (int i = 0; i < Item.Sockets; i++)
@@ -221,7 +222,12 @@ public partial class ItemTip : PanelContainer
         Pic(ItemPreview.ForItem(it), Icons.ForItem(it.Slot, it.Wt ?? ""), it.Rar >= 2 || !string.IsNullOrEmpty(it.Elem) || !string.IsNullOrEmpty(it.Glow) || it.Ins != null ? GearFx.ColorOf(it) : null);
         L(it.Name, 17, it.Color.Lightened(.15f));
         string kind = it.Slot == "weapon" ? char.ToUpper((it.Wt ?? "weapon")[0]) + (it.Wt ?? "weapon")[1..] + (it.Two ? ", two-handed" : "") : char.ToUpper(it.Slot[0]) + it.Slot[1..];
-        L($"{Items.RarityName(it.Rar)} {kind}   Lv {it.Lvl}" + (it.Up > 0 ? $"   +{it.Up}" : ""), 13, it.Color.Lerp(UiTheme.Dim, .45f));
+        L($"{Items.RarityName(it.Rar)} {kind}{(Proficiency.Need(it) is ("a", var aw) ? $" ({aw})" : "")}   Lv {it.Lvl}" + (it.Up > 0 ? $"   +{it.Up}" : ""), 13, it.Color.Lerp(UiTheme.Dim, .45f));
+        if (Proficiency.Why(Game.D, it) is { } req)
+        {   // class gear proficiency (Proficiency.cs): who can use it instead
+            L(req, 14, new Color("ff5a4f")); var (pk, pid) = Proficiency.Need(it);
+            if (Proficiency.WhoCan(pk, pid) is { Length: > 0 } who) { var wl = L(who, 11, new Color(1f, .62f, .55f)); wl.AutowrapMode = TextServer.AutowrapMode.WordSmart; wl.CustomMinimumSize = new Vector2(240, 0); }
+        }
         Rule();
         var rows = new List<(string n, float a, float b, string fmt)>
         {

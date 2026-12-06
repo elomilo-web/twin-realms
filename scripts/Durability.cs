@@ -15,6 +15,7 @@ public class SmeltDef { public string Out = ""; public int N = 1, Gold; public D
 /// It wears on use: a weapon per blow landed or shot loosed, armor per blow taken, everything a little on death; Endurance (wearP) slows it.
 /// At 0 the item does NOT break or vanish: it stays worn but counts for nothing in the stat pipeline (StatPipeline skips its damage,
 /// defence, bonuses, affixes and gems; a worn-out weapon hits as bare hands) until the smith repairs it with metal bars.
+/// Tools (pickaxe, axe, shovel, hoe items) are the exception since 2026-12-05: at 0 they break and are gone (ToolDb.Break, docs/MINING.md).
 /// </summary>
 public static class Durability
 {
@@ -82,12 +83,13 @@ public static class Durability
         if (it == null || points <= 0 || !Has(it) || Broken(it)) return;
         if (Inscriptions.SkipWear(it)) return;   // the Unbreaking rune (Inscriptions.cs)
         float mx = Max(it), was = Cur(it), now = MathF.Max(0, was - points * WearMul); it.Dur = now;
+        if (now <= 0 && it.Tool != null) { ToolDb.Break(it); return; }   // 2026-12-05: a tool at 0 breaks and is gone (Tools.cs); gear stays, worn out
         if (now <= 0)
         {
-            Ui.Note(it.Tool != null ? $"{it.Name} is worn out: it works like bare hands until a smith repairs it" : $"{it.Name} is worn out: it gives no stats until Dorrin repairs it", new Color(1f, .45f, .35f)); Sfx.Play("block", .8f, .7f);
+            Ui.Note($"{it.Name} is worn out: it gives no stats until Dorrin repairs it", new Color(1f, .45f, .35f)); Sfx.Play("block", .8f, .7f);
             Game.Notify();   // its stats leave the pipeline now
         }
-        else if (was / mx > _low && now / mx <= _low) Ui.Note($"{it.Name} is badly worn ({Mathf.RoundToInt(now / mx * 100)}%): have the smith repair it", new Color(1f, .75f, .4f));
+        else if (was / mx > _low && now / mx <= _low) Ui.Note($"{it.Name} is badly worn ({Mathf.RoundToInt(now / mx * 100)}%): have the smith repair it" + (it.Tool != null ? " before it breaks" : ""), new Color(1f, .75f, .4f));
     }
     public static void WeaponHit(Item? it) => Wear(it, W("weaponPerHit", .25f));
     public static void Shot(Item? it) => Wear(it, W("rangedPerShot", .15f));

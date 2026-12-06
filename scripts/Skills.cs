@@ -32,6 +32,8 @@ public class SkillDef
     public Dictionary<string, float> X = new();   // extra numbers for the newer kinds ("x" in skills.json): ward, hot, cleanse, store, pull, hpCost, execute...
     public float XOr(string k, float d) => X.TryGetValue(k, out var v) ? v : d;
     public int Count = 1, Pierce, Chain, Req = 1, Cost = 1; public bool Homing, Self, Behind, Crit, Arrow;
+    /// <summary>"anyWeapon": a spell cast through any weapon, no caster needed (hybrid classes' own magic; Proficiency.SpellBlock).</summary>
+    public bool AnyWeapon;
     public Dictionary<string, float[]> Status = new(); public Dictionary<string, float> Buff = new();
     // crafted spells (Spellcraft.cs): modifier cards built into the skill (support ids, applied on top of the socketed ones),
     // the hidden skill its second section fires where this one ends ("" = none), and whether it was built from cards
@@ -107,7 +109,7 @@ public static class Skills
                 Id = p.Name, Name = JsonUtil.S(e, "n", p.Name), Kind = JsonUtil.S(e, "kind", "projectile"), Type = JsonUtil.S(e, "type", "physical"), Scale = JsonUtil.S(e, "scale", "spell"), Desc = JsonUtil.S(e, "d"),
                 Mp = F("mp"), St = F("st"), Cd = F("cd", 1), Cast = F("cast", .3f), Dmg = F("dmg"), Lvl = F("lvl"), Mult = F("mult", 1), Radius = F("radius"), Speed = F("speed", 30), Spread = F("spread"), Dur = F("dur"), Tick = F("tick", .5f),
                 Heal = F("heal"), Knock = F("knock"), Stun = F("stun"), Up = F("up"), Arc = F("arc", 60), Range = F("range", 3), Delay = F("delay"), Leech = F("leech"), Taunt = F("taunt"),
-                Count = (int)F("count", 1), Pierce = (int)F("pierce"), Chain = (int)F("chain"), Req = (int)F("req", 1), Cost = (int)F("cost", 1), Homing = B("homing"), Self = B("self"), Behind = B("behind"), Crit = B("crit"), Arrow = B("arrow"), Status = St(e),
+                Count = (int)F("count", 1), Pierce = (int)F("pierce"), Chain = (int)F("chain"), Req = (int)F("req", 1), Cost = (int)F("cost", 1), Homing = B("homing"), Self = B("self"), Behind = B("behind"), Crit = B("crit"), Arrow = B("arrow"), AnyWeapon = B("anyWeapon"), Status = St(e),
             };
             if (e.TryGetProperty("tags", out var t)) foreach (var x in t.EnumerateArray()) s.Tags.Add(x.GetString() ?? "");
             if (e.TryGetProperty("buff", out var bf)) foreach (var x in bf.EnumerateObject()) s.Buff[x.Name] = x.Value.GetSingle();

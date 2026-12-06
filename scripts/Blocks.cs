@@ -14,6 +14,8 @@ public class BlockDef
     public string Step = "";             // footstep surface: grass/dirt/stone/wood/sand/snow/gravel/ice/water (data "step"; default by tool family)
     public float Tufts;                  // grass tuft density on top faces 0..1 (data "tufts")
     public float Hardness = 1f, Burn, Light, DropChance = 1f;
+    /// <summary>Mining tier and tool wear per block dug (data "tier", "wear"; -1 = from hardness / dig.wearByTier: ToolDb.TierOf, WearOf).</summary>
+    public int Tier = -1; public float Wear = -1f;
     public string Shape = "";            // "" = full cube, "post" = torch (meta 0 standing, 1-4 on a wall: 1 + wall side), stairs, slab, fence, ladder, door, chest
     public string Sound = "";            // "iron": doors clang instead of creaking (data "sound")
     public int Capacity;                 // chests: item slots (data "capacity")
@@ -96,6 +98,7 @@ public static class Blocks
                 See = B(e, "see"), Slippery = B(e, "slippery"), Shatter = B(e, "shatter"),
                 Fluid = JsonUtil.S(e, "fluid"), Hardness = JsonUtil.F(e, "hardness", 1f), Burn = JsonUtil.F(e, "burn"), Tufts = JsonUtil.F(e, "tufts"), Light = JsonUtil.F(e, "light"), Shape = JsonUtil.S(e, "shape"),
                 Tool = JsonUtil.S(e, "tool"), Drops = e.TryGetProperty("drops", out var dr) ? dr.GetString() ?? "" : p.Name, DropChance = JsonUtil.F(e, "dropChance", 1f),
+                Tier = (int)JsonUtil.F(e, "tier", -1f), Wear = JsonUtil.F(e, "wear", -1f),
                 BurnsTo = JsonUtil.S(e, "burnsTo"), MeltsTo = JsonUtil.S(e, "meltsTo", "?"), FreezesTo = JsonUtil.S(e, "freezesTo"), RotsTo = JsonUtil.S(e, "rotsTo", "?"),
                 WithersTo = JsonUtil.S(e, "withersTo", "?"), BlessTo = JsonUtil.S(e, "blessTo", "?"), PacksTo = JsonUtil.S(e, "packsTo"),
                 Mat = e.TryGetProperty("mat", out var m) ? m.Clone() : default,

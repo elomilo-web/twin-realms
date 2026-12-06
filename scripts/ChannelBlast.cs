@@ -6,7 +6,8 @@ namespace TwinRealms;
 /// <summary>
 /// A full-channel damage spell tearing the land where it lands (the owner, 2026-12-05: "fully charged damage spells will have the ability to
 /// destroy terrain, blocks and trees"). This is the one exception to A-08 ("spells don't destroy blocks"), and only for a FULL channel.
-/// A sphere (data/channel.json "blast") is carved out from the middle outwards over a few frames; trees in it are felled. Every block goes
+/// A crater (data/channel.json "blast": a ragged sphere, but only blast.depth layers deep from the surface it hits, see Gather) is carved out
+/// from the middle outwards over a few frames; trees in it are felled. Every block goes
 /// through the same rules as digging by hand (BlockFx.Dig): nothing in a dungeon or the arena, never bedrock, protected ground, a town zone, a
 /// locked door or chest; blocks a player placed are spared (blast.spareBuilt); online each change goes to the server through
 /// BlockWorld.Change like a mined block, and the server judges it (BlockAudit.Judge). The floor under every hero is kept (blast.guard).
@@ -14,10 +15,11 @@ namespace TwinRealms;
 /// </summary>
 public partial class ChannelBlast : Node
 {
-    Vector3 _c; float _r; readonly List<Vector3I> _cells = new(); int _i, _removed;
+    Vector3 _c, _dir = Vector3.Down; float _r; readonly List<Vector3I> _cells = new(); int _i, _removed;
 
-    /// <summary>A blast at pos of radius r metres in the spell's colour: the impact for everyone near, then the land and trees.</summary>
-    public static void At(Vector3 pos, float r, Color col)
+    /// <summary>A blast at pos of radius r metres in the spell's colour: the impact for everyone near, then the land and trees. dir = the way
+    /// the blast travels into the land (a missile's flight, a beam's line); left out it is straight down, as for strikes and novas on the ground.</summary>
+    public static void At(Vector3 pos, float r, Color col, Vector3 dir = default)
     {
         if (r <= 0 || Game.Root == null) return;
         ChannelFx.Impact(pos, r, col);
@@ -25,21 +27,40 @@ public partial class ChannelBlast : Node
         if (BlockFx.NoEdit() != null) return;   // A-07: dungeons and the arena are never torn up
         if (SpellChannel.FellTrees) Fell(pos, r);
         if (BlockWorld.I?.Area == null) return;
-        var b = new ChannelBlast { Name = "ChannelBlast", _c = pos, _r = r }; b.Gather(); if (b._cells.Count > 0) Game.Root.AddChild(b); else b.Free();
+        var b = new ChannelBlast { Name = "ChannelBlast", _c = pos, _r = r, _dir = dir.LengthSquared() > 1e-4f ? dir.Normalized() : Vector3.Down };
+        b.Gather(BlockWorld.I!.Area!); if (b._cells.Count > 0) Game.Root.AddChild(b); else b.Free();
     }
 
-    /// <summary>The cells inside the sphere, nearest first (the hole opens outwards), with a ragged rim.</summary>
-    void Gather()
+    /// <summary>The cells to remove, nearest first (the hole opens outwards), with a ragged rim. The owner (2026-12-05): "fully channled spells
+    /// can only break up 2 two layers deep of blocks", so this is a crater, not a sphere: the blast's direction is snapped to its main axis and
+    /// every line of cells along it is walked from the blast's side; from the first solid cell met (the exposed surface) only blast.depth cells
+    /// are taken, and only those inside the ragged sphere. Air and fluid are walked through; anything else (bedrock, unloaded) is a surface too.</summary>
+    void Gather(BlockArea a)
     {
         float s = Blocks.Size, r = _r; var lo = Blocks.Cell(_c - Vector3.One * r); var hi = Blocks.Cell(_c + Vector3.One * r);
+        int depth = SpellChannel.BlastDepth;
+        var ad = new Vector3(Mathf.Abs(_dir.X), Mathf.Abs(_dir.Y), Mathf.Abs(_dir.Z));
+        int ax = ad.Y >= ad.X && ad.Y >= ad.Z ? 1 : ad.X >= ad.Z ? 0 : 2, step = _dir[ax] >= 0 ? 1 : -1;
+        int u = ax == 0 ? 1 : 0, v = ax == 2 ? 1 : 2;   // the two axes across the march
         var l = new List<(float d, Vector3I c)>();
-        for (int x = lo.X; x <= hi.X; x++) for (int y = lo.Y; y <= hi.Y; y++) for (int z = lo.Z; z <= hi.Z; z++)
+        for (int i = lo[u]; i <= hi[u]; i++) for (int j = lo[v]; j <= hi[v]; j++)
         {
-            float d = Blocks.Centre(x, y, z).DistanceTo(_c);
-            float rim = r * (.86f + .14f * Hash(x, y, z));   // a ragged edge, the same every time for the same cell
-            if (d <= rim + s * .25f) l.Add((d, new Vector3I(x, y, z)));
+            int taken = -1;   // -1 = no surface met yet; then the count of layers walked since it
+            for (int k = step > 0 ? lo[ax] : hi[ax]; k >= lo[ax] && k <= hi[ax] && taken < depth; k += step)
+            {
+                var c = new Vector3I(); c[ax] = k; c[u] = i; c[v] = j;
+                if (taken < 0)
+                {
+                    byte id = a.Get(c.X, c.Y, c.Z); if (id == 0 || (id != 255 && Blocks.Def(id).IsFluid)) continue;
+                    taken = 0;
+                }
+                taken++;
+                float d = Blocks.Centre(c.X, c.Y, c.Z).DistanceTo(_c);
+                float rim = r * (.86f + .14f * Hash(c.X, c.Y, c.Z));   // a ragged edge, the same every time for the same cell
+                if (d <= rim + s * .25f) l.Add((d, c));
+            }
         }
-        l.Sort((a, b) => a.d.CompareTo(b.d));
+        l.Sort((x, y) => x.d.CompareTo(y.d));
         foreach (var (_, c) in l) _cells.Add(c);
     }
     static float Hash(int x, int y, int z) { uint h = (uint)(x * 73856093) ^ (uint)(y * 19349663) ^ (uint)(z * 83492791); h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15; return (h & 1023) / 1023f; }

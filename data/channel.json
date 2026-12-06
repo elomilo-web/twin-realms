@@ -89,7 +89,7 @@
     "mods": { "allP": 20, "move": 15, "regenHp": 4 }
   },
   "blast": {
-    "_help": "Full-channel damage spells destroy terrain where they land (projectile explosion point, each strike, a nova around the caster, the beam's end, each chain strike). radius = metres per kind, plus radiusShare x the spell's channelled radius, capped at max (and at least min). Blocks in the sphere are removed through the same edit path as mining (bedrock, protected ground, town zones, locked doors and chests are never touched; online the server judges each change). spareBuilt: blocks a player placed are left standing. dropShare: chance each removed block drops its item (0 = no drops). trees: fell world trees in the blast. cellsPerFrame: blocks checked per frame (big blasts spread over frames). guard: metres around every hero whose floor is never removed. beamEvery: seconds between blasts at a full beam's end.",
+    "_help": "Full-channel damage spells destroy terrain where they land (projectile explosion point, each strike, a nova around the caster, the beam's end, each chain strike). radius = metres per kind, plus radiusShare x the spell's channelled radius, capped at max (and at least min). depth: at most this many layers of blocks are removed, counted from the first solid block the blast meets along its direction (a missile's flight, a beam's line; straight down for strikes, novas and chain strikes): a crater, never a sphere-shaped hole. Blocks in that crater (inside the ragged sphere) are removed through the same edit path as mining (bedrock, protected ground, town zones, locked doors and chests are never touched; online the server judges each change). spareBuilt: blocks a player placed are left standing. dropShare: chance each removed block drops its item (0 = no drops). trees: fell world trees in the blast. cellsPerFrame: blocks checked per frame (big blasts spread over frames). guard: metres around every hero whose floor is never removed. beamEvery: seconds between blasts at a full beam's end.",
     "radius": { "projectile": 2.2, "strike": 2.6, "nova": 3.2, "beam": 1.6, "chain": 1.4 },
     "radiusShare": 0.35,
     "min": 1.0,
@@ -99,6 +99,7 @@
     "trees": true,
     "cellsPerFrame": 600,
     "guard": 0.9,
+    "depth": 2,
     "beamEvery": 0.6
   }
 }

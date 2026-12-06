@@ -203,6 +203,7 @@ public partial class Player : CharacterBody3D, IDamageable
         Feel.SlowMo(Tune.F("perfectDodge.slowScale", .35f), Tune.F("perfectDodge.slowTime", .35f));
         Ui.Flash(new Color(.85f, .95f, 1f)); Sfx.Play("block");
         FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.3f, 0), "Perfect dodge!", new Color(.8f, .95f, 1f), 1.3f);
+        if (Tune.F("afterImage.perfect", 1) > .5f) AfterImage.Trail(_av, Tune.F("afterImage.perfectTime", .3f));   // ghosts through the rest of the dodge (AfterImage.cs)
     }
 
     public void TakeHit(HitInfo h)
@@ -229,7 +230,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (_blocking && front && !h.NoBlock)
         {
             var shieldPos = GlobalPosition + new Vector3(0, 1.3f, 0) + new Vector3(-Mathf.Sin(_modelYaw), 0, -Mathf.Cos(_modelYaw)) * 0.7f;
-            if (_blockT < ParryWindow && h.Attacker is Enemy en && !h.IsProjectile)   // (A-12: longer with crossed blades)
+            if (_blockT < _parryWin && h.Attacker is Enemy en && !h.IsProjectile)   // (A-12: longer with crossed blades; shorter when the guard is spammed, GuardSpamTick)
             {
                 en.Parried(); _inv = 0.3f; _blockHitSerial++;   // the attacker reels; a humanoid is open to a riposte (Enemy.Parried, EnemyStrike.cs)
                 Sfx.Play("block"); Inputs.Rumble(.6f, .8f, .2f); _riposteT = Tune.F("guard.riposteTime", 1.5f);
@@ -237,6 +238,7 @@ public partial class Player : CharacterBody3D, IDamageable
                 Fx.Burst(shieldPos, new Color(1, .97f, .8f), (int)Tune.F("guard.parrySparks", 22f), 6f, 0.4f, 0.08f);
                 Feel.HitStop(Tune.F("guard.hitStop", .04f) * 1.5f);
                 LifeSkills.Award("blocking", 4);   // F-25: a parried monster blow
+                RuneEvent("parry", en);   // trigger runes (TriggerRunes.cs)
                 return;
             }
             float red = GuardRed();   // shield: clamp(0.55 + shield def x 0.03 + block%, 0.5, 0.92); two weapons: the crossed-blades guard (PlayerDual.cs); else the weapon's (PlayerCombatBackstab.cs)
@@ -244,6 +246,7 @@ public partial class Player : CharacterBody3D, IDamageable
             Fx.Burst(shieldPos, new Color(1, .95f, .8f), (int)Tune.F("guard.sparks", 10f), 4f, 0.25f, 0.05f);
             Feel.HitStop(Tune.F("guard.hitStop", .04f));
             if (h.Attacker is Enemy && h.Damage > 0) LifeSkills.Award("blocking", 2);   // F-25: a monster blow blocked
+            RuneEvent("block", h.Attacker as Enemy);   // trigger runes (TriggerRunes.cs)
             if (away.LengthSquared() > 0.001f) _hitKb += away.Normalized() * Tune.F("guard.pushBack", .3f) * 1.4f;
             if (St <= 0) { _blocking = false; _stagger = Tune.F("guard.breakStagger", 1.1f); _hurtKind = "guardBreak"; _hurtSerial++; _atkT = 0; Inputs.Rumble(.7f, .8f, .3f); FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.3f, 0), "Guard broken", new Color(1, 0.6f, 0.45f)); }
         }
@@ -728,7 +731,8 @@ public partial class Player : CharacterBody3D, IDamageable
 
         // ---- block
         bool wantBlock = captured && GuardOk && Input.IsActionPressed(Inputs.Guard) && _atkT <= 0 && _rollT <= 0 && _stagger <= 0 && _castT <= 0 && St > 0 && !Mounted;
-        if (wantBlock && !_blocking) _blockT = 0;
+        GuardSpamTick(captured, dt);
+        if (wantBlock && !_blocking) { _blockT = 0; _parryWin = SpamParryWindow(); }
         _blocking = wantBlock;
         if (_riposteT > 0) _riposteT -= dt;
         if (_blocking) { _blockT += dt; _modelYaw = camYaw; }

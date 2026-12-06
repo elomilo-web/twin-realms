@@ -121,7 +121,7 @@ public partial class Chest : Node3D, IInteractable
         Loot.Pop(top, () =>
         {
             Loot.DropFrom(top, lvl, 1f, Bonus, GD.RandRange(10, 30) + lvl * 6, 0.5f);
-            if (GD.Randf() < 0.45f) Loot.Drop(top, item: LootTables.Roll(lvl, Bonus));
+            if (GD.Randf() < LootTables.ChestExtra) Loot.Drop(top, item: LootTables.Roll(lvl, Bonus));   // a second item (was 0.45; data/loot.json gearDrops.chestExtra)
             WeaponFinds.OnChest(top, lvl, Bonus);   // A-35: now and then a named weapon or an odd one (data/weapon_finds.json)
         });
         Spellcraft.OnChest(GlobalPosition);   // chests may hold a spell card

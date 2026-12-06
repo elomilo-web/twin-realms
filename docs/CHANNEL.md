@@ -33,7 +33,10 @@ Progress / TierUp / Release / Cancel / Impact`. Data: `data/channel.json`.
   beams, buffs and auras (`maxDur`). With k = 3 a half channel gives about x1.5 damage and a full one x4.
 - **Tiers** at the fractions in `rules.tiers` (1, 2, 3 = full): a tick on the bar, a burst (`ChannelFx.TierUp`), the tier's name
   over the hero. Tier variants change the spell (below).
-- **Terrain.** A full channel of a damage spell destroys blocks and fells trees where it lands (ChannelBlast). It obeys every rule of
+- **Terrain.** A full channel of a damage spell destroys blocks and fells trees where it lands (ChannelBlast). It digs a crater, not
+  a sphere: at most `blast.depth` (2) layers of blocks, counted from the first solid block met along the blast's way in (a missile's
+  flight or the beam's line, snapped to the main axis; straight down for strikes, novas and Storm Call), inside the ragged blast
+  radius. It obeys every rule of
   digging by hand: nothing in a dungeon or the arena; never bedrock, protected ground, a town zone, a locked door or chest; blocks a
   player placed are spared (`blast.spareBuilt`); the floor under every hero stays (`blast.guard`). Online each removed block goes to
   the server exactly like a mined one (BlockWorld.Change) and the server judges it (BlockAudit.Judge: bedrock and other players'
@@ -105,7 +108,7 @@ strike 4.5 s rooted; mark 3 s rooted; heal, buff, ward 3 s gliding; enchant 4 s 
 
 **blast**: `radius` (per kind: projectile 2.2, strike 2.6, nova 3.2, beam 1.6, chain 1.4 m), `radiusShare` (0.35 x the spell's
 channelled radius), `min` (1 m), `max` (6 m), `spareBuilt` (true), `dropShare` (0: removed blocks drop nothing), `trees` (true),
-`cellsPerFrame` (600), `guard` (0.9 m), `beamEvery` (0.6 s).
+`cellsPerFrame` (600), `guard` (0.9 m), `depth` (2 layers), `beamEvery` (0.6 s).
 
 ## Hooks in shared files
 

@@ -41,6 +41,7 @@ public partial class Player
     /// <summary>A monster blow passed through the dodge: a perfect dodge when it came early in the roll, side step or back hop.</summary>
     public void Dodged(Enemy e)
     {
+        if (_rollT > 0 || _bsT > 0) RuneEvent("dodge", e);   // trigger runes (TriggerRunes.cs): a blow passed through a roll or hop (not the grace after a hit)
         bool perfect = (_rollT > 0 && _rollEl <= Tune.F("perfectDodge.window", .18f) + Tune.F("roll.iStart", 0f))
                     || (_bsT > 0 && _bsEl <= Tune.F("perfectDodge.window", .18f) + HopF("iStart", 0f, 0f));
         if (!perfect) return;
@@ -49,6 +50,7 @@ public partial class Player
         // 2026-12-05 (the owner: "perfect dodge is not giving i-frames"): the reward also keeps the hero untouchable a little past the
         // dodge's own window (perfectDodge.bonusIFrames s), so the follow-up of a combo or a lingering hitbox cannot catch the recovery
         _inv = Mathf.Max(_inv, Tune.F("perfectDodge.bonusIFrames", .35f));
+        RuneEvent("perfect", e);   // trigger runes (TriggerRunes.cs)
         Sfx.Play("swing", .9f, 1.7f); Inputs.Rumble(.25f, .5f, .12f); Rig?.Kick(Facing(), .4f, true);
     }
     /// <summary>
@@ -416,6 +418,7 @@ public partial class Player
         UseStamina(HopF("stamina", 11f, 11f) * RollCostMul);
         _rollPd = false; _rollFrom = GlobalPosition;   // (a perfect dodge rings where the hop began)
         Fx.Dust(GlobalPosition - dir * .4f, side == 0 ? .35f : .3f); Sfx.Play("swing", .6f, side == 0 ? 1.15f : 1.3f);
+        if (side != 0 && Tune.F("afterImage.sidestep", 1) > .5f) AfterImage.Trail(_av, _bsDur);   // ghosts along the side step (the owner: "side step needs after images")
     }
     /// <summary>The hop's motion this frame: a quick burst that eases to a stop (dist metres in all), the body turning to face the foe / view.</summary>
     void BackstepTick(float dt, ref Vector3 v)

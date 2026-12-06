@@ -19,7 +19,7 @@ namespace TwinRealms;
 /// </summary>
 public static partial class Dungeon
 {
-    const byte KPlain = 0, KCorr = 1, KDais = 2, KLedge = 3, KStair = 4, KPit = 5, KChasm = 6, KSecret = 7;
+    const byte KPlain = 0, KCorr = 1, KDais = 2, KLedge = 3, KStair = 4, KPit = 5, KChasm = 6, KSecret = 7, KShaft = 8;
     /// <summary>This floor has levels and features (a block floor that is not a raid lair).</summary>
     static bool _shaped;
     // per tile: floor height (blocks above y 0), kind, room (-1 = corridor or alcove), lowest and highest place to stand, any water or lava
@@ -75,8 +75,11 @@ public static partial class Dungeon
     static int Layout(JsonElement th, Func<int, int, int> ri, Func<float> rnd, bool[] grid, bool shaped, int seed)
     {
         _shaped = false; _ways.Clear(); _extra.Clear();
+        // ---- a vertical floor (layout.vertical): stacked layers round a central well; its rooms here, its stairs and shafts below
+        _vert = shaped && VertOn; _vFlights.Clear(); _vShaft.Clear(); _vDoors.Clear(); _vLink.Clear(); _vFix = Array.Empty<int>(); _vFl = Array.Empty<bool>(); _vTop = Array.Empty<int>();
+        if (_vert) VerticalPlan(rnd);
         // ---- main rooms (as before: up to 9, 5-9 cells, two cells apart)
-        for (int t = 0; t < 60 && _rooms.Count < 9; t++)
+        for (int t = 0; !_vert && t < 60 && _rooms.Count < 9; t++)
         {
             int w = ri(5, 9), h = ri(5, 9), x = ri(2, GW - w - 3), z = ri(2, GH - h - 3); bool ok = true;
             foreach (var r in _rooms) if (x < r.X + r.W + 2 && x + w + 2 > r.X && z < r.Z + r.H + 2 && z + h + 2 > r.Z) { ok = false; break; }
@@ -85,10 +88,11 @@ public static partial class Dungeon
         if (_rooms.Count < 3) { _rooms.Clear(); _rooms.Add(new Room { X = 3, Z = 3, W = 7, H = 7, Cx = 6, Cz = 6 }); _rooms.Add(new Room { X = 20, Z = 5, W = 7, H = 7, Cx = 23, Cz = 8 }); _rooms.Add(new Room { X = 20, Z = 24, W = 8, H = 8, Cx = 24, Cz = 28 }); }
         int mains = _rooms.Count;
         int bi = 0; float bd = -1; for (int i = 0; i < mains; i++) { float d = new Vector2(_rooms[i].Cx - _rooms[0].Cx, _rooms[i].Cz - _rooms[0].Cz).Length(); if (d > bd) { bd = d; bi = i; } }
+        if (_vert) bi = mains - 1;   // the well at the bottom
 
         // ---- shapes and levels (the entry room stays a plain rectangle on level 0)
         int lvMin = (int)LF("levelMin", -1), lvMax = (int)LF("levelMax", 2); float up = LF("levelUp", .32f), down = LF("levelDown", .26f);
-        for (int i = 0; i < mains; i++)
+        for (int i = 0; i < mains && !_vert; i++)
         {
             var r = _rooms[i]; r.Corner = ri(0, 3);
             string sh = PickW("shapes", Shapes, rnd, n => n switch { "L" => r.W >= 6 && r.H >= 6, "cross" => r.W >= 7 && r.H >= 7, "circle" => r.W >= 6 && r.H >= 6, _ => true });
@@ -111,9 +115,9 @@ public static partial class Dungeon
             Carve(x, z);
         }
         float wideP = LF("wideCorridor", .3f);
-        for (int i = 1; i < mains; i++) { bool xf = rnd() < .5f, wd = rnd() < wideP; Corridor(_rooms[i - 1], _rooms[i], xf, wd); }
+        for (int i = 1; i < mains && !_vert; i++) { bool xf = rnd() < .5f, wd = rnd() < wideP; Corridor(_rooms[i - 1], _rooms[i], xf, wd); }
         var pairs = new List<(int d, int a, int b)>();
-        for (int a = 0; a < mains; a++) for (int b = a + 2; b < mains; b++)
+        for (int a = 0; a < mains && !_vert; a++) for (int b = a + 2; b < mains; b++)
         {
             int d = Math.Abs(_rooms[a].Cx - _rooms[b].Cx) + Math.Abs(_rooms[a].Cz - _rooms[b].Cz);
             if (d <= LF("loopDist", 20) && Math.Abs(_rooms[a].Lv - _rooms[b].Lv) <= 1) pairs.Add((d, a, b));
@@ -121,6 +125,7 @@ public static partial class Dungeon
         pairs.Sort((p, q) => p.d != q.d ? p.d.CompareTo(q.d) : p.a != q.a ? p.a.CompareTo(q.a) : p.b.CompareTo(q.b));
         int loops = ri((int)LF("loopsMin", 1), Math.Max((int)LF("loopsMin", 1), (int)LF("loopsMax", 2)));
         for (int k = 0; k < pairs.Count && k < loops; k++) Corridor(_rooms[pairs[k].a], _rooms[pairs[k].b], rnd() < .5f, false);
+        if (_vert) foreach (int t in VerticalCells()) grid[t] = true;   // the flights, the back rooms' doors and the drop shafts
 
         // ---- side rooms off the main rooms (the first may be the secret one, sealed behind a mossy wall)
         bool Rock(int x, int z) => x >= 1 && z >= 1 && x < GW - 1 && z < GH - 1 && !grid[z * GW + x];
@@ -145,7 +150,7 @@ public static partial class Dungeon
             for (int k = 1; k <= len; k++) Carve(ix + nx * k, iz + nz * k);
             for (int z = rz; z < rz + h; z++) for (int x = rx; x < rx + w; x++) Carve(x, z);
             bool isSecret = secret && made == 0;
-            _rooms.Add(new Room { X = rx, Z = rz, W = w, H = h, Cx = rx + w / 2, Cz = rz + h / 2, Lv = host.Lv, Kind = isSecret ? 2 : 1 });
+            _rooms.Add(new Room { X = rx, Z = rz, W = w, H = h, Cx = rx + w / 2, Cz = rz + h / 2, Lv = host.Lv, Base = host.Base, Kind = isSecret ? 2 : 1 });
             if (isSecret) seals.Add((iz + nz) * GW + ix + nx);
             made++;
         }
@@ -153,6 +158,7 @@ public static partial class Dungeon
         // ---- which room each cell belongs to (alcoves count as corridor)
         _tRoom = new int[GW * GH]; Array.Fill(_tRoom, -1);
         for (int i = 0; i < _rooms.Count; i++) { var r = _rooms[i]; for (int z = r.Z; z < r.Z + r.H; z++) for (int x = r.X; x < r.X + r.W; x++) if (GIn(x, z) && grid[z * GW + x] && InShape(r, x, z) && _tRoom[z * GW + x] < 0) _tRoom[z * GW + x] = i; }
+        if (_vert) VerticalTiles();
 
         // ---- dead-end treasure alcoves off the corridors
         int alcN = ri((int)LF("alcovesMin", 2), Math.Max((int)LF("alcovesMin", 2), (int)LF("alcovesMax", 4)));
@@ -177,11 +183,13 @@ public static partial class Dungeon
             float a = rnd(); int c = ri(0, 3);
             string v = PickW("vaults", Vaults, rnd, _ => true); r.Ceil = Mathf.RoundToInt((v == "" ? 0 : float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)) * Blocks.Inv);
             if (boss) r.Ceil = Math.Max(r.Ceil, LB("bossVault", 4f));
-            if (shaped && f != "none" && f != "") PlaceFeature(r, f, a, c, grid);
+            if (shaped && f != "none" && f != "" && (!_vert || boss)) PlaceFeature(r, f, a, c, grid);   // (vertical: the layers are the depth; only the well's floor gets one)
             if (r.Feat == "ledge") r.Ceil = Math.Max(r.Ceil, LB("ledgeRise", 2.5f) + 2);
         }
+        if (_vert) _rooms[bi].Ceil = _vAtCeil;   // the well stays open up to the top layer
         foreach (int s in seals) _tRoom[s] = -1;
         _keepT = DungeonGen.KeepTiles(grid, GW, GH, _rooms, bi);
+        if (_vert) VerticalKeep();
         if (!shaped) { foreach (var r in _rooms) { r.Lv = 0; r.Ceil = 0; r.Feat = ""; } _tK = Array.Empty<byte>(); _lavaT = Array.Empty<bool>(); return bi; }
 
         // ---- heights, blocks and the walk check: if a room cannot be reached and left, drop the features, then the levels
@@ -192,6 +200,7 @@ public static partial class Dungeon
         {
             if (pass >= 1) foreach (var r in _rooms) r.Feat = "";
             if (pass >= 2) foreach (var r in _rooms) r.Lv = 0;
+            if (pass >= 2 && _vert) VerticalFlatten();
             Kinds(grid, seals, lavaPools);
             Heights(grid);
             Columns(th, grid, seed);
@@ -270,6 +279,7 @@ public static partial class Dungeon
         int n = GW * GH; _tK = new byte[n]; _lavaT = new bool[n];
         for (int i = 0; i < n; i++) _tK[i] = _tRoom[i] >= 0 ? KPlain : KCorr;
         foreach (int s in seals) _tK[s] = KSecret;
+        if (_vert) foreach (var s in _vShaft) _tK[s.t] = KShaft;
         foreach (var r in _rooms)
         {
             if (r.Kind != 0) continue;
@@ -295,7 +305,7 @@ public static partial class Dungeon
 
     static int LvStep => LB("levelStep", 2.5f);
     static int Clr => Mathf.RoundToInt(WallH * Blocks.Inv);
-    static int RoomBase(Room r) => r.Lv * LvStep;
+    static int RoomBase(Room r) => _vert ? r.Base : r.Lv * LvStep;
     /// <summary>Metres between two room levels (0 on flat floors).</summary>
     static float LvStepM() => _shaped ? LvStep * Blocks.Size : 0f;
 
@@ -309,6 +319,7 @@ public static partial class Dungeon
         for (int t = 0; t < n; t++)
         {
             if (!grid[t]) continue;
+            if (_vert && _vFix.Length == n && _vFix[t] != int.MinValue) { fixd[t] = seen[t] = true; hv[t] = _tH[t] = _vFix[t]; q.Enqueue(t); continue; }   // a flight's own steps
             if (_tRoom[t] >= 0) { fixd[t] = true; hv[t] = _tH[t] = Room(t); continue; }
             int x = t % GW, z = t / GW; int best = int.MinValue;
             foreach (var (dx, dz) in Dirs) { int nx = x + dx, nz = z + dz; if (!GIn(nx, nz)) continue; int m = nz * GW + nx; if (grid[m] && _tRoom[m] >= 0) best = Math.Max(best, Anchor(m)); }
@@ -371,7 +382,7 @@ public static partial class Dungeon
                             if (sx == 1 || sx == tb - 2) AddX(ci, rb, rail);
                         }
                         break;
-                    case KLedge: break;
+                    case KLedge: case KShaft: break;
                     default: h = SmoothH(bx, bz, own, grid); break;
                 }
                 if (r != null && r.Feat == "channel" && k == KPlain && tz == r.FZ && tx > r.X && tx < r.X + r.W - 1 && (sz == tb / 2 - 1 || sz == tb / 2)) { fl = 1; fd = 1; }
@@ -380,10 +391,11 @@ public static partial class Dungeon
                 if (r != null)
                 {
                     int lx = bx - r.X * tb, lz = bz - r.Z * tb, dw = Math.Max(0, Math.Min(Math.Min(lx, r.W * tb - 1 - lx), Math.Min(lz, r.H * tb - 1 - lz)));
-                    c = rb + clr + Math.Min(r.Ceil, dw * r.Ceil / tb);   // a stepped vault: higher toward the middle
+                    c = rb + clr + (r.Atrium ? r.Ceil : Math.Min(r.Ceil, dw * r.Ceil / tb));   // a stepped vault: higher toward the middle (the well: flat, up to the top layer)
                 }
                 else c = h + clr;
                 c = Math.Max(c, h + head); if (_cDeck[ci] > -999) c = Math.Max(c, _cDeck[ci] + 1 + head);
+                if (_vert && _vTop.Length == GW * GH) c = Math.Max(c, _vTop[t]);   // a drop shaft up to the layer above, the well's stair open to its vault
                 _cF[ci] = (short)h; _cC[ci] = (short)c; _cFl[ci] = fl; _cFd[ci] = fd;
             }
             // the secret room's seal: a wall two blocks thick across the doorway, on the side of the room it hides from
@@ -410,6 +422,7 @@ public static partial class Dungeon
                 }
             }
         }
+        if (_vert) VerticalRails(grid, rail);
         // statues by the walls of the main rooms (a pair facing each other) and rubble heaps: blocks, off the way to the boss
         var rr = new Random(seed + 101);
         for (int i = 1; i < _rooms.Count; i++)
@@ -475,14 +488,165 @@ public static partial class Dungeon
     static int SmoothH(int bx, int bz, int own, bool[] grid)
     {
         int tb = _tb; float fx = (bx + .5f) / tb - .5f, fz = (bz + .5f) / tb - .5f; int x0 = (int)MathF.Floor(fx), z0 = (int)MathF.Floor(fz); float ax = fx - x0, az = fz - z0;
+        int ot = bz / tb * GW + bx / tb;
         float V(int x, int z)
         {
             if (!GIn(x, z)) return own; int t = z * GW + x;
-            if (!grid[t] || !Smooth(_tK[t]) || Math.Abs(_tH[t] - own) > 2 * tb) return own;
+            if (!grid[t] || !Smooth(_tK[t]) || Math.Abs(_tH[t] - own) > 2 * tb || Apart(t, ot)) return own;
             return _tH[t];
         }
         float a = Mathf.Lerp(V(x0, z0), V(x0 + 1, z0), ax), b = Mathf.Lerp(V(x0, z0 + 1), V(x0 + 1, z0 + 1), ax);
         return (int)MathF.Floor(Mathf.Lerp(a, b, az) + .5f);
+    }
+
+    // ---------------------------------------------------------------- vertical floors (data/dungeons.json layout.vertical)
+    // 2026-12-05 the owner: "make the dungeon level more vertical with layers rather than wide area". A smaller square floor: a central
+    // well (the boss room) and round it, one side each, the layers spiralling down. Each layer is a hall open onto the well (a railed
+    // balcony looking down to the boss and across to the other layers) and a back room behind it. A layer goes down to the next by a
+    // stair flight round the corner between their sides (fixed steps, gentle enough for heroes and monsters alike), or by dropping through
+    // a shaft at that corner (one way); the last layer walks down a stair along the well's wall to the boss. A block column still has one
+    // floor (the blocks are a height field), so the layers sit side by side at falling heights rather than over each other; the open well,
+    // as high as the top layer's ceiling, is what makes them read as stacked. Monsters walk the flights (WayTo, CanStep: no drops over 3 m).
+    static bool _vert;
+    static int _vAtCeil;
+    static int[] _vFix = Array.Empty<int>(), _vTop = Array.Empty<int>();   // per tile: a flight's fixed height, a raised ceiling (blocks)
+    static bool[] _vFl = Array.Empty<bool>();                                // per tile: one of a flight's steps
+    static readonly HashSet<long> _vLink = new();                            // tile pairs that blend: a flight's own steps and its two mouths
+    static readonly List<(int[] tiles, int[] hts, int up, int down, int top)> _vFlights = new();
+    static readonly List<(int t, int room, int top)> _vShaft = new();       // drop shafts: tile, the room below, the ceiling of the layer above
+    static readonly List<int> _vDoors = new();                              // back rooms' doorways
+
+    static JsonElement VertJ { get { var l = LayJ; return l.ValueKind == JsonValueKind.Object && l.TryGetProperty("vertical", out var v) && v.ValueKind == JsonValueKind.Object ? v : default; } }
+    static float VF(string k, float d) { var v = VertJ; return v.ValueKind == JsonValueKind.Object ? JsonUtil.F(v, k, d) : d; }
+    static bool VertOn => VertJ.ValueKind == JsonValueKind.Object && VF("on", 1f) > 0;
+    // sizes in tiles: the well's side, the band each layer has round it, a hall's depth
+    static int VA => Math.Max(5, (int)VF("well", 8));
+    static int VD => Math.Max(3, (int)VF("hall", 5));
+    static int VB => Math.Max(VD + 3, (int)VF("band", 10));
+    /// <summary>The floor's square side in tiles: 40 as before, or the vertical floor's (a border, the well and a band each side).</summary>
+    static int GridFor(bool blocks)
+    {
+        _doc ??= JsonUtil.Load("res://data/dungeons.json");
+        return blocks && VertOn ? 2 + VA + 2 * VB : 40;
+    }
+    static long LinkKey(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+    /// <summary>Two neighbouring tiles that must not blend into one slope: a flight and anything but its own steps and mouths, or two rooms (layers).</summary>
+    static bool Apart(int a, int b)
+    {
+        if (!_vert || a == b || a < 0 || b < 0) return false;
+        if (_vFl.Length == _tRoom.Length && (_vFl[a] || _vFl[b])) return !_vLink.Contains(LinkKey(a, b));
+        return _tRoom[a] >= 0 && _tRoom[b] >= 0 && _tRoom[a] != _tRoom[b];
+    }
+
+    /// <summary>The rooms of a vertical floor (halls and back rooms per layer, then the well) and its flights, doorways and shafts, planned on
+    /// the north side and turned a quarter per layer. Layers by depth (layersMin + one per layersEvery floors, up to layersMax), each
+    /// layerMin..layerMax m above the next; the well's floor is y 0, so the top layer is the highest (no floor goes under the block world).</summary>
+    static void VerticalPlan(Func<float> rnd)
+    {
+        int A = VA, B = VB, D = VD, p = 1, G = GW, clr = Clr, F = Math.Clamp((int)VF("flightOut", 3), 2, D - 1);
+        int back = Math.Min((int)VF("back", 3), B - D - 2);   // the rows behind a hall: its back room, the doorway row, a rock row
+        int lmin = Math.Clamp((int)VF("layersMin", 3), 2, 5), lmax = Math.Clamp((int)VF("layersMax", 5), lmin, 5);
+        int L = Math.Clamp(lmin + (Depth - 1) / Math.Max(1, (int)VF("layersEvery", 2)), lmin, lmax), ring = L - 1;
+        float hMin = VF("layerMin", 8f), hMax = Mathf.Max(hMin, VF("layerMax", 14f));
+        var bs = new int[L]; for (int k = L - 2; k >= 0; k--) bs[k] = bs[k + 1] + Math.Max(4, Mathf.RoundToInt((hMin + rnd() * (hMax - hMin)) * Blocks.Inv));
+        (int x, int z) Rot(int x, int z, int s) { for (int i = 0; i < s; i++) (x, z) = (G - 1 - z, x); return (x, z); }
+        int T(int x, int z, int s) { var (rx, rz) = Rot(x, z, s); return rz * G + rx; }
+        Room Box(int x0, int z0, int x1, int z1, int s, int b, int lv)
+        {
+            var (ax, az) = Rot(x0, z0, s); var (bx, bz) = Rot(x1, z1, s);
+            int X = Math.Min(ax, bx), Z = Math.Min(az, bz), W = Math.Abs(ax - bx) + 1, H = Math.Abs(az - bz) + 1;
+            return new Room { X = X, Z = Z, W = W, H = H, Cx = X + W / 2, Cz = Z + H / 2, Base = b, Lv = lv };
+        }
+        // (north side: the hall x p+B .. p+B+A-1, z p+B-D .. p+B-1, its inner row on the well; the corner to the east leads to the next side)
+        var hall = new int[ring];
+        for (int k = 0; k < ring; k++)
+        {
+            hall[k] = _rooms.Count; _rooms.Add(Box(p + B, p + B - D, p + B + A - 1, p + B - 1, k, bs[k], -k));
+            if (back < 2) continue;
+            int bz1 = p + B - D - 2;
+            _rooms.Add(Box(p + B + 1, bz1 - back + 1, p + B + A - 2, bz1, k, bs[k], -k));
+            _vDoors.Add(T(p + B + A / 2, p + B - D - 1, k));
+        }
+        _vAtCeil = bs[0] + Mathf.RoundToInt(VF("wellVault", 6f) * Blocks.Inv);
+        _rooms.Add(new Room { X = p + B, Z = p + B, W = A, H = A, Cx = p + B + A / 2, Cz = p + B + A / 2, Base = 0, Lv = -ring, Atrium = true, Ceil = _vAtCeil });
+        float shaftP = VF("shaftChance", .75f);
+        for (int k = 0; k < ring; k++)
+        {
+            var tiles = new List<int>(); int up, down, top = 0, drop;
+            if (k < ring - 1)
+            {   // out along the hall's back row into the corner, then round to the next hall's first row
+                for (int j = 0; j <= F; j++) tiles.Add(T(p + B + A + j, p + B - D, k));
+                for (int i = 1; i < D; i++) tiles.Add(T(p + B + A + F, p + B - D + i, k));
+                up = T(p + B + A - 1, p + B - D, k); down = T(p + B + A + F, p + B, k); drop = bs[k] - bs[k + 1];
+                if (rnd() < shaftP) _vShaft.Add((T(p + B + A, p + B - 1, k), hall[k + 1], bs[k] + clr));   // beside both halls' corners
+            }
+            else
+            {   // the last layer: down the well's wall under its own balcony, open to the well's vault
+                for (int i = 0; i < A; i++) tiles.Add(T(p + B + A - 1 - i, p + B, k));
+                up = T(p + B + A - 1, p + B - 1, k); down = T(p + B, p + B + 1, k); drop = bs[k]; top = clr + _vAtCeil;
+            }
+            int n = tiles.Count; var hts = new int[n];
+            for (int i = 0; i < n; i++) hts[i] = bs[k] - (int)MathF.Round((i + 1) * drop / (float)(n + 1));
+            _vFlights.Add((tiles.ToArray(), hts, up, down, top));
+        }
+    }
+    /// <summary>The cells the plan opens besides its rooms.</summary>
+    static IEnumerable<int> VerticalCells()
+    {
+        foreach (var f in _vFlights) foreach (int t in f.tiles) yield return t;
+        foreach (int t in _vDoors) yield return t;
+        foreach (var s in _vShaft) yield return s.t;
+    }
+    /// <summary>After the rooms claim their cells: flights are corridors with fixed steps (the last one runs inside the well's square), a
+    /// shaft belongs to the room it drops into.</summary>
+    static void VerticalTiles()
+    {
+        int n = GW * GH; _vFix = new int[n]; Array.Fill(_vFix, int.MinValue); _vFl = new bool[n]; _vTop = new int[n]; _vLink.Clear();
+        foreach (var f in _vFlights)
+        {
+            for (int i = 0; i < f.tiles.Length; i++)
+            {
+                int t = f.tiles[i]; _tRoom[t] = -1; _vFl[t] = true; _vFix[t] = f.hts[i]; _vTop[t] = f.top;
+                _vLink.Add(LinkKey(t, i == 0 ? f.up : f.tiles[i - 1]));
+            }
+            _vLink.Add(LinkKey(f.tiles[^1], f.down));
+        }
+        foreach (var s in _vShaft) { _tRoom[s.t] = s.room; _vTop[s.t] = s.top; }
+    }
+    /// <summary>The flights, their mouths and the shafts with their edges: kept clear (no lava pool, statue or rubble in the way).</summary>
+    static void VerticalKeep()
+    {
+        void K(int t) { if (t >= 0 && t < _keepT.Length) _keepT[t] = true; }
+        foreach (var f in _vFlights) { foreach (int t in f.tiles) K(t); K(f.up); K(f.down); }
+        foreach (int t in _vDoors) K(t);
+        foreach (var s in _vShaft) { K(s.t); int x = s.t % GW, z = s.t / GW; foreach (var (dx, dz) in Dirs) if (GIn(x + dx, z + dz)) K((z + dz) * GW + x + dx); }
+    }
+    /// <summary>The walk check failed twice: one flat level after all (the flights become plain corridors, the shafts plain floor).</summary>
+    static void VerticalFlatten()
+    {
+        _vert = false; int cap = LB("bossVault", 4f); _vShaft.Clear();
+        foreach (var r in _rooms) { r.Atrium = false; r.Ceil = Math.Min(r.Ceil, cap); }
+    }
+    /// <summary>Parapets (rail blocks) along every edge where the floor falls more than railDrop m to another layer or off a flight's side,
+    /// except into a drop shaft; railGap > 0 leaves a gap every railGap blocks to jump through.</summary>
+    static void VerticalRails(bool[] grid, byte rail)
+    {
+        int tb = _tb, bw = _bw, drop = Mathf.RoundToInt(VF("railDrop", 2f) * Blocks.Inv), gap = (int)VF("railGap", 0f);
+        for (int tz = 0; tz < GH; tz++) for (int tx = 0; tx < GW; tx++)
+        {
+            int t = tz * GW + tx; if (!grid[t] || _tK[t] == KShaft) continue;
+            foreach (var (dx, dz) in Dirs)
+            {
+                int nx = tx + dx, nz = tz + dz; if (!GIn(nx, nz)) continue; int m = nz * GW + nx;
+                if (!grid[m] || _tK[m] == KShaft || !Apart(t, m) || _tH[t] - _tH[m] <= drop) continue;
+                for (int i = 0; i < tb; i++)
+                {
+                    int sx = dx > 0 ? tb - 1 : dx < 0 ? 0 : i, sz = dz > 0 ? tb - 1 : dz < 0 ? 0 : i;
+                    int along = dx != 0 ? tz * tb + i : tx * tb + i; if (gap > 0 && along % gap == gap / 2) continue;
+                    int ci = (tz * tb + sz) * bw + tx * tb + sx; AddX(ci, _cF[ci], rail);
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- walking
@@ -690,7 +854,9 @@ public static partial class Dungeon
                 {
                     float x = (r.X + 1 + R() * Math.Max(1, r.W - 2)) * Tile, z = (r.Z + 1 + R() * Math.Max(1, r.H - 2)) * Tile; bool cage = R() < LF("cageChance", .4f);
                     int tx = Mathf.FloorToInt(x / Tile), tz = Mathf.FloorToInt(z / Tile); if (!Floor(tx, tz) || _tRoom[tz * GW + tx] != i) continue;
-                    float top = CeilY(x, z), bottom = Mathf.Max(GroundY(x, z), RoomBase(r) * Blocks.Size) + 3.2f + R() * 1.2f, len = top - bottom;
+                    float top = CeilY(x, z), bottom = Mathf.Max(GroundY(x, z), RoomBase(r) * Blocks.Size) + 3.2f + R() * 1.2f;
+                    if (r.Atrium) bottom = Mathf.Max(bottom, top - VF("chainMax", 16f));   // the well's chains hang into the void, not all the way down (and stay cheap)
+                    float len = top - bottom;
                     if (len < .8f) continue;
                     deco.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .03f, BottomRadius = .03f, Height = len, RadialSegments = 5, Rings = 1 }, MaterialOverride = iron, Position = new Vector3(x, bottom + len / 2, z) });
                     for (float y = bottom + .2f; y < top; y += .45f) deco.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = .05f, OuterRadius = .09f, Rings = 8, RingSegments = 4 }, MaterialOverride = iron, Position = new Vector3(x, y, z), Rotation = new Vector3(Mathf.Pi / 2, (y * 7f) % Mathf.Pi, 0) });

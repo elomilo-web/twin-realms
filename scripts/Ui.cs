@@ -618,6 +618,7 @@ public partial class Ui : CanvasLayer
                 var m = GatherDb.Mat(kv.Key); var cell = new ItemSlot { IconId = m.Name, Count = kv.Value, Tint = m.Col, CustomMinimumSize = new Vector2(Cell, Cell), TooltipText = $"{m.Name} x{kv.Value}  ({m.Value}g each)" }; grid.AddChild(cell);
                 if (PackHoldCell(cell, kv.Key)) continue;   // furniture and station blocks (or anything, with Hold to place on): click holds it to set down (ItemPlace.cs)
                 if (SkillRunes.IsRune(kv.Key)) RunePackCell(cell, kv.Key);   // Skill / Attack Runes: what they do; click opens where they go (UiMods.cs)
+                if (Inscriptions.Parse(kv.Key, out var insId, out int insLv)) cell.TooltipText += $"\n{Inscriptions.EffectText(insId, insLv)}\n{(Inscriptions.Get(insId)?.Trigger == true ? "Trigger rune" : "Inscription rune")}: inscribe it on {string.Join(", ", Inscriptions.Get(insId)!.On.Select(o => o == "armor" ? "armour" : o + "s"))} at a Rune Table.";   // what an inscription or trigger rune does (Inscriptions.cs, TriggerRunes.cs)
                 if (Cooking.ByFood(kv.Key) is { } food)
                 {   // F-24: cooked food is eaten from the pack (click)
                     string fk = kv.Key; cell.TooltipText += $"\nClick: eat ({Cooking.BuffText(food)})";
@@ -705,6 +706,7 @@ public partial class Ui : CanvasLayer
         var d = Game.D; var it = d.Inv[idx]; var slot = it.Slot;
         if (PetDb.IsGear(slot)) { OpenPets(null, "gear"); return; }   // pet gear goes on a pet (Pets menu > Gear)
         if (it.Tool != null) { ToolDb.Hold(d, it); OpenPack(); return; }   // a tool stays in the pack and goes on the build hotbar (Tools.cs)
+        if (Proficiency.Why(d, it) is { } noProf) { Note($"{noProf}: your class cannot use {it.Name}", new Color(1, .45f, .4f)); Sfx.UiError(); return; }   // class gear proficiency (Proficiency.cs)
         if (DualWield.TryEquipOff(d, idx)) { Sfx.Play("click"); Game.Notify(); OpenPack(); return; }   // A-12: Shift+click a one-handed weapon = off hand (DualWield.cs)
         if (slot == "shield" && d.Weapon?.Two == true) { Note("Your weapon needs both hands", new Color(1, .6f, .5f)); return; }
         var old = d.Eq.GetValueOrDefault(slot); d.Inv.RemoveAt(idx); d.Eq[slot] = it; if (old != null) d.Inv.Add(old);
@@ -926,7 +928,8 @@ public partial class Ui : CanvasLayer
             TreeAdvLines(n, lines);   // A-15: gate / capstone headings and what a locked advanced path needs (UiTreeAdv.cs)
             if (TreeView.PathSkillLine(n) is { } psl) lines.Add((psl, new Color(1f, .85f, .5f), 12));   // class skills this path opens (UiTree.cs, data/skill_paths.json)
             bool myStart = n.Id == TreeDb.StartFor(d.Class);
-            if (n.Type == "start") lines.Add((myStart ? "You start here" : $"{Classes.Get(n.Arm).Name} start. Costs a point and gives no bonus: it lets a hybrid build on through it.", UiTheme.Dim, 12));
+            if (n.Type == "start") lines.Add((myStart ? "You start here" : $"{Classes.Get(n.Arm).Name} start. Costs a point and gives no stats: it lets a hybrid build on through it, and teaches the class's weapons and armour.", UiTheme.Dim, 12));
+            if (n.Layer == 0 && (n.Type == "start" ? Proficiency.StartText(n.Arm) : n.Type == "branch" ? Proficiency.NodeText(n.Arm) : "") is { Length: > 0 } prof) lines.Add((prof, new Color(.95f, .8f, .55f), 12));   // gear proficiency (Proficiency.cs, data/classes.json)
             if (myStart) { }
             else if (d.Tree.Contains(id)) lines.Add(("Taken. Right click to refund.", UiTheme.Accent, 12));
             else { var path = tv.PathTo(id); if (path == null) lines.Add(("Cannot be reached", new Color(1f, .6f, .5f), 12)); else lines.Add((path.Count == 1 ? "Click to take (1 point)" : $"Click to take the path: {path.Count} points" + (path.Count > d.SkillPts ? $" (you have {d.SkillPts})" : ""), path.Count <= d.SkillPts ? new Color(.45f, 1f, .6f) : new Color(1f, .6f, .5f), 12)); }

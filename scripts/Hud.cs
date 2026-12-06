@@ -391,16 +391,16 @@ public partial class HudCanvas : Control
         for (int i = 0; skillBar && i < 8; i++)
         {
             var r = new Rect2(hx + i * (ss + u * .5f), hy, ss, ss); Glass(r, false);
-            string icon, key, full = ""; float cd = 0, cdMax = 1; bool dim = false; string cnt = "";
+            string icon, key, full = "", why = ""; float cd = 0, cdMax = 1; bool dim = false; string cnt = "";
             if (i < 6)
             {
                 var id = i < d.Bar.Length ? d.Bar[i] : null; var sk = string.IsNullOrEmpty(id) ? null : Skills.Get(id!); icon = sk != null ? Icons.ForSkill(sk) : ""; key = Inputs.KeyOf("spell" + (i + 1));
-                if (sk != null) { var sc = Skills.Compute(id!); cd = p.CdOf(id); cdMax = p.CdMaxOf(id); dim = p.Mp < sc.Mp || p.St < sc.St; cnt = sc.Mp > 0 ? $"{sc.Mp:0}" : $"{sc.St:0}"; full = sk.Name; }
+                if (sk != null) { var sc = Skills.Compute(id!); cd = p.CdOf(id); cdMax = p.CdMaxOf(id); dim = p.Mp < sc.Mp || p.St < sc.St; cnt = sc.Mp > 0 ? $"{sc.Mp:0}" : $"{sc.St:0}"; full = sk.Name; why = Proficiency.SpellBlock(sk) ?? ""; dim |= why != ""; }   // greyed: no caster weapon (Proficiency.cs)
             }
             else { bool hp = i == 6; icon = hp ? "pv:pot:hp" : "pv:pot:mp"; key = Inputs.KeyOf(hp ? Inputs.PotHp : Inputs.PotMp); cnt = (hp ? d.HpPot : d.MpPot).ToString(); dim = (hp ? d.HpPot : d.MpPot) <= 0; full = hp ? "Health potion" : "Mana potion"; }
             // the name above the slot (shortened to the slot's width); hovering with a free cursor shows the full name
             if (full != "") Txt(new Vector2(r.Position.X - u * .25f, hy - 4), ShortName(full, ss + u * .5f, fs(.78f)), fs(.78f), dim ? UiTheme.Dim : Parch, HorizontalAlignment.Center, ss + u * .5f);
-            if (full != "" && Input.MouseMode == Input.MouseModeEnum.Visible && r.HasPoint(_zx.AffineInverse() * GetLocalMousePosition())) { _tipName = full; _tipAt = r; }
+            if (full != "" && Input.MouseMode == Input.MouseModeEnum.Visible && r.HasPoint(_zx.AffineInverse() * GetLocalMousePosition())) { _tipName = why != "" ? $"{full}: {why}" : full; _tipAt = r; }
             // vector icon (scripts/Icons.cs), dimmed when unaffordable; radial cooldown sweep with seconds left
             if (icon != "") Icons.Draw(this, icon, r.GetCenter() + new Vector2(0, -ss * .02f), ss * .68f, dim ? .35f : 1f);
             if (cd > 0)

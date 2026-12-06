@@ -62,7 +62,7 @@ public static class Wayside
         ulong t0 = Time.GetTicksMsec();
         using var doc = JsonUtil.Load(File); var r = doc.RootElement;
         float spacing = JsonUtil.F(r, "spacing", 170f), off = JsonUtil.F(r, "offset", 16f), gap = JsonUtil.F(r, "minGap", 60f);
-        float clear = JsonUtil.F(r, "waterClear", .8f), slope = JsonUtil.F(r, "slope", 2.5f), slopeR = JsonUtil.F(r, "slopeR", 6f);
+        float clear = JsonUtil.F(r, "waterClear", .8f), waterReach = JsonUtil.F(r, "waterReach", 1.25f), slope = JsonUtil.F(r, "slope", 2.5f), slopeR = JsonUtil.F(r, "slopeR", 6f);
         var mg = Obj(r, "margins");
         float mTown = JsonUtil.F(mg, "town", 30f), mPoi = JsonUtil.F(mg, "poi", 14f), mPlace = JsonUtil.F(mg, "place", 22f), mRoad = JsonUtil.F(mg, "road", 9f), mBridge = JsonUtil.F(mg, "bridge", 26f);
         var lt = Obj(r, "loot");
@@ -100,6 +100,8 @@ public static class Wayside
                 foreach (var c in keep) if ((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z) < c.r * c.r) return false;
                 foreach (var s in Sites) if ((x - s.X) * (x - s.X) + (z - s.Z) * (z - s.Z) < gap * gap) return false;
                 float g0 = World.GroundAt(x, z); if (g0 < Lands.WaterAt(x, z) + clear) return false;
+                // the whole footprint dry, past its radius (a crypt's pad and chamber reach ~1.2 radii back): never in or under a lake or the sea
+                if (!Water.DryDisc(x, z, radius * waterReach, clear)) return false;
                 for (int ring = 0; ring < 2; ring++)
                 {
                     float rr = ring == 0 ? slopeR : radius, tol = ring == 0 ? slope : slope * 1.6f;

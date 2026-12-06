@@ -43,6 +43,8 @@ public class WeaponDef
     // heavy impact feel, icon = inventory icon id, drop = weight when loot rolls a weapon type, affinity = class id -> +% damage with this
     // type, shot = a thrown or shot missile for ranged types that are not bow / wand / staff.
     public bool Light, Heavy; public string Icon = ""; public float Drop = 1;
+    /// <summary>A magic-caster weapon (data/weapons.json "caster"): spells need one in hand unless something lifts the rule (Proficiency.SpellBlock).</summary>
+    public bool Caster;
     public Dictionary<string, float> Affinity = new();
     public ShotDef? Shot;
 }
@@ -288,6 +290,7 @@ public static class Weapons
                 Id = t.Name, Name = JsonUtil.S(e, "name", t.Name), Hands = (int)JsonUtil.F(e, "hands", 1), Ranged = e.TryGetProperty("ranged", out var r) && r.GetBoolean(),
                 LeftHand = JsonUtil.S(e, "hand") == "left", Dmg = JsonUtil.F(e, "dmg", 1), Str = JsonUtil.F(e, "str"), Dex = JsonUtil.F(e, "dex"), Mag = JsonUtil.F(e, "mag"),
                 Grip = JsonUtil.F(e, "grip", .1f), Speed = JsonUtil.F(e, "speed", 1), Crit = JsonUtil.F(e, "crit"), Trail = Color.FromHtml(JsonUtil.S(e, "trail", "73d9ff")),
+                Caster = e.TryGetProperty("caster", out var cst) && cst.ValueKind == JsonValueKind.True,
             };
             // 2026-12-05: what the class scales with, per attribute point ("scaling": {"str": 0.72, "dex": 0.12} = +0.72 damage per Strength
             // point, before the class factor "dmg"); the older loose "str" / "dex" / "mag" keys still work when there is no "scaling"

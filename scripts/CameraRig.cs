@@ -69,7 +69,7 @@ public partial class CameraRig : Node3D
         _cam = new Camera3D { Name = "Camera", Fov = 70f, Far = 4500f, Current = true, CullMask = AllLayers & ~FpLayer };
         _arm.AddChild(_cam);
         _pivot.Rotation = new Vector3(_pitch, 0, 0);
-        Input.MouseMode = Input.MouseModeEnum.Captured;
+        if (!SceneryShots.Wanted()) Input.MouseMode = Input.MouseModeEnum.Captured;   // the quiet scenery bot never takes the mouse
     }
 
     public void ExcludeFromCollision(CollisionObject3D body) => _arm.AddExcludedObject(body.GetRid());
@@ -163,6 +163,39 @@ public partial class CameraRig : Node3D
         // digging and placing alike (PlayerBlocks.BlockAimFrame)
         if (Target is Player bp && bp == Player.Instance && IsInstanceValid(bp)) bp.BlockAimFrame();
     }
+    /// <summary>
+    /// Metres the arm must grow beyond Distance so the hero and the target are both whole on screen (the owner, 2026-12-05: "targeting
+    /// something should zoom amera out and fully have player in frame"). The same projection as Targeting.OnScreen: for each corner of the
+    /// hero's and the target's upright box (as seen across the view), depth along the view from a camera L metres behind the look point must
+    /// satisfy |side| &lt;= tan(half FOV) x margin x depth, so L &gt;= |side| / (tan x margin) - forward. The largest L wins. The target is cut down
+    /// to game.camera.lockFrame.maxHeight / maxRadius (huge bosses) and to farSep metres away (far foes), and the result to maxExtra.
+    /// </summary>
+    float FrameDist(Vector3 tp, Enemy e, Vector3 frame, float pitch)
+    {
+        var size = _cam.GetViewport()?.GetVisibleRect().Size ?? new Vector2(16, 9); float aspect = size.Y > 0 ? size.X / size.Y : 1.78f;
+        float tanV = Mathf.Tan(Mathf.DegToRad(_cam.Fov) * .5f), tanH = tanV * aspect;
+        if (_cam.KeepAspect == Camera3D.KeepAspectEnum.Width) { tanH = tanV; tanV = tanH / aspect; }
+        float m = Mathf.Clamp(Tune.F("camera.lockFrame.margin", .82f), .3f, 1f); tanH *= m; tanV *= m;
+        var b = new Basis(Vector3.Up, Rotation.Y) * new Basis(Vector3.Right, Mathf.Clamp(pitch, MinPitch, MaxPitch));
+        Vector3 f = -b.Z, r = b.X, u = b.Y, look = tp + new Vector3(0, 1.6f, 0) + frame;
+        var ep = e.GlobalPosition; var off = ep - tp; float far = Tune.F("camera.lockFrame.farSep", 14f);
+        if (off.Length() > far) ep = tp + off.Normalized() * far;
+        float eh = Mathf.Min(e.HeightM(), Tune.F("camera.lockFrame.maxHeight", 4.5f)), er = Mathf.Min(e.Def.R * e.ScaleF(), Tune.F("camera.lockFrame.maxRadius", 1.6f));
+        float hr = Tune.F("camera.lockFrame.heroRadius", .45f), hh = Tune.F("camera.lockFrame.heroHeight", 2.0f);
+        float need = 0f;
+        void Box(Vector3 foot, float rad, float h)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var p = foot + r * (i % 2 == 0 ? -rad : rad) + Vector3.Up * (i < 2 ? 0f : h) - look;
+                float fwd = p.Dot(f);
+                need = Mathf.Max(need, Mathf.Max(Mathf.Abs(p.Dot(r) - Feel.Shoulder) / tanH, Mathf.Abs(p.Dot(u) - Feel.ShoulderUp) / tanV) - fwd);   // (the shoulder offset shifts the view)
+            }
+        }
+        Box(tp, hr, hh); Box(ep, er, eh);
+        return Mathf.Clamp(need - Distance, 0f, Tune.F("camera.lockFrame.maxExtra", 6f));
+    }
+
     void Follow(double delta)
     {
         PadLook((float)delta);
@@ -193,12 +226,17 @@ public partial class CameraRig : Node3D
             {
                 var chest = fe.GlobalPosition + Vector3.Up * fe.HeightM() * .6f; var hero = tp + new Vector3(0, 1.6f, 0);
                 frameGoal = (chest - hero) * .35f;
-                float sep = (fe.GlobalPosition - tp).Length();
-                distGoal = Mathf.Clamp(.15f * (sep - 4f), 0f, 3f);
                 pitchGoal = -.12f * Mathf.Clamp((fe.HeightM() - 2.5f) / 3f, 0f, 1f);
+                distGoal = FrameDist(tp, fe, frameGoal, _pitch + pitchGoal);
+            }
+            else if (Targeting.Soft is Enemy se && IsInstanceValid(se) && Tune.F("camera.lockFrame.soft", 1) > .5f)
+            {   // the auto target: the view does not turn to it, so only pull back for one ahead of the view (never chase one behind)
+                var to = se.GlobalPosition - tp; to.Y = 0; var fw = new Vector3(-Mathf.Sin(Rotation.Y), 0, -Mathf.Cos(Rotation.Y));
+                if (to.LengthSquared() > .25f && to.Normalized().Dot(fw) > Tune.F("camera.lockFrame.softCos", .5f)) distGoal = FrameDist(tp, se, Vector3.Zero, _pitch);
             }
             float kf = 1f - Mathf.Exp(-(float)delta / .25f);
-            _frame = _frame.Lerp(frameGoal, kf); _frameDist = Mathf.Lerp(_frameDist, distGoal, kf); _framePitch = Mathf.Lerp(_framePitch, pitchGoal, kf);
+            float kd = 1f - Mathf.Exp(-(float)delta / Mathf.Max(.02f, distGoal > _frameDist ? Tune.F("camera.lockFrame.outTime", .45f) : Tune.F("camera.lockFrame.inTime", .7f)));
+            _frame = _frame.Lerp(frameGoal, kf); _frameDist = Mathf.Lerp(_frameDist, distGoal, kd); _framePitch = Mathf.Lerp(_framePitch, pitchGoal, kf);
             _pivot.Rotation = new Vector3(Mathf.Clamp(_pitch + _framePitch, MinPitch, MaxPitch), 0, 0);
             _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
             float stepY = Target is Player stepP ? -stepP.StepLift : 0f;   // a block step: the view rises with the eased model, not with the body's jump up

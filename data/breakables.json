@@ -31,21 +31,21 @@
     "cloth": { "pieces": 0, "size": [0.1, 0.2],   "life": 1.5, "color": "#a08a64", "burst": 16, "sound": "wood_hit", "pitch": 0.7 }
   },
   "tables": {
-    "_help": "rolls [lo, hi] picks from entries by weight w; empty = chance of nothing at all. Entries: gold [lo, hi] (+ goldPerLevel x level), mat (one of the ids, n [lo, hi]; food_* are cooked dishes), pot hp|mp, gear = an item at the level with this loot bonus (rarity), gearLevel = levels added.",
+    "_help": "rolls [lo, hi] picks from entries by weight w; empty = chance of nothing at all. 2026-12-05 (the owner: make weapons and armor drops a lot more rare; data/loot.json gearDrops): the gear weights of crate, barrel, sack, pot, urn, chest, chest_rare, corpse and grave were cut to about a fifth to an eighth (crate 4 -> 0.5, chest 20 -> 4, chest_rare 26 -> 8, corpse 22 -> 4, grave 18 -> 3); the one-off relic and altar finds keep theirs. Entries: gold [lo, hi] (+ goldPerLevel x level), mat (one of the ids, n [lo, hi]; food_* are cooked dishes), pot hp|mp, gear = an item at the level with this loot bonus (rarity), gearLevel = levels added.",
     "crate":  { "rolls": [1, 2], "empty": 0.18, "entries": [
       { "w": 30, "gold": [2, 8], "goldPerLevel": 1.2 },
       { "w": 22, "mat": ["timber", "ironscrap", "leatherstrip", "flax", "wool", "lockpick"], "n": [1, 3] },
       { "w": 14, "mat": ["wheat", "potato", "carrot", "egg", "food_bread"], "n": [1, 2] },
       { "w": 10, "pot": "hp" }, { "w": 5, "pot": "mp" },
       { "w": 4,  "mat": ["pot_stamina", "pot_speed"], "n": [1, 1] },
-      { "w": 4,  "gear": 0.0 } ] },
+      { "w": 0.5, "gear": 0.0 } ] },
     "barrel": { "rolls": [1, 2], "empty": 0.2, "entries": [
       { "w": 24, "gold": [3, 10], "goldPerLevel": 1.4 },
       { "w": 20, "mat": ["berries", "redcap", "meat", "milk", "wheat"], "n": [1, 3] },
       { "w": 10, "mat": ["food_roast_meat", "food_berry_skewer", "food_spiced_cider", "food_baked_potato"], "n": [1, 1] },
       { "w": 12, "mat": ["ironscrap", "ironore", "timber"], "n": [1, 3] },
       { "w": 10, "pot": "hp" }, { "w": 6, "pot": "mp" },
-      { "w": 3,  "gear": 0.1 } ] },
+      { "w": 0.4, "gear": 0.1 } ] },
     "food":   { "rolls": [1, 3], "empty": 0.05, "entries": [
       { "w": 30, "mat": ["berries", "carrot", "potato", "wheat", "egg", "pumpkin"], "n": [1, 3] },
       { "w": 14, "mat": ["food_bread", "food_baked_potato", "food_berry_tart", "food_veg_stew"], "n": [1, 1] },
@@ -55,26 +55,26 @@
       { "w": 20, "gold": [2, 9], "goldPerLevel": 1.0 },
       { "w": 10, "mat": ["leatherstrip", "hide", "feather"], "n": [1, 2] },
       { "w": 6,  "pot": "hp" },
-      { "w": 3,  "gear": 0.0 } ] },
+      { "w": 0.4, "gear": 0.0 } ] },
     "pot":    { "rolls": [1, 1], "empty": 0.3, "entries": [
       { "w": 40, "gold": [3, 12], "goldPerLevel": 1.6 },
       { "w": 14, "mat": ["arcanedust", "gemdust", "sunleaf", "moonpetal"], "n": [1, 2] },
       { "w": 12, "pot": "hp" }, { "w": 8, "pot": "mp" },
-      { "w": 4,  "gear": 0.15 } ] },
+      { "w": 0.5, "gear": 0.15 } ] },
     "urn":    { "rolls": [1, 2], "empty": 0.25, "entries": [
       { "w": 34, "gold": [5, 16], "goldPerLevel": 2.0 },
       { "w": 16, "mat": ["arcanedust", "runeshard", "gemdust", "shadowcore", "holycore"], "n": [1, 2] },
       { "w": 8,  "pot": "mp" },
-      { "w": 6,  "gear": 0.3 } ] },
+      { "w": 0.8, "gear": 0.3 } ] },
     "chest":  { "rolls": [2, 4], "empty": 0, "entries": [
       { "w": 30, "gold": [10, 30], "goldPerLevel": 5 },
-      { "w": 20, "gear": 0.4 },
+      { "w": 4,  "gear": 0.4 },
       { "w": 14, "pot": "hp" }, { "w": 8, "pot": "mp" },
       { "w": 14, "mat": ["ironbar", "runeshard", "lockpick", "gemdust", "steelbar"], "n": [1, 3] },
       { "w": 6,  "mat": ["pot_regen", "pot_might", "pot_mind", "pot_stone"], "n": [1, 1] } ] },
     "chest_rare": { "rolls": [3, 5], "empty": 0, "entries": [
       { "w": 26, "gold": [25, 60], "goldPerLevel": 8 },
-      { "w": 26, "gear": 1.2, "gearLevel": 1 },
+      { "w": 8,  "gear": 1.2, "gearLevel": 1 },
       { "w": 10, "pot": "hp" },
       { "w": 14, "mat": ["steelbar", "silverbar", "runeshard", "voidessence", "crystal"], "n": [1, 2] },
       { "w": 8,  "mat": ["pot_regen", "pot_might", "pot_mind", "pot_stone", "pot_fire", "pot_frost"], "n": [1, 2] } ] },
@@ -85,13 +85,13 @@
       { "w": 10, "mat": ["pot_might", "pot_mind", "pot_stone", "pot_night", "pot_speed"], "n": [1, 2] } ] },
     "corpse": { "rolls": [1, 3], "empty": 0, "entries": [
       { "w": 30, "gold": [6, 20], "goldPerLevel": 3 },
-      { "w": 22, "gear": 0.6 },
+      { "w": 4,  "gear": 0.6 },
       { "w": 14, "pot": "hp" },
       { "w": 12, "mat": ["lockpick", "leatherstrip", "ironscrap", "food_bread"], "n": [1, 3] },
       { "w": 6,  "mat": ["pot_stamina", "pot_regen"], "n": [1, 1] } ] },
     "grave":  { "rolls": [1, 2], "empty": 0.1, "entries": [
       { "w": 30, "gold": [8, 24], "goldPerLevel": 3 },
-      { "w": 18, "gear": 0.8 },
+      { "w": 3,  "gear": 0.8 },
       { "w": 16, "mat": ["gemdust", "runeshard", "shadowcore", "bar_gold"], "n": [1, 1] } ] },
     "altar":  { "rolls": [1, 2], "empty": 0, "entries": [
       { "w": 40, "gear": 1.6, "gearLevel": 1 },

@@ -56,7 +56,8 @@ public static class TreeDb
             "armorPen", "armorPenP", "magicPen", "magicPenP", "mr", "tenacity", "evade", "statusP", "healP", "xpP", "skillP", "aoeP", "castSpd",
             "finisherP", "finisherStun", "finisherUp", "powerP", "knockP", "reach", "healIn", "statusImmune", "ccImmune", "luck", "goldP",
             "breathP", "swimP", "climbP", "jumpP", "sneakP", "stealthP", "fishLuck", "rideP",   // life keys (F-25), used by racial passives (F-35)
-            "unarmedP", "formP", "formDurP", "formCdr" };   // A-15 / A-16: fists (the Monk path), and damage, duration and cooldown of animal and spirit forms (PlayerForm.cs)
+            "unarmedP", "formP", "formDurP", "formCdr",
+            "attune" };   // Magica Attunement: spells without a caster weapon (Proficiency.SpellBlock; inscriptions, class mods)   // A-15 / A-16: fists (the Monk path), and damage, duration and cooldown of animal and spirit forms (PlayerForm.cs)
         foreach (var t in new[] { "physical", "fire", "frost", "lightning", "poison", "shadow", "holy" }) { k.Add(t + "P"); k.Add("res_" + t); }
         foreach (var s in new[] { "burn", "poison", "bleed", "chill", "freeze", "root", "shock", "judged", "weaken", "shred", "stun" }) { k.Add(s + "Chance"); k.Add(s + "P"); }
         foreach (var w in new[] { "sword", "katana", "greatsword", "axe", "mace", "dagger", "spear", "bow", "wand", "staff",
@@ -224,6 +225,7 @@ public static class TreeDb
             "breathP" => $"+{s(v)}% breath under water", "swimP" => $"+{s(v)}% swimming speed", "climbP" => $"+{s(v)}% climbing speed", "jumpP" => $"+{s(v)}% jump height",
             "sneakP" => $"+{s(v)}% sneaking speed", "stealthP" => $"+{s(v)}% stealth", "fishLuck" => $"+{s(v)} fishing luck", "rideP" => $"+{s(v)}% riding speed",
             "undying" => "Cheat death: a killing blow leaves you at 30% health (every 3 min)",
+            "attune" => "Magica Attunement: cast spells with any weapon in hand",
             "unarmedP" => $"+{s(v)}% unarmed damage", "formP" => $"+{s(v)}% damage in animal and spirit forms",
             "formDurP" => $"+{s(v)}% form duration", "formCdr" => $"-{s(v)}% form cooldown",
             _ when k.StartsWith("form_") => $"Learn the {Forms.NameOf(k[5..])} form (Skills menu: put it on your hotbar)",

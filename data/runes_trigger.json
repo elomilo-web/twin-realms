@@ -1,0 +1,35 @@
+{
+ "_help": "Trigger runes (scripts/TriggerRunes.cs, docs/CLASSES_RUNES.md; the owner: 'make runes that trigger spells and skills under different circumstances consuming mana or stam based on skill but does not require you to learn the skill to use'). A trigger rune is an inscription rune (pack material 'irune_<id>_<level>', levels I-III): carved at the Rune Table (its recipe list, group 'Trigger runes') and inscribed into a weapon or armour piece at the Rune Table's Inscribe bench like any inscription (it takes one of the item's rune slots; perItem = most trigger runes one item holds). While the item is worn (and not worn out) the rune casts its 'skill' (any skill id of data/skills.json, learned or not) whenever its condition 'when' happens: the skill's own mana / stamina cost is paid (short of it: it does not fire), then the rune waits max(the skill's cooldown, the rune's cd, minCd) seconds. The cast is the hero's own (spell power, level, cooldown and cost bonuses all apply) at rank[level - 1] (each rank +rankP% damage, data/skills.json), with no Skill Runes; it is aimed at the current target, else the nearest foe within 25 m, else the hero. The caster-weapon rule does not apply (the rune is the magic). conditions: id -> n = the tooltip words ({p} = its number), p = the default number (health / mana %, timer seconds); a rune's own 'p' overrides it. Conditions: hit (a blow lands on you), lowhp (health falls below p%), crit (your weapon crits), kill (you slay a foe), dodge (a blow passes through your dodge), perfect (a perfect dodge), parry, block (a blow on your guard), spell (you cast a spell from the hotbar, a macro or a channel), timer (every p seconds while in combat with a foe near), lowmana (mana falls below p%). on = what it is inscribed on (weapon, armor: armour, helmets, gloves, boots, capes, shields). Recipe: costBase[level - 1] plus 'mat' x matN[level - 1]; a rune's own 'cost' (one object per level) replaces that. color = its glow and stone. loot: chance per ordinary kill (bossChance for bosses) that one rune of 'runes' drops, its level picked by the 'levels' weights (I, II, III).",
+ "minCd": 2,
+ "rank": [1, 3, 5],
+ "perItem": 1,
+ "costBase": [ { "runeshard": 2, "arcanedust": 3 }, { "runeshard": 3, "arcanedust": 5, "silverbar": 1 }, { "runeshard": 5, "arcanedust": 7, "mithrilbar": 1, "voidessence": 1 } ],
+ "matN": [1, 2, 3],
+ "conditions": {
+  "hit":      { "n": "When you are hit" },
+  "lowhp":    { "n": "When your health falls below {p}%", "p": 30 },
+  "crit":     { "n": "When you land a critical hit" },
+  "kill":     { "n": "When you slay a foe" },
+  "dodge":    { "n": "When you dodge a blow" },
+  "perfect":  { "n": "When you dodge perfectly" },
+  "parry":    { "n": "When you parry a blow" },
+  "block":    { "n": "When you block a blow" },
+  "spell":    { "n": "When you cast a spell" },
+  "timer":    { "n": "Every {p} s in combat", "p": 10 },
+  "lowmana":  { "n": "When your mana falls below {p}%", "p": 25 }
+ },
+ "loot": { "chance": 0.006, "bossChance": 0.25, "levels": [0.75, 0.22, 0.03], "runes": ["frostguard", "lastlight", "stormfang", "judgement", "soulfire"] },
+ "runes": {
+  "frostguard": { "n": "Frostguard",   "skill": "nova",       "when": "hit",     "cd": 8,  "on": ["armor"],  "color": "#8ae4ff", "mat": "frostcore" },
+  "lastlight":  { "n": "Last Light",   "skill": "heal",       "when": "lowhp",   "cd": 40, "on": ["armor"],  "color": "#ffe9a0", "mat": "holycore" },
+  "stormfang":  { "n": "Storm Fang",   "skill": "zap",        "when": "crit",    "cd": 4,  "on": ["weapon"], "color": "#9ab8ff", "mat": "stormcore" },
+  "soulfire":   { "n": "Soulfire",     "skill": "fire",       "when": "kill",    "cd": 2,  "on": ["weapon"], "color": "#ff7a3a", "mat": "embercore" },
+  "shadestep":  { "n": "Shade Step",   "skill": "shadowbolt", "when": "dodge",   "cd": 3,  "on": ["armor"],  "color": "#9a6aff", "mat": "shadowcore" },
+  "mirage":     { "n": "Mirage",       "skill": "mirrorward", "when": "perfect", "cd": 20, "on": ["armor"],  "color": "#c8e0ff", "mat": "crystal" },
+  "judgement":  { "n": "Judgement",    "skill": "smite",      "when": "parry",   "cd": 4,  "on": ["weapon"], "color": "#fff0b0", "mat": "holycore" },
+  "bulwark":    { "n": "Bulwark",      "skill": "stoneskin",  "when": "block",   "cd": 20, "on": ["armor"],  "color": "#b8a890", "mat": "ironbar" },
+  "spellecho":  { "n": "Spell Echo",   "skill": "icelance",   "when": "spell",   "cd": 5,  "on": ["weapon"], "color": "#a0f0ff", "mat": "frostcore" },
+  "warbeat":    { "n": "War Drum",     "skill": "warcry",     "when": "timer",   "cd": 15, "on": ["armor"],  "color": "#e05a4a", "mat": "bloodroot", "p": 15 },
+  "quickening": { "n": "Quickening",   "skill": "accelerate", "when": "lowmana", "cd": 30, "on": ["armor"],  "color": "#7ae0d0", "mat": "moonpetal" }
+ }
+}

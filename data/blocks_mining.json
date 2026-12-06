@@ -1,22 +1,22 @@
 {
  "_help": "Mining (2026-12-05; scripts/CaveGen.cs, scripts/MineSites.cs, BlockGen.cs OverworldGen). 'blocks' = more block kinds, merged by Blocks.Load after data/blocks.json (same format as its 'blocks'; their KayKit tiles are in data/blocks.json kaykit.tiles, painted by tools/kaykit/block_atlas.py). Ores drop pack materials (data/gather.json materials: copperore, silverore, mithrilore, adamantore). Gem ores drop nothing by themselves: breaking one drops a real loose gem ('gems' below; data/gems.json types). Crystal blocks glow and light caves. monster_spawner = an iron cage that spawns monsters ('spawner' below); breaking it stops it and drops loot. 'gen' = how the overworld underground is made: every number counts BLOCKS (one block = data/blocks.json world.size metres) unless it says metres; y is the block row (0 = sea level; the floor is world.minY, its lowest world.bedrock rows are bedrock). Everything is made per chunk from 'seed' and the chunk's position, so every machine makes the same underground.",
  "blocks": {
-  "copper_ore":   { "n": "Copper Ore",   "hardness": 2.5, "tool": "pickaxe", "drops": "copperore", "mat": { "gothic": "G_Rock", "color": "#c8805a", "tile": 1 } },
-  "silver_ore":   { "n": "Silver Ore",   "hardness": 4.0, "tool": "pickaxe", "drops": "silverore", "mat": { "gothic": "G_Rock", "color": "#d8dee6", "tile": 1 } },
-  "mithril_ore":  { "n": "Mithril Ore",  "hardness": 8.0, "tool": "pickaxe", "drops": "mithrilore", "mat": { "gothic": "G_Rock", "color": "#7ae0ec", "glow": 0.15, "tile": 1 } },
-  "adamant_ore":  { "n": "Adamant Ore",  "hardness": 16.0, "tool": "pickaxe", "drops": "adamantore", "mat": { "gothic": "G_Rock", "color": "#a060e0", "glow": 0.2, "tile": 1 } },
-  "ruby_ore":     { "n": "Ruby Ore",     "hardness": 9.0, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#e0303c", "glow": 0.3, "tile": 1 } },
-  "sapphire_ore": { "n": "Sapphire Ore", "hardness": 9.0, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#3a6ae8", "glow": 0.3, "tile": 1 } },
-  "emerald_ore":  { "n": "Emerald Ore",  "hardness": 9.0, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#30d068", "glow": 0.3, "tile": 1 } },
-  "topaz_ore":    { "n": "Topaz Ore",    "hardness": 9.0, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#f0b030", "glow": 0.3, "tile": 1 } },
-  "diamond_ore":  { "n": "Diamond Ore",  "hardness": 12.0, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#e0f6ff", "glow": 0.35, "tile": 1 } },
-  "onyx_ore":     { "n": "Onyx Ore",     "hardness": 9.0, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#7a4ac8", "glow": 0.3, "tile": 1 } },
+  "copper_ore":   { "n": "Copper Ore",   "hardness": 2.5, "tier": 1, "wear": 2, "tool": "pickaxe", "drops": "copperore", "mat": { "gothic": "G_Rock", "color": "#c8805a", "tile": 1 } },
+  "silver_ore":   { "n": "Silver Ore",   "hardness": 4.0, "tier": 2, "wear": 3, "tool": "pickaxe", "drops": "silverore", "mat": { "gothic": "G_Rock", "color": "#d8dee6", "tile": 1 } },
+  "mithril_ore":  { "n": "Mithril Ore",  "hardness": 8.0, "tier": 4, "wear": 4.5, "tool": "pickaxe", "drops": "mithrilore", "mat": { "gothic": "G_Rock", "color": "#7ae0ec", "glow": 0.15, "tile": 1 } },
+  "adamant_ore":  { "n": "Adamant Ore",  "hardness": 16.0, "tier": 6, "wear": 6, "tool": "pickaxe", "drops": "adamantore", "mat": { "gothic": "G_Rock", "color": "#a060e0", "glow": 0.2, "tile": 1 } },
+  "ruby_ore":     { "n": "Ruby Ore",     "hardness": 9.0, "tier": 4, "wear": 5, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#e0303c", "glow": 0.3, "tile": 1 } },
+  "sapphire_ore": { "n": "Sapphire Ore", "hardness": 9.0, "tier": 4, "wear": 5, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#3a6ae8", "glow": 0.3, "tile": 1 } },
+  "emerald_ore":  { "n": "Emerald Ore",  "hardness": 9.0, "tier": 4, "wear": 5, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#30d068", "glow": 0.3, "tile": 1 } },
+  "topaz_ore":    { "n": "Topaz Ore",    "hardness": 9.0, "tier": 4, "wear": 5, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#f0b030", "glow": 0.3, "tile": 1 } },
+  "diamond_ore":  { "n": "Diamond Ore",  "hardness": 12.0, "tier": 5, "wear": 6, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#e0f6ff", "glow": 0.35, "tile": 1 } },
+  "onyx_ore":     { "n": "Onyx Ore",     "hardness": 9.0, "tier": 4, "wear": 5, "tool": "pickaxe", "drops": "", "mat": { "gothic": "G_Rock", "color": "#7a4ac8", "glow": 0.3, "tile": 1 } },
   "crystal_cyan":   { "n": "Cyan Crystal",   "step": "stone", "hardness": 1.2, "tool": "pickaxe", "drops": "crystal", "dropChance": 0.75, "light": { "color": "5ff0ff", "range": 6, "energy": 1.0 }, "mat": { "color": "#5ff0ff", "glow": 1.2, "rough": 0.2 } },
   "crystal_violet": { "n": "Violet Crystal", "step": "stone", "hardness": 1.2, "tool": "pickaxe", "drops": "arcanedust", "dropChance": 0.8, "light": { "color": "b47aff", "range": 6, "energy": 1.0 }, "mat": { "color": "#b47aff", "glow": 1.2, "rough": 0.2 } },
   "crystal_rose":   { "n": "Rose Crystal",   "step": "stone", "hardness": 1.2, "tool": "pickaxe", "drops": "gemdust", "dropChance": 0.6, "light": { "color": "ff6ab4", "range": 6, "energy": 1.0 }, "mat": { "color": "#ff6ab4", "glow": 1.2, "rough": 0.2 } },
   "crystal_amber":  { "n": "Amber Crystal",  "step": "stone", "hardness": 1.2, "tool": "pickaxe", "drops": "crystal", "dropChance": 0.6, "light": { "color": "ffb43a", "range": 6, "energy": 1.0 }, "mat": { "color": "#ffb43a", "glow": 1.2, "rough": 0.2 } },
   "crystal_green":  { "n": "Green Crystal",  "step": "stone", "hardness": 1.2, "tool": "pickaxe", "drops": "crystal", "dropChance": 0.6, "light": { "color": "5aff8a", "range": 6, "energy": 1.0 }, "mat": { "color": "#5aff8a", "glow": 1.2, "rough": 0.2 } },
-  "monster_spawner": { "n": "Monster Spawner", "step": "stone", "hardness": 3.5, "tool": "pickaxe", "see": true, "drops": "", "light": { "color": "ff5a3a", "range": 5, "energy": 0.9 }, "mat": { "gothic": "G_Metal_Iron", "color": "#6a6c78", "alpha": 0.99, "rough": 0.5, "tile": 1 } }
+  "monster_spawner": { "n": "Monster Spawner", "step": "stone", "hardness": 3.5, "tier": 0, "wear": 3, "tool": "pickaxe", "see": true, "drops": "", "light": { "color": "ff5a3a", "range": 5, "energy": 0.9 }, "mat": { "gothic": "G_Metal_Iron", "color": "#6a6c78", "alpha": 0.99, "rough": 0.5, "tile": 1 } }
  },
  "gen": {
   "seed": 7331,

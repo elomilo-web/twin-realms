@@ -40,6 +40,7 @@ public static class LootTables
             _bonusPer = JsonUtil.F(ra, "bonusPerPoint", _bonusPer);
         }
         if (r.TryGetProperty("dungeonDrop", out var dd)) { _perDepth = JsonUtil.F(dd, "bonusPerDepth", _perDepth); _perTier = JsonUtil.F(dd, "bonusPerTier", _perTier); }
+        if (r.TryGetProperty("gearDrops", out var gd)) { _gearMul = JsonUtil.F(gd, "monsterMul", _gearMul); _chestExtra = JsonUtil.F(gd, "chestExtra", _chestExtra); }
         if (r.TryGetProperty("dungeons", out var ds))
             foreach (var p in ds.EnumerateObject())
             {
@@ -66,6 +67,17 @@ public static class LootTables
                 Sets[p.Name] = s;
             }
     }
+
+    // ------------------------------------------------------------------ how often gear drops (2026-12-05, data/loot.json gearDrops)
+    static float _gearMul = .15f, _chestExtra = .15f;
+    /// <summary>
+    /// The chance a kill drops a weapon or armour piece (the owner: "make weapons and armor drops a lot more rare"): a chance below 1
+    /// (ordinary monsters, pack leaders, upgraded monsters, zone bonuses) times gearDrops.monsterMul; a sure drop (1: bosses, chests,
+    /// spawners) stays sure. Loot.DropFrom and the online host's NetParty.DropLoot both ask this; rarity weights are untouched.
+    /// </summary>
+    public static float GearChance(float chance) { Load(); return chance >= 1f ? chance : chance * _gearMul; }
+    /// <summary>A Props chest's second item roll (was 0.45).</summary>
+    public static float ChestExtra { get { Load(); return _chestExtra; } }
 
     // ------------------------------------------------------------------ rarity and drops
     /// <summary>Rarity 0..4 by weight; each point of loot bonus multiplies rarity r's weight by (1 + bonusPerPoint x bonus x r).</summary>

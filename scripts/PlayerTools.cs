@@ -85,7 +85,8 @@ public static class ToolHud
         string why = ToolDb.Why(def, h, Game.D); if (why != "") return why;
         float tm = ToolDb.DigTime(def, h); var (_, _, right) = ToolDb.Power(h, def.Tool);
         string tool = def.Tool == "" ? "any tool" : (right ? "right tool" : "best with a " + ToolDb.KindName(def.Tool).ToLowerInvariant());
-        return $"{def.Name}   ·   hardness {def.Hardness:0.#}   ·   {tool}   ·   {tm:0.0#} s";
+        int tier = ToolDb.TierOf(def);   // 2026-12-05 block tiers (docs/MINING.md): what it needs and what it costs the tool
+        return $"{def.Name}   ·   {(tier > 0 ? "tier " + tier : "any tier")}   ·   {tool}   ·   {tm:0.0#} s" + (h.Item != null ? $"   ·   -{ToolDb.WearOf(def):0.#} durability" : "");
     }
     static void Txt(Control c, Font f, Vector2 at, string t, int size, Color col, HorizontalAlignment al, float width)
     {

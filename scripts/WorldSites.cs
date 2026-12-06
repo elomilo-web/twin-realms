@@ -85,6 +85,7 @@ public static class WorldSites
                 foreach (var c in keep) if ((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z) < (c.r + kc.Radius) * (c.r + kc.Radius)) return false;
                 foreach (var s in Sites) { float g = Mathf.Max(minGap, s.Kind == kc.Name ? kc.Gap : minGap); if ((x - s.X) * (x - s.X) + (z - s.Z) * (z - s.Z) < g * g) return false; }
                 float g0 = World.GroundAt(x, z); if (g0 < Lands.WaterAt(x, z) + clear) return false;
+                if (!Water.DryDisc(x, z, kc.Radius + 2f, clear)) return false;   // the whole footprint and its edge dry (cellars dig down: never under a lake)
                 for (int ring = 0; ring < 2; ring++)
                 {
                     float rr = ring == 0 ? Mathf.Min(kc.Radius, 3f) : kc.Radius; if (ring == 1 && kc.Radius <= 3f) break;

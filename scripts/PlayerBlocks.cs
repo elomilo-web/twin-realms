@@ -237,8 +237,9 @@ public partial class Player
                     byte dm = a.GetMeta(t.b.X, t.b.Y, t.b.Z);
                     var doorCells = def.Shape == "door" ? BlockUse.DoorCells(a, t.b.X, t.b.Y, t.b.Z) : null;
                     var doorAnchor = def.Shape == "door" ? BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z) : t.b;
+                    bool yields = ToolDb.Yields(def, held);   // below the block's tier: no drop and no XP (docs/MINING.md)
                     bool dug = ToolDb.Dig(this, held, t.b, def);   // BlockFx.Dig + the held tool's wear and runes: Silk Touch, Fortune, Vein Miner (Tools.cs)
-                    if (dug) MinedBlock(t.b, def);   // F-24: mining / woodcutting XP and perks
+                    if (dug && yields) MinedBlock(t.b, def);   // F-24: mining / woodcutting XP and perks
                     if (dug) Stead.Dug(t.b, def, dm);   // A-24 / A-26: a crop gives its seed back, a forge what it held
                     if (dug && doorCells != null)   // the rest of the door goes too (no second drop)
                     {

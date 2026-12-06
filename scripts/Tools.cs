@@ -102,10 +102,10 @@ public static class ToolDb
     /// that slot in build mode puts it in the hand. There is no separate tool selector any more.</summary>
     public static void Hold(PlayerStats d, Item it)
     {
-        if (it.Tool == null) return; if (it.Uid == 0) it.Uid = NewUid(d);
+        if (it.Tool == null) return; if (Durability.Broken(it)) { Break(it); return; } if (it.Uid == 0) it.Uid = NewUid(d);
         int at = Player.Instance?.BarAssign(BuilderBox.ToolKey(it)) ?? 0; Sfx.Play("click", .5f, 1.25f);
         string where = at > 0 ? $"on build slot {at}: choose that slot in build mode ({Inputs.KeyOf(Inputs.BuildMode)}) to hold it" : "not on the build hotbar";
-        Ui.Note(Durability.Broken(it) ? $"{it.Name} is worn out: it works like bare hands until a smith repairs it ({where})" : $"{it.Name} is {where}", Durability.Broken(it) ? new Color(1f, .6f, .5f) : UiTheme.Highlight);
+        Ui.Note($"{it.Name} is {where}", UiTheme.Highlight);
     }
     /// <summary>A new tool (forged, bought): onto an empty build hotbar slot if there is one.</summary>
     public static void ToBar(Item it) { if (it.Tool != null) Player.Instance?.BarAddTool(BuilderBox.ToolKey(it)); }
@@ -116,6 +116,7 @@ public static class ToolDb
     /// </summary>
     public static void Ensure(PlayerStats d)
     {
+        PurgeBroken(d);   // 2026-12-05: worn-out tools of older saves break now (nothing at 0 durability is ever held)
         if (d.ToolsVer >= 1) return; Load(); d.ToolsVer = 1;
         if (d.Inv.Any(x => x.Tool != null)) return;
         string held = d.HeldTool ?? "";
@@ -151,8 +152,73 @@ public static class ToolDb
     public static HeldTool Tool(string kind, int t) => new(kind + ":" + t, Name(kind, t), kind, t, "", null);
     public static HeldTool Of(Item it) => new("tool:" + it.Uid, it.Name, it.Tool ?? "", it.Tier, "", it);
     public static HeldTool Weapon(string wt, Item? it = null, string key = "wpn") => wt is "" or "unarmed" ? Hand : new(key, it?.Name ?? Weapons.Get(wt).Name, "", 0, wt, it);
-    /// <summary>A held tool item at 0 durability: it works like bare hands.</summary>
+    /// <summary>A held tool item at 0 durability: it works like bare hands (since 2026-12-05 such a tool breaks and is gone: <see cref="Break"/>; kept as a guard).</summary>
     public static bool Worn(HeldTool h) => h.IsTool && h.Item != null && Durability.Broken(h.Item);
+
+    /// <summary>
+    /// A tool item at 0 durability breaks (2026-12-05, the owner: "zero durability tools break and are deleted"): it leaves the pack, the
+    /// stash, the Builder's Box and the build hotbar, with a note and a sound. Durability.Wear calls it the moment a tool reaches 0;
+    /// <see cref="PurgeBroken"/> clears worn-out tools of older saves, so no 0-durability tool is ever held.
+    /// </summary>
+    public static void Break(Item it, bool quiet = false)
+    {
+        var d = Game.D; if (d == null || it.Tool == null) return;
+        d.Inv.Remove(it); d.Stash.Remove(it); d.BoxTools?.Remove(it);
+        string key = "tool:" + it.Uid; if (d.BuildBar is { } bar) for (int i = 0; i < bar.Count; i++) if (bar[i] == key) bar[i] = "";
+        if (!quiet) { Ui.Note($"Your {it.Name} broke", new Color(1f, .45f, .35f)); Sfx.Play("wood_hit", 1f, .55f); Sfx.Play("block", .7f, .6f); }
+        Game.Notify();
+    }
+    /// <summary>Saves from before tools broke: a tool already at 0 durability breaks now (Ensure, on load).</summary>
+    public static void PurgeBroken(PlayerStats d)
+    {
+        foreach (var it in d.Inv.Concat(d.Stash).Concat(d.BoxTools ?? new()).Where(x => x.Tool != null && Durability.Broken(x)).ToList()) Break(it);
+    }
+
+    // ---------------------------------------------------------------- block tiers (2026-12-05, docs/MINING.md)
+    // the owner: "some blocks cost more durability to mine and higher grade block must have higher tier tool or else no yield and very long
+    // gather times". Every block has a tier (0 = bare hands .. 7 = adamant, data/tools.json tiers) and a wear cost per block dug.
+    /// <summary>The highest tier of a kind whose harvest hardness stays at or under 'hard' (0 = none): what a weapon counts as.</summary>
+    static int TierAt(string kind, float hard) { int best = 0; for (int t = 1; t <= Tiers(kind); t++) if (MaxHard(kind, t) <= hard + .001f) best = t; return best; }
+    /// <summary>
+    /// A block's mining tier: its data "tier", else 0 for soft blocks (hardness at or under dig.handMaxHardness), blocks of no tool and
+    /// non-gated blocks the first tier already covers (logs, planks, dirt: bare hands still gather them), else the weakest tier of its
+    /// tool kind whose maxHardness reaches its hardness (one above the best tier when none does).
+    /// </summary>
+    public static int TierOf(BlockDef b)
+    {
+        if (!b.Breakable) return 0; if (b.Tier >= 0) return b.Tier;
+        if (b.Tool == "" || b.Hardness <= HandMax) return 0;
+        int n = Needed(b.Tool, b.Hardness);
+        if (!Gated(b.Tool) && n == 1) return 0;
+        return n == 0 ? Tiers(b.Tool) + 1 : n;
+    }
+    /// <summary>The tier what is held counts as on a block of tool kind 'tool': a whole tool of that kind its own tier, a weapon that works
+    /// as that kind (dig.weaponTools) the tier its weaponMaxHardness reaches, anything else (bare hands, a wrong tool, an item) 0.</summary>
+    public static int TierFor(HeldTool h, string tool)
+    {
+        if (tool == "") return 0;
+        if (h.IsTool) return !Worn(h) && h.Kind == tool ? h.Tier : 0;
+        if (h.IsWeapon && WeaponSpeed(h.Wt, tool) > 0) return TierAt(tool, F("dig.weaponMaxHardness", 4f));
+        return 0;
+    }
+    /// <summary>The block gives its drop when dug with what is held: the held tier reaches the block's tier.</summary>
+    public static bool Yields(BlockDef b, HeldTool h) => TierFor(h, b.Tool) >= TierOf(b);
+    /// <summary>Tool durability one dug block costs: its data "wear", else dig.wearByTier[its tier] (x data/tools.json wear.dig).</summary>
+    public static float WearOf(BlockDef b)
+    {
+        if (b.Wear >= 0) return b.Wear;
+        int t = TierOf(b);
+        if (Blocks.Node("dig.wearByTier") is { ValueKind: JsonValueKind.Array } a && a.GetArrayLength() > 0) return a[Math.Clamp(t, 0, a.GetArrayLength() - 1)].GetSingle();
+        return 1f + t * .5f;
+    }
+    /// <summary>The tool a block needs for its yield, by name ("Iron Pickaxe"), or "" when bare hands do.</summary>
+    public static string NeedName(BlockDef b) { int t = TierOf(b); return t <= 0 || b.Tool == "" ? "" : t > Tiers(b.Tool) ? "a better " + KindName(b.Tool).ToLowerInvariant() + " than any forged yet" : Name(b.Tool, t); }
+    static string AnA(string s) => s.StartsWith("a ") ? s : s.Length > 0 && "AEIOUaeiou".Contains(s[0]) ? "an " + s : "a " + s;
+    /// <summary>The cue while aiming at a block the held thing is below the tier of ("" = it yields).</summary>
+    public static string UnderCue(BlockDef b, HeldTool h) => !b.Breakable || Yields(b, h) ? "" : $"{b.Name} needs {AnA(NeedName(b).ToLowerInvariant())} or better   ·   dug with this it yields nothing (x{F("dig.underTierTimeMul", 6f):0.#} slower)";
+    static ulong _noYieldMs;
+    /// <summary>True while ToolDb.Dig breaks a block the held thing is below the tier of: BlockFx.Dig drops nothing.</summary>
+    public static bool NoYield { get; private set; }
 
     // (2026-12-05: the tool belt and its selector are gone: what is held is the chosen build hotbar slot, Player.Held in PlayerTools.cs)
 
@@ -171,14 +237,14 @@ public static class ToolDb
         }
         return (F("dig.handSpeed", 1f), HandMax, false);
     }
-    /// <summary>Seconds to break a block with what is held; infinity = it cannot (unbreakable, too hard for this tier, or needs a kind not held).</summary>
+    /// <summary>Seconds to break a block with what is held; infinity = it cannot (unbreakable). Below the block's tier (2026-12-05) it still
+    /// breaks, dig.underTierTimeMul times slower, and yields nothing (<see cref="Yields"/>); before, it could not be broken at all.</summary>
     public static float DigTime(BlockDef b, HeldTool h)
     {
         if (!b.Breakable) return float.PositiveInfinity;
-        var (sp, mh, right) = Power(h, b.Tool);
-        if (right && b.Hardness > mh) return float.PositiveInfinity;
-        if (!right && Gated(b.Tool) && b.Hardness > HandMax) return float.PositiveInfinity;
-        return Mathf.Max(.05f, b.Hardness / Mathf.Max(.05f, sp) * F("dig.sizeTimeMul", 1f));
+        var (sp, _, _) = Power(h, b.Tool);
+        float t = Mathf.Max(.05f, b.Hardness / Mathf.Max(.05f, sp) * F("dig.sizeTimeMul", 1f));
+        return Yields(b, h) ? t : t * F("dig.underTierTimeMul", 6f);
     }
     /// <summary>The weakest tier of a kind that breaks this hardness (0 = none): its harvest level.</summary>
     public static int Needed(string kind, float hardness) { for (int t = 1; t <= Tiers(kind); t++) if (MaxHard(kind, t) >= hardness) return t; return 0; }
@@ -186,13 +252,12 @@ public static class ToolDb
     public static string Why(BlockDef b, HeldTool h, PlayerStats d)
     {
         if (!b.Breakable) return b.Name + " cannot be broken";
-        if (!float.IsInfinity(DigTime(b, h))) return "";
-        if (Worn(h)) return $"Your {h.Name} is worn out: have a smith repair it";
-        int t = Needed(b.Tool, b.Hardness); if (t == 0) return b.Name + " is too hard for any " + KindName(b.Tool).ToLowerInvariant();
+        if (Yields(b, h)) return "";
+        int t = TierOf(b);
         // a tool in the pack that can do it: say so (and how to switch)
-        if (Owned(d).FirstOrDefault(x => x.Tool == b.Tool && !Durability.Broken(x) && MaxHard(b.Tool, x.Tier) >= b.Hardness) is { } own)
-            return $"{b.Name} needs a {KindName(b.Tool).ToLowerInvariant()}: choose your {own.Name} on the build hotbar";
-        return $"{b.Name} needs a {Name(b.Tool, t)} or better (harvest level {t}; forge one at a smith)";
+        if (Owned(d).FirstOrDefault(x => x.Tool == b.Tool && !Durability.Broken(x) && x.Tier >= t) is { } own)
+            return $"{b.Name} needs {AnA(NeedName(b).ToLowerInvariant())} or better: choose your {own.Name} on the build hotbar (this yields nothing)";
+        return UnderCue(b, h);
     }
 
     /// <summary>
@@ -219,7 +284,8 @@ public static class ToolDb
 
     // ---------------------------------------------------------------- use: wear, and the tool runes
     /// <summary>One use of the held tool item ("dig", "chop", "till", "vein": data/tools.json wear): durability off (Unbreaking may save it).</summary>
-    public static void Use(HeldTool h, string what) { if (h.IsTool && h.Item is { } it && !Durability.Broken(it)) Durability.Wear(it, W(what)); }
+    /// <param name="mul">the work's own cost: a dug block's <see cref="WearOf"/> (stone more than dirt, ore more again).</param>
+    public static void Use(HeldTool h, string what, float mul = 1f) { if (h.IsTool && h.Item is { } it && !Durability.Broken(it)) Durability.Wear(it, W(what) * mul); }
 
     static bool _silk;
     /// <summary>BlockFx.Dig's drop while a Silk Touch tool digs: the block itself (plain blocks whose drop is something else, ore above all); null = the usual drop.</summary>
@@ -232,12 +298,13 @@ public static class ToolDb
     /// </summary>
     public static bool Dig(Player p, HeldTool h, Vector3I b, BlockDef def)
     {
-        var it = h.IsTool ? h.Item : null; bool right = it != null && h.Kind == def.Tool && !Worn(h);
-        _silk = right && Inscriptions.Key(it, "silk") > 0;
-        bool dug; try { dug = BlockFx.Dig(b.X, b.Y, b.Z); } finally { _silk = false; }
+        var it = h.IsTool ? h.Item : null; bool yields = Yields(def, h), right = it != null && h.Kind == def.Tool && !Worn(h) && yields;
+        _silk = right && Inscriptions.Key(it, "silk") > 0; NoYield = !yields;
+        bool dug; try { dug = BlockFx.Dig(b.X, b.Y, b.Z); } finally { _silk = false; NoYield = false; }
         if (!dug) return false;
-        if (h.IsTool) Use(h, "dig");
-        if (!right || it == null) return true;
+        if (!yields && Time.GetTicksMsec() - _noYieldMs > 4000) { _noYieldMs = Time.GetTicksMsec(); Ui.Note($"Nothing gathered: {def.Name} needs {AnA(NeedName(def).ToLowerInvariant())} or better", new Color(1f, .62f, .5f)); }
+        if (h.IsTool) Use(h, "dig", WearOf(def));   // may break the tool (Durability.Wear -> Break)
+        if (!right || it == null || Durability.Broken(it)) return true;
         Fortune(it, def, b);
         int vein = Mathf.RoundToInt(Inscriptions.Key(it, "vein"));
         if (vein > 0 && Veined(def) && BlockWorld.I?.Area is { } a)
@@ -249,10 +316,10 @@ public static class ToolDb
                 for (int dx = -1; dx <= 1 && done < vein; dx++) for (int dy = -1; dy <= 1 && done < vein; dy++) for (int dz = -1; dz <= 1 && done < vein; dz++)
                 {
                     var n = c + new Vector3I(dx, dy, dz); if (!seen.Add(n) || a.Get(n.X, n.Y, n.Z) != id) continue;
-                    if (Durability.Broken(it) || float.IsInfinity(DigTime(def, h))) { q.Clear(); done = vein; break; }
+                    if (Durability.Broken(it) || !Yields(def, h)) { q.Clear(); done = vein; break; }
                     _silk = Inscriptions.Key(it, "silk") > 0; bool ok; try { ok = BlockFx.Dig(n.X, n.Y, n.Z); } finally { _silk = false; }
                     if (!ok) continue;
-                    done++; q.Enqueue(n); Use(h, "vein"); p.MinedBlock(n, def); Fortune(it, def, n);
+                    done++; q.Enqueue(n); Use(h, "vein", WearOf(def)); p.MinedBlock(n, def); Fortune(it, def, n);
                 }
             }
         }
@@ -343,7 +410,7 @@ public static class ToolDb
     /// <summary>The mining-mode HUD line for what is held (ToolHud).</summary>
     public static string HeldLine(HeldTool h)
     {
-        string dur = h.Item is { } it && Durability.Has(it) ? (Durability.Broken(it) ? "   ·   WORN OUT: repair at a smith" : $"   ·   {Mathf.RoundToInt(Durability.Frac(it) * 100)}% durability") : "";
+        string dur = h.Item is { } it && Durability.Has(it) ? $"   ·   {Mathf.RoundToInt(Durability.Frac(it) * 100)}% durability (breaks at 0)" : "";
         return $"{h.Name}   ·   harvest level {h.Tier}   ·   speed x{SpeedOf(h):0.#}, breaks hardness {MaxHard(h.Kind, h.Tier):0.#}" + dur;
     }
 

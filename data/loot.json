@@ -2,6 +2,10 @@
   "_help": "Loot: rarity weights, per-dungeon drop tables, set gear, disassembly scraps and crafting. rarity.weights = chance weight of Common..Legendary; every point of loot bonus multiplies the weight of rarity r by (1 + bonusPerPoint * bonus * r), so deeper floors and upgraded monsters shift drops toward rarer items. dungeons.<key>: slots = slot weights for items dropped there, elements = element weights (element ids from data/gear_fx.json, '' = none), uniqueChance = chance (plus uniquePerDepth per floor) that a dropped item is one of that dungeon's named uniques, uniques = named items (statMul multiplies the rolled stats, minDepth = first floor it can drop), set = that dungeon's set id. sets.<id>: minDepth = first floor its pieces drop, chance = per kill (boss = bossChance, upgraded monster = eliteChance), perDepth adds to every chance per floor past minDepth; bonuses = { pieces worn: { stat key from docs/STATS.md: value } }.",
   "rarity": { "weights": [55, 27, 12, 4.5, 1.5], "bonusPerPoint": 0.35 },
   "dungeonDrop": { "bonusPerDepth": 0.45, "bonusPerTier": 1.5 },
+  "gearDrops": {
+    "_help": "2026-12-05 (the owner: 'make weapons and armor drops a lot more rare'; scripts/LootTables.cs GearChance, Loot.DropFrom, NetParty.DropLoot, Props.cs). monsterMul multiplies every item-drop chance below 1, i.e. ordinary kills: data/tuning.json game.monsters itemChance 0.2 (+ shadowItemChance, upgradeItemChance per upgrade, data/zones.json itemChance and leaderItemChance) now drops gear at 0.15 x that (a plain overworld monster 20% -> 3%, about one in seven of before). Sure drops (chance 1: bosses' two guaranteed items, Props chests, monster spawners) stay sure; the boss's third roll (0.6) becomes 0.09. Set pieces (sets.*.chance) were cut the same way below; rarity.weights are untouched, so rarer qualities stay as rare against each other as before. chestExtra = a Props chest's second item roll (was 0.45). The breakable props' 'gear' entries (data/breakables.json tables) were cut too. Quest, story and raid rewards are not drops and are unchanged.",
+    "monsterMul": 0.15, "chestExtra": 0.15
+  },
   "dungeons": {
     "barrow": {
       "slots": { "weapon": 22, "armor": 14, "shield": 10, "head": 18, "hands": 8, "feet": 8, "cape": 12, "trinket": 8 },
@@ -92,7 +96,7 @@
     "barrowlord": {
       "name": "Regalia of the Barrow Lord", "prefix": "Barrowlord's", "color": "#3fe0c0", "elem": "shadow",
       "pieces": ["weapon", "head", "armor", "cape", "trinket"],
-      "minDepth": 10, "chance": 0.004, "eliteChance": 0.015, "bossChance": 0.3, "perDepth": 0.1,
+      "minDepth": 10, "chance": 0.0006, "eliteChance": 0.003, "bossChance": 0.3, "perDepth": 0.1, "_was": "chance 0.004, eliteChance 0.015 before 2026-12-05 (gearDrops)",
       "statMul": 1.25,
       "bonuses": {
         "2": { "hpP": 12, "res_shadow": 20 },
@@ -104,7 +108,7 @@
     "warchief": {
       "name": "Trophies of the Warchief", "prefix": "Warchief's", "color": "#9ee03f", "elem": "venom",
       "pieces": ["weapon", "shield", "hands", "feet", "head"],
-      "minDepth": 10, "chance": 0.004, "eliteChance": 0.015, "bossChance": 0.3, "perDepth": 0.1,
+      "minDepth": 10, "chance": 0.0006, "eliteChance": 0.003, "bossChance": 0.3, "perDepth": 0.1, "_was": "chance 0.004, eliteChance 0.015 before 2026-12-05 (gearDrops)",
       "statMul": 1.25,
       "bonuses": {
         "2": { "aspd": 10, "poisonChance": 15 },
@@ -116,7 +120,7 @@
     "colossus": {
       "name": "Shell of the Ashen Colossus", "prefix": "Colossus", "color": "#ff7a3f", "elem": "fire",
       "pieces": ["weapon", "armor", "hands", "feet", "cape"],
-      "minDepth": 10, "chance": 0.004, "eliteChance": 0.015, "bossChance": 0.3, "perDepth": 0.1,
+      "minDepth": 10, "chance": 0.0006, "eliteChance": 0.003, "bossChance": 0.3, "perDepth": 0.1, "_was": "chance 0.004, eliteChance 0.015 before 2026-12-05 (gearDrops)",
       "statMul": 1.25,
       "bonuses": {
         "2": { "def": 12, "res_fire": 25 },
@@ -129,7 +133,7 @@
       "_help": "2026-12-05: the Shadow Realm's gear set: drops from the realm's monsters (data/loot.json dungeons.shadow; elites and the Umbral Lord more often).",
       "name": "Umbral Vestments", "prefix": "Umbral", "color": "#c070ff", "elem": "shadow",
       "pieces": ["weapon", "head", "armor", "hands", "feet"],
-      "minDepth": 10, "chance": 0.006, "eliteChance": 0.03, "bossChance": 0.4, "perDepth": 0.0,
+      "minDepth": 10, "chance": 0.001, "eliteChance": 0.006, "bossChance": 0.4, "perDepth": 0.0, "_was": "chance 0.006, eliteChance 0.03 before 2026-12-05 (gearDrops)",
       "statMul": 1.25,
       "bonuses": {
         "2": { "res_shadow": 25, "hpP": 10 },

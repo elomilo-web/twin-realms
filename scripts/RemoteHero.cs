@@ -207,7 +207,12 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
     {
         var sk = a.Skel;
         if (sk != null && IsInstanceValid(sk) && (_pose == null || !IsInstanceValid(_pose) || _pose.GetParent() != sk) && code != 0) { _pose = new HeroPose { Name = "HeroPose" }; sk.AddChild(_pose); }
-        if (code != _dk) { _dk = code; _dEl = prog * dur; } else _dEl += dt;
+        if (code != _dk)
+        {
+            _dk = code; _dEl = prog * dur;
+            if (code is 2 or 3 && Tune.F("afterImage.sidestep", 1) > .5f && Tune.F("afterImage.remote", 1) > .5f) AfterImage.Trail(a, Mathf.Max(.05f, dur * (1f - prog)));   // their side step leaves ghosts too
+        }
+        else _dEl += dt;
         float u = dur > .01f ? Mathf.Clamp(_dEl / dur, 0, 1) : 0f;
         if (dur > .01f && Mathf.Abs(u - prog) > .25f) { _dEl = prog * dur; u = prog; }   // drifted from the packets: catch up
         bool crouch = a.HasClip("rollBase");

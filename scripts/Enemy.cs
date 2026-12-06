@@ -753,6 +753,8 @@ public partial class Enemy : CharacterBody3D, IDamageable
             }
         if (!Summoned && !noDrops && DefOverride == null && !Arena) BlockDrops.Roll(this, netKill, mats);   // F-44: building blocks instead of mining on the online server (data/blockdrops.json)
         if (!netKill && !Summoned && !noDrops && DefOverride == null && !Arena) Farm.MobSeeds(GlobalPosition);   // A-24: now and then a seed (data/farm.json seedDrops.mobs)
+        if (!Summoned && !noDrops && DefOverride == null && !Arena && TriggerRunes.RollDrop(Def.Boss) is { } trig) { if (netKill) mats.Append(trig).Append(":1;"); else GatherDb.Give(trig, 1, GlobalPosition); }   // now and then a trigger rune (data/runes_trigger.json loot)
+        if (killer == Net.MyId && h is { IsPlayer: true, Remote: false } && p != null) p.RuneEvent("kill");   // "when you slay a foe" trigger runes (TriggerRunes.cs)
         bool lootable = !Summoned && DefOverride == null && !Def.NoLoot && !noDrops;
         int gold = Mathf.RoundToInt(GD.RandRange(Tune.F("monsters.goldMin", 2) + Level * Tune.F("monsters.goldMinPerLevel", 1), Tune.F("monsters.goldMax", 6) + Level * Tune.F("monsters.goldMaxPerLevel", 2)) * (Def.Boss ? Tune.F("monsters.bossGoldMul", 12) : 1) * Tune.F("monsters.goldMul", 1) * zGold);
         float chance = Def.Boss ? 1f : Mathf.Min(1f, Tune.F("monsters.itemChance", .2f) + (Def.Realm == 1 ? Tune.F("monsters.shadowItemChance", .06f) : 0f) + Tune.F("monsters.upgradeItemChance", .06f) * UpgradeCount() + zItem), bonus = (Def.Boss ? Tune.F("monsters.bossLootBonus", 2) : 0) + (Def.Realm == 1 ? Tune.F("monsters.shadowLootBonus", 1) : 0) + _lootBonus + zLoot;
@@ -953,7 +955,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                     // A-04: a target standing on a ledge above (or in a pit below) is out of reach unless this monster is tall enough
                     // (Combat.cs Melee.Reaches): no swinging at the air, it keeps closing in to the foot of the ledge and waits there
                     bool vReach = CanReachUp(pl);
-                    if (dist > Def.Reach * 0.8f || (!vReach && dist > Def.R * _scale + Tune.F("melee.crowdGap", .7f))) move = toP.Normalized() * Def.Spd;
+                    if (dist > Def.Reach * 0.8f || (!vReach && dist > Def.R * _scale + Tune.F("melee.crowdGap", .7f))) move = ChaseDir(toP, pl) * Def.Spd;   // (layered dungeon floors: by the stairs, EnemyAi.cs)
                     if (dist <= Def.Reach + 0.2f && _timer <= 0 && vReach) { _state = State.Wind; _timer = WindTotal; _swingSerial++; Telegraph(); }   // (A-04 stays the gate: no wind-up at a foe it cannot reach; the blow itself is the hitbox)
                 }
                 break;
