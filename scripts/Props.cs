@@ -65,9 +65,10 @@ public partial class Torch : Node3D
             float d2 = cam.GlobalPosition.DistanceSquaredTo(GlobalPosition);
             bool isFar = far > 0 && d2 > far * far;
             if (isFar != _far) { _far = isFar; ShowFlames(Flames && !isFar); }
-            // a block torch glows in the volumetric fog only near the camera (torches.fogNear): every lit froxel costs, and far off the halo is a few pixels
+            // a torch (block torch, wall torch, campfire) glows in the volumetric fog only near the camera (torches.fogNear): every lit froxel costs,
+            // and far off the halo is a few pixels
             float fn = PerfCfg.F("torches.fogNear", 30f);
-            if (HueFlicker && fn > 0) { float fe = d2 < fn * fn ? 2.5f : 0f; if (_l.LightVolumetricFogEnergy != fe) _l.LightVolumetricFogEnergy = fe; }
+            if (fn > 0) { float fe = d2 < fn * fn ? 2.5f : 0f; if (_l.LightVolumetricFogEnergy != fe) _l.LightVolumetricFogEnergy = fe; }
         }
         // shared time-based noise (three sines per torch, phase-shifted): no per-torch state beyond the phase
         float t = Game.PlayTime, f = Mathf.Sin(t * 9f + _ph) * 0.14f + Mathf.Sin(t * 23f + _ph) * 0.07f + (HueFlicker ? Mathf.Sin(t * 3.1f + _ph * 2f) * .05f : 0f);

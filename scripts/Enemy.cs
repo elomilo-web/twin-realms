@@ -108,6 +108,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
 
     public override void _Ready()
     {
+        using var _prof = Prof.Scope(Prof.EnemySpawn);   // frame profiler: a monster made (Prof.cs)
         Def = DefOverride ?? EnemyDb.Get(Type);
         if (DefOverride == null && Mods != null && Mods.Count > 0) Def = Progression.Apply(Def, Mods, out _xpMul, out _lootBonus);
         if (DefOverride != null) { MaxHp = Hp = Def.Hp; Damage = Def.Dmg; }
@@ -161,6 +162,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// <summary>The drawn body (model, procedural animal, character model or built shapes) under a new "Body" node.</summary>
     void BuildShape()
     {
+        using var _prof = Prof.Scope(Prof.EnemyBuild);
         float r = Def.R, s = _scale;
         bool quad = Def.Kind == "quad", dragon = Def.Kind == "dragon", wraith = Def.Kind == "wraith";
         Color col = Def.Color != 0x888888 ? JsonUtil.Hex(Def.Color) : DefaultColor(Type);
@@ -665,6 +667,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public void TakeHit(HitInfo h)
     {
         if (Dead) return;
+        using var _prof = Prof.Scope(Prof.EnemyHit);   // frame profiler part: a blow taken (numbers, statuses, knockback; a kill counts in fx.die too)
         _sleepT = 0;   // struck while asleep (perf: the sleep re-check): think again next tick
         if (IsDummy) { DummyHit(h); return; }   // a training dummy: counts the hit, never dies (TrainingDummy.cs)
         if (h.IsPlayer && !h.Remote) Targeting.NoteHostile(this);   // auto target "monsters you hit"
@@ -735,6 +738,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
 
     void Die(HitInfo? h)
     {
+        using var _prof = Prof.Scope(Prof.EnemyDie);   // frame profiler part: a kill (rewards, drops, quests, effects)
         _fallAxis = Vector3.Up.Cross(_recoilDir); _fallAxis = _fallAxis.LengthSquared() < .0001f ? Vector3.Right : _fallAxis.Normalized(); _dustDone = false; _flT = 0;
         if (h != null && !Duelist && !Scarletta && !IsRaid) { _killT = .08f; KillFlash(true); }
         ClearTele(); _state = State.Dead; _deadT = 0; CollisionLayer = 0; CollisionMask = 1; _label.Visible = false; if (_aura != null) _aura.Visible = false;

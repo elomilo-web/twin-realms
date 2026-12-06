@@ -994,13 +994,14 @@ public static class Lands
                 tc.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = .4f * w * km.Scale, Height = 4f }, Position = new Vector3(q.X, y + 2, q.Y) });
             }
         }
+        var lod = new SkyLod { Name = "SkyLod", Centre = new Vector3(s.X, s.Y, s.Z), Radius = s.R };   // distance detail for this island (SkyLod.cs)
         foreach (var bt in batches.Values)
         {
             var p = Kit.Get(bt.M.Name); if (p == null) continue;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = p.Mesh, InstanceCount = bt.Xf.Count };
             var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * bt.M.Scale), Vector3.Zero) * p.Xf;
             for (int i = 0; i < bt.Xf.Count; i++) { mm.SetInstanceTransform(i, bt.Xf[i] * local); mm.SetInstanceColor(i, bt.Col[i]); }
-            g.AddChild(new MultiMeshInstance3D { Multimesh = mm });
+            var tmi = new MultiMeshInstance3D { Multimesh = mm }; g.AddChild(tmi); lod.Trees.Add(tmi);
         }
         if (Flora.GrassMesh != null && Flora.GrassMat != null && bio != null && bio.Grass > .05f)
         {
@@ -1010,8 +1011,10 @@ public static class Lands
             var gc = new[] { new Color("6c9a28"), new Color("7aaa2c"), new Color("88b232"), new Color("62922a") };
             for (int i = 0; i < xs.Count; i++) { mm.SetInstanceTransform(i, xs[i]); var c = gc[i % gc.Length] * bio.GrassTint; c.A = 1; mm.SetInstanceColor(i, c); }
             if (_skyGrass == null) { _skyGrass = (ShaderMaterial)Flora.GrassMat.Duplicate(); _skyGrass.SetShaderParameter("vox_cut", 0f); }   // field grass hides inside the block square; up here there are no blocks
-            g.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _skyGrass, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            var gmi = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _skyGrass, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            g.AddChild(gmi); lod.Grass = gmi;
         }
+        g.AddChild(lod);
         if (s.Temple)
         {
             float cy = SkyTop(s, s.X, s.Z); var t = new Node3D { Position = new Vector3(s.X, cy, s.Z) }; g.AddChild(t);

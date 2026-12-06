@@ -73,6 +73,7 @@ public partial class Loot : Node3D
 
     public override void _Ready()
     {
+        using var _prof = Prof.Scope(Prof.LootDrop);   // frame profiler part: a drop made (meshes, light, its picture card)
         AddToGroup("loot");
         if (NetId > 0 && Time.GetTicksMsec() - _dropMs < 5000 && GlobalPosition.DistanceTo(_dropPos) < 3f) Hold = true;   // the copy of what we just dropped
         Color c = Gem != null ? GemDb.Col(Gem).Lightened(.1f) : Cube != null ? PetDb.Cube(Cube).Col.Lightened(.15f) : Gold > 0 ? new Color(1, .85f, .2f) : Pot == "hp" ? new Color(.9f, .2f, .25f) : Pot == "mp" ? new Color(.25f, .45f, 1f) : (Item?.Color ?? Colors.White);
@@ -86,7 +87,9 @@ public partial class Loot : Node3D
         else shape = new MeshInstance3D { Mesh = Pot != null ? new CylinderMesh { TopRadius = .1f, BottomRadius = .13f, Height = .3f } : new BoxMesh { Size = new Vector3(.3f, .3f, .3f) }, MaterialOverride = mat };
         AddChild(shape);
         // (fades out with distance: a field of drops after a big fight lit the whole clustered light list far beyond where it shows)
-        AddChild(new OmniLight3D { LightColor = c, OmniRange = 4f, LightEnergy = LootLook.LightEnergy, ShadowEnabled = false, DistanceFadeEnabled = true, DistanceFadeBegin = PerfCfg.F("vfx.lootLightFar", 30f), DistanceFadeLength = 8f });
+        // only the drops nearest the camera keep their light on (vfx.lootLights, LightRank below), and none glows in the volumetric fog
+        _light = new OmniLight3D { LightColor = c, OmniRange = 4f, LightEnergy = LootLook.LightEnergy, ShadowEnabled = false, LightVolumetricFogEnergy = 0f, DistanceFadeEnabled = true, DistanceFadeBegin = PerfCfg.F("vfx.lootLightFar", 30f), DistanceFadeLength = 8f };
+        AddChild(_light); _all.Add(this);
         // the menu picture on a camera-facing card with a rarity halo and ground ring; the shape above until it is ready (LootLook.cs)
         string key = Item != null ? ItemPreview.ForItem(Item) : Pot != null ? "pot:" + Pot : Gem != null ? "gem:" + Gem : Cube != null ? "cube:" + Cube : "";
         if (key != "") LootLook.Add(this, key, Item != null ? Items.RarityColor(Item.Rar) : c, Item?.Rar ?? 9, shape);
@@ -103,8 +106,24 @@ public partial class Loot : Node3D
             AddChild(new Label3D { Text = OwnerName + "'s", FontSize = 26, OutlineSize = 7, PixelSize = .005f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3(0, .55f, 0), Modulate = new Color(.8f, .85f, 1f, .85f) });
     }
 
+    // ---- performance (data/perf.json vfx): drops piled up after a long fight each cast a light and probed the ground every tick
+    OmniLight3D? _light; float _groundT, _groundY = float.NaN; bool _wet;
+    static readonly System.Collections.Generic.List<Loot> _all = new(); static ulong _rankFrame;
+    public override void _ExitTree() { _all.Remove(this); }
+    /// <summary>Once a ~half second for all drops: the vfx.lootLights nearest the camera keep their light.</summary>
+    static void LightRank(Viewport vp)
+    {
+        ulong f = Engine.GetPhysicsFrames(); if (f - _rankFrame < 30 && _rankFrame != 0) return; _rankFrame = f;
+        int cap = (int)PerfCfg.F("vfx.lootLights", 6); var cam = vp.GetCamera3D(); if (cam == null) return;
+        if (cap <= 0 || _all.Count <= cap) { foreach (var l in _all) if (l._light != null && !l._light.Visible) l._light.Visible = true; return; }
+        var cp = cam.GlobalPosition; _all.Sort((a, b) => a.GlobalPosition.DistanceSquaredTo(cp).CompareTo(b.GlobalPosition.DistanceSquaredTo(cp)));
+        for (int i = 0; i < _all.Count; i++) if (_all[i]._light is { } li && li.Visible != i < cap) li.Visible = i < cap;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
+        using var _prof = Prof.Scope(Prof.Loot);
+        LightRank(GetViewport());
         _t += (float)delta; RotateY((float)delta * 2f);
         if (_toss >= 0)
         {
@@ -116,9 +135,17 @@ public partial class Loot : Node3D
         var pl = Player.Instance; if (pl == null || pl.Dead) return;
         var p = GlobalPosition; p.Y = pl.GlobalPosition.Y;
         // settle onto the ground
-        var q = PhysicsRayQueryParameters3D.Create(GlobalPosition + Vector3.Up * 2, GlobalPosition + Vector3.Down * Blocks.F("sim.lootFall", 60f), 1);   // (2026-12-05: was 6 m, so loot hung over deep holes)
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
-        if (Water.SurfaceAt(GlobalPosition) is { } ws && (hit.Count == 0 || ((Vector3)hit["position"]).Y < ws - .1f))
+        // (the ground under a resting drop is probed every .3 s, not every tick; falling or floating drops probe every tick)
+        _groundT -= (float)delta;
+        if (_groundT <= 0 || _vy > 0 || _wet || float.IsNaN(_groundY))
+        {
+            _groundT = .3f + GD.Randf() * .1f;
+            var q = PhysicsRayQueryParameters3D.Create(GlobalPosition + Vector3.Up * 2, GlobalPosition + Vector3.Down * Blocks.F("sim.lootFall", 60f), 1);   // (2026-12-05: was 6 m, so loot hung over deep holes)
+            var h = GetWorld3D().DirectSpaceState.IntersectRay(q); _groundY = h.Count > 0 ? ((Vector3)h["position"]).Y : float.NegativeInfinity;
+        }
+        bool hasGround = !float.IsNegativeInfinity(_groundY) && !float.IsNaN(_groundY);
+        _wet = Water.SurfaceAt(GlobalPosition) is { } ws0 && (!hasGround || _groundY < ws0 - .1f);
+        if (_wet && Water.SurfaceAt(GlobalPosition) is { } ws)
         {   // in water (F-20): float at the surface with a slow bob and drift with the current until the shore
             float dt = (float)delta; var gp = GlobalPosition; var nx = gp + Water.Current(gp.X, gp.Z) * dt;
             if (Water.SurfaceAt(new Vector3(nx.X, ws, nx.Z)) is { } ns && Mathf.Abs(ns - ws) < .5f && Water.DepthAt(nx.X, nx.Z, ns) > .3f) gp = nx;
@@ -126,9 +153,9 @@ public partial class Loot : Node3D
             GlobalPosition = new Vector3(gp.X, Mathf.Lerp(gp.Y, fy, .12f), gp.Z);
             Rotation = new Vector3(Mathf.Sin(_t * 1.7f) * .18f, Rotation.Y, Mathf.Cos(_t * 1.3f) * .15f);   // rocking on the ripples
         }
-        else if (hit.Count > 0)
+        else if (hasGround)
         {
-            var gy = ((Vector3)hit["position"]).Y + .45f + Mathf.Sin(_t * 3f) * .08f; float y0 = GlobalPosition.Y;
+            var gy = _groundY + .45f + Mathf.Sin(_t * 3f) * .08f; float y0 = GlobalPosition.Y;
             if (gy < y0 - .6f) { _vy += Blocks.F("sim.lootAccel", 20f) * (float)delta; GlobalPosition = new Vector3(GlobalPosition.X, Mathf.Max(gy, y0 - _vy * (float)delta), GlobalPosition.Z); }   // the ground under it was dug away: it falls
             else { _vy = 0; GlobalPosition = new Vector3(GlobalPosition.X, Mathf.Lerp(y0, gy, .2f), GlobalPosition.Z); }
         }

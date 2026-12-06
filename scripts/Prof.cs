@@ -37,7 +37,10 @@ public static class Prof
         // parts (a dot: inside whatever system made them, not added to the timed total): effects made, damage numbers, a monster's
         // animation, move and statuses, the hero's spell casts, the strike hit tests
         VfxMake = Id("fx.sparks"), FloatText = Id("fx.text"), EnemyAnim = Id("enemies.anim"), EnemyMove = Id("enemies.move"), EnemyStatus = Id("enemies.status"),
-        EnemyBrain = Id("enemies.brain"), PlayerCast = Id("player.cast"), Strike = Id("player.strike"), Loot = Id("loot");
+        EnemyBrain = Id("enemies.brain"), PlayerCast = Id("player.cast"), Strike = Id("player.strike"), Loot = Id("loot"),
+        // monsters made (spawn: _Ready, the body and model built; a system of its own, it runs wherever AddChild happens), struck, killed;
+        // drops made; a body's model instanced
+        EnemySpawn = Id("spawn"), EnemyBuild = Id("spawn.body"), EnemyHit = Id("fx.hit"), EnemyDie = Id("fx.die"), LootDrop = Id("fx.drop");
 
     public readonly struct Sc : IDisposable
     {

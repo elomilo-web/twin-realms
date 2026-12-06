@@ -28,13 +28,13 @@ public partial class PerfBench : Node
     static Player P => Player.Instance!;
 
     // ---- data/perf.json bench
-    static float _warm = 3, _secs = 16, _spin = .25f, _flySpeed = 8.4f, _flyWarm = 3, _castEvery = .45f, _chEvery = 8, _chHold = 3; static int _fightN = 25, _fightLvl = 3; static ulong _seed = 12345;
+    static float _warm = 3, _secs = 16, _spin = .25f, _flySpeed = 8.4f, _flyWarm = 3, _castEvery = .45f, _chEvery = 8, _chHold = 3; static int _fightN = 25, _fightLvl = 3, _spawnPer = 2; static ulong _seed = 12345;
     static float _ringMin = 6, _ringMax = 14; static string[] _types = { "goblin" }, _spells = { "fire" }; static string _channel = "fire", _dungeon = "barrow";
     static void LoadCfg()
     {
         using var doc = JsonUtil.Load("res://data/perf.json"); if (!doc.RootElement.TryGetProperty("bench", out var b)) return;
         _warm = JsonUtil.F(b, "warmup", _warm); _secs = JsonUtil.F(b, "seconds", _secs); _spin = JsonUtil.F(b, "spin", _spin); _flySpeed = JsonUtil.F(b, "flightSpeed", _flySpeed); _flyWarm = JsonUtil.F(b, "flightWarmup", _flyWarm);
-        _fightN = (int)JsonUtil.F(b, "fightCount", _fightN); _fightLvl = (int)JsonUtil.F(b, "fightLevel", _fightLvl); _castEvery = JsonUtil.F(b, "castEvery", _castEvery);
+        _fightN = (int)JsonUtil.F(b, "fightCount", _fightN); _fightLvl = (int)JsonUtil.F(b, "fightLevel", _fightLvl); _castEvery = JsonUtil.F(b, "castEvery", _castEvery); _spawnPer = (int)JsonUtil.F(b, "spawnPerFrame", _spawnPer);
         _chEvery = JsonUtil.F(b, "channelEvery", _chEvery); _chHold = JsonUtil.F(b, "channelHold", _chHold); _seed = (ulong)JsonUtil.F(b, "seed", _seed);
         _channel = JsonUtil.S(b, "channel", _channel); _dungeon = JsonUtil.S(b, "dungeon", _dungeon);
         string[] Strs(string k, string[] d) => b.TryGetProperty(k, out var a) && a.ValueKind == JsonValueKind.Array ? a.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x != "").ToArray() : d;
@@ -173,17 +173,16 @@ public partial class PerfBench : Node
         {
             float a = _rng.RandfRange(0, Mathf.Tau), r = _rng.RandfRange(_ringMin, _ringMax);
             var e = new Enemy { Type = _types[_ti++ % _types.Length], Level = _fightLvl, Ambusher = true, NoLeash = true, AnyRealm = true, RespawnTime = 0, Position = World.OnGround(at.X + Mathf.Cos(a) * r, at.Z + Mathf.Sin(a) * r, .3f) };
-            Game.Root!.AddChild(e); _foes.Add(e);
+            Game.Root!.AddChild(e); _foes.Add(e); if (_m != null) _m.Spawns++;
         }
         void Drive(float dt)
         {
             _refT -= dt;
-            if (_refT <= 0)
-            {   // dead ones are replaced (the load stays the same), and every foe is told to come
-                _refT = .5f; _foes.RemoveAll(e => !IsInstanceValid(e) || e.Dead);
-                while (_foes.Count < fightN) Spawn();
-                foreach (var e in _foes) if (e.Unaware) e.Wake();
-            }
+            // dead ones are replaced (the load stays the same), at most bench.spawnPerFrame a frame (a nova killing ten at once made ten models
+            // in one frame), and every foe is told to come
+            int died = _foes.RemoveAll(e => !IsInstanceValid(e) || e.Dead); if (_m != null) _m.Deaths += died;
+            for (int k = 0; k < _spawnPer && _foes.Count < fightN; k++) Spawn();
+            if (_refT <= 0) { _refT = .5f; foreach (var e in _foes) if (e.Unaware) e.Wake(); }
             _ct -= dt; _cht += dt;
             // (channel alone: held channelHold s, let go half a second, again)
             bool chan = chanOn && _channel != "" && _chHold > 0 && (cast ? _cht % _chEvery >= _chEvery - _chHold : _cht % (_chHold + .5f) < _chHold);
@@ -217,6 +216,8 @@ public partial class PerfBench : Node
             P.ChannelFail(""); Targeting.Clear();
             foreach (var e in _foes) if (IsInstanceValid(e)) e.QueueFree();
             _foes.Clear(); foreach (var n in GetTree().GetNodesInGroup("projectiles")) n.QueueFree();
+            // the drops left lying (dozens, each with a light) went on into the later segments: the night counted ~75 loot lights
+            foreach (var n in GetTree().GetNodesInGroup("loot")) n.QueueFree();
             await Secs(1f);
         });
     }
@@ -256,7 +257,7 @@ public partial class PerfBench : Node
         public static readonly string[] MonName = { "process_ms", "physics_ms", "draw_calls", "primitives", "objects_drawn", "nodes", "objects", "static_mem_mb", "video_mem_mb", "physics_active" };
         public double[] MonSum = new double[Mon.Length], MonMax = new double[Mon.Length];
         public Meas(string n, string w) { Name = n; What = w; }
-        public string Census = "";
+        public string Census = ""; public int Spawns, Deaths;
         public void Begin() { _t0 = Stopwatch.GetTimestamp(); for (int g = 0; g < 3; g++) _gc0[g] = GC.CollectionCount(g); _alloc0 = GC.GetTotalAllocatedBytes(false); }
         public void End()
         {
@@ -371,6 +372,7 @@ public partial class PerfBench : Node
             t.AppendLine("monitors (avg / max): " + string.Join(", ", Meas.MonName.Select((n, i) => string.Format(ic, "{0} {1:0.##} / {2:0.##}", n, m.Mon_(i), m.MonMax[i]))));
             t.AppendLine(string.Format(ic, "GC collections gen0 {0} gen1 {1} gen2 {2}; allocated {3:0.00} MB/s", m.Gc[0], m.Gc[1], m.Gc[2], m.AllocMBs));
             t.AppendLine(m.Census);
+            if (m.Spawns + m.Deaths > 0) t.AppendLine(string.Format(ic, "monsters spawned {0} ({1:0.0}/s), died {2} ({3:0.0}/s)", m.Spawns, m.Spawns / Math.Max(.001, m.Secs), m.Deaths, m.Deaths / Math.Max(.001, m.Secs)));
             // (Godot's process / physics monitors are the PEAK of the last second, not an average: compare the frame time with the timed scripts
             // and these render times instead)
             t.AppendLine(string.Format(ic, "render: GPU {0:0.00} ms avg / {1:0.0} max per frame, renderer CPU {2:0.00} ms avg; frame {3:0.00} ms avg; scripts timed {4:0.00} ms; the rest (engine: animation, particles, physics step, culling, waits) {5:0.00} ms",

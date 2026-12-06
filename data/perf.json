@@ -1,7 +1,7 @@
 {
   "_help": "Performance: the frame-time bench (tools/perf.ps1 -> scripts/dev/PerfBench.cs, bot_out/perf/<tag>.txt/.json) and, later, the run-time performance knobs. The F3 overlay (scripts/Prof.cs) shows the same per-system timings in normal play.",
   "bench": {
-    "_help": "warmup / seconds: per segment, seconds run before measuring and seconds measured. spin: camera turn while standing (radians a second, so every segment sees all sides). flightSpeed: m/s of the fixed flight over open land (8.4 = sprint; higher stresses chunk streaming more). flightWarmup: seconds flown before measuring. fightCount / fightLevel / fightTypes: the monsters kept alive round the hero in the fight (dead ones are replaced from fightTypes in turn). fightRing: [min, max] metres they spawn at. spells: cast in turn every castEvery seconds by the bench hero (a Mage; cooldowns cleared, mana kept full). channel / channelEvery / channelHold: a hotbar spell held as a channel every channelEvery seconds for channelHold seconds. dungeon: the dungeon key entered for the dungeon segment. seed: random seed set before every segment.",
+    "_help": "warmup / seconds: per segment, seconds run before measuring and seconds measured. spin: camera turn while standing (radians a second, so every segment sees all sides). flightSpeed: m/s of the fixed flight over open land (8.4 = sprint; higher stresses chunk streaming more). flightWarmup: seconds flown before measuring. fightCount / fightLevel / fightTypes: the monsters kept alive round the hero in the fight (dead ones are replaced from fightTypes in turn). fightRing: [min, max] metres they spawn at. spawnPerFrame: most replacements made in one frame. spells: cast in turn every castEvery seconds by the bench hero (a Mage; cooldowns cleared, mana kept full). channel / channelEvery / channelHold: a hotbar spell held as a channel every channelEvery seconds for channelHold seconds. dungeon: the dungeon key entered for the dungeon segment. seed: random seed set before every segment.",
     "warmup": 3,
     "seconds": 16,
     "spin": 0.25,
@@ -13,6 +13,7 @@
     "fightTypes": ["goblin", "bandit", "brute", "archer", "orcWarrior", "hobgoblin", "wolf", "slime", "skeleton", "giantRat", "myconid", "raptor", "giantSpider", "spikeSlime", "earthGolem"],
     "spells": ["fire", "zap", "nova", "meteor", "icelance", "hex", "firewall", "maelstrom", "starfall", "emberhalo"],
     "castEvery": 0.45,
+    "spawnPerFrame": 2,
     "channel": "fire",
     "channelEvery": 8,
     "channelHold": 3,
@@ -56,17 +57,25 @@
     "soonAfter": 0.05
   },
   "torches": {
-    "_help": "Torches and campfires (Props.cs Torch). flameFar: metres from the camera beyond which the flame and smoke particles stop (drawn and simulated); the light and the glowing ember stay. 0 = always on. fogNear: metres from the camera within which a block torch lights the volumetric fog (its halo); farther ones light only the world (0 = all torches in the fog, the old way).",
+    "_help": "Torches and campfires (Props.cs Torch). flameFar: metres from the camera beyond which the flame and smoke particles stop (drawn and simulated); the light and the glowing ember stay. 0 = always on. fogNear: metres from the camera within which a torch, campfire or village lamp (World.Lamp) lights the volumetric fog (its halo); farther ones light only the world (0 = all torches in the fog, the old way).",
     "flameFar": 55,
     "fogNear": 30
   },
+  "sky": {
+    "_help": "Sky islands' detail by the camera's distance from the island's rim (scripts/SkyLod.cs; the islands were ~16 M of the fight's triangles). grassFar: grass drawn within it. shadowFar: trees cast shadows within it (beyond, the sun's far shadow splits skip them). thinFar / thinShare: past thinFar only this share of the trees is drawn (an even random thinning; the silhouette keeps its trees).",
+    "grassFar": 90,
+    "shadowFar": 160,
+    "thinFar": 450,
+    "thinShare": 0.5
+  },
   "vfx": {
-    "_help": "One-shot effects (Vfx.cs Sparks, Fx.Burst, Flash). sparkBudget: live burst sprites on screen; past half of it new bursts are thinned (down to 15%), so a spell storm on 25 monsters does not stack thousands of CPU particles. sparkFar: metres from the camera beyond which a burst is thinned by distance (down to a quarter). flashLights: at most this many flash lights at once (explosions, impacts); a new one replaces the one farthest from the camera, or is skipped when it is the farthest itself. shotLights: projectiles (fire bolts, magic shots) carrying a light at once (Projectile.cs). 0 = no caps. lootLightFar: metres from the camera where a loot drop's glow light starts fading out (over 8 m).",
+    "_help": "One-shot effects (Vfx.cs Sparks, Fx.Burst, Flash). sparkBudget: live burst sprites on screen; past half of it new bursts are thinned (down to 15%), so a spell storm on 25 monsters does not stack thousands of CPU particles. sparkFar: metres from the camera beyond which a burst is thinned by distance (down to a quarter). flashLights: at most this many flash lights at once (explosions, impacts); a new one replaces the one farthest from the camera, or is skipped when it is the farthest itself. shotLights: projectiles (fire bolts, magic shots) carrying a light at once (Projectile.cs). 0 = no caps. lootLightFar: metres from the camera where a loot drop's glow light starts fading out (over 8 m). lootLights: only this many drops, the nearest to the camera, keep their glow light on (drops lie until picked up: a long fight left dozens of lights; 0 = all).",
     "sparkBudget": 1500,
     "sparkFar": 45,
     "flashLights": 6,
     "shotLights": 6,
-    "lootLightFar": 30
+    "lootLightFar": 30,
+    "lootLights": 6
   },
   "floatText": {
     "_help": "Damage numbers (Combat.cs FloatText): reused Label3Ds. max: on screen at once (past it the oldest is taken over). keep: idle labels kept for reuse.",

@@ -386,6 +386,9 @@ void fragment(){
             WindowMat.EmissionEnergyMultiplier = Night * 3.4f; WindowMat.Emission = new Color(1, .75f, .4f).Lerp(new Color(.7f, .45f, 1f), RealmT);
             LampMat.EmissionEnergyMultiplier = .15f + Night * 3f; LampMat.Emission = WindowMat.Emission;
         }
+        // lamps light the volumetric fog (their halo) only within torches.fogNear of the camera (data/perf.json): the night had ~75 lamps and
+        // torches all injected into the fog froxels, most too far off for the halo to show
+        var camL = GetViewport()?.GetCamera3D(); float fogN = PerfCfg.F("torches.fogNear", 30f);
         foreach (var (lt, e, realm) in Lamps)
         {
             bool realmOk = realm < 0 || (realm == 1 && RealmT > .5f) || (realm == 0 && RealmT < .5f);
@@ -393,6 +396,7 @@ void fragment(){
             bool vis = en > 0.01f;
             if (lt.Visible != vis) lt.Visible = vis;   // hidden lights drop out of the light clusters entirely
             if (vis && Mathf.Abs(lt.LightEnergy - en) > 0.005f) lt.LightEnergy = en;
+            if (vis && camL != null && fogN > 0) { float fe = lt.GlobalPosition.DistanceSquaredTo(camL.GlobalPosition) < fogN * fogN ? 1f : 0f; if (lt.LightVolumetricFogEnergy != fe) lt.LightVolumetricFogEnergy = fe; }
         }
     }
 
