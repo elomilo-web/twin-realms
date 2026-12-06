@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -288,14 +288,26 @@ public partial class AutoPlay
             await MoveTo(World.TravelPoint(v), 3f, Mathf.Clamp(Left - 20f, 8f, 40f), label: "the village");
             for (int k = 0; k < 3 && Left > 12; k++)   // (paced on the phase's time: this walk ran the camera phase into its watchdog)
             {
-                float a = (float)Rng.NextDouble() * Mathf.Tau; var to = World.OnGround(v.X + Mathf.Cos(a) * v.R * .5f, v.Z + Mathf.Sin(a) * v.R * .5f, .6f);
-                // the budget comes from the distance (about 4 m/s through a village, half again for corners, +4 s); a walk that does not fit
-                // the phase's time is shortened to what fits (round 11: 7 s for 29 m)
-                float dist = Flat(to - P.GlobalPosition), fit = Left - 9f;
-                if (fit < 5f) break;
+                // a spot the hero can stand on and walk to: random spots fell on roofs, inside yards and behind fences, and the walk
+                // re-planned round them until the time ran out (round 12: 12 m / 7 m left). Up to 6 tries; the budget comes from the
+                // found way's length (about 4 m/s, half again for corners, +4 s), else from the straight distance.
+                float fit = Left - 9f; if (fit < 5f) break;
+                Vector3 to = P.GlobalPosition; float wayLen = -1f;
+                for (int tries = 0; tries < 6 && wayLen < 0; tries++)
+                {
+                    float a = (float)Rng.NextDouble() * Mathf.Tau, rr = v.R * (.3f + .3f * (float)Rng.NextDouble());
+                    var cand = World.OnGround(v.X + Mathf.Cos(a) * rr, v.Z + Mathf.Sin(a) * rr, .6f);
+                    if (Mathf.Abs(cand.Y - P.GlobalPosition.Y) > 2.5f || Flat(cand - P.GlobalPosition) < 6f) continue;   // a roof or a ledge; or no walk at all
+                    var way = await BlockPath(P.GlobalPosition, cand, 1.2f, 8000);
+                    if (way == null || way.Count == 0) continue;
+                    float len = 0; var pv = P.GlobalPosition; foreach (var w in way) { len += Flat(w - pv); pv = w; }
+                    to = cand; wayLen = len;
+                }
+                if (wayLen < 0) { Timeline("between the houses: no reachable spot found in 6 tries (roofs, yards, fences): turning the camera here"); }
+                float dist = wayLen >= 0 ? wayLen : 0f;
                 float need = dist / 4f * 1.5f + 4f;
                 if (need > fit) { to = P.GlobalPosition.Lerp(to, Mathf.Max(0f, (fit - 4f) / 1.5f * 4f) / Mathf.Max(dist, .01f)); to = World.OnGround(to.X, to.Z, .6f); need = fit; Timeline($"between the houses: {dist:0} m does not fit {fit:0} s, walking {Flat(to - P.GlobalPosition):0} m of it"); }
-                await MoveTo(to, 5f, need, shortcut: false, label: "between the houses");   // (within 5 m is between them: narrow gaps stopped the walk 4-5 m short, round 9)
+                if (wayLen >= 0) await MoveTo(to, 5f, need, shortcut: false, label: "between the houses");   // (within 5 m is between them: narrow gaps stopped the walk 4-5 m short, round 9)
                 for (int i = 0; i < 30; i++) { MouseLook(90f, (float)Math.Sin(i * .4) * 10f); await Wait(.05f); }
                 await Wheel(false, 10); for (int i = 0; i < 20; i++) { MouseLook(90f, 0); await Wait(.05f); } await Wheel(true, 10);
             }

@@ -537,9 +537,11 @@ public partial class AutoPlay
         Game.D.Mats[ShadowPortal.Igniter] = Game.D.Mats.GetValueOrDefault(ShadowPortal.Igniter) + 1; Game.Notify();
         // stand 2 m in front of it on the side the hero comes from, aim at a side block and press Interact
         var front = new Vector3((x0 + 1) * Blocks.Size, g.Y, (z0 + .5f) * Blocks.Size + Mathf.Sign(P.GlobalPosition.Z - (z0 + .5f) * Blocks.Size + 1e-3f) * 2f);
-        if (!await MoveTo(front, .6f, 15f, shortcut: false, label: "the Shadow Portal frame")) await Hop(front + Vector3.Up * .3f, "to the front of the Shadow Portal frame");
+        // within 2.5 m is in front of it (Interact reaches 3.4 m; the frame's own blocks stopped the walk 2 m short, round 12)
+        if (!await MoveTo(front, 2.5f, Mathf.Max(8f, Flat(front - P.GlobalPosition) / 4f * 1.5f + 6f), shortcut: false, label: "the Shadow Portal frame")) await Hop(front + Vector3.Up * .3f, "to the front of the Shadow Portal frame");
         var side = new Vector3((x0 - 1 + .5f) * Blocks.Size, (y0 + 1.5f) * Blocks.Size, (z0 + .5f) * Blocks.Size);
         bool lit = false;
+        if (Flat(side - P.GlobalPosition) > 3f) await MoveTo(side, 2.4f, 5f, sprint: false, shortcut: false, label: "the Shadow Frame's side post", report: false);   // within Interact's 3.4 m
         for (int k = 0; k < 4 && !lit; k++)
         {
             for (int i = 0; i < 6; i++) { TurnToward(side, .5f); await Wait(.03f); }

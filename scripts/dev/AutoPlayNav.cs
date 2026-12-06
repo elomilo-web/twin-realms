@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -368,7 +368,19 @@ public partial class AutoPlay
         if (!IsInstanceValid(thing)) return false;
         bool got = await MoveTo(() => IsInstanceValid(thing) ? thing.GlobalPosition : P.GlobalPosition, arrive, timeout, label: label);
         if (!IsInstanceValid(thing)) return false;
-        if (!got && Flat(thing.GlobalPosition - P.GlobalPosition) > 4f) { await Hop(ClearSpot(thing.GlobalPosition, 2f), "could not walk to " + label); }
+        // the short-cut aims at the thing's position now (an NPC on a schedule moves, and a stuck walker snaps to its next waypoint);
+        // if it has moved on far by the time the hero lands, once more to where it is then (round 12: 102 m away after the short-cut)
+        for (int hop = 0; hop < 2 && IsInstanceValid(thing); hop++)
+        {
+            if (got || Flat(thing.GlobalPosition - P.GlobalPosition) <= 4f) break;
+            var tp = thing.GlobalPosition; var to = ClearSpot(tp, 2f);
+            await Hop(to, "could not walk to " + label);
+            if (!IsInstanceValid(thing)) return false;
+            var np = thing.GlobalPosition;
+            Timeline($"short-cut for {label}: it stood at ({tp.X:0},{tp.Y:0},{tp.Z:0}), landed at ({P.GlobalPosition.X:0},{P.GlobalPosition.Y:0},{P.GlobalPosition.Z:0}), it is now at ({np.X:0},{np.Y:0},{np.Z:0}){(thing.IsVisibleInTree() ? "" : " hidden")}{(thing is Npc ? " (" + NpcSchedule.NodeInfo(((Npc)thing).Id) + ")" : "")}");
+            if (!thing.IsVisibleInTree()) { Timeline($"{label}: hidden (asleep or indoors by its schedule): not used"); return false; }
+            if (Flat(np - tp) < 4f) break;
+        }
         if (IsInstanceValid(thing) && Dist(thing.GlobalPosition - P.GlobalPosition) > arrive + .4f)   // (a short-cut lands a little off: the last steps on foot)
             await MoveTo(() => IsInstanceValid(thing) ? thing.GlobalPosition : P.GlobalPosition, arrive, 8f, shortcut: false, label: label, report: false);
         if (!IsInstanceValid(thing)) return false;

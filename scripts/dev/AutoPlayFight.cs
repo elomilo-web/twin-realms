@@ -37,7 +37,7 @@ public partial class AutoPlay
         if (!IsInstanceValid(e)) return true;
         string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.DamageTaken, lastHit = 0; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
         float reach = RangedHero ? 9f : 2.3f; bool locked = false;
-        float approachBest = float.MaxValue, approachStuck = 0; int stuckStage = 0;
+        float approachBest = float.MaxValue, approachStuck = 0; int stuckStage = 0; var approachFrom = P.GlobalPosition;
         // a foe at 0 hp or below that is not dead: its kill was already paid (Enemy.Die ran) but its state was set back to alive afterwards
         // (seen 2026-12-06: a Slime at -6/200 hp; thorns killed it during its own strike and the strike's end set it to Recover). Not a fight.
         if (e.Hp <= 0 && !e.Dead)
@@ -80,7 +80,11 @@ public partial class AutoPlay
                     await Wait(.1f); t += .1f;
                     // no headway toward the foe: escalate, never the same push for more than ~1.5 s (round 10: 30 s against a thin trunk)
                     float nd = IsInstanceValid(e) ? Flat(e.GlobalPosition - P.GlobalPosition) : 0f;
-                    if (nd < approachBest - .4f) { approachBest = nd; approachStuck = 0; stuckStage = 0; }
+                    // headway is the hero's own: a foe walking up to a held hero shrank the distance and reset the escalation before
+                    // its jump stage (round 12: hero_stuck at an arena tier wall after the side-steps, no jump)
+                    var hp2 = P.GlobalPosition; bool heroMoved = Flat(hp2 - approachFrom) > .3f;
+                    if (heroMoved) approachFrom = hp2;
+                    if (nd < approachBest - .4f && heroMoved) { approachBest = nd; approachStuck = 0; stuckStage = 0; }
                     else if ((approachStuck += .1f) >= 1.5f)
                     {
                         approachStuck = 0; approachBest = nd; stuckStage++;
