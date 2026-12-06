@@ -123,5 +123,15 @@
   "TH_Sweep",
   0.468,
   2.18
+ ],
+ "backstab": [
+  "AT_Backstab",
+  0.48,
+  2.6
+ ],
+ "thBackstab": [
+  "TH_Backstab",
+  0.48,
+  2.8
  ]
 }

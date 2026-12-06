@@ -156,7 +156,7 @@
   },
   "anims": ["res://assets/models/anim/TR_TwoHand.glb", "res://assets/models/anim/UAL2_Standard.glb", "res://assets/models/anim/AL_Standard.fbx"],
   "_twoHandHelp": "TR_TwoHand.glb: the game's own two-handed sword clips (TH_Idle, TH_Cut_A, TH_Cut_B, TH_Thrust, TH_Overhead, TH_Sweep), authored in Blender on the same rig by tools/blender_anim/twohand.py (the sword leads, both arms are solved onto its handle, feet planted). twoHandAnims: with a two-handed melee weapon and a free off hand, a step's attack animation is replaced by its two-handed counterpart (Player AtkAnim); the guard is clips.idleTwoHand. After changing the clips: re-export from Blender, then godot --headless --path . -- --bake-anims.",
-  "twoHandAnims": { "slashA": "thCutA", "combo1": "thCutA", "claw": "thCutA", "slashB": "thCleave", "combo2": "thCleave", "hook": "thCleave", "backhand": "thCutB", "rising": "thRising", "thrust": "thThrust", "dashSlash": "thThrust", "charge": "thThrust", "riposte": "thThrust", "bigSwing": "thSweep", "combo3": "thSweep", "chop": "thOverhead", "slam": "thOverhead" },
+  "twoHandAnims": { "backstab": "thBackstab", "slashA": "thCutA", "combo1": "thCutA", "claw": "thCutA", "slashB": "thCleave", "combo2": "thCleave", "hook": "thCleave", "backhand": "thCutB", "rising": "thRising", "thrust": "thThrust", "dashSlash": "thThrust", "charge": "thThrust", "riposte": "thThrust", "bigSwing": "thSweep", "combo3": "thSweep", "chop": "thOverhead", "slam": "thOverhead" },
   "_animsHelp": "The game loads assets/models/anim/clips.res (only the clips listed under 'clips'). After changing 'clips', rebuild it: godot --headless --path . -- --bake-anims. The source files above are not exported. animPelvis = hip height of the animation rig.",
   "animPelvis": 0.9167,
   "_gothicOutfitHelp": "TR_{s}_*.glb: gothic garments lifted off the realistic bodies (tools/blender_gothic/humans.py build_outfits), skinned like the body. clothUvScale = cloth texture repeats over the body UVs. The _stylized* lists are the old Quaternius parts.",
@@ -341,7 +341,9 @@
 	"thOverhead": { "clip": "TH_Overhead", "hit": 0.466 },
 	"thSweep": { "clip": "TH_Sweep", "hit": 0.468 },
 	"thCleave": { "clip": "TH_Cleave", "hit": 0.445 },
-	"thRising": { "clip": "TH_Rising", "hit": 0.463 }
+	"thRising": { "clip": "TH_Rising", "hit": 0.463 },
+	"backstab": { "clip": "AT_Backstab", "hit": 0.48 },
+	"thBackstab": { "clip": "TH_Backstab", "hit": 0.48 }
   },
   "npcs": {
 	"_help": "Role -> outfit (as item-like names, matched like gear) and idle clip.",

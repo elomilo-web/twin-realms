@@ -27,7 +27,7 @@ public partial class Player
     Enemy? _rushTgt; float _ghostT;
 
     /// <summary>Statuses the hero ignores: everything under Purifying Light, stuns, roots, freezes and chills under Unbreakable Will.</summary>
-    bool ImmuneTo(string id) => Game.TS["statusImmune"] > 0 || (Game.TS["ccImmune"] > 0 && id is "stun" or "root" or "freeze" or "chill");
+    bool ImmuneTo(string id) => BackstabImmune || Game.TS["statusImmune"] > 0 || (Game.TS["ccImmune"] > 0 && id is "stun" or "root" or "freeze" or "chill");
 
     float _featherT;
     void ExtraTick(float dt)

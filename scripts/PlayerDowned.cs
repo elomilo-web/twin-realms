@@ -95,7 +95,7 @@ public partial class Player
     /// <summary>She has us: the sequence plays on our own hero, timed from now and placed from her body (on a friend's game, from their copy of her).</summary>
     public void StartGrab(Enemy boss)
     {
-        if (Dead || _grabBy != null) return;
+        if (Dead || _grabBy != null || BackstabImmune) return;
         CancelChannel(); CancelCast(); Flying = false; _rollT = 0; _atkT = 0; _blocking = false;
         _grabBy = boss; _grabT = 0; _grabY = GlobalPosition.Y;
         Ui.Note("Scarletta has you in her grip!", new Color(1f, .45f, .4f)); Rig?.Shake(.3f);

@@ -13,7 +13,8 @@ namespace TwinRealms;
 /// - Backstab: a reeling (parried) foe, or one that is not hunting this hero (unaware, or fighting someone else), seen from behind
 ///   (within backstab.rearArc degrees of straight behind it, backstab.holdRange m of its edge) shows "Hold [Light Attack] — Backstab".
 ///   Holding light attack backstab.hold s snaps the hero behind it, the camera cuts close and low with letterbox bars (CineCam.cs), the
-///   critical stab plays (data/attacks.json critical.anim) slowed by backstab.swingMul, and its blow (x backstab.cineMul, through the
+///   backstab clip plays (AT_Backstab / TH_Backstab, authored in Blender: tools/blender_anim/attacks.py), the hero immune to everything
+///   new until the camera returns (BackstabImmune; damage over time from statuses applied before still ticks), and its blow (x backstab.cineMul, through the
 ///   normal hit path so a friend's copy sends it to the host) lands with a hit-stop, slow motion, blood and a shake; the foe falls on its
 ///   face (Enemy.Knockdown) and gets up after backstab.downTime s, or dies there. A tap instead is an ordinary light attack (the quick
 ///   riposte / backstab of PlayerCombat.CritTarget still applies). Bosses are immune (Enemy.CritOk): a parry only makes them reel briefly.
@@ -122,23 +123,38 @@ public partial class Player
         if (!ok || _critTgt != e) return;
         _bkOn = true; _bkCine = true; _bkTgt = e; _bkEnd = -1; _bkSerial = _atkSerial;
         _critMul = Tune.F("backstab.cineMul", 4f);
-        // a slower, weightier stab: the swing (and the model's clip, timed from it this frame) stretched by swingMul
-        _atkDur *= Mathf.Max(.5f, Tune.F("backstab.swingMul", 1.35f)); _atkT = _atkDur; if (_atk != null) NetAtkHit = _atk.Hit * _atkDur;
+        // the dedicated clip (tools/blender_anim/attacks.py backstab: grab, held beat, plunge, push deeper, rip out, flick) plays at its
+        // authored length (backstab.clipTime / clipTimeTwoHand s) with the blow on its own hit moment; without it the riposte is stretched by swingMul
+        if (_atk != null && Avatar.AttackDefs().TryGetValue(AtkAnim("backstab"), out var bd))
+        {
+            float hit = bd.Hit, w = Tune.F("backstab.activeWidth", .05f);
+            _atk = new AttackDef { Dur = _atk.Dur, Wind = _atk.Wind, Hit = hit, Dmg = _atk.Dmg, Arc = Mathf.Max(_atk.Arc, 120f), Range = Mathf.Max(_atk.Range, 3f), Knock = 0, Stun = _atk.Stun,
+                CritBonus = _atk.CritBonus, Finisher = _atk.Finisher, Pierce = _atk.Pierce, Keys = _atk.Keys, Act0 = hit - w, Act1 = hit + w, Step = 0 };
+            _atkDur = TwoHandStyle ? Tune.F("backstab.clipTimeTwoHand", 2.8f) : Tune.F("backstab.clipTime", 2.6f);
+        }
+        else _atkDur *= Mathf.Max(.5f, Tune.F("backstab.swingMul", 1.35f));
+        _atkT = _atkDur; if (_atk != null) NetAtkHit = _atk.Hit * _atkDur;
         e.Stun(_atkDur + .3f); _inv = Mathf.Max(_inv, _atkDur + Tune.F("backstab.tail", .5f));   // both held in place; the hero untouchable through it
         if (Rig != null) CineCam.Begin(Rig, this, e);
         Sfx.Play("swing", .9f, .7f); Inputs.Rumble(.2f, .3f, .1f);
     }
 
     /// <summary>The cinematic runs on until the swing ends plus backstab.tail s (or the hero is interrupted), then the camera returns.</summary>
+    /// <summary>Through the whole cinematic (the snap to the camera's return) nothing new lands on the hero: no blow, no new status, no
+    /// grab, and a stun from before it does not cut it short. Only damage over time from statuses already on the hero keeps ticking.</summary>
+    public bool BackstabImmune => _bkOn && _bkCine;
+
     void BackstabTick(float dt)
     {
         bool over = Dead || _stagger > 0 || _bkTgt == null || !IsInstanceValid(_bkTgt) || BuildMode && BlockWorld.Enabled;
+        if (_bkFallT > 0) { _bkFallT -= dt; if (_bkFallT <= 0) BackstabRip(); }
         if (_atkT <= 0 && _bkEnd < 0) _bkEnd = Tune.F("backstab.tail", .5f);
         if (_bkEnd >= 0) { _bkEnd -= dt; if (_bkEnd <= 0) over = true; }
         if (over) BackstabEnd();
     }
     void BackstabEnd()
     {
+        if (_bkFallT > 0) BackstabRip();   // cut short (dead, build mode): the foe still drops
         _bkOn = false; _bkCine = false; _bkTgt = null; _bkHold = -1; _bkSerial = -1;
         CineCam.End();
     }
@@ -155,6 +171,20 @@ public partial class Player
         SpellFx.Play("hit_spark", at, 2.4f);
         Sfx.Weapon(W.Id, "hit", .65f, 1f); Sfx.Play("hit", 1f, .55f); Inputs.Rumble(.9f, 1f, .35f);
         Ui.Flash(new Color(.55f, .05f, .05f));
-        e.Knockdown(fall, Tune.F("backstab.downTime", 2.2f));
+        // the clip pushes the blade deeper and holds before ripping it out (at backstab.fallAt of the clip): a living foe stays on the
+        // blade until then and falls as it comes out; a killed one goes down now as before
+        float wait = (Tune.F("backstab.fallAt", .8f) - (_atk?.Hit ?? 1f)) * _atkDur;
+        if (e.Dead || wait <= .02f || !_bkOn) e.Knockdown(fall, Tune.F("backstab.downTime", 2.2f));
+        else { _bkFallT = wait; _bkFallDir = fall; _bkFallAt = at; e.Stun(wait + .2f); }
+    }
+    float _bkFallT = -1; Vector3 _bkFallDir, _bkFallAt;
+
+    /// <summary>The rip out: a second spray of blood and the foe drops (BackstabTick counts _bkFallT down).</summary>
+    void BackstabRip()
+    {
+        var e = _bkTgt; _bkFallT = -1; if (e == null || !IsInstanceValid(e)) return;
+        Fx.Burst(_bkFallAt, new Color(.5f, .02f, .03f), (int)(Tune.F("backstab.blood", 40f) * .6f), 5f, .6f, .1f);
+        Sfx.Play("hit", .8f, .45f); Inputs.Rumble(.5f, .6f, .2f); CineCam.Shake(Tune.F("backstab.shake", .4f) * .5f);
+        if (!e.Dead) e.Knockdown(_bkFallDir, Tune.F("backstab.downTime", 2.2f));
     }
 }

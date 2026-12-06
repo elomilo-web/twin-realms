@@ -361,6 +361,46 @@ add("thSweep", "TH_Sweep", swing(       # wound far behind the right hip, level 
     P(64, 30, 18, (-0.04, 0.10, -0.15), (-0.10, 0.26, -0.16), (-0.98, 0.10, 0.08)), 2.04, 0.50, two=True, hang=0.36, step=0.14,
     via=P(-35, -24, 12, (0.03, -0.03, -0.11), (0.16, 0.30, -0.16), (0.95, 0.25, 0.05))))
 
+# ---- the cinematic backstab (2026-12-05: "use blender to create a cinematic backstab animation"); played by PlayerCombatBackstab
+# after a parry or on an unaware foe. Not the swing phrase: a grab, a held beat, the plunge, a push deeper that hangs, a rip out
+# and a blood flick, then back to guard. Keys are fractions of the clip; the hero stands right behind the foe's back.
+def backstab(two, secs):
+    st = STANCE2 if two else STANCE1; G = G2 if two else G1; fl = st["footL"]
+    if not two:
+        W = P(-58, -30, -6, (0.05, -0.10, -0.05), (0.30, -0.10, 0.12), (-0.18, 0.86, -0.48), lhand=(-0.04, 0.50, 0.08))     # sword by the ear, point down at the back; left hand grabs the shoulder
+        H = P(28, 14, 24, (-0.02, 0.16, -0.14), (0.24, 0.44, -0.08), (0.40, 0.86, -0.32), lhand=(-0.12, 0.42, -0.02))   # driven in, the other hand pulls the foe onto the blade
+        D = P(34, 16, 28, (-0.02, 0.18, -0.17), (0.24, 0.42, -0.14), (0.42, 0.82, -0.40), lhand=(-0.14, 0.40, -0.06))   # leaned deeper, held
+        R = P(-20, -8, 8, (0.02, 0.08, -0.06), (0.36, 0.22, 0.20), (0.70, 0.12, 0.70), lhand=(-0.18, 0.50, -0.12))      # ripped out up and right, the left hand shoves
+        Fk = P(-30, -14, 6, (0.03, 0.04, -0.04), (0.38, 0.24, -0.08), (0.84, 0.30, -0.45), lhand=(-0.26, 0.18, -0.24))  # the blood flick down to the right
+    else:
+        W = P(-20, -10, -8, (0.02, -0.10, -0.04), (0.05, 0.20, 0.30), (0.0, 0.55, -0.83))      # hilt raised high, point hanging down at the back
+        H = P(6, 2, 24, (0.0, 0.16, -0.14), (0.06, 0.44, 0.00), (0.05, 0.82, -0.57))         # driven down and in with the whole weight (round 2: the tip went 11 cm into the ground)
+        D = P(8, 3, 28, (0.0, 0.18, -0.17), (0.06, 0.42, -0.06), (0.05, 0.76, -0.65))         # leaned on, held
+        R = P(-26, -12, 6, (0.03, 0.06, -0.05), (0.10, 0.30, 0.18), (0.50, 0.40, 0.76))       # wrenched out up and right
+        Fk = P(-36, -18, 8, (0.04, 0.04, -0.06), (0.15, 0.30, -0.15), (0.80, 0.40, -0.45))    # the flick
+    step = 0.16    # round 2: 0.30 left the front leg up to 16 cm short of its foot through the coil
+    fwd = (fl[0], fl[1] + step, fl[2], 0.0); mid = (fl[0], fl[1] + step * 0.55, fl[2], 0.06)
+    hit = 0.48
+    dip = mix(G, W, 0.5); dip["lean"] += 3.0
+    lead = mix(W, H, 0.5, pyaw=0.85, pel=0.75, cyaw=0.6, blade=0.42, grip=0.45)
+    keys = [
+        _key(0.00, G, st, two),
+        _key(0.10, dip, st, two, footL=mid),
+        _key(0.30, W, st, two, stop=True, footL=fwd),            # the held beat before the blow (the camera's close-up)
+        _key(0.36, mix(W, H, 0.05), st, two, footL=fwd),
+        _key(0.44, lead, st, two, footL=fwd),
+        _key(hit, H, st, two, footL=fwd),                         # the blade goes in
+        _key(0.56, mix(H, D, 0.7), st, two, footL=fwd),
+        _key(0.70, D, st, two, stop=True, footL=fwd),             # pushed deeper and held
+        _key(0.80, R, st, two, footL=fwd),                        # ripped out
+        _key(0.88, Fk, st, two, stop=True, footL=mid),            # flick
+        _key(1.00, G, st, two),
+    ]
+    return secs, keys, hit
+
+
+add("backstab", "AT_Backstab", backstab(False, 2.6))
+add("thBackstab", "TH_Backstab", backstab(True, 2.8))
 def shield_frames(anim_id):
     """Frames in which a one-handed swing's blade passes through the shield on the left forearm (data/avatar.json hold.shield: 0.13 m
     out and 0.07 m up from the forearm at rest, facing up at rest, about 0.62 m across). Found by eye first (round 2, combo2)."""

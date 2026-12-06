@@ -208,6 +208,7 @@ public partial class Player : CharacterBody3D, IDamageable
     public void TakeHit(HitInfo h)
     {
         if (Dead || World.Shifting || _moveT > 0 || Admin.God) return;   // Admin.God: /god (F-42)
+        if (BackstabImmune) return;   // the backstab cinematic: nothing new lands (statuses from before it still tick, Statuses.Tick)
         if (h.Attacker is Enemy byFoe) PetWorld.HeroHitBy(byFoe);   // a defensive pet answers whoever strikes its master
         if (IFrames) { if (h.Attacker is Enemy dg) Dodged(dg); return; }   // only the dodge's invincible window (PlayerCombat.cs): a blow before or after it lands
         if (MergeTakeHit(h)) return;   // Soul Merge: the blow lands on the pet's health pool, not the hero (PlayerPetMerge.cs)
@@ -414,7 +415,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (!ranged && !power && !aerial && CritTarget(out var ck) is { } ct)
         {
             _critTgt = ct; _critKind = ck; _critMul = ck == "riposte" ? Tune.F("parry.riposteMul", 2.5f) : Tune.F("backstab.mul", 2.2f);
-            if (_step != null && Attacks.CritAnim != "") _step.Anim = Attacks.CritAnim;   // its own animation (data/attacks.json critical.anim)
+            if (_step != null && Attacks.CritAnim != "") _step.Anim = _bkForce == ct && Avatar.AttackDefs().ContainsKey("backstab") ? "backstab" :Attacks.CritAnim;   // its own animation (the cinematic backstab: AT_Backstab / TH_Backstab; else data/attacks.json critical.anim)
         }
         if (_av != null) { var (tb, tt) = off ? (_av.OffBase, _av.OffTip) : (_av.BladeBase, _av.BladeTip); if (tt != null) { _trail.Base = tb; _trail.Tip = tt; } }   // the trail follows the swinging blade
         UseStamina(cost * (_step?.Stamina ?? 1f));
@@ -660,7 +661,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (Dead) return;
         if (GrabTick(dt)) return;   // in Scarletta's grip: carried, thrown and impaled (PlayerDowned.cs)
         if (LairIntro.Active) { v.X = v.Z = 0; Velocity = v; MoveAndSlide(); Animate(dt); return; }   // the boss intro: stand and watch
-        if (Statuses.Stunned) _stagger = Mathf.Max(_stagger, .1f);
+        if (Statuses.Stunned && !BackstabImmune) _stagger = Mathf.Max(_stagger, .1f);   // the backstab cinematic ignores a stun from before it (only damage over time still ticks)
         if (SkillTick(dt)) { Animate(dt); return; }   // leap or dash in progress
         Underwater.Ensure(this);   // the underwater camera tint, fog and wobble (Water.cs)
         if (BoatRide(dt)) return;   // in a boat: rowing and steering, nothing else (PlayerSwim.cs, F-21)
