@@ -11,7 +11,7 @@ public sealed class ChopTree
 {
     public int Id; public Vector3 Base; public float Height, Radius;
     public MultiMesh Mm = null!; public MultiMeshInstance3D Node = null!; public int Index; public Transform3D Local;
-    public CollisionShape3D? Col; public float Hp = -1; public bool Down; public Node3D? Stump;
+    public CollisionShape3D? Col; public float Hp = -1; public bool Down, Settled; public Node3D? Stump;
     public float ShakeT, GrowT = -1; public Vector3 ShakeAxis = Vector3.Right;
     public bool Valid => GodotObject.IsInstanceValid(Node) && !Node.IsQueuedForDeletion() && Node.Multimesh == Mm;
 }
@@ -96,7 +96,20 @@ public static class TreeChop
     {
         int x0 = Mathf.FloorToInt((at.X - r) / G), x1 = Mathf.FloorToInt((at.X + r) / G), z0 = Mathf.FloorToInt((at.Z - r) / G), z1 = Mathf.FloorToInt((at.Z + r) / G);
         for (int cx = x0; cx <= x1; cx++) for (int cz = z0; cz <= z1; cz++)
-                if (_grid.TryGetValue(((long)cx << 32) ^ (uint)cz, out var l)) foreach (var t in l) if (!t.Down && t.Valid) yield return t;
+                if (_grid.TryGetValue(((long)cx << 32) ^ (uint)cz, out var l)) foreach (var t in l) if (!t.Down && t.Valid) { Settle(t); yield return t; }
+    }
+    /// <summary>
+    /// The tree's foot on the drawn ground: the trees stand on the smooth terrain height, but inside the block square the 1 m blocks around
+    /// a trunk are often a block or two higher, burying its foot. Aim height (Aim), combat reach (SwingTick), the fall pivot and the stump
+    /// all measure from Base, so a buried foot put the "trunk" partly underground: aimed at a metre above it, the crosshair met the ground
+    /// blocks first and no blow ever landed (autoplay chop_failed, hp share 1.00, 2026-12-06). Raised once the blocks there are drawn.
+    /// </summary>
+    static void Settle(ChopTree t)
+    {
+        if (t.Settled || !BlockWorld.Drawn(t.Base.X, t.Base.Z)) return;
+        t.Settled = true;
+        if (BlockWorld.StandTop(t.Base.X, t.Base.Z, t.Base.Y + .05f) is float top && top > t.Base.Y + .05f && top - t.Base.Y < Mathf.Min(3f, t.Height * .5f))
+            t.Base = t.Base with { Y = top + .05f };
     }
     /// <summary>
     /// The tree trunk a ray (camera through the crosshair) meets first within reach of the eye: the tree, the distance along the ray and the

@@ -88,6 +88,50 @@ public partial class CameraRig : Node3D
         return want * Mathf.Clamp(safe, 0f, 1f);
     }
 
+    /// <summary>The farthest point from <paramref name="from"/> toward <paramref name="to"/> a sphere of radius r reaches without entering a wall.</summary>
+    Vector3 Clear(Vector3 from, Vector3 to, float r)
+    {
+        var space = GetWorld3D()?.DirectSpaceState; var motion = to - from; if (space == null || motion.LengthSquared() < 1e-6f) return to;
+        var q = new PhysicsShapeQueryParameters3D { Shape = r == _offProbe.Radius ? _offProbe : new SphereShape3D { Radius = r }, Transform = new Transform3D(Basis.Identity, from), Motion = motion, CollisionMask = 1, Exclude = _armEx };
+        var res = space.CastMotion(q); float safe = res.Length > 0 ? res[0] : 1f;
+        return safe >= 1f ? to : from + motion * Mathf.Clamp(safe, 0f, 1f);
+    }
+
+    /// <summary>True when nothing solid (a wall, the ground, a block; not a creature) stands on the straight line between a and b.
+    /// A ray also meets the back faces of the one-sided terrain and building meshes, which the arm's sphere cast passes through.</summary>
+    bool SightClear(PhysicsDirectSpaceState3D space, Vector3 a, Vector3 b)
+    {
+        var q = PhysicsRayQueryParameters3D.Create(a, b, 1, _armEx); q.HitBackFaces = true;
+        var hit = space.IntersectRay(q);
+        if (hit.Count == 0) return true;
+        if (hit["collider"].AsGodotObject() is CharacterBody3D or RigidBody3D) return true;   // a monster or a friend passing by: no jump in the view
+        return ((Vector3)hit["position"]).DistanceTo(b) <= .4f;
+    }
+
+    /// <summary>
+    /// The last word on the camera spot each frame: the hero's chest must be in plain sight of it. If a wall stands between (the sphere cast
+    /// missed a back face, the arm started beside a ledge, the rig lagged round a corner), the camera comes in along the arm to the farthest
+    /// spot that sees the chest, and eases back out from there like after any arm hit (the owner, 2026-12-06: never a wall between them).
+    /// </summary>
+    void KeepHeroInSight()
+    {
+        if (Target == null || GetWorld3D()?.DirectSpaceState is not { } space) return;
+        var chest = Target.GlobalPosition + Vector3.Up * 1.2f;
+        var at = _arm.GlobalTransform; var start = at.Origin; var back = at.Basis.Z.Normalized();
+        if (SightClear(space, start + back * _camLen, chest)) return;
+        foreach (float f in new[] { .8f, .6f, .45f, .3f, .15f, 0f })
+        {
+            float len = _camLen * f;
+            if (!SightClear(space, start + back * len, chest)) continue;
+            _camLen = len; _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, len); _sightHold = .3f; return;
+        }
+        // even the arm's start is cut off (the shoulder offset round a corner): drop the offset and come in close behind the head
+        _arm.Position = Vector3.Zero; start = _arm.GlobalTransform.Origin;
+        float near = SightClear(space, start + back * .6f, chest) ? .6f : 0f;
+        _camLen = near; _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, near); _sightHold = .3f;
+    }
+    float _sightHold;
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
@@ -255,8 +299,12 @@ public partial class CameraRig : Node3D
             _pivot.Rotation = new Vector3(Mathf.Clamp(_pitch + _framePitch, MinPitch, MaxPitch), 0, 0);
             _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
             float stepY = Target is Player stepP ? -stepP.StepLift : 0f;   // a block step: the view rises with the eased model, not with the body's jump up
-            var goal = tp + new Vector3(0, 1.6f + _sneakY + stepY, 0) + _lead + _frame;
+            var head = tp + new Vector3(0, 1.6f + _sneakY + stepY, 0);
+            var goal = head + _lead + _frame;
             GlobalPosition = GlobalPosition.Lerp(goal, 1f - Mathf.Exp(-14f * (float)delta));
+            // the look point is pulled off the hero (look-ahead, lock framing toward the foe, the lag): never past a wall from the hero's
+            // head, or the whole arm starts on the far side of it and the camera looks at the wall (autoplay camera_view_blocked, 2026-12-06)
+            GlobalPosition = Clear(head, GlobalPosition, .25f);
         }
         lockTurn:
         // lock-on: swing the camera so the target stays in view (mouse still controls pitch)
@@ -293,7 +341,8 @@ public partial class CameraRig : Node3D
         // over the right shoulder, so the aim point at screen centre is not hidden behind the hero (data/feel.json camera.shoulder)
         // collision smoothing: pull in instantly, ease back out over ~0.35 s (camera local Z, applied after the arm's own placement)
         float hit = _arm.GetHitLength();
-        if (_camLen < 0f || hit < _camLen) _camLen = hit; else _camLen = Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / .35f));
+        _sightHold = Mathf.Max(0f, _sightHold - (float)delta);
+        if (_camLen < 0f || hit < _camLen) _camLen = hit; else if (_sightHold <= 0f) _camLen = Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / .35f));   // (held in a moment after KeepHeroInSight pulled it in: no in-out flutter)
         _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, _camLen);
         // locked on: swing well out to the side so the hero sits off-centre and the target stays clear beside them (camera.lockSide)
         float shoulderX = .35f * (1f - sE) * (1f - _lockB) + Tune.F("camera.lockSide", 1.1f) * _lockB;
@@ -301,6 +350,7 @@ public partial class CameraRig : Node3D
         // only the small shake / kick / bob stay as view offsets
         var sh = FitShoulder(new Vector3(Feel.Shoulder + shoulderX, Feel.ShoulderUp, 0f));
         _arm.Position = sh.LengthSquared() < _arm.Position.LengthSquared() ? sh : _arm.Position.Lerp(sh, 1f - Mathf.Exp(-20f * (float)delta));   // in at once, out smoothly
+        KeepHeroInSight();
         _cam.HOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.X;
         _cam.VOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.Y + _bob;
     }

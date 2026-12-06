@@ -37,7 +37,7 @@ public partial class Player
         {
             // wading in lava: sink slowly, Jump rises; slower on the move
             v.Y += _gravity * dt * .85f;
-            bool up = Input.MouseMode == Input.MouseModeEnum.Captured && Input.IsActionPressed(Inputs.Jump);
+            bool up = InPlay && Input.IsActionPressed(Inputs.Jump);
             v.Y = Mathf.MoveToward(v.Y, up ? Blocks.F("fluids.swim.rise", 3.2f) : -Blocks.F("fluids.swim.sink", 1.6f), 9f * dt);
             if (up && BlockWorld.FluidAt(GlobalPosition + Vector3.Up * 1.5f) == "" && IsOnWall()) v.Y = Mathf.Max(v.Y, JumpVelocity * .8f);   // climb out onto the bank
             _fluidSpeed = Blocks.F("fluids.swim.speed", .6f);
@@ -51,7 +51,7 @@ public partial class Player
         byte lad = Blocks.Id("ladder");
         if (lad != 0 && body == "" && (BlockWorld.At(GlobalPosition + Vector3.Up * .3f) == lad || BlockWorld.At(GlobalPosition + Vector3.Up * 1f) == lad))
         {
-            bool cap = Input.MouseMode == Input.MouseModeEnum.Captured;
+            bool cap = InPlay;
             bool upK = cap && (Input.IsActionPressed(Inputs.Forward) || Input.IsActionPressed(Inputs.Jump)) || DevClimb > 0, dnK = cap && Input.IsActionPressed(Inputs.Back) || DevClimb < 0;
             float cs = 3f * (1 + StatPipeline.Key("climbP") / 100f);   // F-25: climbing levels climb faster
             v.Y = upK ? cs : dnK ? -cs : 0f; _onLadder = true;

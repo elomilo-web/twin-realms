@@ -802,7 +802,11 @@ public partial class Player : CharacterBody3D, IDamageable
                 _modelYaw = Util.YawTo(_rollDir.X, _rollDir.Z);   // face the roll (a roll also cancels the recovery, above); this line was lost in a comment since 217a461
               }
             }
-            if ((captured && Input.IsActionJustPressed(Inputs.Jump) || DevJump) && IsOnFloor() && _atkT <= 0 && _stagger <= 0) { v.Y = JumpVelocity * JumpMul * MountJumpMul; LifeJumped(); }   // F-25: jumping levels jump higher
+            // jump: a press is kept for game.move.jumpBuffer (0.15 s) and works within game.move.coyote (0.12 s) of leaving the floor or while
+            // perched on an edge (the capsule resting on a block corner is "not on the floor"): a press during a one-frame floor flicker
+            // or on an edge used to do nothing (autoplay jump_failed "rose 0.00 m", 2026-12-06; PlayerSafeMove.cs)
+            if (captured && Input.IsActionJustPressed(Inputs.Jump) || DevJump) _jumpBuf = Tune.F("move.jumpBuffer", .15f);
+            if (_jumpBuf > 0 && JumpGround() && _atkT <= 0 && _stagger <= 0) { _jumpBuf = 0; v.Y = JumpVelocity * JumpMul * MountJumpMul; LifeJumped(); }   // F-25: jumping levels jump higher
             DevJump = false;
 
             // A-02: sprint = the sprint input held right now, in play (mouse captured), moving, not doing anything else, and not out of breath.
@@ -886,6 +890,7 @@ public partial class Player : CharacterBody3D, IDamageable
 
         float stepY0 = GlobalPosition.Y; bool stepFloor0 = IsOnFloor();
         Velocity = v; MoveAndSlide();
+        PerchTick(dt, stepY0);   // resting on an edge without "floor" (jumps still work from there), the jump buffer (PlayerSafeMove.cs)
         UnstickTick(dt);   // wedged inside a wall or the ground: lifted out to the nearest free spot (PlayerSafeMove.cs)
         StepDown(stepY0, stepFloor0);   // a block walked off: the model eases down with the floor snap (PlayerBlocks.cs)
         LifeLayer(dt);   // lean, head, arms, lock-on twist, melee bend (HeroPose, PlayerCombat.cs)

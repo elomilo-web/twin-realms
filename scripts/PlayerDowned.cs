@@ -136,7 +136,7 @@ public partial class Player
     {
         bool anyUp = false; foreach (var h in Net.DungeonHeroes()) if (h != this) { anyUp = true; break; }
         _wipeT = anyUp ? 0 : _wipeT + dt;
-        bool giveUp = Input.MouseMode == Input.MouseModeEnum.Captured && Input.IsActionJustPressed(Inputs.Use) && _deadT > 2f;
+        bool giveUp = InPlay &&Input.IsActionJustPressed(Inputs.Use) && _deadT > 2f;
         if (_wipeT > 4f) { Ui.Note("Your whole party has fallen", new Color(1f, .6f, .5f)); Respawner.PlayerDied(); }
         else if (giveUp) Respawner.PlayerDied();
     }

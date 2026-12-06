@@ -32,7 +32,7 @@ public partial class Player
         if (!inW) { BreathTick(dt); return false; }
         float surf = s!.Value, depth = surf - p.Y; const float Float = 1.35f;
         HeadUnder = p.Y + 1.55f < surf;
-        bool cap = Input.MouseMode == Input.MouseModeEnum.Captured || DevSwim != 0;
+        bool cap = InPlay || DevSwim != 0;   // (InPlay: the autoplay bot's keys count too; with the mouse test alone it could neither dive nor climb out)
         bool up = (cap && Input.IsActionPressed(Inputs.Jump)) || DevSwim > 0, down = (cap && (Input.IsActionPressed(Inputs.Dive) || Input.IsActionPressed(Inputs.Roll))) || DevSwim < 0;
         if (depth > 1.05f && (!IsOnFloor() || depth > Float || down))
         {
@@ -42,6 +42,7 @@ public partial class Player
             if (!down && !up && Mathf.Abs(depth - Float) < .3f) target += Mathf.Sin(_idleT * 2.1f) * .12f;   // bobbing at the surface
             v.Y = Mathf.MoveToward(v.Y, target, 10f * dt);
             if (up && !HeadUnder && IsOnWall()) v.Y = Mathf.Max(v.Y, JumpVelocity * .8f);   // climb out onto the bank
+            if (!down && SwimClimbOut(v, surf)) { v.Y = Mathf.Max(v.Y, 0f); Swimming = false; }   // a block bank: swimming into it climbs out (no jump needed)
             _fluidSpeed = Blocks.F("fluids.swim.speed", .6f) * (HeadUnder ? .9f : 1f) * (1 + StatPipeline.Key("swimP") / 100f);   // F-25: swimming levels
             float hv = new Vector2(v.X, v.Z).Length();
             _swimPh += dt * (hv > .5f ? 2.6f : 1.3f);
@@ -52,6 +53,42 @@ public partial class Player
     }
     /// <summary>DevCapture: +1 hold "swim up", -1 hold "dive" without input (0 = off).</summary>
     public static int DevSwim;
+
+    /// <summary>
+    /// Swimming at the surface into a block bank whose top is at most game.move.swimClimb (1.1 m) above the water: the hero is put on top
+    /// of it, like the step up on land (the model eases up over it). With 1 m blocks a bank one block above the water is 2.3 m over the
+    /// floating feet, out of reach of the old Jump climb-out, so a swimmer could not leave a lake (autoplay swim_cannot_leave, 2026-12-06).
+    /// </summary>
+    bool SwimClimbOut(Vector3 v, float surf)
+    {
+        if (!BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
+        var o = GlobalPosition; float feet = o.Y;
+        if (feet < surf - 1.75f) return false;   // only from (near) the surface, not from the lake bed
+        var hv = new Vector3(v.X, 0, v.Z); if (hv.LengthSquared() < .16f) return false;
+        var fwd = hv.Normalized(); var side = new Vector3(-fwd.Z, 0, fwd.X);
+        float maxTop = surf + Tune.F("move.swimClimb", 1.1f), head = 1.75f;
+        bool Solid(int x, int y, int z) { byte b = a.Get(x, y, z); if (b == 0 || b == 255) return false; var d = Blocks.Def(b); return d.Solid && !d.IsFluid; }
+        foreach (float s in new[] { 0f, .7f, -.7f })
+        {
+            var p = o + fwd * .58f + side * (.4f * s);
+            int cx = Blocks.Cell(p.X), cz = Blocks.Cell(p.Z);
+            if (cx == Blocks.Cell(o.X) && cz == Blocks.Cell(o.Z)) continue;   // still over our own cell
+            for (int y = Blocks.Cell(feet + .05f); y <= Blocks.Cell(maxTop - .01f); y++)
+            {
+                if (BlockStep.TopAt(a, cx, y, cz, p.X, p.Z) is not float top || top <= feet + .04f || top > maxTop) continue;
+                bool room = true;
+                for (int hy = Blocks.Cell(top + .01f); hy <= Blocks.Cell(top + head) && room; hy++) if (Solid(cx, hy, cz)) room = false;
+                for (int hy = Blocks.Cell(feet + head); hy <= Blocks.Cell(top + head) && room; hy++) if (Solid(Blocks.Cell(o.X), hy, Blocks.Cell(o.Z))) room = false;   // our own column: no head into a ceiling
+                if (!room) continue;
+                float up = top + .01f - feet; var to = o + Vector3.Up * up;
+                if (Fits(to + fwd * .3f)) to += fwd * .3f;   // a little onto the bank, so the feet are over it (not hanging at its edge)
+                else if (!Fits(to)) continue;
+                GlobalPosition = to; _stepEase.Add(up); ResetPhysicsInterpolation();
+                return true;
+            }
+        }
+        return false;
+    }
 
     void BreathTick(float dt)
     {
@@ -92,7 +129,7 @@ public partial class Player
     {
         var b = InBoat; if (b == null) return false;
         if (!IsInstanceValid(b) || b.IsQueuedForDeletion()) { InBoat = null; return false; }
-        bool cap = Input.MouseMode == Input.MouseModeEnum.Captured;
+        bool cap = InPlay;
         var input = cap ? Input.GetVector(Inputs.Left, Inputs.Right, Inputs.Forward, Inputs.Back) : Vector2.Zero;
         if (DevBoatThrottle != 0) input = new Vector2(input.X, -DevBoatThrottle);
         b.Steer(-input.Y, input.X, dt);

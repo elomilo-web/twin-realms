@@ -133,7 +133,7 @@ public partial class Player
         foreach (var id in D.Bar) if (!string.IsNullOrEmpty(id)) _autoCd[id] = Mathf.Max(_autoCd.GetValueOrDefault(id), .5f);
         _atkT = 0; _blocking = false; _hasQueue = false;
 
-        bool captured = Input.MouseMode == Input.MouseModeEnum.Captured;
+        bool captured = InPlay;   // (the bot's keys too)
         var input = Input.GetVector(Inputs.Left, Inputs.Right, Inputs.Forward, Inputs.Back);
         float camYaw = Rig?.Yaw ?? 0f;
         var dir = new Vector3(input.X, 0, input.Y).Rotated(Vector3.Up, camYaw);
