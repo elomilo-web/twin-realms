@@ -1,4 +1,4 @@
-using Godot;
+﻿using Godot;
 
 namespace TwinRealms;
 
@@ -69,6 +69,7 @@ public partial class CameraRig : Node3D
         _pivot.AddChild(_arm);
         _cam = new Camera3D { Name = "Camera", Fov = 70f, Far = 4500f, Current = true, CullMask = AllLayers & ~FpLayer };
         _arm.AddChild(_cam);
+        ProcessPhysicsPriority = 1000;   // (_PhysicsProcess after the arm's own physics step)
         _pivot.Rotation = new Vector3(_pitch, 0, 0);
         if (!SceneryShots.Wanted()) Input.MouseMode = Input.MouseModeEnum.Captured;   // the quiet scenery bot never takes the mouse
     }
@@ -133,6 +134,18 @@ public partial class CameraRig : Node3D
         _camLen = near; _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, near); _sightHold = .3f;
     }
     float _sightHold;
+
+    /// <summary>
+    /// The SpringArm3D puts the camera at its own hit length on every physics step (its sphere cast along the arm). That cast misses a tree
+    /// trunk beside the arm's line that still stands between the camera and the hero's chest, so the camera that KeepHeroInSight pulled in
+    /// in _Process went back out behind the trunk until the next _Process: anything that read the camera in between (the autoplay detector,
+    /// 1 s camera_view_blocked behind TreeColliders, round 11) saw the hero hidden. The spot this rig chose stays after the arm's step.
+    /// </summary>
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_camSet && _cam != null && IsInstanceValid(_cam)) _cam.Position = _camPos;
+    }
+    Vector3 _camPos; bool _camSet;
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -338,6 +351,7 @@ public partial class CameraRig : Node3D
             _arm.SpringLength = 0f; _camLen = 0f; _cam.Position = Vector3.Zero; _arm.Position = Vector3.Zero;
             _cam.HOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.12f + _kick.X * .4f;
             _cam.VOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.12f + _kick.Y * .4f + _bob * .5f;
+            _camPos = _cam.Position; _camSet = true;
             return;
         }
         // over the right shoulder, so the aim point at screen centre is not hidden behind the hero (data/feel.json camera.shoulder)
@@ -353,6 +367,7 @@ public partial class CameraRig : Node3D
         var sh = FitShoulder(new Vector3(Feel.Shoulder + shoulderX, Feel.ShoulderUp, 0f));
         _arm.Position = sh.LengthSquared() < _arm.Position.LengthSquared() ? sh : _arm.Position.Lerp(sh, 1f - Mathf.Exp(-20f * (float)delta));   // in at once, out smoothly
         KeepHeroInSight();
+        _camPos = _cam.Position; _camSet = true;
         _cam.HOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.X;
         _cam.VOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.Y + _bob;
     }
