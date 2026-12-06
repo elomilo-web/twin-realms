@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -34,7 +34,10 @@ public partial class BlockWorld : Node3D
         if (Area == null) return false;
         int cx = Area.CFloor(Blocks.Cell(p.X)), cz = Area.CFloor(Blocks.Cell(p.Z));
         for (int dz = -ring; dz <= ring; dz++) for (int dx = -ring; dx <= ring; dx++)
+        {
+            if (!Area.Gen.InBounds(cx + dx, cz + dz)) continue;   // (past the world's edge no chunk is ever made)
             if (!Area.Chunks.TryGetValue(BlockArea.CKey(cx + dx, cz + dz), out var c) || c.State < 5) return false;
+        }
         return true;
     }
 
@@ -203,7 +206,13 @@ public partial class BlockWorld : Node3D
         // mesh chunks within the radius once they and their neighbours are made, nearest the hero first (2026-12-06 load time: the chunks
         // came in dictionary order, so the ones under the hero, which the load screen waits for, often came last)
         int Ring(BlockChunk c) => Math.Max(Math.Abs(c.Cx - pcx), Math.Abs(c.Cz - pcz));
-        bool loading = LoadScreen.Busy;
+        // the hero's own 3 x 3 chunks not all in (after a teleport, a fast hop, a fall into new ground): stream at the load-screen pace
+        // until they are (round 18: 15 s for the ground round a hop's target to come in at the normal few-a-frame pace)
+        bool urgent = overworld && !ReadyAround(p.GlobalPosition, 1);
+        if (urgent) { if (_urgentT < 0) _urgentT = 0; _urgentT += (float)delta; }
+        else if (_urgentT >= 0) { if (_urgentT > 2f) GD.Print($"[BLOCKS] the ground round the hero took {_urgentT:0.0} s to come in"); _urgentT = -1; _urgentLog = 0; }
+        if (urgent && _urgentT > 3f && _urgentT - _urgentLog > 3f) { _urgentLog = _urgentT; GD.Print($"[BLOCKS] still waiting for the ground round the hero after {_urgentT:0.0} s: {RingStates(a, pcx, pcz)}"); }
+        bool loading = LoadScreen.Busy || urgent;
         _todo.Clear();
         foreach (var c in a.Chunks.Values) if (c.State == 2 && (!overworld || Ring(c) <= _radius)) _todo.Add(c);
         if (_todo.Count > 1) _todo.Sort((x, y) => Ring(x).CompareTo(Ring(y)));
@@ -242,6 +251,18 @@ public partial class BlockWorld : Node3D
         _tick -= (float)delta;
         if (_tick <= 0) { _tick = Blocks.F("world.tick", .25f); if (!Net.IsClient) { FluidTick(a); FireTick(a, Blocks.F("world.tick", .25f)); } else GravityTick(a); StatusTick(Blocks.F("world.tick", .25f)); FlushNet(a); }
         StatusFx();
+    }
+    float _urgentT = -1, _urgentLog;
+    /// <summary>The states of the chunks within 2 of (cx, cz), for the slow-ground log: missing, 1 filling, 2 made, 3 meshing, 4 meshed, 5 shown.</summary>
+    static string RingStates(BlockArea a, int cx, int cz)
+    {
+        var n = new int[7];
+        for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++)
+        {
+            if (!a.Gen.InBounds(cx + dx, cz + dz)) { n[6]++; continue; }
+            n[a.Chunks.TryGetValue(BlockArea.CKey(cx + dx, cz + dz), out var c) ? Math.Clamp(c.State, 1, 5) : 0]++;
+        }
+        return $"missing {n[0]}, filling {n[1]}, made {n[2]}, meshing {n[3]}, meshed {n[4]}, shown {n[5]}, out of bounds {n[6]}; structures ready {Structures.Ready}";
     }
     static bool NeighboursMade(BlockArea a, BlockChunk c)
     {
