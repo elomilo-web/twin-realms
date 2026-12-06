@@ -197,7 +197,7 @@ public partial class Player
 
         // ---- regeneration (the same rules as in the hero's own body)
         if (_stLockT <= 0) St = Mathf.Min(D.MaxSt(), St + Feel.StRegen * (1 + FK("stRegenP") / 100f) * dt);
-        Hp = Mathf.Min(D.MaxHp(), Hp + (TS["regenHp"] + Tune.F("player.hpRegenBase", 0) + D.Vit * Tune.F("player.hpRegenPerVit", .02f)) * HealIn * dt);
+        Hp = Mathf.Min(D.MaxHp(), Hp + (TS["regenHp"] + Tune.F("player.hpRegenBase", 0) + D.Vit * Tune.F("player.hpRegenPerVit", .008f)) * HealIn * dt);
         Mp = Mathf.Min(D.MaxMp(), Mp + (Tune.F("player.mpRegenBase", 1.5f) + TS["regenMp"] + D.Mag * Tune.F("player.mpRegenPerMag", .05f)) * dt);
 
         // ---- facing: the way we move; the view in first person; held on the target while an ability goes off
@@ -220,7 +220,7 @@ public partial class Player
     float FormPower(FormDef f)
     {
         var d = Game.D; int rank = Math.Clamp(d.Skills.GetValueOrDefault(f.Key)?.Rank ?? 1, 1, Math.Max(1, Skills.MaxRank));
-        float spell = (8 + 1.6f * d.Level) * d.SpellPow();
+        float spell = (3.2f + .64f * d.Level) * d.SpellPow();   // (x0.4 number scale: was 8 + 1.6 per level)
         return Mathf.Max(d.WpnDmg(), spell) * Mathf.Max(.1f, 1 + FK("formP") / 100f) * (1 + Skills.RankP * (rank - 1) / 100f);
     }
     HitInfo FormHit(FormDef f, FormAbility a, float mul = 1f)

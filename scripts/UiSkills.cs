@@ -192,6 +192,7 @@ public partial class Ui
         if (k.Kind != "heal" && k.Kind != "buff") nums.Add($"{c.Dmg:0} damage" + (c.Count > 1 ? $" x{c.Count}" : ""));
         if (c.Mp > 0) nums.Add($"{c.Mp:0} mana"); if (c.St > 0) nums.Add($"{c.St:0} stamina"); nums.Add($"{c.Cd:0.#} s cooldown");
         l.Add((string.Join("   ", nums), UiTheme.Highlight, 13));
+        if (k.Kind != "heal" && k.Kind != "buff" && c.Dmg > 0) l.Add(($"Your hit: ~{DamageMath.SkillHit(c):0} {k.Type} before enemy armor ({DamageMath.SkillScaling(k, d)})", new Color(.88f, .92f, 1f), 12));   // DamageMath.cs
         if (ClassSkills.Of(k.Id) is { } pl) l.Add(($"{Classes.Get(pl.Class).Name}  ·  {ClassSkills.PathName(pl.Path)} path, tier {pl.Tier + 1}", ClassSkills.PathColor(pl.Path).Lerp(Colors.White, .3f), 12));
         if (d.Skills.TryGetValue(k.Id, out var st)) l.Add(($"Rank {st.Rank}/{Skills.MaxRank}" + (st.Sup.Exists(s => s != "") ? "   ·   runes: " + string.Join(", ", st.Sup.Where(s => s != "").Select(s => Skills.Sup(s)?.Name ?? s)) : ""), UiTheme.Accent, 12));
         else if (d.Level < k.Req) l.Add(($"Unlocks at level {k.Req}", new Color(1f, .6f, .5f), 12));
@@ -237,6 +238,8 @@ public partial class Ui
         var grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; grid.AddThemeConstantOverride("h_separation", 12); grid.AddThemeConstantOverride("v_separation", 2); v.AddChild(grid);
         void Stat(string n, string val) { Lbl(n, 14, Dim, grid); Lbl(val, 14, Colors.White, grid).CustomMinimumSize = new Vector2(56, 0); }
         if (sk.Kind is not ("heal" or "buff" or "enchant" or "ward" or "resurrect")) Stat("Damage", $"{c.Dmg:0}" + (sk.Kind == "zone" ? "/tick" : c.Count > 1 ? $" x{c.Count}" : ""));
+        if (sk.Kind is not ("heal" or "buff" or "enchant" or "ward" or "resurrect") && c.Dmg > 0) Stat("Your hit", $"~{DamageMath.SkillHit(c):0} {sk.Type}");
+        if (sk.Kind is not ("heal" or "buff" or "enchant" or "ward" or "resurrect") && DamageMath.SkillScaling(sk, d) is { Length: > 0 } scl) Stat("Scales with", scl);
         if (sk.Kind == "heal") Stat("Heals", $"{c.Heal * 100:0}% hp");
         if (c.Mp > 0) Stat("Mana", $"{c.Mp:0}"); if (c.St > 0) Stat("Stamina", $"{c.St:0}");
         Stat("Cooldown", $"{c.Cd:0.0} s"); Stat("Use time", $"{c.Cast:0.00} s");

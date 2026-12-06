@@ -51,4 +51,42 @@ public partial class Ui
         }
         return back;
     }
+
+    // ---- the Character window's combat numbers (2026-12-05 stat math audit, DamageMath.cs): what a stat turns into, and how, on hover
+    /// <summary>Weapon hit as a range ("11-13"): the pipeline's hit x the type bonus, +-10% (the swing's random spread).</summary>
+    static string CombatHitRange(PlayerStats d) { float h = DamageMath.Hit(d); return $"{h * .9f:0}-{h * 1.1f:0}"; }
+    /// <summary>Armor with the share of physical damage it stops from foes of the hero's level: "12 (-35%)".</summary>
+    static string CombatArmor(PlayerStats d) => $"{d.Defense()} (-{DamageMath.ArmorCut(d.Defense(), d.Level) * 100:0}%)";
+    static string CombatMr(PlayerStats d) { float mr = DamageMath.HeroMagicResist(d); return $"{mr:0} (-{DamageMath.ArmorCut(mr, d.Level) * 100:0}%)"; }
+    /// <summary>A resistance with the whole cut of that damage type (magic resist, then the resistance): "15% (-38%)".</summary>
+    static string CombatRes(PlayerStats d, string type) => $"{Mathf.Clamp(StatPipeline.Key("res_" + type), -100, 75):0.#}% (-{(1 - DamageMath.HeroTakenMul(d, type, d.Level)) * 100:0}%)";
+    /// <summary>The hover text of a Character window row: the formula in words with this hero's numbers, and the stat pipeline's steps.</summary>
+    static string CombatTip(PlayerStats d, string row)
+    {
+        string id = row switch
+        {
+            "Weapon hit" => "wpnDmg", "Weapon DPS" => "dps", "Spell power" => "spellPow", "Crit chance" => "critChance", "Crit damage" => "critMult",
+            "Attack speed" => "atkSpeed", "Health" => "maxHp", "Armor" => "defense", "Magic resist" => "mr", _ => ""
+        };
+        if (id == "" && row is "Fire" or "Frost" or "Lightning" or "Poison" or "Shadow" or "Holy")
+        {
+            string t = row.ToLower(); float mr = DamageMath.HeroMagicResist(d);
+            return $"{row} blows from foes of your level: magic resist {mr:0} stops {DamageMath.ArmorCut(mr, d.Level) * 100:0}%, then {row.ToLower()} resistance {DamageMath.HeroResPct(t):0.#}% (at most 75%).\n" +
+                $"You take {DamageMath.HeroTakenMul(d, t, d.Level) * 100:0}% of the blow.";
+        }
+        if (id == "") return "";
+        var s = DamageMath.Explain(d, id);
+        if (id == "dps") { var w = Weapons.Get(d.WType()); var (ps, am) = DamageMath.Chain(d, w, d.Weapon); s += $"\nYou: {DamageMath.Hit(d):0} x {am:0.##} x {1 + DamageMath.CritChance(d, w) * (d.CritMult() - 1):0.##} x {ps:0.##} per second."; }
+        if (StatPipeline.Line(d, id) is { } line)
+        {
+            var parts = line.Steps.Where(st => st.Kind == "flat").Select(st => $"{st.Src} {st.V:+0.##;-0.##}").Take(8).ToList();
+            if (parts.Count > 0) s += "\n" + string.Join("\n", parts);
+            foreach (var (k, sum, f) in line.Groups) s += $"\nx{f:0.##} ({k} {sum:+0.#;-0.#}%)";
+            if (line.Mul != 1) s += $"\nx{line.Mul:0.##}";
+            s += $"\n= {line.Value:0.##}";
+        }
+        return s;
+    }
+    /// <summary>Puts a row's hover text on its labels (labels ignore the mouse by default).</summary>
+    static void CombatTipOn(Label l, string tip) { if (tip == "") return; l.TooltipText = tip; l.MouseFilter = Control.MouseFilterEnum.Pass; }
 }

@@ -397,7 +397,7 @@ void fragment() {
     void StartEclipse()
     {
         _eclipseDur = _phase >= 3 ? T("eclipseTime3", 9f) : T("eclipseTime2", 7f);
-        float heroDps = Mathf.Max(5f, Game.D.WpnDmg()) * T("eclipseHitsPerSecond", 1.5f);
+        float heroDps = Mathf.Max(5f * DamageMath.Scale, Game.D.WpnDmg()) * T("eclipseHitsPerSecond", 1.5f);
         _barrierMax = _barrier = heroDps * _eclipseDur * T("eclipseShare", .55f) * (_phase >= 3 ? 1.15f : 1f) * (1 + .06f * (DuelRound - 1));
         Begin(DM.Eclipse, _eclipseDur);
         Ui.Banner("Eclipse", "break its barrier before it falls!"); Sfx.Play("roar");

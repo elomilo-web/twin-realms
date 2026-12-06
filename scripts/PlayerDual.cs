@@ -31,7 +31,7 @@ public partial class Player
         float blk = Game.TS["block"] / 100f;
         if (DualWielding) return Mathf.Clamp(Weapons.Dual("guardReduction", .3f) + blk, .1f, .6f);
         var sh = Game.D.Eq.GetValueOrDefault("shield"); float sd = sh == null || Durability.Broken(sh) ? 0 : sh.Def;   // a worn-out shield adds nothing of its own
-        return Mathf.Clamp(0.55f + sd * 0.012f + blk, 0.5f, 0.92f);
+        return Mathf.Clamp(0.55f + sd * Tune.F("guard.perShieldDef", .03f) + blk, 0.5f, 0.92f);   // (.03 per shield defense: was .012 before the x0.4 number scale)
     }
 
     static int ChainLenOf(WeaponDef w) => Attacks.HasStyle(w.Id) ? Attacks.Build(w.Id).Chain.Count : w.Combo.Count;

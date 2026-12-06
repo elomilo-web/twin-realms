@@ -11,7 +11,7 @@
    "lines": "Drowning Surge", "circles": "Grasping Drowned", "mark": "Veil of Tears", "special": "tears", "specialName": "Weeping Tide", "phase": "tide", "phaseName": "Rising Tide",
    "adds": "ghost", "hall": ["ghost", "giantCrab", "toxicBlob", "wraith"], "hallCount": 30, "passage": 4, "chamber": 30,
    "bossWings": false, "decor": "water",
-   "title": { "id": "tidebreaker", "name": "Tidebreaker", "mods": { "hpP": 8, "regenHp": 3, "res_frost": 15 }, "passive": "undertow", "passiveName": "Undertow",
+   "title": { "id": "tidebreaker", "name": "Tidebreaker", "mods": { "hpP": 8, "regenHp": 1.2, "res_frost": 15 }, "passive": "undertow", "passiveName": "Undertow",
               "passiveText": "Once every 45 s, a blow that would drop you below 30% health raises a shield of water worth 25% of your health." },
    "wings": { "kind": "mireveil", "name": "Mireveil Wings", "feather": "6fd6c8", "edge": "d8fff8", "speedMul": 1.0, "drainMul": 0.8,
               "ability": "Veilflight: while you fly, monsters lose sight of you." }
@@ -71,7 +71,7 @@
    "lines": "Thorn Lash", "circles": "Strangling Roots", "mark": "Spore Bloom", "special": "seeds", "specialName": "Seeds of Rot", "phase": "overgrowth", "phaseName": "Overgrowth",
    "adds": "myconid", "hall": ["myconid", "giantSpider", "giantWasp", "bear"], "hallCount": 36, "passage": 5, "chamber": 36,
    "bossWings": false, "decor": "wood",
-   "title": { "id": "wildheart", "name": "Wildheart", "mods": { "healP": 12, "regenHp": 4, "hpP": 6 }, "passive": "evergreen", "passiveName": "Evergreen",
+   "title": { "id": "wildheart", "name": "Wildheart", "mods": { "healP": 12, "regenHp": 1.6, "hpP": 6 }, "passive": "evergreen", "passiveName": "Evergreen",
               "passiveText": "Every 8 s, when you are hurt, the green mends 4% of your health." },
    "wings": { "kind": "bloomwing", "name": "Bloomwings", "feather": "7ac850", "edge": "f0a0d0", "speedMul": 1.0, "drainMul": 0.75,
               "ability": "Verdant Flight: while you fly you heal 1.5% of your health every second." }

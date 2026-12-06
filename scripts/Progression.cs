@@ -33,11 +33,11 @@ public static class Progression
     static float _upBase = 1, _upPerDepth = .5f; static int _upMax = 4, _upBoss = 2;
     public static readonly List<MobMod> Gear = new(), Upgrades = new();
     // monster scaling (progression.json "scaling"): measured against a reference hero of the monster's level, so nothing compounds
-    static float _hit0 = 12, _hitPer = 7.5f, _hp0 = 110, _hpPer = 50;                       // the reference hero: weapon hit and max health by level
+    static float _hit0 = 4.8f, _hitPer = 3f, _hp0 = 44, _hpPer = 20;                        // the reference hero: weapon hit and max health by level (2026-12-05 number scale x0.4: was 12, 7.5, 110, 50)
     static float _refHp = 50, _hpHits = 4.5f, _shape = .7f, _bossFrom = 580, _refBossHp = 1500, _bossHits = 80, _bossShape = .35f;
     static float _refDmg = 10, _hitPct = .065f, _dmgShape = .6f, _maxHitPct = .2f;
     static bool _powerOn = true; static float _hpFloor = .6f, _dmgFloor = .5f;
-    static float _armK = 14, _armPerLvl = 6;
+    static float _armK = 5.6f, _armPerLvl = 2.4f;   // (x0.4 number scale: was 14, 6)
     // overworld follow, party multiplier, dungeon tiers
     static bool _owFollow; static float _owOffset, _owArea = .5f; static int _owBoss = 3;
     public static float PartyStatMul = 1.5f; static int _partyMin = 2;
@@ -132,8 +132,11 @@ public static class Progression
     public static float HpCurve(int lvl) => RefHit(lvl) / RefHit(1);
     public static float DmgCurve(int lvl) => RefHeroHp(lvl) / RefHeroHp(1);
 
-    /// <summary>Share of a blow the hero takes through armor: K / (K + armor), K grows with the attacker's level.</summary>
-    public static float ArmorTaken(float armor, int attackerLvl) { Load(); float k = _armK + _armPerLvl * Math.Max(1, attackerLvl); return k / (k + Math.Max(0, armor)); }
+    /// <summary>Share of a blow the hero takes through armor: K / (K + armor), K grows with the attacker's level (the formula: DamageMath.ArmorTaken).</summary>
+    public static float ArmorTaken(float armor, int attackerLvl) => DamageMath.ArmorTaken(armor, attackerLvl);
+    /// <summary>The hero's armor K against an attacker of this level: k + perLevel x level (data/progression.json scaling.armor).</summary>
+    public static float ArmorK(int attackerLvl) { Load(); return _armK + _armPerLvl * Math.Max(1, attackerLvl); }
+    public static float ArmorPerLevel { get { Load(); return _armPerLvl; } }
 
     /// <summary>Health floor from the hero's own power: a far over-geared hero still needs hpFloor x the usual hits.</summary>
     public static float PowerHp(float baseHp, float heroHit) { Load(); if (!_powerOn || baseHp <= 0) return 0; return _hpFloor * Hits(baseHp) * heroHit; }

@@ -235,7 +235,7 @@
     "witnessDist": 14, "decayPerHour": 8,
     "bounty": { "assault": 40, "knockdown": 120, "murder": 400, "theft": 35, "resist": 150, "guardKill": 250 },
     "guards": { "count": 2, "speed": 4.4, "spawnDist": 16, "giveUpDist": 70, "giveUpSecs": 25, "spotDist": 11 },
-    "npcHp": 70, "guardHp": 160, "hpPerLevel": 8, "knockdownSecs": 30,
+    "npcHp": 28, "guardHp": 64, "hpPerLevel": 3.2, "knockdownSecs": 30,
     "pickpocket": { "base": 0.4, "perLevel": 0.06, "max": 0.92, "facing": 0.3, "gold": [6, 30], "richGold": [25, 90], "every": 720, "xp": 14 },
     "lines": {
       "help": ["Help! Guards!", "Murder! Murder!", "Somebody stop them!", "Guards! GUARDS!"],

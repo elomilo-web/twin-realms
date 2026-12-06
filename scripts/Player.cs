@@ -218,8 +218,7 @@ public partial class Player : CharacterBody3D, IDamageable
         // physical damage against defense; other types against magic resist (half defense + mr), then the per-type resistance (capped at 75%)
         // armor is measured against the attacker's level (data/progression.json scaling.armor), so it keeps its value without stacking to immunity
         int atkLvl = h.Attacker is Enemy al && IsInstanceValid(al) ? al.Level : Mathf.RoundToInt(Progression.RefLevel());
-        float baseDmg = h.Type == "physical" || h.Type == "" ? h.Damage * Progression.ArmorTaken(D.Defense(), atkLvl)
-            : h.Type == "true" ? h.Damage : h.Damage * Progression.ArmorTaken(D.Defense() * .5f + TS["mr"], atkLvl) * (1 - Mathf.Clamp(TS["res_" + h.Type], -100, 75) / 100f);
+        float baseDmg = h.Damage * DamageMath.HeroTakenMul(D, h.Type, atkLvl);   // (the formula the Character window shows: DamageMath.cs)
         if (h.Attacker is Enemy ae && IsInstanceValid(ae) && !ae.Dead) Targeting.NoteHostile(ae);   // auto target "monsters that hit you"
         baseDmg *= Statuses.TakenMul;
         if (h.Attacker is Enemy src && IsInstanceValid(src)) baseDmg *= src.Status.DealtMul;
@@ -240,7 +239,7 @@ public partial class Player : CharacterBody3D, IDamageable
                 LifeSkills.Award("blocking", 4);   // F-25: a parried monster blow
                 return;
             }
-            float red = GuardRed();   // shield: clamp(0.55 + shield def x 0.012 + block%, 0.5, 0.92); two weapons: the crossed-blades guard (PlayerDual.cs); else the weapon's (PlayerCombatBackstab.cs)
+            float red = GuardRed();   // shield: clamp(0.55 + shield def x 0.03 + block%, 0.5, 0.92); two weapons: the crossed-blades guard (PlayerDual.cs); else the weapon's (PlayerCombatBackstab.cs)
             _blockHitSerial++; dmg = baseDmg * (1f - red); UseStamina(GuardStCost(h)); Sfx.Play("block"); Inputs.Rumble(.3f, .15f, .1f);
             Fx.Burst(shieldPos, new Color(1, .95f, .8f), (int)Tune.F("guard.sparks", 10f), 4f, 0.25f, 0.05f);
             Feel.HitStop(Tune.F("guard.hitStop", .04f));
@@ -269,7 +268,8 @@ public partial class Player : CharacterBody3D, IDamageable
             }
             SpellFx.Play("hit_spark", GlobalPosition + new Vector3(0, 1.25f, 0) + hitDir * .3f, stagger ? 1.6f : 1f);
         }
-        if (TS.Has("manaShield") && Mp > 0) { float m = Mathf.Min(Mp, dmg * 0.35f); Mp -= m; dmg -= m; }
+        // mana shield: 35% of the blow is paid from mana; mana stayed on the old number scale, so a point of damage costs 1 / Scale mana (as before the x0.4 rescale)
+        if (TS.Has("manaShield") && Mp > 0) { float s = DamageMath.Scale, m = Mathf.Min(Mp, dmg * 0.35f / s); Mp -= m; dmg -= m * s; }
         if (TS["thorns"] > 0 && h.Attacker is Enemy te && !h.IsProjectile && te.GlobalPosition.DistanceTo(GlobalPosition) < 6f)
             te.TakeHit(new HitInfo { Damage = h.Damage * TS["thorns"] / 100f, From = GlobalPosition, IsPlayer = true, Attacker = this });
         UndertowCheck(dmg);   // Tidebreaker: a shield of water before a blow drops us low (PlayerRaidPerks.cs)
@@ -849,7 +849,7 @@ public partial class Player : CharacterBody3D, IDamageable
 
         // ---- regeneration
         if (_stLockT <= 0 && !_blocking && _atkT <= 0) St = Mathf.Min(D.MaxSt(), St + Feel.StRegen * (1 + StatPipeline.Key("stRegenP") / 100f) * dt);   // walking levels (F-25), Sunleaf Tea
-        Hp = Mathf.Min(D.MaxHp(), Hp + (TS["regenHp"] + Tune.F("player.hpRegenBase", 0) + D.Vit * Tune.F("player.hpRegenPerVit", .02f)) * HealIn * dt);
+        Hp = Mathf.Min(D.MaxHp(), Hp + (TS["regenHp"] + Tune.F("player.hpRegenBase", 0) + D.Vit * Tune.F("player.hpRegenPerVit", .008f)) * HealIn * dt);
         Mp = Mathf.Min(D.MaxMp(), Mp + (Tune.F("player.mpRegenBase", 1.5f) + TS["regenMp"] + D.Mag * Tune.F("player.mpRegenPerMag", .05f)) * dt);
 
         // ---- facing

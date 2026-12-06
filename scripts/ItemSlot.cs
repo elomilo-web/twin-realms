@@ -241,6 +241,7 @@ public partial class ItemTip : PanelContainer
                 dl.AddThemeFontSizeOverride("font_size", 13); dl.AddThemeColorOverride("font_color", up ? new Color("5be37d") : new Color("ff6a5f")); h.AddChild(dl);
             }
         }
+        if (Game.D != null) { var cl = DamageMath.TipLines(Game.D, it, worn); if (cl.Count > 0) { Rule(); foreach (var (tx, ts, tc) in cl) L(tx, ts, tc); } }   // what it does in combat (DamageMath.cs: the formulas combat uses)
         foreach (var (tx, ts, tc) in Durability.TipLines(it)) L(tx, ts, tc);   // A-11 size, A-12 off-hand hint, A-13 durability
         foreach (var (tx, ts, tc) in Inscriptions.TipLines(it)) L(tx, ts, tc);   // a tool's tier and harvest level (Tools.cs), rune slots and inscriptions (Inscriptions.cs)
         if (it.Mods != null || it.Wings || it.Unique || LootTables.SetOf(it.Set) != null) Rule();

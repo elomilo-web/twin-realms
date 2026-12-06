@@ -7,8 +7,10 @@ namespace TwinRealms;
 public class QuestState { public int S; public int N; }   // S: 0 none, 1 active, 2 ready to turn in, 3 done
 
 /// <summary>Everything that is saved. Plain public fields (serialised with IncludeFields).</summary>
-public class PlayerStats
+public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
 {
+    void IJsonOnDeserializing.OnDeserializing() => StatScale = 0;   // a save without "StatScale" is from before the number scale
+    void IJsonOnDeserialized.OnDeserialized() => DamageMath.MigrateHero(this);
     public string Name = "Hero", Class = "warrior", Race = "human", Body = "male";   // Body: base model (male/female)
     public HeroLook Look = new();   // the character creator's choices (AvatarLook.cs, focus F-36): body, face, hair, skin, markings, voice. Older saves load with the plain race look.
     public static readonly string[] Slots = { "weapon", "shield", "head", "armor", "hands", "feet", "trinket", "cape" };
@@ -54,6 +56,9 @@ public class PlayerStats
     // in mining mode ("" = the best pickaxe, "hand", "pickaxe:3", "axe:2", "wpn" = the equipped weapon, "item:<name>" = a weapon in the pack);
     // trees chopped down (TreeChop.cs) by tree id -> unix time felled (they grow back). Older saves load with none.
     public List<string> Tools = new(); public string HeldTool = ""; public Dictionary<string, long> Chopped = new();
+    // 2026-12-05 number scale (DamageMath.cs, docs/STAT_MATH.md): damage, health, armor and the like x0.4. 0 = saved before; Game.Load marks the
+    // hero (its items rescale themselves as they are read: Item.Sv). New heroes start marked.
+    public int StatScale = DamageMath.Version;
     public int ToolsVer;   // 2026-12-05 tools became pack items (Tools.cs ToolDb.Ensure, data/tools.json): 0 = the old owned tiers above are turned into items once
     public int Rod = 0;                                 // fishing rod owned (Fishing.cs, F-23): 0 none, 1 rod; older saves load without one
     public Dictionary<string, int> Life = new();        // life skill XP by id ("fishing"; LifeSkills.cs, F-23/F-24); older saves load with none

@@ -117,7 +117,7 @@
   "water": { "spread": 7, "slow": 1 },
   "lava": { "spread": 3, "slow": 4 },
   "lavaMeetsWater": { "source": "obsidian", "flow": "stone" },
-  "swim": { "sink": 1.6, "rise": 3.2, "speed": 0.6, "enemySpeed": 0.55 }, "lavaDps": 18
+  "swim": { "sink": 1.6, "rise": 3.2, "speed": 0.6, "enemySpeed": 0.55 }, "lavaDps": 7.2
  },
  "build": {
   "_help": "blocks you can place in build mode cycle with the mouse wheel; the first owned one is chosen",

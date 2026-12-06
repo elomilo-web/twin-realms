@@ -149,7 +149,16 @@ public static class StatPipeline
     }
     public static float Get(PlayerStats d, string id) => Sheet(d).Lines.TryGetValue(id, out var l) ? l.Value : 0f;
 
-    static StatSheet Build(PlayerStats d)
+    /// <summary>
+    /// The weapon hit line ("wpnDmg") this hero would have with another weapon in the main hand (null = bare fists): item tooltips
+    /// ("Your hit") use it, so they show the exact pipeline combat reads. The stat table keys are the hero's current ones (the worn
+    /// weapon's own bonus stats stay counted); not cached.
+    /// </summary>
+    public static StatLine WeaponPreview(PlayerStats d, Item? weapon) => Build(d, weapon, true).Lines["wpnDmg"];
+    /// <summary>A derived stat line with every step (the Character window's "how it is calculated").</summary>
+    public static StatLine? Line(PlayerStats d, string id) => Sheet(d).Lines.GetValueOrDefault(id);
+
+    static StatSheet Build(PlayerStats d, Item? alt = null, bool altSet = false)
     {
         Load(); var sh = new StatSheet(); var race = Races.Get(d.Race); var cls = Classes.Get(d.Class);
         float T(string k, float def) => Tune.F("player." + k, def);
@@ -169,7 +178,8 @@ public static class StatPipeline
             Step(l, StatStage.Class, $"{cb} {a} x {P(per)}", cb * per); Step(l, StatStage.Level, $"{rest} {a} (points) x {P(per)}", rest * per);
             Key(l, a.ToLower(), "flat", per);   // attribute keys (str/dex/vit/mag: gems, F-10) count like points of that attribute
         }
-        void Gear(StatLine l, Func<Item, float> f, float scale = 1, string kind = "flat") { foreach (var kv in d.Eq) if (kv.Value != null && !Durability.Broken(kv.Value) && f(kv.Value) != 0) Step(l, StatStage.Gear, kv.Value.Name, f(kv.Value) * scale, kind); }   // (A-13: not from worn-out items)
+        IEnumerable<Item?> Worn() { foreach (var kv in d.Eq) yield return altSet && kv.Key == "weapon" ? alt : kv.Value; if (altSet && !d.Eq.ContainsKey("weapon")) yield return alt; }   // (WeaponPreview: the other weapon in the main hand)
+        void Gear(StatLine l, Func<Item, float> f, float scale = 1, string kind = "flat") { foreach (var it in Worn()) if (it != null && !Durability.Broken(it) && f(it) != 0) Step(l, StatStage.Gear, it.Name, f(it) * scale, kind); }   // (A-13: not from worn-out items)
         // a stat-table key's contributions, stage by stage; whatever the table holds beyond them (a cap, a test edit) is one last step
         void Key(StatLine l, string key, string kind = "flat", float scale = 1, float mulBy = 1, string mulName = "")
         {
@@ -180,12 +190,14 @@ public static class StatPipeline
         }
         string LvlSrc(float per) => $"level {d.Level} x {per.ToString("0.###", CultureInfo.InvariantCulture)}";
 
-        var hp = New("maxHp", 1); Step(hp, StatStage.Base, "hpBase", T("hpBase", 100)); Step(hp, StatStage.Level, LvlSrc(T("hpPerLevel", 8)), d.Level * T("hpPerLevel", 8));
-        Attr(hp, "Vit", T("hpPerVit", 7)); Gear(hp, i => i.Hp); Key(hp, "hp"); Key(hp, "hpP", "pct:hpP");
+        // (2026-12-05 number scale, DamageMath.cs: health, armor and weapon numbers x0.4 at their source; the defaults below are the new ones)
+        var hp = New("maxHp", 1); Step(hp, StatStage.Base, "hpBase", T("hpBase", 40)); Step(hp, StatStage.Level, LvlSrc(T("hpPerLevel", 3.2f)), d.Level * T("hpPerLevel", 3.2f));
+        Attr(hp, "Vit", T("hpPerVit", 2.8f)); Gear(hp, i => i.Hp); Key(hp, "hp"); Key(hp, "hpP", "pct:hpP");
         var mp = New("maxMp", 1); Step(mp, StatStage.Base, "mpBase", T("mpBase", 50)); Step(mp, StatStage.Level, LvlSrc(T("mpPerLevel", 2)), d.Level * T("mpPerLevel", 2));
         Attr(mp, "Mag", T("mpPerMag", 6)); Gear(mp, i => i.Mp); Key(mp, "mp"); Key(mp, "mpP", "pct:mpP");
         var st = New("maxSt", 1); Step(st, StatStage.Base, "staminaBase", T("staminaBase", 90)); Attr(st, "Dex", T("staminaPerDex", 3)); Key(st, "st");
-        var df = New("defense", 2); Attr(df, "Vit", T("defensePerVit", .5f)); Gear(df, i => i.Def); Key(df, "def");
+        // armor: rounded, no longer truncated (round mode 1, was 2): at the 0.4 scale truncation threw away up to a whole point of a smaller number
+        var df = New("defense", 1); Attr(df, "Vit", T("defensePerVit", .2f)); Gear(df, i => i.Def); Key(df, "def");
         var asp = New("atkSpeed"); Step(asp, StatStage.Base, "base", 1); Attr(asp, "Dex", T("attackSpeedPerDex", .012f)); Key(asp, "aspd", "pct:aspd");
         var offItem = DualWield.Off(d);   // A-12: a one-handed weapon in each hand
         if (offItem != null) Step(asp, StatStage.Gear, "dual wield (weapons.json dual.aspdP)", Weapons.Dual("aspdP", 15), "pct:dual wield");
@@ -200,7 +212,7 @@ public static class StatPipeline
         {
             bool broken = Durability.Broken(item); string wt = broken ? "unarmed" : wt0; var w = Weapons.Get(wt); var wp = New(id); float wd = broken ? 0 : item?.Dmg ?? 0;
             bool magic = wt == "wand" || wt == "staff", bow = w.Ranged && !magic;
-            Step(wp, StatStage.Base, magic ? "magicWeaponBase" : "weaponBase", magic ? T("magicWeaponBase", 4) : T("weaponBase", 5));
+            Step(wp, StatStage.Base, magic ? "magicWeaponBase" : "weaponBase", magic ? T("magicWeaponBase", 1.6f) : T("weaponBase", 2f));
             if (magic) Attr(wp, "Mag", w.Mag);
             else { Attr(wp, "Str", w.Str); Attr(wp, "Dex", w.Dex); if (!bow) Attr(wp, "Mag", w.Mag); }
             if (wd != 0) Step(wp, StatStage.Gear, item!.Name + " damage", wd);
@@ -215,6 +227,7 @@ public static class StatPipeline
             if (w.Affinity.TryGetValue(d.Class, out var af) && af != 0) Step(wp, StatStage.Class, $"{cls.Name} affinity with {w.Name} (weapons.json)", af, "pct:class affinity");   // A-11
             Key(wp, "allP", "pct:allP");
         }
+        if (altSet) { Wpn("wpnDmg", alt, alt?.Wt ?? "unarmed", 1f); Finish(sh.Lines["wpnDmg"]); return sh; }   // WeaponPreview: only the hit line
         Wpn("wpnDmg", d.Weapon, d.WType(), 1f);
         if (offItem != null) Wpn("offDmg", offItem, offItem.Wt ?? "sword", Weapons.Dual("offDamageMul", .7f));
         // shown for completeness (read through StatPipeline.Key by Skills.Compute and Player)

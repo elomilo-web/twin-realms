@@ -84,9 +84,7 @@
                                           "miss": [ { "id": "punch_whiff", "vol": 0.6, "pitch": [0.95, 1.15] } ] },
                                 "hands":  1,
                                 "dmg":  0.45,
-                                "str":  1.4,
-                                "dex":  0.4,
-                                "mag":  0,
+                                "scaling":  { "str": 0.56, "dex": 0.16 },
                                 "grip":  0.0,
                                 "speed":  1.3,
                                 "trail":  "d9cbb0",
@@ -105,9 +103,7 @@
                                           "miss": [ { "id": "whiff", "vol": 0.7, "pitch": [0.95, 1.1] } ] },
                                 "hands":  1,
                                 "dmg":  1.0,
-                                "str":  1.8,
-                                "dex":  0.3,
-                                "mag":  0,
+                                "scaling":  { "str": 0.72, "dex": 0.12 },
                                 "grip":  0.1,
                                 "trail":  "73d9ff",
                                 "rest":  {
@@ -311,9 +307,7 @@
                                           "miss": [ { "id": "whiff", "vol": 0.6, "pitch": [1.1, 1.25] } ] },
                                 "hands":  1,
                                 "dmg":  1.0,
-                                "str":  1.8,
-                                "dex":  0.3,
-                                "mag":  0,
+                                "scaling":  { "str": 0.72, "dex": 0.12 },
                                 "grip":  0.1,
                                 "trail":  "f0f0ff",
                                 "rest":  {
@@ -517,9 +511,7 @@
                                                "miss": [ { "id": "whiff_heavy", "vol": 0.7, "pitch": [0.85, 0.95] } ] },
                                      "hands":  2,
                                      "dmg":  1.45,
-                                     "str":  2.3,
-                                     "dex":  0,
-                                     "mag":  0,
+                                     "scaling":  { "str": 0.92 },
                                      "grip":  0.22,
                                      "trail":  "ffb347",
                                      "speed":  0.8,
@@ -728,9 +720,7 @@
                                         "miss": [ { "id": "whiff_heavy", "vol": 0.6, "pitch": [1.0, 1.12] } ] },
                               "hands":  1,
                               "dmg":  1.15,
-                              "str":  2.0,
-                              "dex":  0,
-                              "mag":  0,
+                              "scaling":  { "str": 0.8 },
                               "grip":  0.16,
                               "trail":  "ff7a5a",
                               "speed":  0.9,
@@ -937,9 +927,7 @@
                                          "miss": [ { "id": "whiff_heavy", "vol": 0.6, "pitch": [0.95, 1.05] } ] },
                                "hands":  1,
                                "dmg":  1.1,
-                               "str":  1.9,
-                               "dex":  0,
-                               "mag":  0.2,
+                               "scaling":  { "str": 0.76, "mag": 0.08 },
                                "grip":  0.14,
                                "trail":  "ffe17a",
                                "speed":  0.92,
@@ -1149,9 +1137,7 @@
                                            "miss": [ { "id": "whiff", "vol": 0.5, "pitch": [1.25, 1.4] } ] },
                                  "hands":  1,
                                  "dmg":  0.7,
-                                 "str":  0.6,
-                                 "dex":  1.6,
-                                 "mag":  0,
+                                 "scaling":  { "str": 0.24, "dex": 0.64 },
                                  "grip":  0.08,
                                  "trail":  "b7ff7a",
                                  "speed":  1.45,
@@ -1406,9 +1392,7 @@
                                           "miss": [ { "id": "whiff", "vol": 0.6, "pitch": [0.85, 0.95] } ] },
                                 "hands":  2,
                                 "dmg":  1.2,
-                                "str":  1.3,
-                                "dex":  1.0,
-                                "mag":  0,
+                                "scaling":  { "str": 0.52, "dex": 0.4 },
                                 "grip":  -0.45,
                                 "trail":  "9fe8ff",
                                 "speed":  0.95,
@@ -1621,9 +1605,7 @@
                               "ranged":  true,
                               "hand":  "left",
                               "dmg":  1.0,
-                              "str":  0,
-                              "dex":  1.7,
-                              "mag":  0,
+                              "scaling":  { "dex": 0.68 },
                               "grip":  0,
                               "trail":  "ffffff",
                               "rest":  {
@@ -1683,9 +1665,7 @@
                                "hands":  1,
                                "ranged":  true,
                                "dmg":  1.0,
-                               "str":  0,
-                               "dex":  0,
-                               "mag":  1.5,
+                               "scaling":  { "mag": 0.6 },
                                "grip":  0.05,
                                "trail":  "c08cff",
                                "rest":  {
@@ -1734,9 +1714,7 @@
                                 "hands":  2,
                                 "ranged":  true,
                                 "dmg":  1.0,
-                                "str":  0,
-                                "dex":  0,
-                                "mag":  1.5,
+                                "scaling":  { "mag": 0.6 },
                                 "grip":  -0.35,
                                 "trail":  "7fe0ff",
                                 "rest":  {
@@ -1778,7 +1756,7 @@
                             },
                   "rapier":  {
                       "_help":  "A-11 new weapon types (compact). keysFrom = borrow another type's hand poses; light / heavy = feel class; icon = inventory icon; drop = loot weight; affinity = class id -> +% damage with this type; shot = the missile of a thrown / mechanical ranged type {kind, speed, powerSpeed, life (s), lift, pierce, powerPierce, powerShots, powerSpread, aoe}.",
-                      "name":  "Rapier", "hands":  1, "dmg":  0.9, "str":  0.7, "dex":  1.5, "mag":  0, "grip":  0.1, "speed":  1.25, "crit":  12, "trail":  "e8f4ff", "keysFrom":  "dagger", "icon":  "sword", "drop":  0.8,
+                      "name":  "Rapier", "hands":  1, "dmg":  0.9, "scaling":  { "str": 0.28, "dex": 0.6 }, "grip":  0.1, "speed":  1.25, "crit":  12, "trail":  "e8f4ff", "keysFrom":  "dagger", "icon":  "sword", "drop":  0.8,
                       "affinity":  { "assassin":  6, "spellblade":  6, "bard":  8, "rogue":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_quick", "vol": 0.85, "pitch": [1.2, 1.36] } ], "hit": [ { "id": "slash_hit", "vol": 0.9, "pitch": [1.1, 1.25] } ], "miss": [ { "id": "whiff", "vol": 0.5, "pitch": [1.3, 1.45] } ] },
                       "rest":  { "h":  [ 0.42, 0.98, -0.18 ], "d":  [ -8, -35 ] },
@@ -1791,7 +1769,7 @@
                       "onHit":  { "bleed":  0.15 }
                   },
                   "scimitar":  {
-                      "name":  "Scimitar", "hands":  1, "dmg":  0.95, "str":  1.2, "dex":  1.0, "mag":  0, "grip":  0.1, "speed":  1.15, "crit":  4, "trail":  "ffd9a0", "keysFrom":  "sword", "icon":  "sword", "drop":  0.8,
+                      "name":  "Scimitar", "hands":  1, "dmg":  0.95, "scaling":  { "str": 0.48, "dex": 0.4 }, "grip":  0.1, "speed":  1.15, "crit":  4, "trail":  "ffd9a0", "keysFrom":  "sword", "icon":  "sword", "drop":  0.8,
                       "affinity":  { "rogue":  5, "assassin":  5, "warden":  4, "samurai":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_quick", "vol": 0.95, "pitch": [0.95, 1.08] }, { "id": "swing", "vol": 0.8, "pitch": [1.1, 1.22] } ], "hit": [ { "id": "slash_hit", "vol": 1.0, "pitch": [0.9, 1.02] } ], "miss": [ { "id": "whiff", "vol": 0.6, "pitch": [1.0, 1.15] } ] },
                       "combo":  [
@@ -1803,7 +1781,7 @@
                       "onHit":  { "bleed":  0.25 }
                   },
                   "halberd":  {
-                      "name":  "Halberd", "hands":  2, "dmg":  1.4, "str":  2.0, "dex":  0.5, "mag":  0, "grip":  -0.5, "speed":  0.72, "trail":  "b8d8ff", "keysFrom":  "spear", "icon":  "spear", "drop":  0.7,
+                      "name":  "Halberd", "hands":  2, "dmg":  1.4, "scaling":  { "str": 0.8, "dex": 0.2 }, "grip":  -0.5, "speed":  0.72, "trail":  "b8d8ff", "keysFrom":  "spear", "icon":  "spear", "drop":  0.7,
                       "affinity":  { "lancer":  8, "warden":  5, "paladin":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_heavy", "vol": 1.0, "pitch": [0.8, 0.9] }, { "id": "swish_wood", "vol": 0.9, "pitch": [0.8, 0.9] } ], "hit": [ { "id": "chop_hit", "vol": 1.0, "pitch": [0.85, 0.95] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.7, "pitch": [0.8, 0.9] } ] },
                       "rest":  { "h":  [ 0.35, 1.0, -0.1 ], "d":  [ -10, 55 ] },
@@ -1816,7 +1794,7 @@
                       "onHit":  { "shred":  0.2, "bleed":  0.15 }
                   },
                   "warhammer":  {
-                      "name":  "Warhammer", "hands":  2, "dmg":  1.6, "str":  2.5, "dex":  0, "mag":  0, "grip":  0.2, "speed":  0.68, "trail":  "ffd070", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0.7,
+                      "name":  "Warhammer", "hands":  2, "dmg":  1.6, "scaling":  { "str": 1 }, "grip":  0.2, "speed":  0.68, "trail":  "ffd070", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0.7,
                       "affinity":  { "paladin":  8, "cleric":  5, "berserker":  5, "shaman":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_blunt", "vol": 1.0, "pitch": [0.7, 0.8] }, { "id": "whoosh_heavy", "vol": 0.9, "pitch": [0.72, 0.82] } ], "hit": [ { "id": "blunt_hit", "vol": 1.0, "pitch": [0.7, 0.82] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.75, "pitch": [0.72, 0.82] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -1829,7 +1807,7 @@
                       "onHit":  { "shred":  0.35, "stun":  0.1 }
                   },
                   "flail":  {
-                      "name":  "Flail", "hands":  1, "dmg":  1.15, "str":  1.7, "dex":  0.4, "mag":  0, "grip":  0.12, "speed":  0.85, "trail":  "e0c890", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0.7,
+                      "name":  "Flail", "hands":  1, "dmg":  1.15, "scaling":  { "str": 0.68, "dex": 0.16 }, "grip":  0.12, "speed":  0.85, "trail":  "e0c890", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0.7,
                       "affinity":  { "cleric":  6, "paladin":  5, "warden":  4, "warlock":  3 },
                       "sfx":  { "swing": [ { "id": "whoosh_blunt", "vol": 1.0, "pitch": [1.0, 1.15] } ], "hit": [ { "id": "blunt_hit", "vol": 1.0, "pitch": [1.0, 1.12] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.6, "pitch": [1.05, 1.18] } ] },
                       "rest":  { "h":  [ 0.42, 0.95, -0.12 ], "d":  [ -6, -45 ] },
@@ -1842,7 +1820,7 @@
                       "onHit":  { "shred":  0.25, "weaken":  0.15 }
                   },
                   "scythe":  {
-                      "name":  "Scythe", "hands":  2, "dmg":  1.3, "str":  1.5, "dex":  1.0, "mag":  0, "grip":  -0.4, "speed":  0.78, "crit":  5, "trail":  "c8a0ff", "keysFrom":  "greatsword", "icon":  "spear", "drop":  0.6,
+                      "name":  "Scythe", "hands":  2, "dmg":  1.3, "scaling":  { "str": 0.6, "dex": 0.4 }, "grip":  -0.4, "speed":  0.78, "crit":  5, "trail":  "c8a0ff", "keysFrom":  "greatsword", "icon":  "spear", "drop":  0.6,
                       "affinity":  { "necromancer":  8, "druid":  5, "warlock":  5, "berserker":  3 },
                       "sfx":  { "swing": [ { "id": "whoosh_heavy", "vol": 1.0, "pitch": [0.92, 1.04] } ], "hit": [ { "id": "slash_hit", "vol": 1.0, "pitch": [0.75, 0.86] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.7, "pitch": [0.92, 1.02] } ] },
                       "rest":  { "h":  [ 0.35, 1.0, -0.1 ], "d":  [ -10, 55 ] },
@@ -1855,7 +1833,7 @@
                       "onHit":  { "bleed":  0.4 }
                   },
                   "claws":  {
-                      "name":  "Claws", "hands":  1, "dmg":  0.6, "str":  0.8, "dex":  1.5, "mag":  0, "grip":  0.0, "speed":  1.6, "crit":  8, "trail":  "ff9a9a", "light":  true, "icon":  "dagger", "drop":  0.6,
+                      "name":  "Claws", "hands":  1, "dmg":  0.6, "scaling":  { "str": 0.32, "dex": 0.6 }, "grip":  0.0, "speed":  1.6, "crit":  8, "trail":  "ff9a9a", "light":  true, "icon":  "dagger", "drop":  0.6,
                       "affinity":  { "monk":  10, "assassin":  5, "druid":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_quick", "vol": 0.7, "pitch": [1.3, 1.5] } ], "hit": [ { "id": "slash_hit", "vol": 0.8, "pitch": [1.25, 1.4] }, { "id": "punch_hit", "vol": 0.7, "pitch": [1.0, 1.15] } ], "miss": [ { "id": "punch_whiff", "vol": 0.6, "pitch": [1.1, 1.3] } ] },
                       "rest":  { "h":  [ 0.32, 1.05, -0.2 ], "d":  [ 0, -10 ] },
@@ -1869,7 +1847,7 @@
                       "onHit":  { "bleed":  0.3, "poison":  0.1 }
                   },
                   "greataxe":  {
-                      "name":  "Greataxe", "hands":  2, "dmg":  1.55, "str":  2.4, "dex":  0, "mag":  0, "grip":  0.25, "speed":  0.74, "crit":  3, "trail":  "ff6a4a", "keysFrom":  "axe", "heavy":  true, "icon":  "axe", "drop":  0.7,
+                      "name":  "Greataxe", "hands":  2, "dmg":  1.55, "scaling":  { "str": 0.96 }, "grip":  0.25, "speed":  0.74, "crit":  3, "trail":  "ff6a4a", "keysFrom":  "axe", "heavy":  true, "icon":  "axe", "drop":  0.7,
                       "affinity":  { "berserker":  8, "warden":  6, "warrior":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_heavy", "vol": 1.0, "pitch": [0.78, 0.88] } ], "hit": [ { "id": "chop_hit", "vol": 1.0, "pitch": [0.8, 0.9] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.7, "pitch": [0.78, 0.88] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -1882,7 +1860,7 @@
                       "onHit":  { "bleed":  0.4 }
                   },
                   "whip":  {
-                      "name":  "Whip", "hands":  1, "dmg":  0.75, "str":  0.5, "dex":  1.6, "mag":  0, "grip":  0.05, "speed":  1.0, "crit":  5, "trail":  "d8b080", "keysFrom":  "sword", "icon":  "dagger", "drop":  0.5,
+                      "name":  "Whip", "hands":  1, "dmg":  0.75, "scaling":  { "str": 0.2, "dex": 0.64 }, "grip":  0.05, "speed":  1.0, "crit":  5, "trail":  "d8b080", "keysFrom":  "sword", "icon":  "dagger", "drop":  0.5,
                       "affinity":  { "bard":  8, "warlock":  5, "rogue":  4, "druid":  3 },
                       "sfx":  { "swing": [ { "id": "whoosh_quick", "vol": 1.0, "pitch": [1.35, 1.55] } ], "hit": [ { "id": "slash_hit", "vol": 0.9, "pitch": [1.35, 1.5] } ], "miss": [ { "id": "whiff", "vol": 0.7, "pitch": [1.45, 1.6] } ] },
                       "combo":  [
@@ -1894,7 +1872,7 @@
                       "onHit":  { "bleed":  0.2, "chill":  0.25 }
                   },
                   "crossbow":  {
-                      "name":  "Crossbow", "hands":  2, "ranged":  true, "dmg":  1.7, "str":  0.4, "dex":  1.5, "mag":  0, "grip":  0, "speed":  1.0, "crit":  6, "trail":  "e0e0e0", "icon":  "bow", "drop":  0.7,
+                      "name":  "Crossbow", "hands":  2, "ranged":  true, "dmg":  1.7, "scaling":  { "str": 0.16, "dex": 0.6 }, "grip":  0, "speed":  1.0, "crit":  6, "trail":  "e0e0e0", "icon":  "bow", "drop":  0.7,
                       "affinity":  { "rogue":  6, "warden":  4, "lancer":  3 },
                       "shot":  { "kind":  "arrow", "speed":  78, "powerSpeed":  92, "life":  2.2, "lift":  0.2, "pierce":  false, "powerPierce":  true },
                       "sfx":  { "swing": [ { "id": "bow_draw", "vol": 0.6, "pitch": [0.7, 0.8] } ], "shoot": [ { "id": "bow_twang", "vol": 1.0, "pitch": [0.72, 0.82] } ], "hit": [ { "id": "arrow_hit", "vol": 1.0, "pitch": [0.8, 0.92] } ], "miss": [ { "id": "arrow_miss", "vol": 0.5, "pitch": [0.8, 0.95] } ] },
@@ -1905,7 +1883,7 @@
                       "onHit":  { "bleed":  0.15 }
                   },
                   "javelin":  {
-                      "name":  "Javelin", "hands":  1, "ranged":  true, "dmg":  1.3, "str":  1.2, "dex":  1.0, "mag":  0, "grip":  -0.2, "speed":  0.85, "trail":  "d8e8ff", "icon":  "spear", "drop":  0.6,
+                      "name":  "Javelin", "hands":  1, "ranged":  true, "dmg":  1.3, "scaling":  { "str": 0.48, "dex": 0.4 }, "grip":  -0.2, "speed":  0.85, "trail":  "d8e8ff", "icon":  "spear", "drop":  0.6,
                       "affinity":  { "lancer":  8, "rogue":  4, "shaman":  4 },
                       "shot":  { "kind":  "arrow", "speed":  40, "powerSpeed":  52, "life":  1.6, "lift":  0.9, "pierce":  true, "powerPierce":  true },
                       "sfx":  { "swing": [ { "id": "swish_wood", "vol": 0.8, "pitch": [1.0, 1.12] } ], "shoot": [ { "id": "whoosh_heavy", "vol": 0.9, "pitch": [1.1, 1.25] } ], "hit": [ { "id": "arrow_hit", "vol": 1.0, "pitch": [0.7, 0.8] }, { "id": "wood_hit", "vol": 0.9, "pitch": [0.9, 1.0] } ], "miss": [ { "id": "arrow_miss", "vol": 0.6, "pitch": [0.7, 0.85] } ] },
@@ -1916,7 +1894,7 @@
                       "onHit":  { "shred":  0.3 }
                   },
                   "kunai":  {
-                      "name":  "Throwing Knives", "hands":  1, "ranged":  true, "dmg":  0.55, "str":  0.3, "dex":  1.6, "mag":  0, "grip":  0.04, "speed":  1.5, "crit":  10, "trail":  "c8ffc8", "light":  true, "icon":  "dagger", "drop":  0.6,
+                      "name":  "Throwing Knives", "hands":  1, "ranged":  true, "dmg":  0.55, "scaling":  { "str": 0.12, "dex": 0.64 }, "grip":  0.04, "speed":  1.5, "crit":  10, "trail":  "c8ffc8", "light":  true, "icon":  "dagger", "drop":  0.6,
                       "affinity":  { "assassin":  8, "rogue":  5, "monk":  3 },
                       "shot":  { "kind":  "arrow", "speed":  52, "powerSpeed":  58, "life":  0.8, "lift":  0.25, "pierce":  false, "powerPierce":  false, "powerShots":  3, "powerSpread":  14 },
                       "sfx":  { "swing": [ { "id": "whoosh_quick", "vol": 0.6, "pitch": [1.3, 1.5] } ], "shoot": [ { "id": "whoosh_quick", "vol": 0.8, "pitch": [1.45, 1.65] } ], "hit": [ { "id": "arrow_hit", "vol": 0.8, "pitch": [1.2, 1.4] } ], "miss": [ { "id": "arrow_miss", "vol": 0.4, "pitch": [1.2, 1.4] } ] },
@@ -1927,7 +1905,7 @@
                       "onHit":  { "poison":  0.2, "bleed":  0.15 }
                   },
                   "colossal":  {
-                      "name":  "Colossal Sword", "hands":  2, "dmg":  1.85, "str":  2.8, "dex":  0, "mag":  0, "grip":  0.3, "speed":  0.6, "crit":  2, "trail":  "ffb347", "keysFrom":  "greatsword", "heavy":  true, "icon":  "greatsword", "drop":  0.3,
+                      "name":  "Colossal Sword", "hands":  2, "dmg":  1.85, "scaling":  { "str": 1.12 }, "grip":  0.3, "speed":  0.6, "crit":  2, "trail":  "ffb347", "keysFrom":  "greatsword", "heavy":  true, "icon":  "greatsword", "drop":  0.3,
                       "affinity":  { "berserker":  8, "warrior":  6, "warden":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_heavy", "vol": 1.0, "pitch": [0.66, 0.76] }, { "id": "swing", "vol": 0.7, "pitch": [0.55, 0.62] } ], "hit": [ { "id": "chop_hit", "vol": 1.0, "pitch": [0.7, 0.8] }, { "id": "land_thud", "vol": 0.8, "pitch": [0.85, 0.95] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.8, "pitch": [0.66, 0.76] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -1938,7 +1916,7 @@
                       "onHit":  { "bleed":  0.15, "stun":  0.08 }
                   },
                   "colossalaxe":  {
-                      "name":  "Colossal Axe", "hands":  2, "dmg":  1.95, "str":  2.9, "dex":  0, "mag":  0, "grip":  0.32, "speed":  0.56, "crit":  3, "trail":  "ff6a4a", "keysFrom":  "axe", "heavy":  true, "icon":  "axe", "drop":  0.25,
+                      "name":  "Colossal Axe", "hands":  2, "dmg":  1.95, "scaling":  { "str": 1.16 }, "grip":  0.32, "speed":  0.56, "crit":  3, "trail":  "ff6a4a", "keysFrom":  "axe", "heavy":  true, "icon":  "axe", "drop":  0.25,
                       "affinity":  { "berserker":  10, "warden":  5, "warrior":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_heavy", "vol": 1.0, "pitch": [0.62, 0.72] } ], "hit": [ { "id": "chop_hit", "vol": 1.0, "pitch": [0.66, 0.76] }, { "id": "land_thud", "vol": 0.7, "pitch": [0.9, 1.0] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.8, "pitch": [0.62, 0.72] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -1949,7 +1927,7 @@
                       "onHit":  { "bleed":  0.45 }
                   },
                   "colossalhammer":  {
-                      "name":  "Colossal Hammer", "hands":  2, "dmg":  2.05, "str":  3.0, "dex":  0, "mag":  0, "grip":  0.3, "speed":  0.52, "trail":  "ffd070", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0.25,
+                      "name":  "Colossal Hammer", "hands":  2, "dmg":  2.05, "scaling":  { "str": 1.2 }, "grip":  0.3, "speed":  0.52, "trail":  "ffd070", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0.25,
                       "affinity":  { "paladin":  8, "berserker":  6, "cleric":  4, "shaman":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_blunt", "vol": 1.0, "pitch": [0.6, 0.7] }, { "id": "whoosh_heavy", "vol": 0.9, "pitch": [0.62, 0.7] } ], "hit": [ { "id": "blunt_hit", "vol": 1.0, "pitch": [0.6, 0.72] }, { "id": "land_thud", "vol": 1.0, "pitch": [0.75, 0.85] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.8, "pitch": [0.6, 0.7] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -1960,7 +1938,7 @@
                       "onHit":  { "shred":  0.4, "stun":  0.15 }
                   },
                   "pan":  {
-                      "name":  "Frying Pan", "hands":  1, "dmg":  0.95, "str":  1.4, "dex":  0.6, "mag":  0, "grip":  0.12, "speed":  1.05, "crit":  4, "trail":  "ffcf7a", "keysFrom":  "mace", "icon":  "mace", "drop":  0,
+                      "name":  "Frying Pan", "hands":  1, "dmg":  0.95, "scaling":  { "str": 0.56, "dex": 0.24 }, "grip":  0.12, "speed":  1.05, "crit":  4, "trail":  "ffcf7a", "keysFrom":  "mace", "icon":  "mace", "drop":  0,
                       "affinity":  { "bard":  6, "monk":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_blunt", "vol": 0.9, "pitch": [1.1, 1.25] } ], "hit": [ { "id": "block", "vol": 1.0, "pitch": [0.55, 0.68] }, { "id": "blunt_hit", "vol": 0.7, "pitch": [1.0, 1.1] } ], "miss": [ { "id": "whiff", "vol": 0.6, "pitch": [1.0, 1.15] } ] },
                       "rest":  { "h":  [ 0.42, 0.95, -0.12 ], "d":  [ -6, -45 ] },
@@ -1971,7 +1949,7 @@
                       "onHit":  { "stun":  0.25 }
                   },
                   "broom":  {
-                      "name":  "Broom", "hands":  2, "dmg":  0.9, "str":  0.8, "dex":  1.2, "mag":  0.4, "grip":  -0.45, "speed":  1.1, "trail":  "d8c890", "keysFrom":  "spear", "icon":  "staff", "drop":  0,
+                      "name":  "Broom", "hands":  2, "dmg":  0.9, "scaling":  { "str": 0.32, "dex": 0.48, "mag": 0.16 }, "grip":  -0.45, "speed":  1.1, "trail":  "d8c890", "keysFrom":  "spear", "icon":  "staff", "drop":  0,
                       "affinity":  { "druid":  5, "warlock":  5, "monk":  4 },
                       "sfx":  { "swing": [ { "id": "swish_wood", "vol": 1.0, "pitch": [1.0, 1.15] } ], "hit": [ { "id": "wood_hit", "vol": 0.9, "pitch": [1.05, 1.2] }, { "id": "step_leaves", "vol": 0.8, "pitch": [0.9, 1.1] } ], "miss": [ { "id": "whiff", "vol": 0.6, "pitch": [0.9, 1.0] } ] },
                       "rest":  { "h":  [ 0.35, 1.0, -0.1 ], "d":  [ -10, 55 ] },
@@ -1982,7 +1960,7 @@
                       "onHit":  { "weaken":  0.2 }
                   },
                   "ladder":  {
-                      "name":  "Ladder", "hands":  2, "dmg":  1.3, "str":  2.2, "dex":  0.4, "mag":  0, "grip":  -0.5, "speed":  0.7, "trail":  "c8a070", "keysFrom":  "spear", "heavy":  true, "icon":  "spear", "drop":  0,
+                      "name":  "Ladder", "hands":  2, "dmg":  1.3, "scaling":  { "str": 0.88, "dex": 0.16 }, "grip":  -0.5, "speed":  0.7, "trail":  "c8a070", "keysFrom":  "spear", "heavy":  true, "icon":  "spear", "drop":  0,
                       "affinity":  { "lancer":  6, "warden":  5 },
                       "sfx":  { "swing": [ { "id": "swish_wood", "vol": 1.0, "pitch": [0.68, 0.78] }, { "id": "whoosh_heavy", "vol": 0.7, "pitch": [0.8, 0.9] } ], "hit": [ { "id": "wood_hit", "vol": 1.0, "pitch": [0.68, 0.78] }, { "id": "land_thud", "vol": 0.7, "pitch": [1.0, 1.1] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.7, "pitch": [0.75, 0.85] } ] },
                       "rest":  { "h":  [ 0.35, 1.0, -0.1 ], "d":  [ -10, 55 ] },
@@ -1993,7 +1971,7 @@
                       "onHit":  { "stun":  0.15 }
                   },
                   "door":  {
-                      "name":  "Door", "hands":  2, "dmg":  1.7, "str":  2.8, "dex":  0, "mag":  0, "grip":  0.3, "speed":  0.55, "trail":  "b08860", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0,
+                      "name":  "Door", "hands":  2, "dmg":  1.7, "scaling":  { "str": 1.12 }, "grip":  0.3, "speed":  0.55, "trail":  "b08860", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0,
                       "affinity":  { "warden":  8, "paladin":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_blunt", "vol": 1.0, "pitch": [0.55, 0.65] } ], "hit": [ { "id": "land_thud", "vol": 1.0, "pitch": [0.7, 0.8] }, { "id": "wood_hit", "vol": 0.9, "pitch": [0.6, 0.7] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.8, "pitch": [0.55, 0.65] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -2004,7 +1982,7 @@
                       "onHit":  { "stun":  0.3 }
                   },
                   "anchor":  {
-                      "name":  "Anchor", "hands":  2, "dmg":  2.0, "str":  3.0, "dex":  0, "mag":  0, "grip":  0.32, "speed":  0.5, "trail":  "7fb0c8", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0,
+                      "name":  "Anchor", "hands":  2, "dmg":  2.0, "scaling":  { "str": 1.2 }, "grip":  0.32, "speed":  0.5, "trail":  "7fb0c8", "keysFrom":  "mace", "heavy":  true, "icon":  "mace", "drop":  0,
                       "affinity":  { "berserker":  6, "shaman":  5 },
                       "sfx":  { "swing": [ { "id": "whoosh_heavy", "vol": 1.0, "pitch": [0.58, 0.66] } ], "hit": [ { "id": "blunt_hit", "vol": 1.0, "pitch": [0.6, 0.7] }, { "id": "splash", "vol": 0.8, "pitch": [0.8, 0.95] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.8, "pitch": [0.58, 0.66] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -2015,7 +1993,7 @@
                       "onHit":  { "chill":  0.25, "shred":  0.3 }
                   },
                   "lamppost":  {
-                      "name":  "Lamp Post", "hands":  2, "dmg":  1.9, "str":  2.9, "dex":  0, "mag":  0, "grip":  0.3, "speed":  0.52, "trail":  "ffe08a", "keysFrom":  "greatsword", "heavy":  true, "icon":  "mace", "drop":  0,
+                      "name":  "Lamp Post", "hands":  2, "dmg":  1.9, "scaling":  { "str": 1.16 }, "grip":  0.3, "speed":  0.52, "trail":  "ffe08a", "keysFrom":  "greatsword", "heavy":  true, "icon":  "mace", "drop":  0,
                       "affinity":  { "warden":  5, "berserker":  5 },
                       "sfx":  { "swing": [ { "id": "whoosh_heavy", "vol": 1.0, "pitch": [0.62, 0.7] } ], "hit": [ { "id": "block", "vol": 1.0, "pitch": [0.45, 0.55] }, { "id": "blunt_hit", "vol": 0.9, "pitch": [0.7, 0.8] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.8, "pitch": [0.62, 0.7] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -2026,7 +2004,7 @@
                       "onHit":  { "burn":  0.2, "stun":  0.15 }
                   },
                   "fish":  {
-                      "name":  "Fish", "hands":  1, "dmg":  1.0, "str":  1.2, "dex":  1.0, "mag":  0, "grip":  0.14, "speed":  1.1, "crit":  6, "trail":  "9fe8ff", "keysFrom":  "mace", "icon":  "mace", "drop":  0,
+                      "name":  "Fish", "hands":  1, "dmg":  1.0, "scaling":  { "str": 0.48, "dex": 0.4 }, "grip":  0.14, "speed":  1.1, "crit":  6, "trail":  "9fe8ff", "keysFrom":  "mace", "icon":  "mace", "drop":  0,
                       "affinity":  { "shaman":  6, "druid":  4 },
                       "sfx":  { "swing": [ { "id": "whoosh_blunt", "vol": 0.9, "pitch": [1.15, 1.3] } ], "hit": [ { "id": "splash", "vol": 1.0, "pitch": [1.1, 1.3] }, { "id": "punch_hit", "vol": 0.8, "pitch": [0.9, 1.0] } ], "miss": [ { "id": "whiff", "vol": 0.6, "pitch": [1.1, 1.25] } ] },
                       "rest":  { "h":  [ 0.42, 0.95, -0.12 ], "d":  [ -6, -45 ] },
@@ -2037,7 +2015,7 @@
                       "onHit":  { "chill":  0.3, "weaken":  0.2 }
                   },
                   "chair":  {
-                      "name":  "Chair", "hands":  2, "dmg":  1.35, "str":  2.2, "dex":  0.3, "mag":  0, "grip":  0.25, "speed":  0.75, "trail":  "c89060", "keysFrom":  "greatsword", "heavy":  true, "icon":  "mace", "drop":  0,
+                      "name":  "Chair", "hands":  2, "dmg":  1.35, "scaling":  { "str": 0.88, "dex": 0.12 }, "grip":  0.25, "speed":  0.75, "trail":  "c89060", "keysFrom":  "greatsword", "heavy":  true, "icon":  "mace", "drop":  0,
                       "affinity":  { "berserker":  6, "monk":  6, "bard":  3 },
                       "sfx":  { "swing": [ { "id": "whoosh_blunt", "vol": 1.0, "pitch": [0.72, 0.82] } ], "hit": [ { "id": "wood_hit", "vol": 1.0, "pitch": [0.7, 0.8] }, { "id": "land_thud", "vol": 0.8, "pitch": [1.05, 1.15] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.7, "pitch": [0.75, 0.85] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -2048,7 +2026,7 @@
                       "onHit":  { "stun":  0.3 }
                   },
                   "cittern":  {
-                      "name":  "Lute", "hands":  1, "dmg":  0.85, "str":  0.8, "dex":  0.6, "mag":  1.0, "grip":  0.12, "speed":  1.0, "crit":  5, "trail":  "f0c0ff", "keysFrom":  "mace", "icon":  "mace", "drop":  0,
+                      "name":  "Lute", "hands":  1, "dmg":  0.85, "scaling":  { "str": 0.32, "dex": 0.24, "mag": 0.4 }, "grip":  0.12, "speed":  1.0, "crit":  5, "trail":  "f0c0ff", "keysFrom":  "mace", "icon":  "mace", "drop":  0,
                       "affinity":  { "bard":  12 },
                       "sfx":  { "swing": [ { "id": "swish_wood", "vol": 0.9, "pitch": [1.05, 1.2] } ], "hit": [ { "id": "wood_hit", "vol": 0.9, "pitch": [1.1, 1.25] }, { "id": "bow_twang", "vol": 0.9, "pitch": [0.5, 0.75] } ], "miss": [ { "id": "whiff", "vol": 0.5, "pitch": [1.0, 1.15] } ] },
                       "rest":  { "h":  [ 0.42, 0.95, -0.12 ], "d":  [ -6, -45 ] },
@@ -2059,7 +2037,7 @@
                       "onHit":  { "stun":  0.2, "weaken":  0.25 }
                   },
                   "torch":  {
-                      "name":  "Torch", "hands":  1, "dmg":  0.85, "str":  1.0, "dex":  0.8, "mag":  0.3, "grip":  0.1, "speed":  1.15, "trail":  "ff9a3a", "keysFrom":  "mace", "icon":  "staff", "drop":  0,
+                      "name":  "Torch", "hands":  1, "dmg":  0.85, "scaling":  { "str": 0.4, "dex": 0.32, "mag": 0.12 }, "grip":  0.1, "speed":  1.15, "trail":  "ff9a3a", "keysFrom":  "mace", "icon":  "staff", "drop":  0,
                       "affinity":  { "shaman":  5, "warlock":  4, "rogue":  3 },
                       "sfx":  { "swing": [ { "id": "whoosh_quick", "vol": 0.8, "pitch": [0.9, 1.05] }, { "id": "fire", "vol": 0.5, "pitch": [1.0, 1.2] } ], "hit": [ { "id": "fire", "vol": 0.9, "pitch": [0.9, 1.05] }, { "id": "blunt_hit", "vol": 0.7, "pitch": [1.05, 1.2] } ], "miss": [ { "id": "whiff", "vol": 0.5, "pitch": [1.0, 1.15] } ] },
                       "rest":  { "h":  [ 0.42, 0.95, -0.12 ], "d":  [ -6, -45 ] },
@@ -2070,7 +2048,7 @@
                       "onHit":  { "burn":  0.45 }
                   },
                   "spade":  {
-                      "name":  "Spade", "hands":  2, "dmg":  1.25, "str":  2.0, "dex":  0.3, "mag":  0, "grip":  0.22, "speed":  0.85, "trail":  "a8a8a8", "keysFrom":  "axe", "icon":  "axe", "drop":  0,
+                      "name":  "Spade", "hands":  2, "dmg":  1.25, "scaling":  { "str": 0.8, "dex": 0.12 }, "grip":  0.22, "speed":  0.85, "trail":  "a8a8a8", "keysFrom":  "axe", "icon":  "axe", "drop":  0,
                       "affinity":  { "necromancer":  6, "warden":  4 },
                       "sfx":  { "swing": [ { "id": "swish_wood", "vol": 1.0, "pitch": [0.82, 0.92] } ], "hit": [ { "id": "block", "vol": 0.9, "pitch": [0.68, 0.8] }, { "id": "blunt_hit", "vol": 0.8, "pitch": [0.9, 1.0] } ], "miss": [ { "id": "whiff_heavy", "vol": 0.6, "pitch": [0.85, 0.95] } ] },
                       "rest":  { "h":  [ 0.25, 1.05, -0.25 ], "d":  [ -25, 40 ] },
@@ -2081,7 +2059,7 @@
                       "onHit":  { "stun":  0.2, "shred":  0.2 }
                   },
                   "pitchfork":  {
-                      "name":  "Pitchfork", "hands":  2, "dmg":  1.15, "str":  1.2, "dex":  1.2, "mag":  0, "grip":  -0.45, "speed":  0.95, "crit":  4, "trail":  "c8c0a0", "keysFrom":  "spear", "icon":  "spear", "drop":  0,
+                      "name":  "Pitchfork", "hands":  2, "dmg":  1.15, "scaling":  { "str": 0.48, "dex": 0.48 }, "grip":  -0.45, "speed":  0.95, "crit":  4, "trail":  "c8c0a0", "keysFrom":  "spear", "icon":  "spear", "drop":  0,
                       "affinity":  { "lancer":  5, "druid":  4 },
                       "sfx":  { "swing": [ { "id": "swish_wood", "vol": 1.0, "pitch": [0.92, 1.05] } ], "hit": [ { "id": "slash_hit", "vol": 0.9, "pitch": [0.85, 0.95] }, { "id": "wood_hit", "vol": 0.7, "pitch": [0.9, 1.0] } ], "miss": [ { "id": "whiff", "vol": 0.6, "pitch": [0.85, 0.95] } ] },
                       "rest":  { "h":  [ 0.35, 1.0, -0.1 ], "d":  [ -10, 55 ] },

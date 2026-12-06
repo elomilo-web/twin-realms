@@ -779,22 +779,23 @@ public partial class Ui : CanvasLayer
             var g = new GridContainer { Columns = 3 }; g.AddThemeConstantOverride("h_separation", 8); g.AddThemeConstantOverride("v_separation", 1); box.AddChild(g);
             foreach (var (n, val, c, di) in rows)
             {
-                Lbl(n, 13, Dim, g).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                var nl = Lbl(n, 13, Dim, g); nl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 var vl = Lbl(val, 14, c ?? Colors.White, g); vl.HorizontalAlignment = HorizontalAlignment.Right; vl.CustomMinimumSize = new Vector2(58, 0);
+                string tip = CombatTip(d, n); CombatTipOn(nl, tip); CombatTipOn(vl, tip);   // how it is calculated, on hover (UiAttrs.cs, DamageMath.cs)
                 var dl = Lbl("", 12, Colors.White, g); dl.CustomMinimumSize = new Vector2(38, 0); if (di >= 0) deltas[di] = dl;
             }
         }
         var rc1 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rc1.AddThemeConstantOverride("separation", UiTheme.Gap); right.AddChild(rc1);
         var rc2 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rc2.AddThemeConstantOverride("separation", UiTheme.Gap); right.AddChild(rc2);
-        Section(rc1, "Offense", new (string, string, Color?, int)[] { ("Weapon damage", $"{d.WpnDmg():0}", null, 3), ("Spell power", $"x{d.SpellPow():0.00}", null, 4), ("Crit chance", P(d.CritChance() * 100), null, 6),
+        Section(rc1, "Offense", new (string, string, Color?, int)[] { ("Weapon hit", CombatHitRange(d), null, 3), ("Weapon DPS", $"{DamageMath.Dps(d, d.Weapon):0}", null, -1), ("Spell power", $"x{d.SpellPow():0.00}", null, 4), ("Crit chance", P(d.CritChance() * 100), null, 6),
             ("Crit damage", $"x{d.CritMult():0.0}", null, -1), ("Attack speed", $"x{d.AtkSpeed():0.00}", null, 7), ("Cast speed", "+" + P(TS["castSpd"]), null, -1),
             ("Cooldowns", "-" + P(TS["cdr"]), null, -1), ("Skill damage", "+" + P(TS["skillP"]), null, -1), ("All damage", "+" + P(TS["allP"]), null, -1) });
         Section(rc1, "Other", new (string, string, Color?, int)[] { ("Armor pen", $"{TS["armorPen"]:0} + {TS["armorPenP"]:0}%", null, -1), ("Magic pen", $"{TS["magicPen"]:0} + {TS["magicPenP"]:0}%", null, -1), ("Status time", "+" + P(TS["statusP"]), null, -1),
-            ("Move speed", "+" + P(TS["move"]), null, -1), ("XP bonus", "+" + P(TS["xpP"]), null, -1), ("Tree nodes", $"{d.Tree.Count}", null, -1) });
+            ("Move speed", "+" + P(TS["move"]), null, -1), ("XP bonus", "+" + P(TS["xpP"]), null, -1) });
         Section(rc2, "Defense", new (string, string, Color?, int)[] { ("Health", $"{d.MaxHp()}", new Color("ff8a7a"), 0), ("Mana", $"{d.MaxMp()}", new Color("8fb0ff"), 1), ("Stamina", $"{d.MaxSt()}", new Color("7ee08a"), 2),
-            ("Armor", $"{d.Defense()}", null, 5), ("Magic resist", $"{TS["mr"] + d.Defense() * .5f:0}", null, -1), ("Evade", P(TS["evade"]), null, -1),
+            ("Armor", CombatArmor(d), null, 5), ("Magic resist", CombatMr(d), null, -1), ("Evade", P(TS["evade"]), null, -1),
             ("Tenacity", P(TS["tenacity"]), null, -1), ("Block", P(TS["block"]), null, -1), ("Life leech", P(TS["leech"]), null, -1) });
-        var res = new List<(string, string, Color?, int)>(); foreach (var t in new[] { "fire", "frost", "lightning", "poison", "shadow", "holy" }) res.Add((char.ToUpper(t[0]) + t[1..], P(TS["res_" + t]), Dmg.TypeColor(t), -1));
+        var res = new List<(string, string, Color?, int)>(); foreach (var t in new[] { "fire", "frost", "lightning", "poison", "shadow", "holy" }) res.Add((char.ToUpper(t[0]) + t[1..], CombatRes(d, t), Dmg.TypeColor(t), -1));   // resistance % (whole cut of that type)
         Section(rc2, "Resistances", res.ToArray());
 
         // ---- middle: attributes as large rows

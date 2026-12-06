@@ -102,7 +102,7 @@ void fragment() {
         foreach (var h in Challengers())
         {
             if (h is Player) heroes.Add((D.Level, D.MaxHp(), D.WpnDmg()));
-            else if (h is RemoteHero rh && Net.I?.Players.GetValueOrDefault(rh.Peer) is { } pi) heroes.Add((pi.Level, pi.MaxHp, (pi.Eq.GetValueOrDefault("weapon")?.Dmg ?? 0) + pi.Level * 2.5f));
+            else if (h is RemoteHero rh && Net.I?.Players.GetValueOrDefault(rh.Peer) is { } pi) heroes.Add((pi.Level, pi.MaxHp, (pi.Eq.GetValueOrDefault("weapon")?.Dmg ?? 0) + pi.Level * 2.5f * DamageMath.Scale));
         }
         if (heroes.Count == 0) heroes.Add((D.Level, D.MaxHp(), D.WpnDmg()));
         int n = heroes.Count; _rHeroes = n; float hpSum = 0, lvlSum = 0;

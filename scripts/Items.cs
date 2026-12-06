@@ -6,8 +6,14 @@ using Godot;
 
 namespace TwinRealms;
 
-public class Item
+public class Item : IJsonOnDeserializing, IJsonOnDeserialized
 {
+    // The number scale (DamageMath.cs, 2026-12-05): a new item is made on the current scale (Sv = DamageMath.Version). An item read from
+    // JSON without "Sv" was saved before the rescale (saves, account saves, auction books, chests, trades): its damage, defense, health and
+    // absolute bonus stats are multiplied by DamageMath.Scale once as it is read, and it is marked. Every JSON path goes through here.
+    public int Sv { get; set; } = DamageMath.Version;
+    void IJsonOnDeserializing.OnDeserializing() => Sv = 0;
+    void IJsonOnDeserialized.OnDeserialized() => DamageMath.MigrateItem(this);
     public string Name { get; set; } = "";
     public string Slot { get; set; } = "weapon";     // weapon, armor, shield, trinket
     public string? Wt { get; set; }                  // sword, bow, wand, staff
@@ -54,7 +60,7 @@ public class Item
     [JsonIgnore] public List<Dictionary<string, float>>? Gems => GemDb.Tables(this);
     [JsonIgnore] public int GemVer = -1; [JsonIgnore] public List<Dictionary<string, float>>? GemCache;
 
-    [JsonIgnore] public int Value => Tool != null ? ToolDb.ValueOf(this) : Math.Max(1, (int)Math.Round((Dmg * 4 + Def * 4 + Hp * 0.6 + Mp * 0.6) * (1 + Rar * 0.8) * (Set != null ? 1.5 : 1) * (1 + .15 * (Mods?.Count ?? 0)) * (1 + .1 * Up)));
+    [JsonIgnore] public int Value => Tool != null ? ToolDb.ValueOf(this) : Math.Max(1, (int)Math.Round(((Dmg * 4 + Def * 4 + Hp * 0.6) / DamageMath.Scale + Mp * 0.6) * (1 + Rar * 0.8) * (Set != null ? 1.5 : 1) * (1 + .15 * (Mods?.Count ?? 0)) * (1 + .1 * Up)));
     [JsonIgnore] public Color Color => Set != null ? LootTables.SetColorOf(Set) : Items.RarityColor(Rar);
     public string Describe()
     {
@@ -115,19 +121,20 @@ public static class Items
             if (wt == null || !types.Contains(wt)) { types.Remove("katana"); wt = Weapons.RollType(types); }   // A-11: by each type's "drop" weight (data/weapons.json)
             it.Wt = wt; var wd = Weapons.Get(wt); it.Size = Weapons.RollSize();   // A-11: Short .. Great
             float dm = wt == "wand" ? Tune.F("items.weapon.wandDamageMul", .62f) : wt == "staff" ? Tune.F("items.weapon.staffDamageMul", .8f) : 1f;
-            it.Dmg = (int)Math.Floor(St("weapon", "dmg", 3, 2.2f) * m * dm);
+            it.Dmg = Fl(St("weapon", "dmg", 1.2f, .88f) * m * dm);
             if (wt == "wand") it.Sp = (float)Math.Round(St("weapon", "wandSpell", .06f, .006f) * m, 2);
             if (wt == "staff") { it.Sp = (float)Math.Round(St("weapon", "staffSpell", .12f, .01f) * m, 2); it.Mc = Tune.F("items.weapon.staffManaCost", .1f); }
             it.Two = wd.Hands > 1;
         }
         // stat = (base + level x perLevel) x rarity multiplier; every base/perLevel is in data/tuning.json "game.items.<slot>"
-        else if (slot == "armor") { it.Def = Fl(St(slot, "def", 1, 1.1f) * m); it.Hp = Fl(St(slot, "hp", 0, 2) * m); }
-        else if (slot == "shield") { it.Def = Fl(St(slot, "def", 1, .9f) * m); it.Hp = Fl(St(slot, "hp", 0, 1) * m); }
-        else if (slot == "head") { it.Def = Fl(St(slot, "def", 1, .6f) * m); it.Mp = Fl(St(slot, "mp", 0, 1.5f) * m); }
-        else if (slot == "hands") { it.Def = Fl(St(slot, "def", 1, .4f) * m); it.Dmg = idx >= 2 ? Fl(St(slot, "dmg", 0, .4f) * m) : 0; }
-        else if (slot == "feet") { it.Def = Fl(St(slot, "def", 1, .5f) * m); it.Hp = Fl(St(slot, "hp", 0, 1.2f) * m); }
-        else if (slot == "cape") { it.Def = Fl(St(slot, "def", 1, .35f) * m); it.Mp = Fl(St(slot, "mp", 0, 1.2f) * m); }
-        else { it.Hp = Fl(St("trinket", "hp", 6, 3) * m); it.Mp = Fl(St("trinket", "mp", 4, 2) * m); it.Def = idx >= 2 ? Fl(St("trinket", "def", 0, .5f) * m) : 0; }
+        // (2026-12-05 number scale: damage, defense and health x0.4, mana unchanged; whole numbers rounded, never below 1, Fl)
+        else if (slot == "armor") { it.Def = Fl(St(slot, "def", .4f, .44f) * m); it.Hp = Fl(St(slot, "hp", 0, .8f) * m); }
+        else if (slot == "shield") { it.Def = Fl(St(slot, "def", .4f, .36f) * m); it.Hp = Fl(St(slot, "hp", 0, .4f) * m); }
+        else if (slot == "head") { it.Def = Fl(St(slot, "def", .4f, .24f) * m); it.Mp = Fl(St(slot, "mp", 0, 1.5f) * m); }
+        else if (slot == "hands") { it.Def = Fl(St(slot, "def", .4f, .16f) * m); it.Dmg = idx >= 2 ? Fl(St(slot, "dmg", 0, .16f) * m) : 0; }
+        else if (slot == "feet") { it.Def = Fl(St(slot, "def", .4f, .2f) * m); it.Hp = Fl(St(slot, "hp", 0, .48f) * m); }
+        else if (slot == "cape") { it.Def = Fl(St(slot, "def", .4f, .14f) * m); it.Mp = Fl(St(slot, "mp", 0, 1.2f) * m); }
+        else { it.Hp = Fl(St("trinket", "hp", 2.4f, 1.2f) * m); it.Mp = Fl(St("trinket", "mp", 4, 2) * m); it.Def = idx >= 2 ? Fl(St("trinket", "def", 0, .2f) * m) : 0; }
         string baseName;
         if (slot == "weapon") { var names = _wn.GetValueOrDefault(it.Wt!, new[] { "Weapon" }); baseName = names[Math.Min(names.Length - 1, (int)(GD.Randf() * names.Length))]; }
         else { var names = _in.GetValueOrDefault(slot, new[] { "Item" }); baseName = names[GD.RandRange(0, names.Length - 1)]; }
@@ -138,7 +145,9 @@ public static class Items
         return it;
     }
 
-    static int Fl(float x) => (int)Math.Floor(x);
+    /// <summary>A rolled stat as a whole number: rounded (it was floored before the 2026-12-05 number scale, which cost small numbers up to a
+    /// whole point), at least 1 when the roll gave anything.</summary>
+    static int Fl(float x) => x <= 0 ? 0 : Math.Max(1, (int)Math.Round(x));
     /// <summary>base + level x perLevel for one item stat, from data/tuning.json "game.items.slot.stat" = [base, perLevel] (the defaults are the old built-in numbers).</summary>
     static float St(string slot, string stat, float b, float perLevel) => Tune.F($"items.{slot}.{stat}.0", b) + _lvl * Tune.F($"items.{slot}.{stat}.1", perLevel);
     static int _lvl;

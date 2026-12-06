@@ -210,7 +210,7 @@ void fragment() {
         {
             if (h is Player) heroes.Add((D.Level, D.MaxHp(), D.WpnDmg(), D.Class, D.WType(), D.Defense()));
             else if (h is RemoteHero rh && Net.I?.Players.GetValueOrDefault(rh.Peer) is { } pi)
-                heroes.Add((pi.Level, pi.MaxHp, (pi.Eq.GetValueOrDefault("weapon")?.Dmg ?? 0) + pi.Level * 2.5f, pi.Class, pi.Eq.GetValueOrDefault("weapon")?.Wt ?? "sword", D.Defense()));
+                heroes.Add((pi.Level, pi.MaxHp, (pi.Eq.GetValueOrDefault("weapon")?.Dmg ?? 0) + pi.Level * 2.5f * DamageMath.Scale, pi.Class, pi.Eq.GetValueOrDefault("weapon")?.Wt ?? "sword", D.Defense()));
         }
         if (heroes.Count == 0) heroes.Add((D.Level, D.MaxHp(), D.WpnDmg(), D.Class, D.WType(), D.Defense()));
         _heroes = heroes.Count;

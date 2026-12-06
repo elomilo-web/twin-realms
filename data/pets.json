@@ -65,7 +65,7 @@
 	"spd": { "a": 8,   "b": 20, "perLevel": 0.03 },
 	"bondBonus": 0.05,
 	"xpBase": 30, "xpExp": 1.6,
-	"world": { "hpMul": 4, "hpFloor": 0.6, "dmgMul": 0.9, "dmgFloor": 0.35, "defK": 1.5, "regen": 0.03, "regenDelay": 5 }
+	"world": { "hpMul": 1.6, "hpFloor": 0.6, "dmgMul": 0.36, "dmgFloor": 0.35, "defK": 1.5, "regen": 0.03, "regenDelay": 5 }
   },
   "skills": {
 	"bite":         { "name": "Bite",          "kind": "attack", "elem": "physical",  "power": 40, "acc": 95,  "cost": 0, "priority": 0, "fx": "melee",  "range": 2.4, "cd": 1.4, "d": "A savage bite." },

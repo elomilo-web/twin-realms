@@ -26,18 +26,11 @@ public static class Dmg
     }
 
     /// <summary>
-    /// Mitigation. Physical damage is reduced by armor, every other type by magic resist, with the League of Legends curve:
-    /// x 100/(100+R) for R >= 0 and x (2 - 100/(100-R)) below 0. Penetration first removes a percentage, then a flat amount.
-    /// Then the per-type resistance % (capped at 90%, negative = weakness). "true" damage ignores all of it.
+    /// Mitigation of a blow on a monster: x K/(K+R) for R >= 0 and x (2 - K/(K-R)) below 0 (K = 40 since the 2026-12-05 number scale; was 100),
+    /// penetration first, then the per-type resistance %. The formula lives in DamageMath.Mitigate (tooltips use it too).
     /// </summary>
     public static float Mitigate(float raw, string type, float armor, float mr, float resPct, float pen, float penP, float mpen, float mpenP)
-    {
-        if (type == "true") return raw;
-        bool phys = type == "physical"; float r = phys ? armor : mr;
-        float eff = r * (1 - Mathf.Clamp(phys ? penP : mpenP, 0, 100) / 100f) - (phys ? pen : mpen);
-        float mult = eff >= 0 ? 100f / (100f + eff) : 2f - 100f / (100f - eff);
-        return raw * mult * (1 - Mathf.Clamp(resPct, -100, 90) / 100f);
-    }
+        => DamageMath.Mitigate(raw, type, armor, mr, resPct, pen, penP, mpen, mpenP);
 
     // ---- statuses as bits, for the network (enemy snapshots, hero poses): one bit per status, in name order (same on every machine)
     static List<StatusDef>? _order;

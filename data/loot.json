@@ -63,7 +63,7 @@
       "name": "Seraph's Reverie", "prefix": "Seraphic", "color": "#fff1c2", "elem": "holy", "craft": true,
       "pieces": ["weapon", "head", "armor", "hands", "feet"], "statMul": 1.3,
       "craftCost": { "angelFeather": 8, "holycore": 4, "runeshard": 6, "riftprism": 2 },
-      "bonuses": { "2": { "healP": 15, "res_holy": 20 }, "3": { "move": 10, "regenHp": 8 }, "4": { "cdr": 15, "healIn": 20 }, "5": { "allP": 20, "undying": 1 } }
+      "bonuses": { "2": { "healP": 15, "res_holy": 20 }, "3": { "move": 10, "regenHp": 3.2 }, "4": { "cdr": 15, "healIn": 20 }, "5": { "allP": 20, "undying": 1 } }
     },
     "stormcaller": {
       "name": "Stormcaller's Mantle", "prefix": "Stormcaller's", "color": "#9fb8ff", "elem": "storm", "craft": true,
@@ -75,7 +75,7 @@
       "name": "Bulwark of the Deep", "prefix": "Deepwarden's", "color": "#5fd4ff", "elem": "frost", "craft": true,
       "pieces": ["weapon", "head", "armor", "hands", "feet"], "statMul": 1.3,
       "craftCost": { "frostcore": 5, "ironscrap": 16, "leatherstrip": 8, "voidessence": 3 },
-      "bonuses": { "2": { "def": 30, "block": 10 }, "3": { "hpP": 15, "tenacity": 25 }, "4": { "thorns": 20, "res_frost": 25, "mr": 20 }, "5": { "hpP": 20, "manaShield": 1 } }
+      "bonuses": { "2": { "def": 12, "block": 10 }, "3": { "hpP": 15, "tenacity": 25 }, "4": { "thorns": 20, "res_frost": 25, "mr": 8 }, "5": { "hpP": 20, "manaShield": 1 } }
     },
     "emberrevenant": {
       "name": "Ember Revenant", "prefix": "Revenant's", "color": "#ff7a3a", "elem": "fire", "craft": true,
@@ -97,8 +97,8 @@
       "bonuses": {
         "2": { "hpP": 12, "res_shadow": 20 },
         "3": { "leech": 3, "shadowP": 20 },
-        "4": { "undying": 1, "def": 40 },
-        "5": { "allP": 25, "regenHp": 12 }
+        "4": { "undying": 1, "def": 16 },
+        "5": { "allP": 25, "regenHp": 4.8 }
       }
     },
     "warchief": {
@@ -119,7 +119,7 @@
       "minDepth": 10, "chance": 0.004, "eliteChance": 0.015, "bossChance": 0.3, "perDepth": 0.1,
       "statMul": 1.25,
       "bonuses": {
-        "2": { "def": 30, "res_fire": 25 },
+        "2": { "def": 12, "res_fire": 25 },
         "3": { "fireP": 25, "burnChance": 20 },
         "4": { "spellP": 25, "skillP": 20 },
         "5": { "allP": 25, "hpP": 20, "thorns": 25 }

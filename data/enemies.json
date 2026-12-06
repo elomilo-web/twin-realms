@@ -1,50 +1,50 @@
 {
     "enemies":  {
                     "_newMonsters": "2026-11-11: 25 animated CC0 monsters (Quaternius, via poly.pizza; assets/models/monsters). model = the .glb, h = height in metres, lift = how far fliers hover, tint = colour over the model.",
-                    "scarletta":    { "n": "Scarletta, The Rotting Blade", "kind": "hum", "boss": true, "noLoot": true, "hp": 2200, "dmg": 40, "xp": 900, "spd": 1.7, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.5, "scale": 3.2, "color": 15051853, "realm": 0, "armor": 70, "mr": 70, "dmgType": "physical" },
+                    "scarletta":    { "n": "Scarletta, The Rotting Blade", "kind": "hum", "boss": true, "noLoot": true, "hp": 2200, "dmg": 40, "xp": 900, "spd": 1.7, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.5, "scale": 3.2, "color": 15051853, "realm": 0, "armor": 28, "mr": 28, "dmgType": "physical" },
     "_raidHelp":    "The raid bosses of data/raids.json (scripts/EnemyRaid.cs): health and blows are set per fight from the challengers and the land's zone (RaidAssess); these are the bases. rotSeedling = Ylva's seedlings (Seeds of Rot): they stand still and mend her until cut down.",
-    "morwen":       { "n": "Morwen, the Drowned Bride", "kind": "hum", "boss": true, "noLoot": true, "hp": 2200, "dmg": 40, "xp": 1000, "spd": 1.8, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.5, "scale": 3.1, "color": 5230784, "realm": 0, "armor": 60, "mr": 80, "dmgType": "frost", "res": { "frost": 50, "poison": 30 } },
-    "sethara":      { "n": "Queen Sethara, the Sand-Eternal", "kind": "hum", "boss": true, "noLoot": true, "hp": 2300, "dmg": 42, "xp": 1150, "spd": 1.9, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.5, "scale": 3.2, "color": 15778912, "realm": 0, "armor": 70, "mr": 75, "dmgType": "fire", "res": { "fire": 40, "holy": 30 } },
-    "pyrrhax":      { "n": "Pyrrhax, the Cinder King", "kind": "hum", "boss": true, "noLoot": true, "hp": 2500, "dmg": 45, "xp": 1300, "spd": 1.7, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.6, "scale": 3.4, "color": 16738864, "realm": 0, "armor": 85, "mr": 65, "dmgType": "fire", "res": { "fire": 70, "frost": -25 } },
-    "hrimvald":     { "n": "Hrimvald, the Frozen King", "kind": "hum", "boss": true, "noLoot": true, "hp": 2700, "dmg": 47, "xp": 1450, "spd": 1.6, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.6, "scale": 3.5, "color": 10475775, "realm": 0, "armor": 95, "mr": 70, "dmgType": "frost", "res": { "frost": 70, "fire": -25 } },
-    "ylva":         { "n": "Ylva, the Thornmother", "kind": "hum", "boss": true, "noLoot": true, "hp": 2900, "dmg": 50, "xp": 1700, "spd": 1.8, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.5, "scale": 3.4, "color": 9097312, "realm": 0, "armor": 80, "mr": 90, "dmgType": "poison", "res": { "poison": 70, "fire": -25 } },
+    "morwen":       { "n": "Morwen, the Drowned Bride", "kind": "hum", "boss": true, "noLoot": true, "hp": 2200, "dmg": 40, "xp": 1000, "spd": 1.8, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.5, "scale": 3.1, "color": 5230784, "realm": 0, "armor": 24, "mr": 32, "dmgType": "frost", "res": { "frost": 50, "poison": 30 } },
+    "sethara":      { "n": "Queen Sethara, the Sand-Eternal", "kind": "hum", "boss": true, "noLoot": true, "hp": 2300, "dmg": 42, "xp": 1150, "spd": 1.9, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.5, "scale": 3.2, "color": 15778912, "realm": 0, "armor": 28, "mr": 30, "dmgType": "fire", "res": { "fire": 40, "holy": 30 } },
+    "pyrrhax":      { "n": "Pyrrhax, the Cinder King", "kind": "hum", "boss": true, "noLoot": true, "hp": 2500, "dmg": 45, "xp": 1300, "spd": 1.7, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.6, "scale": 3.4, "color": 16738864, "realm": 0, "armor": 34, "mr": 26, "dmgType": "fire", "res": { "fire": 70, "frost": -25 } },
+    "hrimvald":     { "n": "Hrimvald, the Frozen King", "kind": "hum", "boss": true, "noLoot": true, "hp": 2700, "dmg": 47, "xp": 1450, "spd": 1.6, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.6, "scale": 3.5, "color": 10475775, "realm": 0, "armor": 38, "mr": 28, "dmgType": "frost", "res": { "frost": 70, "fire": -25 } },
+    "ylva":         { "n": "Ylva, the Thornmother", "kind": "hum", "boss": true, "noLoot": true, "hp": 2900, "dmg": 50, "xp": 1700, "spd": 1.8, "aggro": 40, "reach": 10, "wind": 0.9, "cd": 2, "r": 1.5, "scale": 3.4, "color": 9097312, "realm": 0, "armor": 32, "mr": 36, "dmgType": "poison", "res": { "poison": 70, "fire": -25 } },
     "trainingDummy": { "n": "Training Dummy", "kind": "dummy", "_help": "scripts/TrainingDummy.cs + data/training.json: never moves, attacks, dies or drops; hp refills when its DPS meter resets; armor/mr/res here are what your hits are measured against", "hp": 100000, "dmg": 0, "xp": 0, "spd": 0, "aggro": 0, "reach": 0.5, "wind": 5, "cd": 9, "r": 0.4, "realm": 0, "armor": 0, "mr": 0, "noLoot": true, "neutral": true, "color": 11571296 },
-    "rotSeedling":  { "n": "Rot Seedling",   "kind": "model", "model": "myconid", "size": 1.6, "h": 1.0, "r": 0.6, "noLoot": true, "hp": 140, "dmg": 1, "xp": 10, "spd": 0.1, "aggro": 1, "reach": 0.5, "wind": 5, "cd": 9, "realm": 0, "armor": 20, "mr": 20, "color": 9097312, "res": { "poison": 90, "fire": -50 } },
+    "rotSeedling":  { "n": "Rot Seedling",   "kind": "model", "model": "myconid", "size": 1.6, "h": 1.0, "r": 0.6, "noLoot": true, "hp": 140, "dmg": 1, "xp": 10, "spd": 0.1, "aggro": 1, "reach": 0.5, "wind": 5, "cd": 9, "realm": 0, "armor": 8, "mr": 8, "color": 9097312, "res": { "poison": 90, "fire": -50 } },
     "_shadowRealmHelp": "2026-12-05: monsters of the Shadow Realm zone (data/shadow.json; packs voidhounds / ashfiends / ashgolems / shadowcult in data/zones.json). realm 1 (Shadow); their zone camps wake anywhere (zone camps are AnyRealm). Levels come from the zones (umbral_*).",
-    "voidHound":    { "n": "Void Hound",     "kind": "quad", "model": "hound", "h": 1.05, "color": 3804230, "dark": 1576988, "glow": 13660415, "hp": 80, "dmg": 15, "spd": 7.0, "aggro": 28, "reach": 2, "wind": 0.3, "cd": 0.9, "xp": 34, "r": 0.6, "realm": 1, "armor": 18, "mr": 30, "dmgType": "shadow", "res": { "shadow": 50, "holy": -30 }, "onHit": { "bleed": 0.3 }, "drops": { "shadowshard": [0, 1] } },
-    "ashWraith":    { "n": "Ash Wraith",     "kind": "wraith", "model": "ghost", "tint": "c08aa0", "h": 2.0, "lift": 0.2, "ranged": "bolt", "hp": 75, "dmg": 16, "spd": 3.0, "aggro": 30, "range": 20, "keep": 11, "wind": 0.9, "cd": 2.4, "xp": 40, "r": 0.5, "realm": 1, "armor": 8, "mr": 45, "dmgType": "shadow", "res": { "holy": -40, "shadow": 60, "physical": 30, "fire": 30 }, "onHit": { "weaken": 0.35 }, "drops": { "shadowshard": [0, 1] } },
-    "umbralSkull":  { "n": "Umbral Skull",   "kind": "model", "model": "flameSkull", "h": 0.9, "lift": 0.8, "r": 0.45, "emissive": true, "tint": "c070ff", "ranged": "fire", "range": 18, "keep": 9, "hp": 60, "dmg": 15, "xp": 34, "spd": 3.9, "aggro": 24, "wind": 0.8, "cd": 2.1, "realm": 1, "armor": 12, "mr": 35, "dmgType": "shadow", "res": { "shadow": 70, "holy": -30 }, "onHit": { "weaken": 0.3 } },
-    "ashGolem":     { "n": "Ash Golem",      "kind": "model", "model": "earthGolem", "tint": "8a7898", "h": 2.8, "lift": 0.0, "r": 0.95, "slam": true, "hp": 380, "dmg": 32, "xp": 110, "spd": 2.6, "aggro": 18, "reach": 3.0, "wind": 0.9, "cd": 2.2, "realm": 1, "armor": 90, "mr": 20, "res": { "physical": 25, "fire": 40 }, "onHit": { "stun": 0.15 }, "drops": { "shadowshard": [1, 2] } },
-    "umbralLord":   { "n": "The Umbral Lord", "boss": true, "kind": "hum", "outfit": "revenant", "weapon": "greatsword", "wcol": 6830218, "wglow": 12611839, "crown": true, "scale": 2.0, "bulk": 1.4, "hp": 1500, "dmg": 38, "spd": 3.3, "aggro": 40, "reach": 4.0, "wind": 0.8, "cd": 1.7, "xp": 520, "r": 1.1, "slam": true, "summon": "voidHound", "realm": 1, "armor": 70, "mr": 60, "dmgType": "shadow", "res": { "shadow": 60, "holy": -25 }, "drops": { "shadowshard": [4, 6], "shadowcore": [1, 2] } },
-                    "shade":        { "n": "Shade",          "kind": "hum", "noLoot": true, "hp": 110, "dmg": 13, "xp": 0, "spd": 5.4, "aggro": 60, "reach": 2.6, "wind": 0.42, "cd": 0.95, "r": 0.45, "realm": 0, "armor": 22, "mr": 22, "dmgType": "shadow", "res": { "shadow": 40, "holy": -30 } },
-                    "shadeArcher":  { "n": "Shade",          "kind": "hum", "noLoot": true, "ranged": "arrow", "range": 26, "keep": 10, "hp": 80, "dmg": 11, "xp": 0, "spd": 4.8, "aggro": 60, "wind": 0.6, "cd": 1.35, "r": 0.45, "realm": 0, "armor": 14, "mr": 18, "dmgType": "physical", "res": { "shadow": 40, "holy": -30 } },
-                    "shadeCaster":  { "n": "Shade",          "kind": "hum", "noLoot": true, "ranged": "bolt", "range": 24, "keep": 11, "hp": 75, "dmg": 13, "xp": 0, "spd": 4.6, "aggro": 60, "wind": 0.7, "cd": 1.5, "r": 0.45, "realm": 0, "armor": 10, "mr": 30, "dmgType": "shadow", "res": { "shadow": 40, "holy": -30 }, "onHit": { "weaken": 0.25 } },
-                    "slime":        { "n": "Slime",          "kind": "model", "model": "slime",        "h": 0.9, "r": 0.5,  "hp": 40,  "dmg": 6,  "xp": 12, "spd": 3.2, "aggro": 16, "reach": 1.7, "wind": 0.5, "cd": 1.3, "realm": 0, "armor": 4,  "mr": 20, "res": { "poison": 50, "fire": -20 }, "onHit": { "poison": 0.2 } },
-                    "toxicBlob":    { "n": "Toxic Blob",     "kind": "model", "model": "toxicBlob",    "h": 1.0, "r": 0.55, "hp": 50,  "dmg": 7,  "xp": 15, "spd": 3.0, "aggro": 16, "reach": 1.8, "wind": 0.55, "cd": 1.4, "realm": 1, "armor": 6,  "mr": 25, "res": { "poison": 75 }, "dmgType": "poison", "onHit": { "poison": 0.45 } },
-                    "spikeSlime":   { "n": "Spiked Slime",   "kind": "model", "model": "spikeSlime",   "h": 1.1, "r": 0.55, "hp": 65,  "dmg": 9,  "xp": 20, "spd": 3.4, "aggro": 17, "reach": 1.9, "wind": 0.5, "cd": 1.3, "realm": 0, "armor": 22, "mr": 15, "onHit": { "bleed": 0.3 } },
-                    "giantRat":     { "n": "Giant Rat",      "kind": "model", "model": "giantRat",     "h": 0.7, "r": 0.45, "hp": 30,  "dmg": 5,  "xp": 9,  "spd": 6.2, "aggro": 18, "reach": 1.6, "wind": 0.35, "cd": 0.9, "realm": 0, "armor": 6,  "mr": 6,  "onHit": { "poison": 0.15 } },
-                    "giantSpider":  { "n": "Giant Spider",   "kind": "model", "model": "giantSpider",  "h": 1.0, "r": 0.8,  "hp": 60,  "dmg": 9,  "xp": 20, "spd": 5.2, "aggro": 20, "reach": 2.0, "wind": 0.45, "cd": 1.1, "realm": 1, "armor": 14, "mr": 12, "onHit": { "poison": 0.35, "root": 0.12 } },
-                    "viper":        { "n": "Viper",          "kind": "model", "model": "viper", "size": 1.0,        "h": 0.16, "r": 0.4,  "hp": 40,  "dmg": 10, "xp": 16, "spd": 4.5, "aggro": 14, "reach": 1.9, "wind": 0.4, "cd": 1.2, "realm": 0, "armor": 8,  "mr": 10, "dmgType": "poison", "onHit": { "poison": 0.5 } },
-                    "giantWasp":    { "n": "Giant Wasp",     "kind": "model", "model": "giantWasp",    "h": 1.0, "lift": 0.8, "r": 0.5, "hp": 34, "dmg": 8, "xp": 14, "spd": 6.0, "aggro": 24, "reach": 1.9, "wind": 0.4, "cd": 1.0, "realm": 0, "armor": 5, "mr": 8, "onHit": { "poison": 0.3 } },
-                    "giantCrab":    { "n": "Giant Crab",     "kind": "model", "model": "giantCrab", "size": 1.3,    "h": 1.0, "r": 0.8,  "hp": 90,  "dmg": 11, "xp": 24, "spd": 2.6, "aggro": 14, "reach": 2.1, "wind": 0.6, "cd": 1.5, "realm": 0, "armor": 55, "mr": 10, "res": { "frost": 30 } },
-                    "flameSkull":   { "n": "Flame Skull",    "kind": "model", "model": "flameSkull",   "h": 0.9, "lift": 0.7, "r": 0.45, "emissive": true, "tint": "ffb070", "ranged": "fire", "range": 18, "keep": 9, "hp": 45, "dmg": 12, "xp": 26, "spd": 3.8, "aggro": 24, "wind": 0.8, "cd": 2.2, "realm": 1, "armor": 10, "mr": 30, "dmgType": "fire", "res": { "fire": 80, "holy": -30 }, "onHit": { "burn": 0.4 } },
-                    "orcWarrior":   { "n": "Orc Warrior",    "kind": "hum", "model": "", "_model": "orcWarrior", "size": 1.6,   "h": 2.0, "r": 0.6,  "hp": 120, "dmg": 15, "xp": 40, "spd": 3.8, "aggro": 20, "reach": 2.5, "wind": 0.6, "cd": 1.5, "realm": 0, "armor": 30, "mr": 10, "onHit": { "bleed": 0.2 } },
-                    "hobgoblin":    { "n": "Hobgoblin",      "kind": "hum", "model": "", "_model": "hobgoblin",    "h": 1.5, "r": 0.5,  "hp": 70,  "dmg": 10, "xp": 22, "spd": 4.4, "aggro": 20, "reach": 2.1, "wind": 0.5, "cd": 1.2, "realm": 0, "armor": 18, "mr": 10 },
-                    "ninja":        { "n": "Shadow Ninja",   "kind": "hum", "model": "", "_model": "ninja",        "h": 1.6, "r": 0.45, "hp": 55,  "dmg": 14, "xp": 30, "spd": 6.0, "aggro": 22, "reach": 2.1, "wind": 0.35, "cd": 0.8, "realm": 1, "armor": 12, "mr": 18, "res": { "shadow": 30 }, "onHit": { "bleed": 0.3 } },
-                    "darkMage":     { "n": "Dark Mage",      "kind": "hum", "model": "", "_model": "darkMage",     "h": 1.6, "r": 0.45, "ranged": "bolt", "range": 22, "keep": 12, "hp": 50, "dmg": 15, "xp": 32, "spd": 3.0, "aggro": 26, "wind": 0.9, "cd": 2.4, "realm": 1, "armor": 6, "mr": 40, "dmgType": "shadow", "res": { "shadow": 40, "holy": -20 }, "onHit": { "weaken": 0.3 } },
-                    "yeti":         { "n": "Yeti",           "kind": "hum", "model": "", "_model": "yeti",         "h": 2.5, "r": 0.85, "slam": true, "hp": 220, "dmg": 20, "xp": 62, "spd": 3.4, "aggro": 20, "reach": 3.0, "wind": 0.85, "cd": 2.0, "realm": 0, "armor": 30, "mr": 20, "dmgType": "frost", "res": { "frost": 60, "fire": -25 }, "onHit": { "chill": 0.5 } },
-                    "lesserDemon":  { "n": "Lesser Demon",   "kind": "hum", "model": "", "_model": "lesserDemon",  "h": 1.9, "lift": 0.3, "r": 0.6, "hp": 140, "dmg": 18, "xp": 48, "spd": 4.0, "aggro": 22, "reach": 2.4, "wind": 0.6, "cd": 1.5, "realm": 1, "armor": 25, "mr": 25, "dmgType": "fire", "res": { "fire": 60, "holy": -30 }, "onHit": { "burn": 0.4 } },
-                    "oni":          { "n": "Oni",            "kind": "hum", "model": "", "_model": "oni", "size": 2.2,          "h": 2.7, "r": 0.85, "slam": true, "hp": 260, "dmg": 26, "xp": 75, "spd": 3.6, "aggro": 22, "reach": 3.1, "wind": 0.85, "cd": 2.0, "realm": 1, "armor": 40, "mr": 20, "onHit": { "stun": 0.15 } },
-                    "ghost":        { "n": "Ghost",          "kind": "model", "model": "ghost",        "h": 1.6, "lift": 0.5, "r": 0.5, "emissive": true, "hp": 50, "dmg": 12, "xp": 28, "spd": 3.2, "aggro": 24, "reach": 2.0, "wind": 0.7, "cd": 1.8, "realm": 1, "armor": 5, "mr": 35, "dmgType": "shadow", "res": { "physical": 40, "holy": -40 }, "onHit": { "weaken": 0.3 } },
-                    "myconid":      { "n": "Myconid",        "kind": "model", "model": "myconid",      "h": 1.0, "r": 0.5,  "hp": 55,  "dmg": 8,  "xp": 18, "spd": 2.8, "aggro": 15, "reach": 1.9, "wind": 0.6, "cd": 1.5, "realm": 0, "armor": 10, "mr": 15, "res": { "poison": 60, "fire": -30 }, "onHit": { "poison": 0.3 } },
-                    "mushroomKing": { "n": "Myconid King",   "kind": "model", "model": "mushroomKing", "size": 1.5, "h": 2.6, "r": 0.9,  "boss": true, "summon": "myconid", "slam": true, "hp": 900, "dmg": 30, "xp": 300, "spd": 3.0, "aggro": 30, "reach": 3.2, "wind": 0.8, "cd": 1.9, "realm": 0, "armor": 40, "mr": 40, "res": { "poison": 80, "fire": -30 }, "onHit": { "poison": 0.5 } },
-                    "goleling":     { "n": "Golemling",      "kind": "model", "model": "goleling",     "h": 1.2, "lift": 0.0, "r": 0.55, "hp": 80, "dmg": 12, "xp": 24, "spd": 3.0, "aggro": 16, "reach": 2.0, "wind": 0.6, "cd": 1.6, "realm": 0, "armor": 50, "mr": 6, "res": { "physical": 15 } },
-                    "mimic":        { "n": "Mimic",          "kind": "model", "model": "goleling",     "h": 1.1, "lift": 0.0, "r": 0.55, "tint": "6b4a2c", "_note": "Breakables.cs surprise: a crate or chest that bites (the golemling body)", "hp": 95, "dmg": 14, "xp": 40, "spd": 3.6, "aggro": 14, "reach": 2.0, "wind": 0.45, "cd": 1.3, "realm": 0, "armor": 30, "mr": 10, "onHit": { "bleed": 0.2 } },
-                    "earthGolem":   { "n": "Earth Golem",   "kind": "model", "model": "earthGolem",   "h": 2.6, "lift": 0.0, "r": 0.9, "slam": true, "hp": 300, "dmg": 28, "xp": 85, "spd": 2.6, "aggro": 18, "reach": 3.0, "wind": 0.9, "cd": 2.2, "realm": 0, "armor": 80, "mr": 10, "res": { "physical": 20 }, "onHit": { "stun": 0.15 } },
-                    "cactusFiend":  { "n": "Cactus Fiend",   "kind": "model", "model": "cactusFiend", "size": 2.2,  "h": 1.3, "r": 0.5,  "hp": 75,  "dmg": 11, "xp": 22, "spd": 3.2, "aggro": 16, "reach": 2.0, "wind": 0.55, "cd": 1.4, "realm": 0, "armor": 20, "mr": 12, "res": { "fire": -25 }, "onHit": { "bleed": 0.35 } },
-                    "wyvern":       { "n": "Wyvern",         "kind": "model", "model": "wyvern",       "h": 3.0, "lift": 1.0, "r": 1.2, "boss": true, "ranged": "fire", "range": 22, "keep": 10, "hp": 600, "dmg": 30, "xp": 260, "spd": 5.0, "aggro": 34, "wind": 0.9, "cd": 2.0, "realm": 0, "armor": 45, "mr": 30, "dmgType": "fire", "res": { "fire": 70, "frost": -25 }, "onHit": { "burn": 0.45 } },
-                    "raptor":       { "n": "Raptor",         "kind": "model", "model": "raptor", "size": 2.2,       "h": 1.6, "r": 0.55, "hp": 65,  "dmg": 13, "xp": 24, "spd": 7.0, "aggro": 24, "reach": 2.1, "wind": 0.4, "cd": 0.9, "realm": 0, "armor": 12, "mr": 8, "onHit": { "bleed": 0.3 } },
-                    "kitsune":      { "n": "Kitsune",        "kind": "model", "model": "kitsune", "size": 3,      "h": 1.2, "r": 0.5,  "emissive": true, "tint": "ffd0a0", "ranged": "fire", "range": 18, "keep": 8, "hp": 90, "dmg": 16, "xp": 40, "spd": 6.5, "aggro": 24, "wind": 0.7, "cd": 1.9, "realm": 1, "armor": 14, "mr": 35, "dmgType": "fire", "res": { "fire": 50 }, "onHit": { "burn": 0.3 } },
+    "voidHound":    { "n": "Void Hound",     "kind": "quad", "model": "hound", "h": 1.05, "color": 3804230, "dark": 1576988, "glow": 13660415, "hp": 80, "dmg": 15, "spd": 7.0, "aggro": 28, "reach": 2, "wind": 0.3, "cd": 0.9, "xp": 34, "r": 0.6, "realm": 1, "armor": 7.2, "mr": 12, "dmgType": "shadow", "res": { "shadow": 50, "holy": -30 }, "onHit": { "bleed": 0.3 }, "drops": { "shadowshard": [0, 1] } },
+    "ashWraith":    { "n": "Ash Wraith",     "kind": "wraith", "model": "ghost", "tint": "c08aa0", "h": 2.0, "lift": 0.2, "ranged": "bolt", "hp": 75, "dmg": 16, "spd": 3.0, "aggro": 30, "range": 20, "keep": 11, "wind": 0.9, "cd": 2.4, "xp": 40, "r": 0.5, "realm": 1, "armor": 3.2, "mr": 18, "dmgType": "shadow", "res": { "holy": -40, "shadow": 60, "physical": 30, "fire": 30 }, "onHit": { "weaken": 0.35 }, "drops": { "shadowshard": [0, 1] } },
+    "umbralSkull":  { "n": "Umbral Skull",   "kind": "model", "model": "flameSkull", "h": 0.9, "lift": 0.8, "r": 0.45, "emissive": true, "tint": "c070ff", "ranged": "fire", "range": 18, "keep": 9, "hp": 60, "dmg": 15, "xp": 34, "spd": 3.9, "aggro": 24, "wind": 0.8, "cd": 2.1, "realm": 1, "armor": 4.8, "mr": 14, "dmgType": "shadow", "res": { "shadow": 70, "holy": -30 }, "onHit": { "weaken": 0.3 } },
+    "ashGolem":     { "n": "Ash Golem",      "kind": "model", "model": "earthGolem", "tint": "8a7898", "h": 2.8, "lift": 0.0, "r": 0.95, "slam": true, "hp": 380, "dmg": 32, "xp": 110, "spd": 2.6, "aggro": 18, "reach": 3.0, "wind": 0.9, "cd": 2.2, "realm": 1, "armor": 36, "mr": 8, "res": { "physical": 25, "fire": 40 }, "onHit": { "stun": 0.15 }, "drops": { "shadowshard": [1, 2] } },
+    "umbralLord":   { "n": "The Umbral Lord", "boss": true, "kind": "hum", "outfit": "revenant", "weapon": "greatsword", "wcol": 6830218, "wglow": 12611839, "crown": true, "scale": 2.0, "bulk": 1.4, "hp": 1500, "dmg": 38, "spd": 3.3, "aggro": 40, "reach": 4.0, "wind": 0.8, "cd": 1.7, "xp": 520, "r": 1.1, "slam": true, "summon": "voidHound", "realm": 1, "armor": 28, "mr": 24, "dmgType": "shadow", "res": { "shadow": 60, "holy": -25 }, "drops": { "shadowshard": [4, 6], "shadowcore": [1, 2] } },
+                    "shade":        { "n": "Shade",          "kind": "hum", "noLoot": true, "hp": 110, "dmg": 13, "xp": 0, "spd": 5.4, "aggro": 60, "reach": 2.6, "wind": 0.42, "cd": 0.95, "r": 0.45, "realm": 0, "armor": 8.8, "mr": 8.8, "dmgType": "shadow", "res": { "shadow": 40, "holy": -30 } },
+                    "shadeArcher":  { "n": "Shade",          "kind": "hum", "noLoot": true, "ranged": "arrow", "range": 26, "keep": 10, "hp": 80, "dmg": 11, "xp": 0, "spd": 4.8, "aggro": 60, "wind": 0.6, "cd": 1.35, "r": 0.45, "realm": 0, "armor": 5.6, "mr": 7.2, "dmgType": "physical", "res": { "shadow": 40, "holy": -30 } },
+                    "shadeCaster":  { "n": "Shade",          "kind": "hum", "noLoot": true, "ranged": "bolt", "range": 24, "keep": 11, "hp": 75, "dmg": 13, "xp": 0, "spd": 4.6, "aggro": 60, "wind": 0.7, "cd": 1.5, "r": 0.45, "realm": 0, "armor": 4, "mr": 12, "dmgType": "shadow", "res": { "shadow": 40, "holy": -30 }, "onHit": { "weaken": 0.25 } },
+                    "slime":        { "n": "Slime",          "kind": "model", "model": "slime",        "h": 0.9, "r": 0.5,  "hp": 40,  "dmg": 6,  "xp": 12, "spd": 3.2, "aggro": 16, "reach": 1.7, "wind": 0.5, "cd": 1.3, "realm": 0, "armor": 1.6,  "mr": 8, "res": { "poison": 50, "fire": -20 }, "onHit": { "poison": 0.2 } },
+                    "toxicBlob":    { "n": "Toxic Blob",     "kind": "model", "model": "toxicBlob",    "h": 1.0, "r": 0.55, "hp": 50,  "dmg": 7,  "xp": 15, "spd": 3.0, "aggro": 16, "reach": 1.8, "wind": 0.55, "cd": 1.4, "realm": 1, "armor": 2.4,  "mr": 10, "res": { "poison": 75 }, "dmgType": "poison", "onHit": { "poison": 0.45 } },
+                    "spikeSlime":   { "n": "Spiked Slime",   "kind": "model", "model": "spikeSlime",   "h": 1.1, "r": 0.55, "hp": 65,  "dmg": 9,  "xp": 20, "spd": 3.4, "aggro": 17, "reach": 1.9, "wind": 0.5, "cd": 1.3, "realm": 0, "armor": 8.8, "mr": 6, "onHit": { "bleed": 0.3 } },
+                    "giantRat":     { "n": "Giant Rat",      "kind": "model", "model": "giantRat",     "h": 0.7, "r": 0.45, "hp": 30,  "dmg": 5,  "xp": 9,  "spd": 6.2, "aggro": 18, "reach": 1.6, "wind": 0.35, "cd": 0.9, "realm": 0, "armor": 2.4,  "mr": 2.4,  "onHit": { "poison": 0.15 } },
+                    "giantSpider":  { "n": "Giant Spider",   "kind": "model", "model": "giantSpider",  "h": 1.0, "r": 0.8,  "hp": 60,  "dmg": 9,  "xp": 20, "spd": 5.2, "aggro": 20, "reach": 2.0, "wind": 0.45, "cd": 1.1, "realm": 1, "armor": 5.6, "mr": 4.8, "onHit": { "poison": 0.35, "root": 0.12 } },
+                    "viper":        { "n": "Viper",          "kind": "model", "model": "viper", "size": 1.0,        "h": 0.16, "r": 0.4,  "hp": 40,  "dmg": 10, "xp": 16, "spd": 4.5, "aggro": 14, "reach": 1.9, "wind": 0.4, "cd": 1.2, "realm": 0, "armor": 3.2,  "mr": 4, "dmgType": "poison", "onHit": { "poison": 0.5 } },
+                    "giantWasp":    { "n": "Giant Wasp",     "kind": "model", "model": "giantWasp",    "h": 1.0, "lift": 0.8, "r": 0.5, "hp": 34, "dmg": 8, "xp": 14, "spd": 6.0, "aggro": 24, "reach": 1.9, "wind": 0.4, "cd": 1.0, "realm": 0, "armor": 2, "mr": 3.2, "onHit": { "poison": 0.3 } },
+                    "giantCrab":    { "n": "Giant Crab",     "kind": "model", "model": "giantCrab", "size": 1.3,    "h": 1.0, "r": 0.8,  "hp": 90,  "dmg": 11, "xp": 24, "spd": 2.6, "aggro": 14, "reach": 2.1, "wind": 0.6, "cd": 1.5, "realm": 0, "armor": 22, "mr": 4, "res": { "frost": 30 } },
+                    "flameSkull":   { "n": "Flame Skull",    "kind": "model", "model": "flameSkull",   "h": 0.9, "lift": 0.7, "r": 0.45, "emissive": true, "tint": "ffb070", "ranged": "fire", "range": 18, "keep": 9, "hp": 45, "dmg": 12, "xp": 26, "spd": 3.8, "aggro": 24, "wind": 0.8, "cd": 2.2, "realm": 1, "armor": 4, "mr": 12, "dmgType": "fire", "res": { "fire": 80, "holy": -30 }, "onHit": { "burn": 0.4 } },
+                    "orcWarrior":   { "n": "Orc Warrior",    "kind": "hum", "model": "", "_model": "orcWarrior", "size": 1.6,   "h": 2.0, "r": 0.6,  "hp": 120, "dmg": 15, "xp": 40, "spd": 3.8, "aggro": 20, "reach": 2.5, "wind": 0.6, "cd": 1.5, "realm": 0, "armor": 12, "mr": 4, "onHit": { "bleed": 0.2 } },
+                    "hobgoblin":    { "n": "Hobgoblin",      "kind": "hum", "model": "", "_model": "hobgoblin",    "h": 1.5, "r": 0.5,  "hp": 70,  "dmg": 10, "xp": 22, "spd": 4.4, "aggro": 20, "reach": 2.1, "wind": 0.5, "cd": 1.2, "realm": 0, "armor": 7.2, "mr": 4 },
+                    "ninja":        { "n": "Shadow Ninja",   "kind": "hum", "model": "", "_model": "ninja",        "h": 1.6, "r": 0.45, "hp": 55,  "dmg": 14, "xp": 30, "spd": 6.0, "aggro": 22, "reach": 2.1, "wind": 0.35, "cd": 0.8, "realm": 1, "armor": 4.8, "mr": 7.2, "res": { "shadow": 30 }, "onHit": { "bleed": 0.3 } },
+                    "darkMage":     { "n": "Dark Mage",      "kind": "hum", "model": "", "_model": "darkMage",     "h": 1.6, "r": 0.45, "ranged": "bolt", "range": 22, "keep": 12, "hp": 50, "dmg": 15, "xp": 32, "spd": 3.0, "aggro": 26, "wind": 0.9, "cd": 2.4, "realm": 1, "armor": 2.4, "mr": 16, "dmgType": "shadow", "res": { "shadow": 40, "holy": -20 }, "onHit": { "weaken": 0.3 } },
+                    "yeti":         { "n": "Yeti",           "kind": "hum", "model": "", "_model": "yeti",         "h": 2.5, "r": 0.85, "slam": true, "hp": 220, "dmg": 20, "xp": 62, "spd": 3.4, "aggro": 20, "reach": 3.0, "wind": 0.85, "cd": 2.0, "realm": 0, "armor": 12, "mr": 8, "dmgType": "frost", "res": { "frost": 60, "fire": -25 }, "onHit": { "chill": 0.5 } },
+                    "lesserDemon":  { "n": "Lesser Demon",   "kind": "hum", "model": "", "_model": "lesserDemon",  "h": 1.9, "lift": 0.3, "r": 0.6, "hp": 140, "dmg": 18, "xp": 48, "spd": 4.0, "aggro": 22, "reach": 2.4, "wind": 0.6, "cd": 1.5, "realm": 1, "armor": 10, "mr": 10, "dmgType": "fire", "res": { "fire": 60, "holy": -30 }, "onHit": { "burn": 0.4 } },
+                    "oni":          { "n": "Oni",            "kind": "hum", "model": "", "_model": "oni", "size": 2.2,          "h": 2.7, "r": 0.85, "slam": true, "hp": 260, "dmg": 26, "xp": 75, "spd": 3.6, "aggro": 22, "reach": 3.1, "wind": 0.85, "cd": 2.0, "realm": 1, "armor": 16, "mr": 8, "onHit": { "stun": 0.15 } },
+                    "ghost":        { "n": "Ghost",          "kind": "model", "model": "ghost",        "h": 1.6, "lift": 0.5, "r": 0.5, "emissive": true, "hp": 50, "dmg": 12, "xp": 28, "spd": 3.2, "aggro": 24, "reach": 2.0, "wind": 0.7, "cd": 1.8, "realm": 1, "armor": 2, "mr": 14, "dmgType": "shadow", "res": { "physical": 40, "holy": -40 }, "onHit": { "weaken": 0.3 } },
+                    "myconid":      { "n": "Myconid",        "kind": "model", "model": "myconid",      "h": 1.0, "r": 0.5,  "hp": 55,  "dmg": 8,  "xp": 18, "spd": 2.8, "aggro": 15, "reach": 1.9, "wind": 0.6, "cd": 1.5, "realm": 0, "armor": 4, "mr": 6, "res": { "poison": 60, "fire": -30 }, "onHit": { "poison": 0.3 } },
+                    "mushroomKing": { "n": "Myconid King",   "kind": "model", "model": "mushroomKing", "size": 1.5, "h": 2.6, "r": 0.9,  "boss": true, "summon": "myconid", "slam": true, "hp": 900, "dmg": 30, "xp": 300, "spd": 3.0, "aggro": 30, "reach": 3.2, "wind": 0.8, "cd": 1.9, "realm": 0, "armor": 16, "mr": 16, "res": { "poison": 80, "fire": -30 }, "onHit": { "poison": 0.5 } },
+                    "goleling":     { "n": "Golemling",      "kind": "model", "model": "goleling",     "h": 1.2, "lift": 0.0, "r": 0.55, "hp": 80, "dmg": 12, "xp": 24, "spd": 3.0, "aggro": 16, "reach": 2.0, "wind": 0.6, "cd": 1.6, "realm": 0, "armor": 20, "mr": 2.4, "res": { "physical": 15 } },
+                    "mimic":        { "n": "Mimic",          "kind": "model", "model": "goleling",     "h": 1.1, "lift": 0.0, "r": 0.55, "tint": "6b4a2c", "_note": "Breakables.cs surprise: a crate or chest that bites (the golemling body)", "hp": 95, "dmg": 14, "xp": 40, "spd": 3.6, "aggro": 14, "reach": 2.0, "wind": 0.45, "cd": 1.3, "realm": 0, "armor": 12, "mr": 4, "onHit": { "bleed": 0.2 } },
+                    "earthGolem":   { "n": "Earth Golem",   "kind": "model", "model": "earthGolem",   "h": 2.6, "lift": 0.0, "r": 0.9, "slam": true, "hp": 300, "dmg": 28, "xp": 85, "spd": 2.6, "aggro": 18, "reach": 3.0, "wind": 0.9, "cd": 2.2, "realm": 0, "armor": 32, "mr": 4, "res": { "physical": 20 }, "onHit": { "stun": 0.15 } },
+                    "cactusFiend":  { "n": "Cactus Fiend",   "kind": "model", "model": "cactusFiend", "size": 2.2,  "h": 1.3, "r": 0.5,  "hp": 75,  "dmg": 11, "xp": 22, "spd": 3.2, "aggro": 16, "reach": 2.0, "wind": 0.55, "cd": 1.4, "realm": 0, "armor": 8, "mr": 4.8, "res": { "fire": -25 }, "onHit": { "bleed": 0.35 } },
+                    "wyvern":       { "n": "Wyvern",         "kind": "model", "model": "wyvern",       "h": 3.0, "lift": 1.0, "r": 1.2, "boss": true, "ranged": "fire", "range": 22, "keep": 10, "hp": 600, "dmg": 30, "xp": 260, "spd": 5.0, "aggro": 34, "wind": 0.9, "cd": 2.0, "realm": 0, "armor": 18, "mr": 12, "dmgType": "fire", "res": { "fire": 70, "frost": -25 }, "onHit": { "burn": 0.45 } },
+                    "raptor":       { "n": "Raptor",         "kind": "model", "model": "raptor", "size": 2.2,       "h": 1.6, "r": 0.55, "hp": 65,  "dmg": 13, "xp": 24, "spd": 7.0, "aggro": 24, "reach": 2.1, "wind": 0.4, "cd": 0.9, "realm": 0, "armor": 4.8, "mr": 3.2, "onHit": { "bleed": 0.3 } },
+                    "kitsune":      { "n": "Kitsune",        "kind": "model", "model": "kitsune", "size": 3,      "h": 1.2, "r": 0.5,  "emissive": true, "tint": "ffd0a0", "ranged": "fire", "range": 18, "keep": 8, "hp": 90, "dmg": 16, "xp": 40, "spd": 6.5, "aggro": 24, "wind": 0.7, "cd": 1.9, "realm": 1, "armor": 5.6, "mr": 14, "dmgType": "fire", "res": { "fire": 50 }, "onHit": { "burn": 0.3 } },
                     "deer":  {
                                  "n":  "Deer",
                                  "kind":  "quad", "model": "deer", "h": 1.9,
@@ -72,8 +72,8 @@
                                                             2
                                                         ]
                                            },
-                                 "armor":  5,
-                                 "mr":  5
+                                 "armor":  2,
+                                 "mr":  2
                              },
                     "rabbit":  {
                                    "n":  "Rabbit",
@@ -131,11 +131,11 @@
                                                             2
                                                         ]
                                            },
-                                 "armor":  18,
+                                 "armor":  7.2,
                                  "onHit":  {
                                                "bleed":  0.25
                                            },
-                                 "mr":  5
+                                 "mr":  2
                              },
                     "shadeStag":  { "tint": "8a7ad8",
                                       "n":  "Shade Stag",
@@ -165,11 +165,11 @@
                                                                     1
                                                                 ]
                                                 },
-                                      "armor":  10,
+                                      "armor":  4,
                                       "res":  {
                                                   "shadow":  50
                                               },
-                                      "mr":  30
+                                      "mr":  12
                                   },
                     "wolf":  {
                                  "n":  "Wolf",
@@ -185,39 +185,39 @@
                                  "r":  0.55,
                                  "color":  8092546,
                                  "realm":  0,
-                                 "armor":  8,
+                                 "armor":  3.2,
                                  "onHit":  {
                                                "bleed":  0.2
                                            },
-                                 "mr":  5
+                                 "mr":  2
                              },
                     "_animals": "A-21 wildlife (2026-11-27): proc = procedural body in data/creatures.json, h = height of the head in metres. flee = runs away; neutral = fights only when struck; neither = hunts you (aggro). livestock = farm animal (ranching). fly = bird / bat circling at flyAlt m (flee: climbs away; with dmg: swoops). time = day | night. sound + pitch = the call when startled (an existing Sfx id). Herds and biomes: data/wildlife.json \"animals\".",
-                    "fox":         { "n": "Fox",          "kind": "quad", "look": "animal", "proc": "fox",         "h": 0.5,  "r": 0.3,  "flee": true, "noLoot": true, "hp": 22,  "dmg": 0,  "spd": 7.6, "aggro": 12, "reach": 1.4, "wind": 0.4, "cd": 1.2, "xp": 5,  "realm": 0, "armor": 4,  "mr": 4,  "sound": "hurt", "pitch": 1.7, "drops": { "hide": [1, 1], "meat": [0, 1] } },
-                    "bear":        { "n": "Brown Bear",   "kind": "quad", "look": "animal", "proc": "bear",        "h": 1.35, "r": 0.8,  "noLoot": true, "hp": 160, "dmg": 18, "spd": 5.6, "aggro": 13, "reach": 2.4, "wind": 0.6, "cd": 1.6, "xp": 48, "realm": 0, "armor": 25, "mr": 10, "onHit": { "bleed": 0.25 }, "sound": "roar", "pitch": 0.8, "drops": { "meat": [2, 4], "hide": [2, 3] } },
-                    "snowLeopard": { "n": "Snow Leopard", "kind": "quad", "look": "animal", "proc": "snowleopard", "h": 0.85, "r": 0.55, "noLoot": true, "hp": 70,  "dmg": 14, "spd": 7.4, "aggro": 20, "reach": 2.0, "wind": 0.32, "cd": 0.9, "xp": 34, "realm": 0, "armor": 12, "mr": 10, "res": { "frost": 40 }, "onHit": { "bleed": 0.35 }, "sound": "roar", "pitch": 1.35, "drops": { "hide": [1, 2], "meat": [1, 2] } },
-                    "doe":         { "n": "Doe",          "kind": "quad", "look": "animal", "proc": "doe",         "h": 1.35, "r": 0.45, "flee": true, "noLoot": true, "hp": 26,  "dmg": 0,  "spd": 8.4, "aggro": 16, "reach": 1.5, "wind": 0.5, "cd": 1.5, "xp": 5,  "realm": 0, "armor": 5,  "mr": 5,  "drops": { "hide": [1, 2], "meat": [1, 2] } },
-                    "fawn":        { "n": "Fawn",         "kind": "quad", "look": "animal", "proc": "fawn",        "h": 0.8,  "r": 0.3,  "flee": true, "noLoot": true, "hp": 12,  "dmg": 0,  "spd": 7.8, "aggro": 16, "reach": 1.2, "wind": 0.5, "cd": 1.5, "xp": 2,  "realm": 0, "armor": 2,  "mr": 2,  "drops": { "hide": [0, 1], "meat": [0, 1] } },
-                    "elk":         { "n": "Elk",          "kind": "quad", "look": "animal", "proc": "elk",         "h": 1.75, "r": 0.6,  "neutral": true, "noLoot": true, "hp": 90,  "dmg": 12, "spd": 7.2, "aggro": 14, "reach": 2.2, "wind": 0.5, "cd": 1.4, "xp": 22, "realm": 0, "armor": 12, "mr": 8,  "sound": "roar", "pitch": 1.2, "drops": { "meat": [2, 4], "hide": [1, 3], "antler": [0, 2] } },
-                    "moose":       { "n": "Moose",        "kind": "quad", "look": "animal", "proc": "moose",       "h": 2.1,  "r": 0.8,  "neutral": true, "noLoot": true, "hp": 150, "dmg": 18, "spd": 6.4, "aggro": 14, "reach": 2.5, "wind": 0.6, "cd": 1.6, "xp": 40, "realm": 0, "armor": 18, "mr": 10, "onHit": { "stun": 0.1 }, "sound": "roar", "pitch": 0.9, "drops": { "meat": [3, 5], "hide": [2, 3], "antler": [1, 2] } },
+                    "fox":         { "n": "Fox",          "kind": "quad", "look": "animal", "proc": "fox",         "h": 0.5,  "r": 0.3,  "flee": true, "noLoot": true, "hp": 22,  "dmg": 0,  "spd": 7.6, "aggro": 12, "reach": 1.4, "wind": 0.4, "cd": 1.2, "xp": 5,  "realm": 0, "armor": 1.6,  "mr": 1.6,  "sound": "hurt", "pitch": 1.7, "drops": { "hide": [1, 1], "meat": [0, 1] } },
+                    "bear":        { "n": "Brown Bear",   "kind": "quad", "look": "animal", "proc": "bear",        "h": 1.35, "r": 0.8,  "noLoot": true, "hp": 160, "dmg": 18, "spd": 5.6, "aggro": 13, "reach": 2.4, "wind": 0.6, "cd": 1.6, "xp": 48, "realm": 0, "armor": 10, "mr": 4, "onHit": { "bleed": 0.25 }, "sound": "roar", "pitch": 0.8, "drops": { "meat": [2, 4], "hide": [2, 3] } },
+                    "snowLeopard": { "n": "Snow Leopard", "kind": "quad", "look": "animal", "proc": "snowleopard", "h": 0.85, "r": 0.55, "noLoot": true, "hp": 70,  "dmg": 14, "spd": 7.4, "aggro": 20, "reach": 2.0, "wind": 0.32, "cd": 0.9, "xp": 34, "realm": 0, "armor": 4.8, "mr": 4, "res": { "frost": 40 }, "onHit": { "bleed": 0.35 }, "sound": "roar", "pitch": 1.35, "drops": { "hide": [1, 2], "meat": [1, 2] } },
+                    "doe":         { "n": "Doe",          "kind": "quad", "look": "animal", "proc": "doe",         "h": 1.35, "r": 0.45, "flee": true, "noLoot": true, "hp": 26,  "dmg": 0,  "spd": 8.4, "aggro": 16, "reach": 1.5, "wind": 0.5, "cd": 1.5, "xp": 5,  "realm": 0, "armor": 2,  "mr": 2,  "drops": { "hide": [1, 2], "meat": [1, 2] } },
+                    "fawn":        { "n": "Fawn",         "kind": "quad", "look": "animal", "proc": "fawn",        "h": 0.8,  "r": 0.3,  "flee": true, "noLoot": true, "hp": 12,  "dmg": 0,  "spd": 7.8, "aggro": 16, "reach": 1.2, "wind": 0.5, "cd": 1.5, "xp": 2,  "realm": 0, "armor": 0.8,  "mr": 0.8,  "drops": { "hide": [0, 1], "meat": [0, 1] } },
+                    "elk":         { "n": "Elk",          "kind": "quad", "look": "animal", "proc": "elk",         "h": 1.75, "r": 0.6,  "neutral": true, "noLoot": true, "hp": 90,  "dmg": 12, "spd": 7.2, "aggro": 14, "reach": 2.2, "wind": 0.5, "cd": 1.4, "xp": 22, "realm": 0, "armor": 4.8, "mr": 3.2,  "sound": "roar", "pitch": 1.2, "drops": { "meat": [2, 4], "hide": [1, 3], "antler": [0, 2] } },
+                    "moose":       { "n": "Moose",        "kind": "quad", "look": "animal", "proc": "moose",       "h": 2.1,  "r": 0.8,  "neutral": true, "noLoot": true, "hp": 150, "dmg": 18, "spd": 6.4, "aggro": 14, "reach": 2.5, "wind": 0.6, "cd": 1.6, "xp": 40, "realm": 0, "armor": 7.2, "mr": 4, "onHit": { "stun": 0.1 }, "sound": "roar", "pitch": 0.9, "drops": { "meat": [3, 5], "hide": [2, 3], "antler": [1, 2] } },
                     "hare":        { "n": "Hare",         "kind": "quad", "look": "animal", "proc": "hare",        "h": 0.32, "r": 0.2,  "flee": true, "noLoot": true, "hp": 8,   "dmg": 0,  "spd": 9.2, "aggro": 10, "reach": 1,   "wind": 0.5, "cd": 1.5, "xp": 2,  "realm": 0, "armor": 0,  "mr": 0,  "drops": { "meat": [1, 1], "hide": [0, 1] } },
                     "snowHare":    { "n": "Snow Hare",    "kind": "quad", "look": "animal", "proc": "snowhare",    "h": 0.32, "r": 0.2,  "flee": true, "noLoot": true, "hp": 9,   "dmg": 0,  "spd": 9.4, "aggro": 10, "reach": 1,   "wind": 0.5, "cd": 1.5, "xp": 3,  "realm": 0, "armor": 0,  "mr": 0,  "res": { "frost": 50 }, "drops": { "meat": [1, 1], "hide": [0, 1] } },
-                    "horse":       { "n": "Wild Horse",   "kind": "quad", "look": "animal", "proc": "horse",       "h": 1.65, "r": 0.65, "flee": true, "livestock": true, "noLoot": true, "hp": 80, "dmg": 0, "spd": 9.5, "aggro": 14, "reach": 2, "wind": 0.5, "cd": 1.5, "xp": 10, "realm": 0, "armor": 8, "mr": 5, "sound": "hurt", "pitch": 0.7, "drops": { "hide": [1, 2], "meat": [1, 3] } },
-                    "goat":        { "n": "Goat",         "kind": "quad", "look": "animal", "proc": "goat",        "h": 0.95, "r": 0.4,  "neutral": true, "livestock": true, "noLoot": true, "hp": 36, "dmg": 6, "spd": 6.8, "aggro": 10, "reach": 1.7, "wind": 0.45, "cd": 1.4, "xp": 8, "realm": 0, "armor": 6, "mr": 5, "sound": "hurt", "pitch": 1.4, "drops": { "meat": [1, 2], "hide": [0, 1] } },
-                    "sheep":       { "n": "Sheep",        "kind": "quad", "look": "animal", "proc": "sheep",       "h": 0.9,  "r": 0.45, "flee": true, "livestock": true, "noLoot": true, "hp": 30, "dmg": 0, "spd": 5.6, "aggro": 8, "reach": 1.4, "wind": 0.5, "cd": 1.5, "xp": 5, "realm": 0, "armor": 10, "mr": 5, "sound": "hurt", "pitch": 1.25, "drops": { "wool": [1, 3], "meat": [1, 2] } },
-                    "cow":         { "n": "Cow",          "kind": "quad", "look": "animal", "proc": "cow",         "h": 1.45, "r": 0.75, "neutral": true, "livestock": true, "noLoot": true, "hp": 90, "dmg": 8, "spd": 5.0, "aggro": 8, "reach": 2.1, "wind": 0.6, "cd": 1.8, "xp": 12, "realm": 0, "armor": 10, "mr": 5, "sound": "roar", "pitch": 0.7, "drops": { "meat": [3, 5], "hide": [2, 3] } },
-                    "pig":         { "n": "Pig",          "kind": "quad", "look": "animal", "proc": "pig",         "h": 0.75, "r": 0.5,  "neutral": true, "livestock": true, "noLoot": true, "hp": 45, "dmg": 5, "spd": 5.6, "aggro": 8, "reach": 1.6, "wind": 0.45, "cd": 1.4, "xp": 8, "realm": 0, "armor": 8, "mr": 5, "sound": "hurt", "pitch": 0.8, "drops": { "meat": [2, 4], "hide": [0, 1] } },
-                    "camel":       { "n": "Camel",        "kind": "quad", "look": "animal", "proc": "camel",       "h": 2.1,  "r": 0.8,  "neutral": true, "noLoot": true, "hp": 110, "dmg": 10, "spd": 6.5, "aggro": 10, "reach": 2.3, "wind": 0.55, "cd": 1.6, "xp": 20, "realm": 0, "armor": 10, "mr": 8, "res": { "fire": 20 }, "sound": "roar", "pitch": 1.0, "drops": { "meat": [2, 4], "hide": [2, 3] } },
+                    "horse":       { "n": "Wild Horse",   "kind": "quad", "look": "animal", "proc": "horse",       "h": 1.65, "r": 0.65, "flee": true, "livestock": true, "noLoot": true, "hp": 80, "dmg": 0, "spd": 9.5, "aggro": 14, "reach": 2, "wind": 0.5, "cd": 1.5, "xp": 10, "realm": 0, "armor": 3.2, "mr": 2, "sound": "hurt", "pitch": 0.7, "drops": { "hide": [1, 2], "meat": [1, 3] } },
+                    "goat":        { "n": "Goat",         "kind": "quad", "look": "animal", "proc": "goat",        "h": 0.95, "r": 0.4,  "neutral": true, "livestock": true, "noLoot": true, "hp": 36, "dmg": 6, "spd": 6.8, "aggro": 10, "reach": 1.7, "wind": 0.45, "cd": 1.4, "xp": 8, "realm": 0, "armor": 2.4, "mr": 2, "sound": "hurt", "pitch": 1.4, "drops": { "meat": [1, 2], "hide": [0, 1] } },
+                    "sheep":       { "n": "Sheep",        "kind": "quad", "look": "animal", "proc": "sheep",       "h": 0.9,  "r": 0.45, "flee": true, "livestock": true, "noLoot": true, "hp": 30, "dmg": 0, "spd": 5.6, "aggro": 8, "reach": 1.4, "wind": 0.5, "cd": 1.5, "xp": 5, "realm": 0, "armor": 4, "mr": 2, "sound": "hurt", "pitch": 1.25, "drops": { "wool": [1, 3], "meat": [1, 2] } },
+                    "cow":         { "n": "Cow",          "kind": "quad", "look": "animal", "proc": "cow",         "h": 1.45, "r": 0.75, "neutral": true, "livestock": true, "noLoot": true, "hp": 90, "dmg": 8, "spd": 5.0, "aggro": 8, "reach": 2.1, "wind": 0.6, "cd": 1.8, "xp": 12, "realm": 0, "armor": 4, "mr": 2, "sound": "roar", "pitch": 0.7, "drops": { "meat": [3, 5], "hide": [2, 3] } },
+                    "pig":         { "n": "Pig",          "kind": "quad", "look": "animal", "proc": "pig",         "h": 0.75, "r": 0.5,  "neutral": true, "livestock": true, "noLoot": true, "hp": 45, "dmg": 5, "spd": 5.6, "aggro": 8, "reach": 1.6, "wind": 0.45, "cd": 1.4, "xp": 8, "realm": 0, "armor": 3.2, "mr": 2, "sound": "hurt", "pitch": 0.8, "drops": { "meat": [2, 4], "hide": [0, 1] } },
+                    "camel":       { "n": "Camel",        "kind": "quad", "look": "animal", "proc": "camel",       "h": 2.1,  "r": 0.8,  "neutral": true, "noLoot": true, "hp": 110, "dmg": 10, "spd": 6.5, "aggro": 10, "reach": 2.3, "wind": 0.55, "cd": 1.6, "xp": 20, "realm": 0, "armor": 4, "mr": 3.2, "res": { "fire": 20 }, "sound": "roar", "pitch": 1.0, "drops": { "meat": [2, 4], "hide": [2, 3] } },
                     "chicken":     { "n": "Chicken",      "kind": "quad", "look": "animal", "proc": "chicken",     "h": 0.42, "r": 0.2,  "flee": true, "livestock": true, "noLoot": true, "hp": 6, "dmg": 0, "spd": 4.6, "aggro": 6, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 1, "realm": 0, "armor": 0, "mr": 0, "sound": "hurt", "pitch": 2.0, "drops": { "feather": [1, 3], "meat": [1, 1], "egg": [0, 1] } },
                     "duck":        { "n": "Duck",         "kind": "quad", "look": "animal", "proc": "duck",        "h": 0.42, "r": 0.22, "flee": true, "livestock": true, "noLoot": true, "hp": 8, "dmg": 0, "spd": 4.2, "aggro": 7, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 1, "realm": 0, "armor": 0, "mr": 0, "sound": "hurt", "pitch": 1.8, "drops": { "feather": [1, 2], "meat": [1, 1], "egg": [0, 1] } },
-                    "penguin":     { "n": "Penguin",      "kind": "quad", "look": "animal", "proc": "penguin",     "h": 0.75, "r": 0.28, "flee": true, "noLoot": true, "hp": 14, "dmg": 0, "spd": 3.2, "aggro": 7, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 2, "realm": 0, "armor": 4, "mr": 4, "res": { "frost": 60 }, "drops": { "feather": [1, 2], "meat": [1, 1] } },
+                    "penguin":     { "n": "Penguin",      "kind": "quad", "look": "animal", "proc": "penguin",     "h": 0.75, "r": 0.28, "flee": true, "noLoot": true, "hp": 14, "dmg": 0, "spd": 3.2, "aggro": 7, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 2, "realm": 0, "armor": 1.6, "mr": 1.6, "res": { "frost": 60 }, "drops": { "feather": [1, 2], "meat": [1, 1] } },
                     "crow":        { "n": "Crow",         "kind": "quad", "look": "animal", "proc": "crow",        "h": 0.32, "r": 0.25, "fly": true, "flyAlt": 7, "time": "day", "flee": true, "noLoot": true, "hp": 8, "dmg": 0, "spd": 7.0, "aggro": 14, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 2, "realm": 0, "armor": 0, "mr": 0, "sound": "hurt", "pitch": 1.5, "drops": { "feather": [1, 2] } },
-                    "hawk":        { "n": "Hawk",         "kind": "quad", "look": "animal", "proc": "hawk",        "h": 0.45, "r": 0.3,  "fly": true, "flyAlt": 12, "time": "day", "neutral": true, "noLoot": true, "hp": 20, "dmg": 7, "spd": 9.0, "aggro": 18, "reach": 1.6, "wind": 0.3, "cd": 2.2, "xp": 8, "realm": 0, "armor": 2, "mr": 2, "onHit": { "bleed": 0.2 }, "sound": "hurt", "pitch": 2.2, "drops": { "feather": [1, 3] } },
-                    "owl":         { "n": "Owl",          "kind": "quad", "look": "animal", "proc": "owl",         "h": 0.5,  "r": 0.3,  "fly": true, "flyAlt": 6, "time": "night", "flee": true, "noLoot": true, "hp": 16, "dmg": 0, "spd": 6.0, "aggro": 12, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 4, "realm": 0, "armor": 0, "mr": 5, "drops": { "feather": [1, 3] } },
-                    "bat":         { "n": "Dusk Bat",     "kind": "quad", "look": "animal", "proc": "bat",         "h": 0.35, "r": 0.3,  "fly": true, "flyAlt": 3.5, "time": "night", "noLoot": true, "hp": 14, "dmg": 5, "spd": 7.5, "aggro": 14, "reach": 1.5, "wind": 0.3, "cd": 1.8, "xp": 6, "realm": 0, "armor": 0, "mr": 5, "onHit": { "bleed": 0.2 }, "sound": "hurt", "pitch": 2.4, "drops": { "hide": [0, 1] } },
-                    "lizard":      { "n": "Sand Lizard",  "kind": "quad", "look": "animal", "proc": "lizard",      "h": 0.3,  "r": 0.3,  "flee": true, "noLoot": true, "hp": 14, "dmg": 0, "spd": 6.0, "aggro": 8, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 3, "realm": 0, "armor": 8, "mr": 4, "res": { "fire": 30 }, "drops": { "scalehide": [0, 1], "meat": [0, 1] } },
-                    "crocodile":   { "n": "Crocodile",    "kind": "quad", "look": "animal", "proc": "crocodile",   "h": 0.62, "r": 0.9,  "noLoot": true, "hp": 140, "dmg": 17, "spd": 4.6, "aggro": 12, "reach": 2.4, "wind": 0.5, "cd": 1.5, "xp": 44, "realm": 0, "armor": 35, "mr": 10, "onHit": { "bleed": 0.3 }, "sound": "roar", "pitch": 0.7, "drops": { "scalehide": [2, 3], "meat": [2, 3] } },
+                    "hawk":        { "n": "Hawk",         "kind": "quad", "look": "animal", "proc": "hawk",        "h": 0.45, "r": 0.3,  "fly": true, "flyAlt": 12, "time": "day", "neutral": true, "noLoot": true, "hp": 20, "dmg": 7, "spd": 9.0, "aggro": 18, "reach": 1.6, "wind": 0.3, "cd": 2.2, "xp": 8, "realm": 0, "armor": 0.8, "mr": 0.8, "onHit": { "bleed": 0.2 }, "sound": "hurt", "pitch": 2.2, "drops": { "feather": [1, 3] } },
+                    "owl":         { "n": "Owl",          "kind": "quad", "look": "animal", "proc": "owl",         "h": 0.5,  "r": 0.3,  "fly": true, "flyAlt": 6, "time": "night", "flee": true, "noLoot": true, "hp": 16, "dmg": 0, "spd": 6.0, "aggro": 12, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 4, "realm": 0, "armor": 0, "mr": 2, "drops": { "feather": [1, 3] } },
+                    "bat":         { "n": "Dusk Bat",     "kind": "quad", "look": "animal", "proc": "bat",         "h": 0.35, "r": 0.3,  "fly": true, "flyAlt": 3.5, "time": "night", "noLoot": true, "hp": 14, "dmg": 5, "spd": 7.5, "aggro": 14, "reach": 1.5, "wind": 0.3, "cd": 1.8, "xp": 6, "realm": 0, "armor": 0, "mr": 2, "onHit": { "bleed": 0.2 }, "sound": "hurt", "pitch": 2.4, "drops": { "hide": [0, 1] } },
+                    "lizard":      { "n": "Sand Lizard",  "kind": "quad", "look": "animal", "proc": "lizard",      "h": 0.3,  "r": 0.3,  "flee": true, "noLoot": true, "hp": 14, "dmg": 0, "spd": 6.0, "aggro": 8, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 3, "realm": 0, "armor": 3.2, "mr": 1.6, "res": { "fire": 30 }, "drops": { "scalehide": [0, 1], "meat": [0, 1] } },
+                    "crocodile":   { "n": "Crocodile",    "kind": "quad", "look": "animal", "proc": "crocodile",   "h": 0.62, "r": 0.9,  "noLoot": true, "hp": 140, "dmg": 17, "spd": 4.6, "aggro": 12, "reach": 2.4, "wind": 0.5, "cd": 1.5, "xp": 44, "realm": 0, "armor": 14, "mr": 4, "onHit": { "bleed": 0.3 }, "sound": "roar", "pitch": 0.7, "drops": { "scalehide": [2, 3], "meat": [2, 3] } },
                     "frog":        { "n": "Marsh Frog",   "kind": "quad", "look": "animal", "proc": "frog",        "h": 0.22, "r": 0.2,  "flee": true, "noLoot": true, "hp": 6, "dmg": 0, "spd": 5.0, "aggro": 6, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 1, "realm": 0, "armor": 0, "mr": 0, "res": { "poison": 50 }, "drops": { "meat": [0, 1] } },
-                    "turtle":      { "n": "Turtle",       "kind": "quad", "look": "animal", "proc": "turtle",      "h": 0.32, "r": 0.4,  "flee": true, "noLoot": true, "hp": 40, "dmg": 0, "spd": 1.6, "aggro": 5, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 5, "realm": 0, "armor": 60, "mr": 20, "drops": { "scalehide": [1, 1], "meat": [1, 1] } },
+                    "turtle":      { "n": "Turtle",       "kind": "quad", "look": "animal", "proc": "turtle",      "h": 0.32, "r": 0.4,  "flee": true, "noLoot": true, "hp": 40, "dmg": 0, "spd": 1.6, "aggro": 5, "reach": 1, "wind": 0.5, "cd": 1.5, "xp": 5, "realm": 0, "armor": 24, "mr": 8, "drops": { "scalehide": [1, 1], "meat": [1, 1] } },
                     "bandit":  {
                                    "n":  "Bandit",
                                    "_ds":  "Dark Souls pass: poise (hits before it staggers), poiseDmg (its blow on the hero's poise), windPause (held top of the wind-up, s): game.poise / game.enemyAtk",
@@ -237,10 +237,10 @@
                                    "xp":  18,
                                    "r":  0.45,
                                    "realm":  0,
-                                   "armor":  18,
-                                   "mr":  8
+                                   "armor":  7.2,
+                                   "mr":  3.2
                                },
-                    "townGuard":  { "n": "Town Guard", "kind": "hum", "outfit": "guard", "weapon": "sword", "shield": true, "hp": 150, "dmg": 13, "spd": 4.6, "aggro": 40, "reach": 2.4, "wind": 0.45, "cd": 1.1, "xp": 0, "r": 0.45, "realm": 0, "armor": 40, "mr": 20 },
+                    "townGuard":  { "n": "Town Guard", "kind": "hum", "outfit": "guard", "weapon": "sword", "shield": true, "hp": 150, "dmg": 13, "spd": 4.6, "aggro": 40, "reach": 2.4, "wind": 0.45, "cd": 1.1, "xp": 0, "r": 0.45, "realm": 0, "armor": 16, "mr": 8 },
                     "archer":  {
                                    "n":  "Bandit Archer",
                                    "kind":  "hum",
@@ -258,8 +258,8 @@
                                    "xp":  20,
                                    "r":  0.45,
                                    "realm":  0,
-                                   "armor":  10,
-                                   "mr":  8
+                                   "armor":  4,
+                                   "mr":  3.2
                                },
                     "goblin":  {
                                    "n":  "Goblin",
@@ -277,11 +277,11 @@
                                    "xp":  11,
                                    "r":  0.36,
                                    "realm":  0,
-                                   "armor":  10,
+                                   "armor":  4,
                                    "onHit":  {
                                                  "poison":  0.3
                                              },
-                                   "mr":  12
+                                   "mr":  4.8
                                },
                     "brute":  {
                                   "n":  "Ogre Brute",
@@ -301,11 +301,11 @@
                                   "r":  0.85,
                                   "slam":  true,
                                   "realm":  0,
-                                  "armor":  40,
+                                  "armor":  16,
                                   "onHit":  {
                                                 "stun":  0.15
                                             },
-                                  "mr":  10
+                                  "mr":  4
                               },
                     "skeleton":  {
                                      "n":  "Skeleton Warrior",
@@ -325,7 +325,7 @@
                                      "xp":  22,
                                      "r":  0.45,
                                      "realm":  1,
-                                     "armor":  28,
+                                     "armor":  11.2,
                                      "res":  {
                                                  "frost":  25,
                                                  "poison":  75,
@@ -334,7 +334,7 @@
                                      "onHit":  {
                                                    "bleed":  0.2
                                                },
-                                     "mr":  12
+                                     "mr":  4.8
                                  },
                     "wraith":  {
                                    "n":  "Wraith",
@@ -351,7 +351,7 @@
                                    "xp":  32,
                                    "r":  0.5,
                                    "realm":  1,
-                                   "armor":  5,
+                                   "armor":  2,
                                    "res":  {
                                                "holy":  -40,
                                                "shadow":  60,
@@ -360,7 +360,7 @@
                                    "onHit":  {
                                                  "weaken":  0.35
                                              },
-                                   "mr":  40,
+                                   "mr":  16,
                                    "dmgType":  "shadow"
                                },
                     "hound":  {
@@ -379,14 +379,14 @@
                                   "xp":  26,
                                   "r":  0.6,
                                   "realm":  1,
-                                  "armor":  14,
+                                  "armor":  5.6,
                                   "res":  {
                                               "shadow":  40
                                           },
                                   "onHit":  {
                                                 "bleed":  0.3
                                             },
-                                  "mr":  25,
+                                  "mr":  10,
                                   "dmgType":  "shadow"
                               },
                     "revenant":  {
@@ -412,7 +412,7 @@
                                      "r":  0.6,
                                      "slam":  true,
                                      "realm":  1,
-                                     "armor":  45,
+                                     "armor":  18,
                                      "res":  {
                                                  "shadow":  40,
                                                  "holy":  -25
@@ -420,7 +420,7 @@
                                      "onHit":  {
                                                    "weaken":  0.3
                                                },
-                                     "mr":  30
+                                     "mr":  12
                                  },
                     "barrowKing":  {
                                        "n":  "The Barrow King",
@@ -445,7 +445,7 @@
                                        "slam":  true,
                                        "summon":  "skeleton",
                                        "realm":  1,
-                                       "armor":  55,
+                                       "armor":  22,
                                        "res":  {
                                                    "frost":  30,
                                                    "shadow":  50,
@@ -454,7 +454,7 @@
                                        "onHit":  {
                                                      "chill":  0.4
                                                  },
-                                       "mr":  40,
+                                       "mr":  16,
                                        "dmgType":  "shadow"
                                    },
                     "warchief":  {
@@ -478,7 +478,7 @@
                                      "slam":  true,
                                      "summon":  "goblin",
                                      "realm":  0,
-                                     "armor":  60,
+                                     "armor":  24,
                                      "res":  {
                                                  "poison":  30
                                              },
@@ -486,7 +486,7 @@
                                                    "stun":  0.15,
                                                    "bleed":  0.4
                                                },
-                                     "mr":  25
+                                     "mr":  10
                                  },
                     "golem":  {
                                   "n":  "Obsidian Golem",
@@ -508,7 +508,7 @@
                                   "r":  1.5,
                                   "slam":  true,
                                   "realm":  1,
-                                  "armor":  90,
+                                  "armor":  36,
                                   "res":  {
                                               "lightning":  -30,
                                               "fire":  60,
@@ -517,7 +517,7 @@
                                   "onHit":  {
                                                 "burn":  0.4
                                             },
-                                  "mr":  20,
+                                  "mr":  8,
                                   "dmgType":  "fire"
                               },
                     "dragon":  {
@@ -537,7 +537,7 @@
                                    "slam":  true,
                                    "breath":  true,
                                    "realm":  0,
-                                   "armor":  70,
+                                   "armor":  28,
                                    "res":  {
                                                "frost":  -30,
                                                "fire":  80
@@ -545,7 +545,7 @@
                                    "onHit":  {
                                                  "burn":  0.6
                                              },
-                                   "mr":  45,
+                                   "mr":  18,
                                    "dmgType":  "fire"
                                }
                 },

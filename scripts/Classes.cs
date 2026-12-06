@@ -77,7 +77,7 @@ public static class Classes
     {
         var eq = new Dictionary<string, Item?>();
         eq["weapon"] = c.Wt == "unarmed" ? null : new Item { Name = c.WName, Slot = "weapon", Wt = c.Wt, Dmg = c.WDmg, Sp = c.WSp, Two = Weapons.Get(c.Wt).Hands > 1 };
-        eq["shield"] = c.Shield ? new Item { Name = "Oak Buckler", Slot = "shield", Def = 2 } : null;
+        eq["shield"] = c.Shield ? new Item { Name = "Oak Buckler", Slot = "shield", Def = 1 } : null;
         foreach (var kv in c.Gear) eq[kv.Key] = new Item { Name = kv.Value.n, Slot = kv.Key, Def = kv.Value.def, Hp = kv.Value.hp, Mp = kv.Value.mp, Dmg = kv.Value.dmg };
         return eq;
     }

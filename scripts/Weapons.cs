@@ -289,6 +289,9 @@ public static class Weapons
                 LeftHand = JsonUtil.S(e, "hand") == "left", Dmg = JsonUtil.F(e, "dmg", 1), Str = JsonUtil.F(e, "str"), Dex = JsonUtil.F(e, "dex"), Mag = JsonUtil.F(e, "mag"),
                 Grip = JsonUtil.F(e, "grip", .1f), Speed = JsonUtil.F(e, "speed", 1), Crit = JsonUtil.F(e, "crit"), Trail = Color.FromHtml(JsonUtil.S(e, "trail", "73d9ff")),
             };
+            // 2026-12-05: what the class scales with, per attribute point ("scaling": {"str": 0.72, "dex": 0.12} = +0.72 damage per Strength
+            // point, before the class factor "dmg"); the older loose "str" / "dex" / "mag" keys still work when there is no "scaling"
+            if (e.TryGetProperty("scaling", out var sc) && sc.ValueKind == JsonValueKind.Object) { w.Str = JsonUtil.F(sc, "str"); w.Dex = JsonUtil.F(sc, "dex"); w.Mag = JsonUtil.F(sc, "mag"); }
             w.Rest = P(e.TryGetProperty("rest", out var re) ? re : default, new HandPose { H = new Vector3(.42f, .95f, -.14f), Yaw = -6, Pitch = -50 });
             w.Aim = P(e.TryGetProperty("aim", out var ai) ? ai : default, w.Rest); w.Draw = P(e.TryGetProperty("draw", out var dr) ? dr : default, w.Aim);
             if (e.TryGetProperty("onHit", out var oh)) foreach (var x in oh.EnumerateObject()) w.OnHit[x.Name] = x.Value.GetSingle();

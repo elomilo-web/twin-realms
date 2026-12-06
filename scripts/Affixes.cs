@@ -20,9 +20,9 @@ public static class Affixes
         ("crit", 2, 4, .05f), ("critD", 8, 16, .25f), ("armorPenP", 4, 9, .1f), ("magicPenP", 4, 9, .1f), ("aoeP", 5, 10, .12f), ("statusP", 6, 12, .15f),
         // speed and cooldowns
         ("aspd", 3, 7, .08f), ("castSpd", 4, 8, .08f), ("cdr", 3, 6, .06f), ("move", 3, 6, .05f), ("reach", 4, 8, .06f),
-        // defences and resources
-        ("hp", 6, 14, 2.2f), ("hpP", 3, 7, .1f), ("mp", 5, 12, 1.6f), ("mpP", 3, 7, .1f), ("st", 5, 12, .4f), ("def", 2, 5, .6f), ("mr", 3, 7, .5f),
-        ("regenHp", 1, 2.5f, .12f), ("regenMp", .8f, 2, .08f), ("leech", .5f, 1.5f, .02f), ("mleech", .5f, 1.5f, .02f), ("evade", 2, 4, .04f), ("tenacity", 5, 12, .15f), ("block", 4, 8, .1f), ("thorns", 4, 10, .12f),
+        // defences and resources (hp, def, mr, regenHp on the 2026-12-05 x0.4 number scale)
+        ("hp", 2.4f, 5.6f, .88f), ("hpP", 3, 7, .1f), ("mp", 5, 12, 1.6f), ("mpP", 3, 7, .1f), ("st", 5, 12, .4f), ("def", .8f, 2, .24f), ("mr", 1.2f, 2.8f, .2f),
+        ("regenHp", .4f, 1, .048f), ("regenMp", .8f, 2, .08f), ("leech", .5f, 1.5f, .02f), ("mleech", .5f, 1.5f, .02f), ("evade", 2, 4, .04f), ("tenacity", 5, 12, .15f), ("block", 4, 8, .1f), ("thorns", 4, 10, .12f),
         ("res_fire", 6, 14, .15f), ("res_frost", 6, 14, .15f), ("res_lightning", 6, 14, .15f), ("res_poison", 6, 14, .15f), ("res_shadow", 6, 14, .15f), ("res_holy", 6, 14, .15f),
         ("healP", 5, 10, .12f), ("healIn", 4, 8, .08f),
         // fortune
@@ -51,7 +51,8 @@ public static class Affixes
         }
     }
     /// <summary>Flat stats round to whole numbers; percentages to one decimal.</summary>
-    public static float Round(string key, float v) => key is "hp" or "mp" or "st" or "def" or "mr" or "wis" or "agi" or "lck" or "end" ? Mathf.Round(v) : Mathf.Round(v * 10f) / 10f;
+    // (2026-12-05 number scale: health, armor, magic resist and health regen x0.4; armor and magic resist now keep one decimal)
+    public static float Round(string key, float v) => key is "hp" or "mp" or "st" or "wis" or "agi" or "lck" or "end" ? Mathf.Round(v) : Mathf.Round(v * 10f) / 10f;
 
     /// <summary>Each smith hone (+1 to +10) raises the item's base stats and bonus stats by this share.</summary>
     public const float HonePer = .08f;

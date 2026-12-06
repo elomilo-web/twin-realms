@@ -30,24 +30,24 @@
  },
  "potions": {
   "stamina": { "out": 2, "cost": { "sunleaf": 2, "berries": 2 },                  "stamina": 1.0, "buff": { "st": 20 },                   "dur": 180, "xp": 5 },
-  "regen":   { "out": 2, "cost": { "sunleaf": 2, "redcap": 1 },                   "heal": 0.1,    "buff": { "regenHp": 4 },               "dur": 120, "xp": 6 },
+  "regen":   { "out": 2, "cost": { "sunleaf": 2, "redcap": 1 },                   "heal": 0.1,    "buff": { "regenHp": 1.6 },               "dur": 120, "xp": 6 },
   "speed":   { "out": 1, "cost": { "berries": 3, "arcanedust": 1 },                               "buff": { "move": 12 },                 "dur": 150, "xp": 7 },
   "fire":    { "out": 2, "cost": { "embercore": 1, "sunleaf": 1 },                                "buff": { "res_fire": 30 },             "dur": 300, "xp": 8 },
   "frost":   { "out": 2, "cost": { "frostcore": 1, "moonpetal": 1 },                              "buff": { "res_frost": 30 },            "dur": 300, "xp": 8 },
-  "stone":   { "out": 1, "cost": { "ironscrap": 2, "redcap": 2 },                                 "buff": { "def": 15 },                  "dur": 240, "xp": 8 },
+  "stone":   { "out": 1, "cost": { "ironscrap": 2, "redcap": 2 },                                 "buff": { "def": 6 },                  "dur": 240, "xp": 8 },
   "might":   { "out": 1, "cost": { "meat": 1, "venomcore": 1, "redcap": 1 },                      "buff": { "meleeP": 12, "rangedP": 12 }, "dur": 180, "xp": 10 },
   "mind":    { "out": 1, "cost": { "moonpetal": 2, "arcanedust": 1 },             "mana": 0.25,   "buff": { "spellP": 12, "regenMp": 2 }, "dur": 180, "xp": 10 },
   "night":   { "out": 2, "cost": { "moonpetal": 1, "crystal": 1 },                                "light": 16,                            "dur": 300, "xp": 8 },
-  "vigor":   { "out": 1, "cost": { "bloodroot": 2, "meat": 1 },                   "heal": 0.35,   "buff": { "hp": 40, "regenHp": 3 },     "dur": 240, "xp": 10 },
+  "vigor":   { "out": 1, "cost": { "bloodroot": 2, "meat": 1 },                   "heal": 0.35,   "buff": { "hp": 16, "regenHp": 1.2 },     "dur": 240, "xp": 10 },
   "clarity": { "out": 1, "cost": { "frostmint": 2, "moonpetal": 1 },              "mana": 0.4,    "buff": { "regenMp": 4 },               "dur": 240, "xp": 10 },
-  "bark":    { "out": 1, "cost": { "hide": 2, "redcap": 1 },                                      "buff": { "def": 20 },                  "dur": 240, "xp": 9 },
+  "bark":    { "out": 1, "cost": { "hide": 2, "redcap": 1 },                                      "buff": { "def": 8 },                  "dur": 240, "xp": 9 },
   "feather": { "out": 2, "cost": { "feather": 2, "berries": 1 },                  "stamina": 0.5, "buff": { "move": 8, "stRegenP": 20 },  "dur": 180, "xp": 7 },
   "storm":   { "out": 2, "cost": { "stormcore": 1, "copperore": 1 },                                 "buff": { "res_lightning": 30 },            "dur": 300, "xp": 8 },
   "venom":   { "out": 2, "cost": { "venomcore": 1, "redcap": 1 },                                 "buff": { "res_poison": 30 },            "dur": 300, "xp": 8 },
   "shade":   { "out": 2, "cost": { "shadowcore": 1, "silverore": 1 },                             "buff": { "res_shadow": 30 },           "dur": 300, "xp": 8 },
   "dawn":    { "out": 2, "cost": { "holycore": 1, "sunleaf": 1 },                                 "buff": { "res_holy": 30 },             "dur": 300, "xp": 8 },
   "hawk":    { "out": 1, "cost": { "antler": 1, "crystal": 1, "scalehide": 1 },                   "buff": { "crit": 6, "rangedP": 10 },   "dur": 240, "xp": 12 },
-  "mithril": { "out": 1, "cost": { "mithrilore": 1, "frostmint": 1, "crystal": 1 },                "buff": { "def": 18, "res_frost": 20, "res_lightning": 20 }, "dur": 300, "xp": 16 },
-  "adamant": { "out": 1, "cost": { "adamantore": 1, "bloodroot": 1, "embercore": 1 },              "buff": { "def": 30, "hp": 60 },        "dur": 300, "xp": 22 }
+  "mithril": { "out": 1, "cost": { "mithrilore": 1, "frostmint": 1, "crystal": 1 },                "buff": { "def": 7.2, "res_frost": 20, "res_lightning": 20 }, "dur": 300, "xp": 16 },
+  "adamant": { "out": 1, "cost": { "adamantore": 1, "bloodroot": 1, "embercore": 1 },              "buff": { "def": 12, "hp": 24 },        "dur": 300, "xp": 22 }
  }
 }

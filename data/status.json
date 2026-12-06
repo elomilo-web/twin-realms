@@ -11,7 +11,7 @@
   "shock":  { "n": "Shocked",    "kind": "amp",    "dur": 3,   "pow": 0.15, "stacks": 1, "col": "c8b8ff", "d": "Takes 15% more damage." },
   "judged": { "n": "Judged",     "kind": "amp",    "dur": 4,   "pow": 0.12, "stacks": 1, "col": "ffe680", "d": "Takes 12% more damage." },
   "weaken": { "n": "Weakened",   "kind": "weaken", "dur": 4,   "pow": 0.2, "stacks": 1,  "col": "9a6ad8", "d": "Deals 20% less damage." },
-  "shred":  { "n": "Sundered",   "kind": "shred",  "dur": 5,   "pow": 8,   "stacks": 5,  "col": "c8c8c8", "d": "Loses 8 armor per stack." },
+  "shred":  { "n": "Sundered",   "kind": "shred",  "dur": 5,   "pow": 3.2, "stacks": 5,  "col": "c8c8c8", "d": "Loses 3.2 armor per stack." },
   "stun":   { "n": "Stunned",    "kind": "stun",   "dur": 0.6, "pow": 1,   "stacks": 1,  "col": "fff0a0", "d": "Cannot move or act." }
  }
 }

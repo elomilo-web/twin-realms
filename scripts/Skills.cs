@@ -256,7 +256,7 @@ public static class Skills
         c.Execute += k.XOr("execute", 0);
         string kind = k.Kind; bool support = kind is "heal" or "buff" or "enchant" or "ward";
         float baseDmg = k.Scale == "weapon" ? d.WpnDmg() * k.Mult : (k.Dmg + k.Lvl * d.Level) * d.SpellPow();
-        if (support && baseDmg <= 0) baseDmg = (8 + 1.6f * d.Level) * d.SpellPow();   // heals and buffs: what their burst hits for
+        if (support && baseDmg <= 0) baseDmg = (3.2f + .64f * d.Level) * d.SpellPow();   // heals and buffs: what their burst hits for (x0.4 number scale: was 8 + 1.6 per level)
         c.Dmg = Mathf.Max(0, baseDmg * more * (1 + K("skillP") / 100f));
         c.Radius = k.Radius * Mathf.Max(.3f, aoe); c.Knock *= knock;
         c.DurMul = Mathf.Max(.3f, dur); c.TickMul = Mathf.Max(.25f, tick); c.Rank = rank;

@@ -191,7 +191,7 @@ public partial class Bot : Node
             foreach (var c in Classes.All) foreach (var r in Races.All)
             {
                 Game.NewGame(c.Id, "Bot", r.Id);
-                if (Game.D.MaxHp() < 30 || Game.D.Weapon == null || float.IsNaN(Game.D.WpnDmg()) || Game.D.WpnDmg() <= 0) bad2.Add(c.Id + "/" + r.Id);
+                if (Game.D.MaxHp() < 12 ||Game.D.Weapon == null || float.IsNaN(Game.D.WpnDmg()) || Game.D.WpnDmg() <= 0) bad2.Add(c.Id + "/" + r.Id);
             }
             Game.D = save; Game.RecalcTree(); Game.Notify();
             Check("every class and race starts with valid stats", bad2.Count == 0, bad2.Count > 0 ? string.Join(",", bad2) : $"{Classes.Order.Count} classes x {Races.Order.Count} races");
@@ -199,8 +199,9 @@ public partial class Bot : Node
 
         await Step("damage types, statuses and skills", async () =>
         {
-            // mitigation curve: 100 armor halves damage; 50% penetration -> 50 effective armor; negative armor amplifies
-            float m1 = Dmg.Mitigate(100, "physical", 100, 0, 0, 0, 0, 0, 0), m2 = Dmg.Mitigate(100, "physical", 100, 0, 0, 0, 50, 0, 0), m3 = Dmg.Mitigate(100, "fire", 0, 50, 50, 0, 0, 0, 0), m4 = Dmg.Mitigate(100, "physical", -50, 0, 0, 0, 0, 0, 0);
+            // mitigation curve: armor equal to K (40 since the 2026-12-05 number scale) halves damage; 50% penetration -> half the armor; negative armor amplifies
+            float K = DamageMath.EnemyArmorK;
+            float m1 = Dmg.Mitigate(100, "physical", K, 0, 0, 0, 0, 0, 0), m2 = Dmg.Mitigate(100, "physical", K, 0, 0, 0, 50, 0, 0), m3 = Dmg.Mitigate(100, "fire", 0, K / 2, 50, 0, 0, 0, 0), m4 = Dmg.Mitigate(100, "physical", -K / 2, 0, 0, 0, 0, 0, 0);
             Check("armor, magic resist, penetration and resistances calculate", Mathf.Abs(m1 - 50) < .1f && Mathf.Abs(m2 - 66.67f) < .1f && Mathf.Abs(m3 - 33.33f) < .1f && Mathf.Abs(m4 - 133.33f) < .1f, $"{m1:0.0} {m2:0.0} {m3:0.0} {m4:0.0}");
             var spot = World.OnGround(-70, -95, .5f); P.Teleport(spot, 0f); await Wait(0.2f);
             Enemy Dummy(float dz = -4f) { var g = new Enemy { Type = "brute", Level = 40, AnyRealm = true, NoLeash = true, Position = P.GlobalPosition + new Vector3(0, 0, dz) }; Game.Root!.AddChild(g); return g; }
@@ -889,7 +890,7 @@ public partial class Bot : Node
             // data/tuning.json: readable, "game" numbers reach the code, "files" overrides are laid over the other data files
             var tj = JsonUtil.Tuning();
             Check("tuning.json loads", tj != null && tj["game"] != null && tj["files"] != null);
-            Check("game numbers are read (including [base, perLevel] lists)", Tune.F("player.hpBase", -1) == 100 && Mathf.IsEqualApprox(Tune.F("items.armor.def.1", -1), 1.1f) && Tune.F("no.such.key", 7) == 7,
+            Check("game numbers are read (including [base, perLevel] lists)", Tune.F("player.hpBase", -1) == 40 && Mathf.IsEqualApprox(Tune.F("items.armor.def.1", -1), .44f) && Tune.F("no.such.key", 7) == 7,
                 $"hpBase {Tune.F("player.hpBase", -1)}, armor def/level {Tune.F("items.armor.def.1", -1)}");
             using var prog = JsonUtil.Load("res://data/progression.json"); using var en = JsonUtil.Load("res://data/enemies.json");
             float want = (float)(tj!["files"]!["progression.json"]!["scaling"]!["hpExp"]!.GetValue<double>()), got = prog.RootElement.GetProperty("scaling").GetProperty("hpExp").GetSingle();
