@@ -232,7 +232,7 @@ public partial class Player
         {
             _moveT -= dt; float t = 1 - Mathf.Max(0, _moveT) / _moveDur;
             var p = _moveFrom.Lerp(_moveTo, t) + Vector3.Up * Mathf.Sin(t * Mathf.Pi) * _moveArc;
-            GlobalPosition = p; Velocity = Vector3.Zero; _inv = Mathf.Max(_inv, .05f);
+            GlobalPosition = SafeSpot(GlobalPosition, p); Velocity = Vector3.Zero; _inv = Mathf.Max(_inv, .05f);   // a rush or leap stops at a wall instead of passing into it
             if (_moveSkill.Def.Kind == "rush") AfterimageTick(dt);   // a trail of fading copies of the hero
             if (_moveT <= 0) { var c = _moveSkill; _moveSkill = null; Land(c); }
             return true;
@@ -410,7 +410,7 @@ public partial class Player
                     // shadow step: appear behind the target facing it, then strike with a guaranteed crit
                     var back = new Vector3(Mathf.Sin(target.Rotation.Y), 0, Mathf.Cos(target.Rotation.Y)); var to = target.GlobalPosition + back * (target.Def.R + 1.1f);
                     Vfx.Sparks(GlobalPosition + Vector3.Up, Ramp(new Color(.6f, .3f, 1f)), 24, 3, .5f, .6f, 1f, true, 180f, null, .3f, "twirl");
-                    GlobalPosition = Ground(to) + Vector3.Up * .2f; var dd = target.GlobalPosition - GlobalPosition; _modelYaw = Util.YawTo(dd.X, dd.Z);
+                    GlobalPosition = SafeSpot(GlobalPosition + Vector3.Up * .2f, Ground(to) + Vector3.Up * .2f); ResetPhysicsInterpolation(); var dd = target.GlobalPosition - GlobalPosition; _modelYaw = Util.YawTo(dd.X, dd.Z);
                     Vfx.Sparks(GlobalPosition + Vector3.Up, Ramp(new Color(.6f, .3f, 1f)), 24, 3, .5f, .6f, 1f, true, 180f, null, .3f, "twirl");
                     target.TakeHit(c.Hit(c.Dmg, GlobalPosition, true)); Rig?.Shake(.15f); _fuAt = target.GlobalPosition;
                     SpellFx.Skill(k.Id, "hit", target.GlobalPosition + Vector3.Up * target.HeightM() * .55f);

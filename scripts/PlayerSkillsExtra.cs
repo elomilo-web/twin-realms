@@ -115,7 +115,8 @@ public partial class Player
             {
                 var from = GlobalPosition; var to = c.At ?? AimGround(k);
                 Vfx.Flash(from + Vector3.Up, col, 4f, 6f, .3f); SpellStyles.Aoe(from, c.Radius, c.Type, SpellStyles.PowerOf(c) * .7f, .15f); AreaHit(c, from, c.Radius, k.XOr("start", .5f), true);
-                GlobalPosition = to + Vector3.Up * .2f; Velocity = Vector3.Zero; _inv = Mathf.Max(_inv, .3f);
+                { var dest = to + Vector3.Up * .2f; GlobalPosition = Fits(dest) ? dest : SafeSpot(from + Vector3.Up * .2f, dest); ResetPhysicsInterpolation(); }   // a blink may pass over a wall, but never ends inside one
+                Velocity = Vector3.Zero; _inv = Mathf.Max(_inv, .3f);
                 Vfx.Flash(to + Vector3.Up, col, 5f, 8f, .35f); SpellStyles.Aoe(to, c.Radius, c.Type, SpellStyles.PowerOf(c), .2f); AreaHit(c, to, c.Radius, k.XOr("end", 1f), true);
                 if (c.Type == "lightning") Vfx.Lightning(from + Vector3.Up, to + Vector3.Up, col, .3f);
                 SpellStyles.Beam(from + Vector3.Up, to + Vector3.Up, c.Type, SpellStyles.PowerOf(c) * .6f, .3f);

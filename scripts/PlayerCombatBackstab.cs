@@ -136,7 +136,7 @@ public partial class Player
         var to = e.GlobalPosition - ef * (e.Def.R * e.ScaleF() + Tune.F("backstab.snapGap", .45f)); to.Y = GlobalPosition.Y;
         if (Hitbox.WallCut(this, GlobalPosition + Vector3.Up, to + Vector3.Up, out _, GetRid()) == null)
         {
-            GlobalPosition = to; ResetPhysicsInterpolation();
+            GlobalPosition = SafeSpot(GlobalPosition, to); ResetPhysicsInterpolation();   // the snap can't end inside a wall or a block step
         }
         Velocity = Vector3.Zero; _walkV = Vector3.Zero; _hitKb = Vector3.Zero; _kb = Vector3.Zero;
         _recT = 0; _recPending = 0; _hasQueue = false; _heavyT = 0; _blocking = false;

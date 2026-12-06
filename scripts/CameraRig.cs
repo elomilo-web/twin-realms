@@ -64,7 +64,8 @@ public partial class CameraRig : Node3D
     {
         _pivot = new Node3D { Name = "Pivot" };
         AddChild(_pivot);
-        _arm = new SpringArm3D { Name = "Arm", SpringLength = Distance, Margin = 0.3f, CollisionMask = 1 };
+        // a sphere, not a ray: a ray slips past wall edges and block corners, letting the near plane cut into the wall
+        _arm = new SpringArm3D { Name = "Arm", SpringLength = Distance, Margin = 0.12f, CollisionMask = 1, Shape = new SphereShape3D { Radius = .28f } };
         _pivot.AddChild(_arm);
         _cam = new Camera3D { Name = "Camera", Fov = 70f, Far = 4500f, Current = true, CullMask = AllLayers & ~FpLayer };
         _arm.AddChild(_cam);
@@ -72,7 +73,20 @@ public partial class CameraRig : Node3D
         if (!SceneryShots.Wanted()) Input.MouseMode = Input.MouseModeEnum.Captured;   // the quiet scenery bot never takes the mouse
     }
 
-    public void ExcludeFromCollision(CollisionObject3D body) => _arm.AddExcludedObject(body.GetRid());
+    public void ExcludeFromCollision(CollisionObject3D body) { _arm.AddExcludedObject(body.GetRid()); _armEx.Add(body.GetRid()); }
+    readonly Godot.Collections.Array<Rid> _armEx = new();
+    static readonly SphereShape3D _offProbe = new() { Radius = .3f };
+
+    /// <summary>How much of the over-the-shoulder offset fits before a wall: the arm starts there, so the camera never sits
+    /// beside the hero inside a wall (an HOffset alone shifts the view after the collision check and looks through walls).</summary>
+    Vector3 FitShoulder(Vector3 want)
+    {
+        var space = GetWorld3D()?.DirectSpaceState; if (space == null || want.LengthSquared() < 1e-6f) return want;
+        var from = _pivot.GlobalTransform; var motion = from.Basis * want;
+        var q = new PhysicsShapeQueryParameters3D { Shape = _offProbe, Transform = new Transform3D(Basis.Identity, from.Origin), Motion = motion, CollisionMask = 1, Exclude = _armEx };
+        var r = space.CastMotion(q); float safe = r.Length > 0 ? r[0] : 1f;
+        return want * Mathf.Clamp(safe, 0f, 1f);
+    }
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -271,7 +285,7 @@ public partial class CameraRig : Node3D
         if (fp)
         {
             // first person: no arm, no shoulder offset; shake and swing kicks stay (smaller)
-            _arm.SpringLength = 0f; _camLen = 0f; _cam.Position = Vector3.Zero;
+            _arm.SpringLength = 0f; _camLen = 0f; _cam.Position = Vector3.Zero; _arm.Position = Vector3.Zero;
             _cam.HOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.12f + _kick.X * .4f;
             _cam.VOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.12f + _kick.Y * .4f + _bob * .5f;
             return;
@@ -281,8 +295,13 @@ public partial class CameraRig : Node3D
         float hit = _arm.GetHitLength();
         if (_camLen < 0f || hit < _camLen) _camLen = hit; else _camLen = Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / .35f));
         _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, _camLen);
-        float shoulderX = .35f * (1f - sE) * (1f - _lockB);
-        _cam.HOffset = Feel.Shoulder + shoulderX + (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.X;
-        _cam.VOffset = Feel.ShoulderUp + (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.Y + _bob;
+        // locked on: swing well out to the side so the hero sits off-centre and the target stays clear beside them (camera.lockSide)
+        float shoulderX = .35f * (1f - sE) * (1f - _lockB) + Tune.F("camera.lockSide", 1.1f) * _lockB;
+        // the shoulder offset moves the arm's start (checked against walls), so the arm's own sphere cast covers the real camera spot;
+        // only the small shake / kick / bob stay as view offsets
+        var sh = FitShoulder(new Vector3(Feel.Shoulder + shoulderX, Feel.ShoulderUp, 0f));
+        _arm.Position = sh.LengthSquared() < _arm.Position.LengthSquared() ? sh : _arm.Position.Lerp(sh, 1f - Mathf.Exp(-20f * (float)delta));   // in at once, out smoothly
+        _cam.HOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.X;
+        _cam.VOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.Y + _bob;
     }
 }

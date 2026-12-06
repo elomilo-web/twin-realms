@@ -886,6 +886,7 @@ public partial class Player : CharacterBody3D, IDamageable
 
         float stepY0 = GlobalPosition.Y; bool stepFloor0 = IsOnFloor();
         Velocity = v; MoveAndSlide();
+        UnstickTick(dt);   // wedged inside a wall or the ground: lifted out to the nearest free spot (PlayerSafeMove.cs)
         StepDown(stepY0, stepFloor0);   // a block walked off: the model eases down with the floor snap (PlayerBlocks.cs)
         LifeLayer(dt);   // lean, head, arms, lock-on twist, melee bend (HeroPose, PlayerCombat.cs)
         LifeTick(dt);   // F-25: walking, running, swimming, sneaking, creeping, climbing, riding and jumping XP from real movement (PlayerLife.cs)

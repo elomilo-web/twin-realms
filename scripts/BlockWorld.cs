@@ -286,7 +286,7 @@ public partial class BlockWorld : Node3D
                 c.Node.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = TuftMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 45f, VisibilityRangeEndMargin = 6f });
             }
         }
-        c.Shape!.Shape = md.Faces.Length > 0 ? new ConcavePolygonShape3D { Data = md.Faces } : null;
+        c.Shape!.Shape = md.Faces.Length > 0 ? new ConcavePolygonShape3D { Data = md.Faces, BackfaceCollision = true } : null;   // block walls are only their faces: solid from both sides, so nothing slips through from behind
         c.MeshedVersion = md.Version; c.State = 5;
         ScanLights(c);
         MineSites.Shown(a, c);   // 2026-12-05: generated loot chests (boats, mineshafts, spawner rooms) fill for this hero
