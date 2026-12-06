@@ -1,4 +1,4 @@
-using Godot;
+﻿using Godot;
 
 namespace TwinRealms;
 
@@ -115,7 +115,9 @@ public partial class Player
     }
 
     // ---------------------------------------------------------------- the void rescue and the buried lift (autoplay round 4, 2026-12-06)
-    Vector3 _safeAt; bool _safeOk, _safeDungeon; float _safeT, _voidT, _buryT;
+    Vector3 _safeAt; bool _safeOk, _safeDungeon; float _safeT, _voidT, _buryT, _underT;
+    /// <summary>The world's safety floor and edge walls (World.BuildBounds: the "Bounds" body).</summary>
+    static bool IsBounds(GodotObject? o) => o is Node n && GodotObject.IsInstanceValid(n) && n.Name == "Bounds";
     /// <summary>Forget the last safe spot (a teleport: the old one belongs to another place).</summary>
     void ForgetSafeSpot() { _safeOk = false; _voidT = 0; }
     /// <summary>
@@ -126,8 +128,11 @@ public partial class Player
     void VoidTick(float dt)
     {
         var p = GlobalPosition;
+        // standing on the safety floor (its top; the world's edge walls are the same body and only push back)
+        bool onBounds = false;
+        for (int i = 0; i < GetSlideCollisionCount() && !onBounds; i++) { var c = GetSlideCollision(i); onBounds = c.GetNormal().Y > .5f && IsBounds(c.GetCollider()); }
         _safeT -= dt;
-        if (_safeT <= 0 && IsOnFloor() && !Swimming && !Flying && InBoat == null && !LoadScreen.Busy)
+        if (_safeT <= 0 && IsOnFloor() && !onBounds && _underT <= 0 && !Swimming && !Flying && InBoat == null && !LoadScreen.Busy)
         {
             _safeT = .5f;
             if (Free(p, true)) { _safeAt = p; _safeOk = true; _safeDungeon = Dungeon.Active; }
@@ -141,8 +146,11 @@ public partial class Player
             // round 13: the block data alone lifted heroes onto roofs in Oakhaven (an open door's cells, a jump's head in a ceiling block):
             // now the body's core capsule must really be inside the world's colliders too, and the lift goes to the first free spot above
             // (the first air gap: the room's floor, a cellar's), never the column's top
-            static bool Solid(Vector3 q) { byte id = BlockWorld.At(q); return id != 0 && id != 255 && Blocks.Def(id).Solid && !BlockUse.IsDoor(id); }
-            if (Velocity.Y <= .5f && Solid(p + Vector3.Up * .5f) && Solid(p + Vector3.Up * 1.4f) && !Free(p, true))
+            // round 17: the collider test of round 13 (!Free) could never fire for the case this exists for: inside solid blocks there are no
+            // faces (a chunk's collision is only its outer faces), so a hero placed in a hill whose chunk came in later stood in no collider
+            // at all and fell through the hill's inside to the safety floor (pet phase, y -75). Full cubes only, three cells up the body.
+            static bool Solid(Vector3 q) { byte id = BlockWorld.At(q); if (id == 0 || id == 255) return false; var d = Blocks.Def(id); return d.Solid && !d.IsFluid && d.Shape == ""; }
+            if (Velocity.Y <= .5f && Solid(p + Vector3.Up * .5f) && Solid(p + Vector3.Up * .95f) && Solid(p + Vector3.Up * 1.4f))
             {
                 float c0 = Mathf.Floor(p.Y / Blocks.Size) * Blocks.Size;
                 for (float up = Blocks.Size; up <= 40f; up += Blocks.Size)
@@ -164,11 +172,25 @@ public partial class Player
             float reach = Mathf.Max(80f, p.Y - (Blocks.MinY * Blocks.Size - 50f));
             var q = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * .5f, p + Vector3.Down * reach, 1);
             q.Exclude = new Godot.Collections.Array<Rid> { GetRid() }; q.HitBackFaces = true;
-            nothing = space.IntersectRay(q).Count == 0;
+            var hit = space.IntersectRay(q);
+            nothing = hit.Count == 0 || IsBounds(hit["collider"].AsGodotObject());   // (the safety floor is not ground)
         }
+        // round 17: a hero that fell through the ground landed on the safety floor (y -75) and stood there for minutes: on a floor, so not
+        // "floorless", and above the "deep" line. On the safety floor: back at once; far under the land and not on blocks (a cave floor,
+        // a dug shaft are blocks): back after 1 s
+        bool under = false;
+        if (!Dungeon.Active && !Swimming && !Flying && InBoat == null && World.I != null && !LoadScreen.Busy)
+        {
+            float land = World.GroundAt(p.X, p.Z);   // (the land's own height: not a sky island's top above it)
+            byte below = BlockWorld.At(p + Vector3.Down * .3f);
+            bool onBlocks = below != 0 && below != 255 && Blocks.Def(below).Solid;
+            under = p.Y < land - 20f && !onBlocks;
+        }
+        _underT = under ? _underT + dt : 0f;
+        bool now = onBounds || _underT >= 1f;
         _voidT = deep || floorless && nothing ? _voidT + dt : 0f;
-        if (_voidT < (deep ? .1f : .5f)) return;
-        _voidT = 0;
+        if (!now && _voidT < (deep ? .1f : .5f)) return;
+        _voidT = 0; _underT = 0;
         Vector3? to = _safeOk && _safeAt.DistanceTo(p) < 600f ? _safeAt : Dungeon.Active ? null : World.OnGround(p.X, p.Z, .6f);
         if (to == null) { Respawner.PlayerDied(); return; }   // a dungeon with no safe spot known: out to the resting place
         GD.Print($"[SAFE] fell into the void at {p}: back to {to.Value}");
