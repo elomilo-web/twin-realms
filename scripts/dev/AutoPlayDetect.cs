@@ -65,7 +65,10 @@ public partial class AutoPlay
             if (!draw.IsCompleted) { Issue("high", "no_frame_drawn", "no frame was drawn within 2 s while taking a picture (the renderer stalled)"); return; }
             var img = GetViewport().GetTexture().GetImage(); _shotFrame = Engine.GetProcessFrames();
             if (img == null || img.IsEmpty()) return;
-            img.Convert(Image.Format.Rgb8); img.Resize(W / 2, H / 2, Image.Interpolation.Bilinear);
+            img.Convert(Image.Format.Rgb8);
+            // a full-size copy to inspect details in (the half-size picture hid the hero's tail, faces, seams): shots_full/<name>.jpg
+            DirAccess.MakeDirRecursiveAbsolute(Dir + "shots_full"); img.SaveJpg(Dir + "shots_full/" + System.IO.Path.ChangeExtension(file, ".jpg"), .88f);
+            img.Resize(W / 2, H / 2, Image.Interpolation.Bilinear);
             img.SavePng(Dir + "shots/" + file);
             if (check) PictureCheck(img, file);
         }

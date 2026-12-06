@@ -66,10 +66,17 @@ public partial class AutoPlay
         if (_pivotF?.GetValue(rig) is Node3D pv) pv.Rotation = new Vector3(p, 0, 0);
     }
     public float Yaw => HasHero && P.Rig != null ? P.Rig.Rotation.Y : 0f;
+    /// <summary>The fastest the bot turns the camera, rad/s (about 200 degrees a second: brisk, but a person's turn, never a snap).</summary>
+    public const float TurnRate = 3.5f;
+    ulong _lastTurnMs;
     /// <summary>Turns the camera toward a yaw at most maxStep radians (a hand on the mouse turns, it does not snap). Returns the angle left.</summary>
     public float TurnTo(float yaw, float maxStep = 10f)
     {
         if (!HasHero || P.Rig is not { } rig) return 0;
+        // 2026-12-06 (the user: "the camera rotation is odd"): calls asked for up to 10 rad in one go, so the view snapped round in a
+        // frame. A hand on the mouse turns at most TurnRate rad/s: the step is capped by the time since the last turn (at least one frame's worth)
+        ulong now = Time.GetTicksMsec(); float since = Mathf.Clamp((now - _lastTurnMs) / 1000f, 1f / 60f, .1f); _lastTurnMs = now;
+        maxStep = Mathf.Min(maxStep, TurnRate * since);
         float d = Mathf.AngleDifference(rig.Rotation.Y, yaw), step = Mathf.Clamp(d, -maxStep, maxStep);
         if (Mathf.Abs(step) > 1e-4f) MouseLook(-step / Mathf.Max(1e-5f, rig.Sensitivity), 0);
         return Mathf.Abs(d - step);

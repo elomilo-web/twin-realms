@@ -183,8 +183,12 @@ public partial class AutoPlay : Node
         }
     }
 
+    const float PhaseBreath = 2.5f;   // seconds standing still between phases
     async Task RunPhase(Phase ph)
     {
+        // a breath between phases (the user: "playing the game too quickly ... hard to catch"): stand still and let the scene settle
+        // on screen before the next test starts
+        if (HasHero) { ReleaseAll(); await Delay(PhaseBreath); }
         _phase = ph.Name; _cancel = false; Say($"--- phase {ph.Name} ({ph.Budget:0} s): {ph.What}"); Timeline($"--- phase {ph.Name}: {ph.What} (budget {ph.Budget:0} s)");
         BeginPhaseStats(ph.Name, ph.What);
         Task t; _gen++; _myGen.Value = _gen; _phaseEnd = Now + ph.Budget - 3;   // (3 s spare for the phase's own wrap-up)
