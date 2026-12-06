@@ -16,7 +16,7 @@ if ($Seed -lt 0) { $Seed = Get-Random -Minimum 1 -Maximum 99999 }
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $gameArgs = @("--path", ".", "--", "--autoplay=$Seed", ("--autoplay-minutes=" + $Minutes.ToString($inv)))
 if ($Only -ne "") { $gameArgs += "--autoplay-only=$($Only -replace '\s', '')" }
-$cfg = "[display]`n`nwindow/size/no_focus=true`nwindow/size/initial_position_type=0`nwindow/size/initial_position=Vector2i(60, 60)`n"
+$cfg = "[display]`n`nwindow/size/always_on_top=true`nwindow/size/initial_position_type=0`nwindow/size/initial_position=Vector2i(60, 60)`n"
 [IO.File]::WriteAllText((Join-Path (Get-Location) "override.cfg"), $cfg)
 $killed = $false
 try {

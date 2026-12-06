@@ -68,7 +68,9 @@ public partial class AutoPlay : Node
         RunName = DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_s" + SeedArg;
         Dir = ProjectSettings.GlobalizePath("res://") + "bot_out/autoplay/" + RunName + "/";
         System.IO.Directory.CreateDirectory(Dir + "shots");
-        if (DisplayServer.GetName() != "headless") DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.NoFocus, true);
+        // on top where the owner can watch. Not NoFocus: an unfocusable D3D12 window showed only grey (the frames never reached it);
+        // the mouse is still never captured, so the owner keeps working in other windows
+        if (DisplayServer.GetName() != "headless") DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, true);
         Input.MouseMode = Input.MouseModeEnum.Visible;
         HookLogs();
         _deadline = MinutesArg * 60f;
