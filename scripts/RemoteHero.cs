@@ -79,6 +79,7 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
         _tag.Modulate = duel ? new Color(1f, .55f, .4f) : party ? new Color(.55f, 1f, .6f) : new Color(.75f, .9f, 1f);
         FormTagApply(_tag.Text);   // a form's name stays on the plate's second line (RemoteHeroForm.cs)
         SetPet(p.Pet);
+        CorgiSet(p.Corgi ?? "");   // their corgi companion (RemoteHeroCorgi.cs)
     }
 
     // ---- the friend's companion: their pet's model (an Enemy PetBody, no AI) trotting behind them; from PeerInfo.Pet "species|level|nick"
@@ -130,7 +131,7 @@ public partial class RemoteHero : Node3D, IDamageable, IInteractable
         if (Visible != show) Visible = show;
         if (_pet != null && IsInstanceValid(_pet) && !show) _pet.Visible = false;
         if (!show || _p == null) return;
-        PetFollow(dt);
+        PetFollow(dt); CorgiFollow(dt);
         var p = _p; float k = 1f - Mathf.Exp(-14f * dt);
         var before = GlobalPosition; GlobalPosition = GlobalPosition.Lerp(_to, k);
         if (Titles.Get(_title) is { HasTrail: true } ttl && !Dead) FeatherTrail.Tick(ref _featherT, GlobalPosition, new Vector2(GlobalPosition.X - before.X, GlobalPosition.Z - before.Z).Length() / Mathf.Max(dt, .001f), dt, ttl);   // Felled Angel

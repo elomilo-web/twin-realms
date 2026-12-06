@@ -24,6 +24,7 @@
   "moonpetal": { "n": "Moonpetal",        "value": 14, "color": "#c08cff", "kk": "kk_made/herb_moonpetal" },
   "redcap":    { "n": "Redcap Mushroom",  "value": 5,  "color": "#e0473a", "kk": "kk_made/mushroom_red" },
   "berries":   { "n": "Wild Berries",     "value": 3,  "color": "#d22f5a" },
+  "bone":      { "n": "Bone",             "value": 2,  "color": "#f2ead8", "_src": "2026-12-06: hunted animals now and then, and an owned corgi digs them up; fed to corgis (data/corgi.json)" },
   "ironore":   { "n": "Iron Ore",         "value": 9,  "color": "#b8774a", "kk": "kk_resource/Iron_Nugget_Medium" },
   "copperore":  { "n": "Copper Ore",      "value": 6,  "color": "#e07a3e", "kk": "kk_resource/Copper_Nugget_Medium", "_src": "mined: copper_ore (data/blocks_mining.json)" },
   "silverore":  { "n": "Silver Ore",      "value": 18, "color": "#e4ecf4", "kk": "kk_resource/Silver_Nugget_Medium", "_src": "mined: silver_ore, deep" },

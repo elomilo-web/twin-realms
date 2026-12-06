@@ -357,6 +357,7 @@ public partial class Player
     public void ShapeToggleLast()
     {
         if (Form != null && Form.Shape != "") { FormRevert(); return; }
+        if (CorgiForm) { CorgiFormEnd(); return; }   // the corgi form (PlayerCorgi.cs): this key changes back
         var d = Game.D; string t = d.LastForm ?? "";
         if (t == "" || !Shapeshift.Known(d, t)) t = PetWorld.Active?.Species ?? (d.Shapes.Count > 0 ? d.Shapes[0] : "");
         if (t == "") { Ui.Note($"No creature form yet: bind one in a Soul Cube ({Inputs.KeyOf(Inputs.ThrowCube)}), then Transform in the Pets menu ({Inputs.KeyOf(Inputs.PetsUi)})", new Color(1f, .7f, .55f)); return; }

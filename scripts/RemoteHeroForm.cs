@@ -51,7 +51,7 @@ public partial class RemoteHero
             FormTag(tagName, tagH);   // the name plate says what they are, above the body
         }
         bool on = _formHolder != null && IsInstanceValid(_formHolder);
-        if (_rig != null && IsInstanceValid(_rig) && _rig.Visible == on) _rig.Visible = !on;
+        if (_rig != null && IsInstanceValid(_rig) && _rig.Visible == (on || CorgiHidesRig)) _rig.Visible = !(on || CorgiHidesRig);   // (a corgi form hides them too: RemoteHeroCorgi.cs)
         if (idx >= SoulMerge.NetBase && idx < Shapeshift.NetBase && _pet != null && IsInstanceValid(_pet)) _pet.Visible = false;   // their companion is merged into them
         if (!on) return;
         _horse.Visible = false; _trail.Emit = false;

@@ -251,7 +251,7 @@ public partial class Player
                 return;
             }
             var def = Blocks.Def(id); var held = Held; float till = TillTime(a, t.b);   // a hoe on soil tills it (PlayerTools.cs)
-            float need = !float.IsInfinity(till) ? till : ToolDb.DigTime(def, held) * (BlockWorld.I.Frozen(t.b.X, t.b.Y, t.b.Z) ? .5f : 1f) / DigMul(def);   // what is held (ToolDb); F-24: mining / woodcutting levels dig faster
+            float need = !float.IsInfinity(till) ? till : ToolDb.DigTime(def, held) * (BlockWorld.I.Frozen(t.b.X, t.b.Y, t.b.Z) ? .5f : 1f) / DigMul(def) / (CorgiForm ? CorgiWorld.DigMul : 1f);   // what is held (ToolDb); F-24: mining / woodcutting levels dig faster
             bool locked = BlockUse.Protects(a, t.b.X, t.b.Y, t.b.Z) && !BlockUse.MayOpen(a, BlockUse.Anchor(a, t.b.X, t.b.Y, t.b.Z), BlockUse.Me, BlockUse.Admin);
             string? townMsg = TownZones.Deny(t.b.X, t.b.Z) ?? OnlineRules.DenyDig(a, t.b.X, t.b.Y, t.b.Z);   // F-18 town zone, F-44 no mining on the online server
             bool prot = a.Gen.Protected(t.b.X, t.b.Y, t.b.Z) || locked || townMsg != null;
@@ -310,6 +310,7 @@ public partial class Player
         if ((press || (hold && _placeRep <= 0)) && _placeCd <= 0)
         {
             _placeCd = Blocks.F("world.placeCooldown", .18f); _placeRep = press ? .3f : .2f;
+            if (CorgiForm) { _placeCd = CorgiWorld.F("form", "placeCd", .07f); _placeRep = CorgiWorld.F("form", "placeRep", .08f); }   // the corgi form builds fast (PlayerCorgi.cs)
             if (why != null) { if (press) { if (TownZones.Deny(at.X, at.Z) != null) TownZones.Notify(why); else Ui.Note(why, new Color(1, .6f, .5f)); } }
             else
             {

@@ -216,6 +216,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (IFrames) { if (h.Attacker is Enemy dg) Dodged(dg); return; }
         if (h.Attacker is Enemy gk && gk.Type == "goblinKing") GoblinKing.HeroHit(gk, this);   // the Goblin King's blows steal gold (GoblinKing.cs)   // only the dodge's invincible window (PlayerCombat.cs): a blow before or after it lands
         if (MergeTakeHit(h)) return;   // Soul Merge: the blow lands on the pet's health pool, not the hero (PlayerPetMerge.cs)
+        if (CorgiTakeHit(h)) return;   // the corgi form's own health; nothing lands during the devour cutscene (PlayerCorgi.cs)
         var D = Game.D; var TS = Game.TS;
         // evade: a clean dodge (Halfling, Ranger passives)
         if (GD.Randf() < Mathf.Clamp(TS["evade"], 0, 60) / 100f) { FloatText.Spawn(this, GlobalPosition + new Vector3(0, 2.2f, 0), "Evade", new Color(.75f, .95f, 1f), .9f); _inv = .15f; return; }
@@ -312,6 +313,7 @@ public partial class Player : CharacterBody3D, IDamageable
         Flag.Event("DIED"); CancelChannel(); CancelCast(); Dead = true; Durability.Death(Game.D);   // A-13: a death wears everything worn a little
         Statuses.Clear(); Flying = false;   // death cleanses: nothing burns or slows the hero after respawning
         FormRevert(true);   // A-16: death ends an animal or spirit form (PlayerForm.cs)
+        CorgiOnDeath();     // a death in the corgi form loses the corgi (PlayerCorgi.cs)
         _deathRate = (float)GD.RandRange(Tune.F("death.rateMin", .85f), Tune.F("death.rateMax", 1.15f)); _deathBlend = (float)GD.RandRange(Tune.F("death.blendMin", .1f), Tune.F("death.blendMax", .25f));
         Hp = 0; _deadT = 0; _atkT = 0; _blocking = false; _bsT = 0; EndSweep(); if (Mounted) ToggleMount(true); if (InBoat != null) LeaveBoat(); Breath = MaxBreath;
         if (LairRules) Ui.Note($"You are down. A party member can revive you; press {Inputs.KeyOf(Inputs.Use)} to give up.", new Color(1f, .7f, .5f));
@@ -616,7 +618,7 @@ public partial class Player : CharacterBody3D, IDamageable
     void FlyMove(Vector3 dir, float moveMul, bool captured, float dt, ref Vector3 v)
     {
         if (Mounted) { MountFly(dir, moveMul, captured, dt, ref v); return; }   // a flying mount: its own speed and stamina (PlayerMount.cs)
-        float speed = RunSpeed * Tune.F("wings.speedMul", 3f) * Wings.SpeedMul * moveMul * Statuses.SpeedMul;   // Wings.SpeedMul: a raid boss's wings (Sunscale: faster)
+        float speed = RunSpeed * Tune.F("wings.speedMul", 3f) * Wings.SpeedMul * moveMul * Statuses.SpeedMul * (CorgiForm ? CorgiWorld.FlyMul : 1f);   // (the corgi form flies slower, for building)   // Wings.SpeedMul: a raid boss's wings (Sunscale: faster)
         var target = dir * speed; float a = Accel * 1.4f * dt;
         v.X = Mathf.MoveToward(v.X, target.X, a); v.Z = Mathf.MoveToward(v.Z, target.Z, a);
         v.Y += _gravity * dt;   // the wings hold us up: undo this frame's gravity
@@ -673,11 +675,13 @@ public partial class Player : CharacterBody3D, IDamageable
         });
         if (Dead) return;
         if (GrabTick(dt)) return;   // in Scarletta's grip: carried, thrown and impaled (PlayerDowned.cs)
+        if (CorgiCutTick(dt)) return;   // the corgi's devour cutscene holds the hero (PlayerCorgi.cs, CorgiCutscene.cs)
         if (LairIntro.Active) { v.X = v.Z = 0; Velocity = v; MoveAndSlide(); Animate(dt); return; }   // the boss intro: stand and watch
         if (Statuses.Stunned && !BackstabImmune) _stagger = Mathf.Max(_stagger, .1f);   // the backstab cinematic ignores a stun from before it (only damage over time still ticks)
         if (SkillTick(dt)) { Animate(dt); return; }   // leap or dash in progress
         Underwater.Ensure(this);   // the underwater camera tint, fog and wobble (Water.cs)
         if (BoatRide(dt)) return;   // in a boat: rowing and steering, nothing else (PlayerSwim.cs, F-21)
+        CorgiTick(dt);   // corgis (CorgiWorld.cs) and the corgi form (PlayerCorgi.cs)
         if (FormTick(dt, ref v)) return;   // A-16: transformed into an animal or spirit: the form's own movement and abilities (PlayerForm.cs)
 
         bool captured = Input.MouseMode == Input.MouseModeEnum.Captured || BotKeys;   // BotKeys: a quiet AnimeTool run presses keys by code
@@ -687,14 +691,14 @@ public partial class Player : CharacterBody3D, IDamageable
         var dir = new Vector3(input.X, 0, input.Y).Rotated(Vector3.Up, camYaw);
 
         // ---- hotkeys
-        if (!(BuildMode && BlockWorld.Enabled) && !Instruments.Busy) SkillKeys(captured, dt);   // (an instrument in hand: 1-8 play notes, Instruments.cs)   // (build mode: keys 1-9 pick hotbar blocks instead, PlayerBlocks.cs) press casts, or hold to aim (ground spells) / charge (projectiles), release casts
+        if (!(BuildMode && BlockWorld.Enabled) && !Instruments.Busy && !CorgiForm) SkillKeys(captured, dt);   // (an instrument in hand: 1-8 play notes, Instruments.cs)   // (build mode: keys 1-9 pick hotbar blocks instead, PlayerBlocks.cs) press casts, or hold to aim (ground spells) / charge (projectiles), release casts
         if (captured && _mRun >= 0 && (Input.IsActionJustPressed(Inputs.Roll) || _holdSlot >= 0)) StopMacro();   // dodging or using a hotbar skill stops a macro
-        MacroKeys(captured, dt);   // Macro 1 / 2: chains of skills (PlayerMacros.cs)
+        if (!CorgiForm) MacroKeys(captured, dt);   // Macro 1 / 2: chains of skills (PlayerMacros.cs); the corgi form never fights
         AutoPotions(dt);
         if (captured && Input.IsActionJustPressed(Inputs.PotHp)) UsePotion(true);
         if (captured && Input.IsActionJustPressed(Inputs.PotMp)) UsePotion(false);
-        if (captured && Input.IsActionJustPressed(Inputs.Mount)) ToggleMount();
-        if (captured && !BuildMode && Input.IsActionJustPressed(Inputs.ThrowCube)) Cubes.Throw(this);   // Soul Cubes (Cube.cs)
+        if (captured && !CorgiForm && Input.IsActionJustPressed(Inputs.Mount)) ToggleMount();
+        if (captured && !BuildMode && !CorgiForm && Input.IsActionJustPressed(Inputs.ThrowCube)) Cubes.Throw(this);   // Soul Cubes (Cube.cs)
         if (captured && Input.IsActionJustPressed(Inputs.CubeNext)) Cubes.Cycle();
         if (captured && Input.IsActionJustPressed(Inputs.PetStay)) PetWorld.ToggleStay();
         if (captured && Input.IsActionJustPressed(Inputs.View))   // first / third person (CameraRig.FirstPerson), saved in the settings
@@ -740,7 +744,7 @@ public partial class Player : CharacterBody3D, IDamageable
         if (_hasQueue) { _queueT -= dt; if (_queueT <= 0) _hasQueue = false; else if (_atkT <= 0 && TryAttack(_queuePower)) _hasQueue = false; }
 
         // ---- block
-        bool wantBlock = captured && GuardOk && Input.IsActionPressed(Inputs.Guard) && _atkT <= 0 && _rollT <= 0 && _stagger <= 0 && _castT <= 0 && St > 0 && !Mounted;
+        bool wantBlock = captured && GuardOk && !CorgiForm &&Input.IsActionPressed(Inputs.Guard) && _atkT <= 0 && _rollT <= 0 && _stagger <= 0 && _castT <= 0 && St > 0 && !Mounted;
         GuardSpamTick(captured, dt);
         if (wantBlock && !_blocking) { _blockT = 0; _parryWin = SpamParryWindow(); }
         _blocking = wantBlock;

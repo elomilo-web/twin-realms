@@ -37,6 +37,7 @@ public partial class Ui
         if (d.Pets.Count == 0) Empty(lv, $"No bound souls yet. Weaken a monster and throw a Soul Cube ({Inputs.KeyOf(Inputs.ThrowCube)}). Brynn sells cubes; the craft bench makes them.");
         var act = d.Pets.Find(p => p.Id == d.ActivePet);
         if (act != null) { Header("Companion", lv); PetEntry(lv, act); }
+        CorgiSection(lv);   // the corgi companion and Navi Chow (UiCorgi.cs)
         if (d.Pets.Count > (act != null ? 1 : 0)) { Header($"Soul Box ({d.Pets.Count - (act != null ? 1 : 0)})", lv); foreach (var p in d.Pets) if (p != act) PetEntry(lv, p); }
         // forms still known from creatures bound before and since released or traded (Shapeshift.cs)
         var gone = d.Shapes.Where(t => EnemyDb.Has(t) && !d.Pets.Exists(p => p.Species == t)).ToList();

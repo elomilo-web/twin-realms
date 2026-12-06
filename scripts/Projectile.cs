@@ -233,6 +233,7 @@ public partial class Projectile : Node3D
                     hitE = e; end = true; break;
                 }
             }
+            if (!end && CorgiWorld.Shot(from, to, out var cat)) { to = cat; GlobalPosition = cat; end = true; }   // a shot into a corgi (CorgiWorld.Harm)
         }
         else if (!end && Own == 'e')
         {
@@ -256,6 +257,7 @@ public partial class Projectile : Node3D
             {
                 Vfx.Explosion(to, Aoe); if (Wpn == "") Sfx.Play("hit");
                 Breakables.Blast(to, Aoe);   // A-36: the blast breaks props in its reach
+                CorgiWorld.Area(to, Aoe);    // a corgi in the blast (CorgiWorld.Harm)
                 if (Calc != null) SpellStyles.Aoe(to, Aoe, Calc.Type, SpellStyles.PowerOf(Calc), .15f);   // F-12: the blast's rune circle shows its reach Player.Instance?.Rig?.Shake(0.18f);
                 foreach (var n in Enemy.All)
                 {

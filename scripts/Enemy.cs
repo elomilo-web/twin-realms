@@ -924,6 +924,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             {
                 Loot.DropFrom(GlobalPosition, Level, chance, bonus, gold, Def.Boss ? Tune.F("monsters.bossPotionChance", .6f) : Tune.F("monsters.potionChance", .07f));
                 if (Def.Boss) { Loot.DropFrom(GlobalPosition + new Vector3(1, 0, 1), Level, 1f, 3f, 0, 0f); Loot.DropFrom(GlobalPosition + new Vector3(-1, 0, -1), Level, .6f, 2f, 0, 0f); }
+                CorgiWorld.Killed(this);   // now and then a bone from a hunted animal (corgi treats, CorgiWorld.cs)
                 if (FromDungeon || ShadowRealm.InZone(GlobalPosition)) LootTables.TrySetDrop(GlobalPosition, Level, UpgradeCount() > 0, Def.Boss);   // set gear: deep floors only
             }
         }

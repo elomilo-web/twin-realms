@@ -119,6 +119,7 @@ public partial class Player
         foreach (var e in Enemy.All)
             if (e != null && IsInstanceValid(e) && !e.Dead && e.Active && new Vector2(e.GlobalPosition.X - at.X, e.GlobalPosition.Z - at.Z).Length() - e.Def.R * e.ScaleF() < r && Mathf.Abs(e.GlobalPosition.Y - at.Y) < 4f)
                 e.TakeHit(c.Hit(dmg, at, c.Def.Crit || GD.Randf() < Game.D.CritChance() + c.CritC / 100f));
+        if (dmg > 0) CorgiWorld.Area(at, r);   // a corgi in the area (CorgiWorld.Harm)
     }
 
     // ---------------------------------------------------------------- transform (class forms)

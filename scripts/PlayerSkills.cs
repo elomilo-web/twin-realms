@@ -508,6 +508,7 @@ public partial class Player
                 if (fx) SpellFx.Skill(c.Def.Id, "hit", e.GlobalPosition + Vector3.Up * e.HeightM() * .55f);
             }
         // (A-08: skills and spells no longer change blocks; blocks are only mined)
+        if (mul > 0) CorgiWorld.Area(at, r);   // a corgi in the area (CorgiWorld.Harm)
     }
     Enemy? ArcHit(SkillCalc c, Vector3 fw, float arc, float range)
     {
@@ -523,6 +524,7 @@ public partial class Player
             if (dist < fd) { fd = dist; first = e; }
         }
         if (hits > 0) { Rig?.Shake(.2f); Sfx.Play("hit"); }
+        CorgiWorld.Arc(GlobalPosition, _modelYaw, arc, range);   // a corgi in the cone (CorgiWorld.Harm)
         return first;
     }
     void Land(SkillCalc c)
@@ -564,6 +566,7 @@ public partial class Player
                 var p = e.GlobalPosition; var ab = b - a; ab.Y = 0; float t = ab.LengthSquared() > .01f ? Mathf.Clamp(new Vector3(p.X - a.X, 0, p.Z - a.Z).Dot(ab) / ab.LengthSquared(), 0, 1) : 0;
                 var cp = a + ab * t; if (new Vector2(p.X - cp.X, p.Z - cp.Z).Length() < 1.6f + e.Def.R) { e.TakeHit(c.Hit(c.Dmg * mul, a, Crit(c))); SpellFx.Skill(c.Def.Id, "hit", p + Vector3.Up * e.HeightM() * .55f); }
             }
+        CorgiWorld.Path(a, b, 1.6f);   // a corgi on the dash line (CorgiWorld.Harm)
         if (mul < 1) Vfx.Lightning(a + Vector3.Up, b + Vector3.Up, W.Trail, .2f);
     }
 

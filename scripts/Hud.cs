@@ -235,7 +235,7 @@ public partial class HudCanvas : Control
     public override void _Draw()
     {
         using var _prof = Prof.Scope(Prof.HudDraw);   // frame profiler (Prof.cs): the whole HUD is redrawn every frame
-        var p = Player.Instance; if (p == null || LairIntro.Active || SoulDuel.Active) return;   // the HUD steps aside during the boss intro and Soul Duels
+        var p = Player.Instance; if (p == null || LairIntro.Active || SoulDuel.Active || CorgiCutscene.Active) return;   // the HUD steps aside during the boss intro and Soul Duels
         var d = Game.D; var sz = Size; float u = sz.X / 100f; int fs(float k) => Mathf.Max(11, (int)(u * k));
         var pad = u * 1.4f;
         // hurt vignette: red edges flash when hit and pulse slowly below 35% health
@@ -578,6 +578,8 @@ public partial class HudCanvas : Control
     void DrawBuffRow(Player p, Vector2 at, float s)
     {
         int n = 0; float x = at.X;
+        if (CorgiWorld.Chow) { BuffIcon(new Vector2(x, at.Y), s, new Color(.85f, .5f, .25f), 'N', 1f, 0, DebuffFrame, 99f); x += s + 4; n++; }   // Navi Chow (CorgiWorld.cs): lasts until a Corgi Shrine cleanses it
+        CorgiWorld.HudFormBar(this, p, new Vector2(at.X, at.Y - 11), s * 4);   // the corgi form's health
         for (int i = 0; i < p.Buffs.Count && n < 8; i++, n++)
         {
             var b = p.Buffs[i]; var nm = Skills.Get(b.id)?.Name;

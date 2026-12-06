@@ -299,6 +299,7 @@ public partial class Glaive : Node3D
         else { var to = p.GlobalPosition + Vector3.Up * 1.1f - GlobalPosition; if (to.Length() < 1.2f) { QueueFree(); return; } GlobalPosition += to.Normalized() * spd * 1.2f * dt; }
         _spin.RotateY(dt * 20f);
         foreach (var e in SkillHits.Near(GetTree(), GlobalPosition, 1.1f)) if (_hit.Add(e)) SkillHits.Hit(C, e, GlobalPosition, _back ? .8f : 1f);
+        CorgiWorld.Area(GlobalPosition, 1.1f);   // a corgi in the glaive's path (CorgiWorld.Harm)
     }
 }
 
@@ -330,6 +331,7 @@ public partial class OrbitRing : Node3D
             float a = _t * spin + i * Mathf.Tau / _orbs.Count; var o = _orbs[i];
             o.Position = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(_t * 2f + i) * .25f, Mathf.Sin(a) * r); o.Rotation = new Vector3(0, -a, 0);
             foreach (var e in SkillHits.Near(GetTree(), o.GlobalPosition, .9f)) if (!_cd.ContainsKey(e)) { _cd[e] = .5f; SkillHits.Hit(C, e, o.GlobalPosition, 1f); }
+            CorgiWorld.Area(o.GlobalPosition, .9f);   // an orb through a corgi (CorgiWorld.Harm)
         }
         if (_t > C.Dur) { Scale = Scale.Lerp(Vector3.Zero, .25f); if (_t > C.Dur + .4f) QueueFree(); }
     }
@@ -393,6 +395,7 @@ public partial class SkillBeam : Node3D
             if (n is not Enemy e || e.Dead || !e.Active) continue; var c = e.GlobalPosition + Vector3.Up * e.HeightM() * .5f; float along = (c - from).Dot(dir);
             if (along < 0 || along > len) continue; if ((c - (from + dir * along)).Length() < .9f + e.Def.R * e.ScaleF() + e.HeightM() * .3f) SkillHits.Hit(C, e, from, 1f);
         }
+        CorgiWorld.Path(from, from + dir * len, .9f);   // a corgi in the beam (CorgiWorld.Harm)
         Fx.Burst(from + dir * len, Col, 4, 3f, .3f, .08f);
     }
 }
@@ -420,10 +423,11 @@ public partial class Vortex : Node3D
             if (e.Def.Boss || e.Puppet) continue; var to = GlobalPosition - e.GlobalPosition; to.Y = 0;
             if (to.Length() > .9f) e.GlobalPosition += to.Normalized() * Mathf.Min(to.Length() - .8f, pull * dt);
         }
-        _tick -= dt; if (_tick <= 0) { _tick = .5f; foreach (var e in SkillHits.Near(GetTree(), GlobalPosition, C.Radius)) SkillHits.Hit(C, e, GlobalPosition, C.Def.XOr("grind", .15f)); }
+        _tick -= dt; if (_tick <= 0) { _tick = .5f; foreach (var e in SkillHits.Near(GetTree(), GlobalPosition, C.Radius)) SkillHits.Hit(C, e, GlobalPosition, C.Def.XOr("grind", .15f)); CorgiWorld.Area(GlobalPosition, C.Radius); }
         if (_t < dur) return;
         Vfx.Flash(GlobalPosition + Vector3.Up, Col, 6f, C.Radius * 3f, .4f); SpellStyles.Nova(GlobalPosition, C.Radius * 1.4f, C.Type, SpellStyles.PowerOf(C)); Player.Instance?.Rig?.Shake(.2f);
         foreach (var e in SkillHits.Near(GetTree(), GlobalPosition, C.Radius * 1.3f)) SkillHits.Hit(C, e, GlobalPosition, 1f);
+        CorgiWorld.Area(GlobalPosition, C.Radius * 1.3f);
         QueueFree();
     }
 }
@@ -479,6 +483,7 @@ public partial class SkillTrap : Node3D
     {
         _sprung = true; Sfx.Play("block");
         foreach (var e in SkillHits.Near(GetTree(), GlobalPosition, C.Radius * 1.5f)) SkillHits.Hit(C, e, GlobalPosition, 1f);
+        CorgiWorld.Area(GlobalPosition, C.Radius * 1.5f);
         _jaws.CreateTween().TweenProperty(_jaws, "scale", new Vector3(.3f, 1.6f, .3f), .08f);
         if (C.Type == "fire") Vfx.Explosion(GlobalPosition + Vector3.Up * .4f, C.Radius * 1.5f); else Vfx.Flash(GlobalPosition + Vector3.Up * .5f, Col, 4f, C.Radius * 3f, .3f);
         SpellStyles.Aoe(GlobalPosition, C.Radius * 1.5f, C.Type, SpellStyles.PowerOf(C), .2f);   // F-12

@@ -27,7 +27,7 @@ public partial class Player
     public bool MountIsPet => Mounted && _mountIsPet;
     public bool MountFlies => Mounted && _ms.Flies;
     /// <summary>May the hero take off / stay in the air: on a flying mount, or on foot with the Golden Wings.</summary>
-    bool FlightOk => Mounted ? _ms.Flies : (Wings.Worn || Admin.CanFly);
+    bool FlightOk => Mounted ? _ms.Flies : (Wings.Worn || Admin.CanFly || CorgiForm);   // (the corgi form flies freely: PlayerCorgi.cs)
     float MountJumpMul => Mounted ? Mathf.Max(.3f, _ms.Jump) : 1f;
     /// <summary>For the pose packet: 0 on foot, 1 the plain horse, 10 + species number for a creature mount.</summary>
     float MountNetCode { get { if (!Mounted) return 0; int i = _mountSpecies == "" ? -1 : PetDb.MountIndex(_mountSpecies); return i < 0 ? 1 : 10 + i; } }

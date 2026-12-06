@@ -13,6 +13,7 @@ public class PeerInfo
     public string Title = "";   // the worn title (Titles.cs): shown on their name tag; Felled Angel leaves feathers
     public float Luck;          // luck from their gear: pooled across the party for everyone's drops (Affixes.cs)
     public string Pet = "";     // their companion out in the world: "species|level|nick" (RemoteHero draws it following them), empty for none
+    public string Corgi = "";   // 2026-12-06 their corgi companion "name|form" (CorgiWorld.NetSig; RemoteHeroCorgi.cs draws it following them, or them as a corgi), empty for none
     public string Look = "";    // their character creator look, packed (HeroLook.Pack, F-36): body, face, hair, skin, markings; empty = the plain race look (and what older builds send)
 }
 /// <summary>A party: members share kills, experience and gold; the leader picks how item drops are shared.</summary>
@@ -81,7 +82,7 @@ public partial class Net : Node
     public PeerInfo MeInfo()
     {
         var d = Game.D; var p = Player.Instance;
-        return new PeerInfo { Id = MyId, Name = d.Name, Race = d.Race, Class = d.Class, Body = d.Body, Level = d.Level, Eq = new Dictionary<string, Item?>(d.Eq), Zone = MyZone, Hp = p?.Hp ?? d.MaxHp(), MaxHp = d.MaxHp(), Party = Players.GetValueOrDefault(MyId)?.Party ?? 0, Title = d.Title, Luck = Game.TS["luck"], Pet = PetSig(), Look = d.Look?.Pack() ?? "" };
+        return new PeerInfo { Id = MyId, Name = d.Name, Race = d.Race, Class = d.Class, Body = d.Body, Level = d.Level, Eq = new Dictionary<string, Item?>(d.Eq), Zone = MyZone, Hp = p?.Hp ?? d.MaxHp(), MaxHp = d.MaxHp(), Party = Players.GetValueOrDefault(MyId)?.Party ?? 0, Title = d.Title, Luck = Game.TS["luck"], Pet = PetSig(), Corgi = CorgiWorld.NetSig(), Look = d.Look?.Pack() ?? "" };
     }
     /// <summary>"species|level|nick" of the companion out in the world (shown to friends), or "".</summary>
     static string PetSig()
@@ -265,7 +266,7 @@ public partial class Net : Node
         // level, gear or zone changed: tell the host (it re-sends the roster)
         _meT -= dt; if (_meT <= 0)
         {
-            _meT = .5f; var d = Game.D; string sig = d.Level + "|" + MyZone + "|" + d.Name + "|" + d.Title + "|" + Mathf.RoundToInt(Game.TS["luck"]) + "|" + PetSig(); foreach (var s in PlayerStats.Slots) { var it = d.Eq.GetValueOrDefault(s); sig += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow + (it.Forge == null ? "" : "#" + it.Forge.GetHashCode())); }   // a forged weapon's design (Item.Forge) rides along in the roster's items
+            _meT = .5f; var d = Game.D; string sig = d.Level + "|" + MyZone + "|" + d.Name + "|" + d.Title + "|" + Mathf.RoundToInt(Game.TS["luck"]) + "|" + PetSig() + "|" + CorgiWorld.NetSig(); foreach (var s in PlayerStats.Slots) { var it = d.Eq.GetValueOrDefault(s); sig += "|" + (it == null ? "-" : it.Name + it.Rar + it.Up + it.Glow + (it.Forge == null ? "" : "#" + it.Forge.GetHashCode())); }   // a forged weapon's design (Item.Forge) rides along in the roster's items
             if (sig != _meSig) { _meSig = sig; if (_server) SendRoster(); else RpcId(1, MethodName.R_Me, ToJson(MeInfo())); }
         }
         }

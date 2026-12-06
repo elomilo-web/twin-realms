@@ -1,0 +1,47 @@
+{
+  "_help": "2026-12-06 the Corgi (scripts/Corgi.cs, scripts/CorgiWorld.cs, scripts/PlayerCorgi.cs; model tools/kaykit/kk_corgi.py). A rare, neutral wild dog of the meadows near towns: never caught by Soul Cubes, never targeted or hit by monsters. Tamed by affection (pet it, feed it bones), one owned at a time, never traded / sold / dropped / stored. Harming one (even with your own area spells) earns one warning, then a cutscene: it grows, grabs, shakes, throws and devours you; you die, lose your corgi and half your gold, and get the Navi Chow debuff (cleansed only at a Corgi Shrine: half your gold and a level). Dev: /corgi, /corgi tame, /corgi chow, /corgi shrine, /corgi form, /corgi clear.",
+  "height": 0.56,
+  "speed": { "walk": 1.4, "trot": 3.2, "run": 6.5 },
+  "spawn": {
+    "_help": "checked every 'every' seconds near the hero in the overworld: a corgi appears with 'chance' when the hero is within 'nearTown' metres of a town (but over 'minFromTown' from its middle) on one of the biomes, at most 'maxWild' wild ones; a wild one far out of sight (despawn m) goes away",
+    "every": 25, "chance": 0.16, "nearTown": 190, "minFromTown": 30, "biomes": ["meadow", "savanna", "autumn"],
+    "maxWild": 2, "distMin": 18, "distMax": 34, "despawn": 120
+  },
+  "affection": {
+    "_help": "wild corgis: Pet (cooldown petCd s) and Feed a bone (boneCd s); the hearts bar fills to 'ask', then the prompt asks it to be your companion. Away from it (over 'awayDist' m) it falls by decayPerMin. Navi Chow multiplies every gain by chowMul.",
+    "pet": 9, "petCd": 6, "bone": 24, "boneCd": 2, "ask": 100, "max": 100, "decayPerMin": 6, "awayDist": 25, "chowMul": 0.15
+  },
+  "owned": {
+    "_help": "the companion: follows (leash m), never fights, picks up drops and gold within lootRange of its owner, and now and then (digEvery s) digs up a small find; happiness from petting / bones, falling slowly",
+    "leashMin": 2.5, "leashMax": 6, "teleport": 40, "lootRange": 14, "digEvery": [70, 160], "happyPet": 8, "happyBone": 20, "happyDecayPerMin": 0.6,
+    "finds": [
+      { "mat": "bone", "n": [1, 2], "w": 5 },
+      { "gold": [4, 18], "w": 4 },
+      { "mat": "berries", "n": [1, 3], "w": 2 },
+      { "mat": "redcap", "n": [1, 1], "w": 1 },
+      { "mat": "copperore", "n": [1, 1], "w": 1 },
+      { "mat": "silverore", "n": [1, 1], "w": 0.3 }
+    ]
+  },
+  "bones": { "_help": "a bone now and then from a hunted animal (enemies.json kind quad / beast / animal / flee); the corgi digs them up too", "killChance": 0.3 },
+  "form": {
+    "_help": "the corgi form (PlayerCorgi.cs): no time limit, no cooldown, no mana; free flight (Jump up, Roll / Dive down), build mode with your own materials at normal costs, digging x digMul faster, placing every placeCd s; no fighting. Its own health: hpMul x your max health, regenerating regen of it a second after regenDelay s unhurt. At 0 the form ends, you die and the corgi goes wild.",
+    "hpMul": 1.0, "regen": 0.04, "regenDelay": 6, "digMul": 3.0, "placeCd": 0.07, "placeRep": 0.08, "flySpeedMul": 0.7, "height": 0.62
+  },
+  "harm": {
+    "_help": "harm by the hero (any blow, shot or area): the first is a warning (graceAfterWarn s ignore further harm), the next starts the devour cutscene; goldLoss of your gold after it. hitCd: one blow every this many seconds counts (an aura ticking).",
+    "graceAfterWarn": 2.5, "hitCd": 0.5, "goldLoss": 0.5, "growTo": 6.0
+  },
+  "shrine": { "_help": "the Corgi Shrine (data/landmarks.json kind corgishrine): cleansing Navi Chow costs goldCost of your gold and one level", "goldCost": 0.5 },
+  "lines": {
+    "warn": ["Be careful...", "Be careful... I bite back.", "Be careful... I am very hungry, you know."],
+    "pet": ["*happy wiggle*", "*boop*", "*tail goes brrr*", "*leans on you*", "*blep*"],
+    "bone": ["*crunch crunch*", "*happy chomps*", "BONE!", "*tippy taps*"],
+    "ask": ["*looks at you with big eyes*"],
+    "tamed": ["*zoomies of joy*"],
+    "dig": ["*dig dig dig*", "*sniff sniff... found something!*"],
+    "devour": ["Om nom nom.", "*burp*", "I warned you."],
+    "release": ["*sad boop*"],
+    "chow": ["*sniffs you... and backs away*", "*growls softly*"]
+  }
+}

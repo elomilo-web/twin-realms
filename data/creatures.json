@@ -23,6 +23,9 @@
   "tail": "bushy", "tailLen": 0.52, "tailR": 0.055, "tailBulge": 0.65, "tailTip": 0.2, "tailAng": -38, "tailCurve": 10, "tailSegs": 4
  },
  "creatures": {
+  "corgi": { "_help": "2026-12-06 the Corgi (scripts/Corgi.cs, data/corgi.json): its chibi body is assets/models/creatures_kk/a_corgi.glb from tools/kaykit/kk_corgi.py; the fox numbers below are only the fallback body",
+    "like": "fox", "len": 0.5, "leg": 0.16, "main": "#26232c", "back": "#1e1e26", "belly": "#fbfbfb", "legCol": "#fbfbfb", "footCol": "#fbfbfb", "muzzle": "#fbfbfb", "earCol": "#26232c", "tailCol": "#26232c", "tailTipCol": "#fbfbfb",
+    "eye": "#0c0a0e", "eyeGlow": 0, "vis": 1, "sway": 0.3 },
   "wolf": { "_dims": "shoulder 0.76, chest bottom 0.33, waist bottom 0.43, nose to rump 1.46, tail 0.52 (before vis)",
     "main": "#7d776c", "back": "#3f3c38", "belly": "#cfc8b8", "legCol": "#a39a8a", "footCol": "#4a443c", "muzzle": "#d6cfc0", "earCol": "#3a3632", "tailCol": "#6a655c", "tailTipCol": "#2a2826", "tailUnder": "#b8b0a0",
     "neckCol": "#8a8478", "eye": "#c9a23a", "eyeGlow": 0.35, "vis": 1.2, "saddleZ": -0.12 },

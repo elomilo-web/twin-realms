@@ -6,11 +6,12 @@
     "ruinhall":     { "name": "Ruined Hall",     "radius": 11, "slope": 2.5, "gap": 260, "foes": [2, 4], "foeLevel": 1, "chest": "chest_rare" },
     "wizardtower":  { "name": "Wizard's Tower",  "radius": 7,  "slope": 2.0, "gap": 420, "foes": [2, 3], "foeLevel": 2, "chest": "chest_rare", "floors": 3 },
     "spire":        { "name": "Stone Spire",     "radius": 6,  "slope": 5.0, "gap": 160, "foes": [0, 0], "minH": 16, "heightMin": 16, "heightMax": 32 },
-    "crystalspire": { "name": "Crystal Spire",   "radius": 6,  "slope": 4.0, "gap": 260, "foes": [0, 2], "foeLevel": 1, "minH": 6, "heightMin": 12, "heightMax": 22 }
+    "crystalspire": { "name": "Crystal Spire",   "radius": 6,  "slope": 4.0, "gap": 260, "foes": [0, 2], "foeLevel": 1, "minH": 6, "heightMin": 12, "heightMax": 22 },
+    "corgishrine":  { "name": "Corgi Shrine",    "radius": 4.5, "slope": 1.5, "gap": 200, "foes": [0, 0], "_help": "2026-12-06: a little roofed plinth with a golden corgi; Interact cleanses Navi Chow (scripts/CorgiWorld.cs, data/corgi.json shrine). Placed last, so the other landmarks keep their places." }
   },
   "counts": {
-    "home":    { "ruinhall": 2, "wizardtower": 1, "spire": 3, "crystalspire": 1 },
-    "default": { "ruinhall": 3, "wizardtower": 1, "spire": 5, "crystalspire": 2 }
+    "home":    { "ruinhall": 2, "wizardtower": 1, "spire": 3, "crystalspire": 1, "corgishrine": 2 },
+    "default": { "ruinhall": 3, "wizardtower": 1, "spire": 5, "crystalspire": 2, "corgishrine": 3 }
   },
   "foes": {
     "default": { "ruinhall": ["skeleton", "revenant", "skeleton"], "wizardtower": ["darkMage", "flameSkull", "darkMage"], "crystalspire": ["ghost"] },
@@ -33,6 +34,11 @@
     "spire": [
       "The shepherds say the spire grew a hand's breadth every winter.",
       "Lightning loves this stone. Do not shelter here in a storm."
+    ],
+    "corgishrine": [
+      "Here sits the Good Boy of the Old Roads. Bring a bone. Never raise a hand to his kin.",
+      "Those who wronged a corgi carry the smell of Navi Chow. Pay, and be forgiven.",
+      "Short of leg, long of memory. The corgi forgives, for a price."
     ]
   }
 }

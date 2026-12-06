@@ -148,6 +148,10 @@ public static class Landmarks
                 if (on) b = Spire(s.Seed, true, (int)F(kj, "heightMin", 12), (int)F(kj, "heightMax", 22));
                 Put("relic", 0, 5.6f, label: Pick(Arr(_root, "relicNames"), s.Seed >> 4));
                 break;
+            case "corgishrine":   // 2026-12-06: the golden corgi on its plinth and the cleansing of Navi Chow are CorgiShrine (CorgiWorld.cs), made near the hero
+                if (on) b = CorgiShrine(land);
+                Put("lore", 1.6f, 3.4f, FY(), Lore(), s.Name);
+                break;
         }
         if (b != null) Structures.Place(b, s.Bx, s.By, s.Bz, s.Rot);
         // guards: streamed camp slots (the same numbers on every machine)
@@ -285,6 +289,22 @@ public static class Landmarks
         return b;
     }
     static float H01(uint seed, int a) => StructGen.H01(a, 0, 3, seed);
+
+    /// <summary>A small cute Corgi Shrine: a brick floor, four log posts, a two-step tiled roof with a gold knob, and a plinth in the middle
+    /// for the golden corgi statue (CorgiShrine node, on local y 1); open on every side, the front +Z.</summary>
+    static Blueprint CorgiShrine(string land)
+    {
+        var b = new Blueprint(); byte wall = Wall(land), log = I("log"), roof = I("roof_tiles", "dark_stone"), pink = I("plaster_pink", "roof_tiles"), knob = I("rune_stone", "glass"), plinth = I("rune_stone", "stone_bricks");
+        byte slab = I("cobble_slab", "cobblestone");
+        b.PadBox(-4, -4, 4, 4, 255, Blocks.Dirt, 7);
+        for (int z = -3; z <= 3; z++) for (int x = -3; x <= 3; x++) b.Set(x, -1, z, Math.Abs(x) == 3 || Math.Abs(z) == 3 ? slab : wall);
+        b.Set(0, 0, 0, plinth);
+        foreach (int x in new[] { -2, 2 }) foreach (int z in new[] { -2, 2 }) { for (int y = 0; y < 3; y++) b.Set(x, y, z, log); }
+        for (int z = -3; z <= 3; z++) for (int x = -3; x <= 3; x++) if (Math.Abs(x) == 3 || Math.Abs(z) == 3 || Math.Abs(x) == 2 || Math.Abs(z) == 2) b.Set(x, 3, z, roof);
+        for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) b.Set(x, 4, z, pink);
+        b.Set(0, 5, 0, knob);
+        return b;
+    }
 
     // ---------------------------------------------------------------- dev
     static void Register()

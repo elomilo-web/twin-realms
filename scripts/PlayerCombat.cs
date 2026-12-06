@@ -198,6 +198,7 @@ public partial class Player
             for (int i = 0; i < n && i < _swN; i++)
                 if (Hitbox.Sweep(_swPrev[i].a, _swPrev[i].b, cur[i].a, cur[i].b, cur[i].r, body, out var at)) { _swHit.Add(e.GetInstanceId()); HitEnemy(e, at); break; }
         }
+        for (int i = 0; i < n && i < _swN; i++) if (CorgiWorld.Swept(_swPrev[i].a, _swPrev[i].b, cur[i].a, cur[i].b, cur[i].r)) break;   // a corgi in the swing (CorgiWorld.Harm)
         if (_swHits == 0)
             foreach (var node in GetTree().GetNodesInGroup("npcs"))
             {   // F-32: a blow that lands on a villager (and on no monster: a fight in the street is not an assault) is a crime (Crime.cs)
