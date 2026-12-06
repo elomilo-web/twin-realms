@@ -44,6 +44,7 @@ public partial class Avatar : Node3D
     {
         Look = ap; Female = ap.Female; _sex = Female ? "female" : "male"; _libKey = _sex;
         int sh = 17; foreach (char ch in seed) sh = unchecked(sh * 31 + ch);   // string.GetHashCode is randomised per run in .NET: the style changed every launch
+        TStart();
         if (BuildKay(ap, sh))
         {   // KayKit body (AvatarKay.cs): no realistic skin, eyes, hair, race pieces or creator proportions (they are fitted to the realistic body)
             // the clips' tracks are "Armature/Skeleton3D:<bone>"; the chibi models' armature node is KC_Rig_<name>: without this rename
@@ -52,7 +53,9 @@ public partial class Avatar : Node3D
             if (Body.GetPathTo(_sk).ToString() != "Armature/Skeleton3D") GD.PrintErr("[AVATAR] skeleton at " + Body.GetPathTo(_sk) + ": the clips will not reach it");
             _ap = new AnimationPlayer { Name = "Anim" }; Body.AddChild(_ap); _ap.RootNode = new NodePath("..");
             _ap.AddAnimationLibrary("", Library(_libKey, _sk));
+            TMark("clips");
             HasModel = true; Play("idle"); CharRim.Apply(this); ApplyHeadLayer(); AddClock();
+            TMark("rim+idle"); TEnd("build", KayModel);
             return;
         }
         var ps = GD.Load<PackedScene>(S(Cfg.GetProperty("bodies"), _sex));
@@ -91,6 +94,7 @@ public partial class Avatar : Node3D
         _ap = new AnimationPlayer { Name = "Anim" }; Body.AddChild(_ap); _ap.RootNode = new NodePath("..");
         _ap.AddAnimationLibrary("", Library(_sex, _sk));
         HasModel = true; Play("idle"); CharRim.Apply(this); ApplyHeadLayer(); AddClock();   // AvClock: the attack time warp and hit pauses (AvatarMotion.cs)
+        TMark("realistic body"); TEnd("build", _sex);
     }
 
     /// <summary>
@@ -661,11 +665,34 @@ public partial class Avatar : Node3D
     /// <summary>Dresses the body from equipped items (null = nothing in that slot). classTint colours robes; outfitTint (enemies, NPCs) colours everything.</summary>
     public void Dress(Func<string, Item?> eq, string wt, Color classTint, Color? outfitTint = null)
     {
+        TStart();
         foreach (var s in new[] { "armor", "head", "hands", "feet", "weapon", "shield", "cape" }) Clear(s);
         BladeBase = BladeTip = null; OffGrip = null; Cape = null; WingL = WingR = null; _feathers.Clear();
+        TMark("clear");
         if (IsKay) DressKay(eq);   // KayKit body: its own helmet / hat / cape parts, no garments (AvatarKay.cs)
         else DressBody(eq, classTint, outfitTint);
+        TMark("worn");
         HoldGear(eq, wt);
+        TMark("held");
+        TEnd("dress", IsKay ? KayModel : _sex);
+    }
+
+    // ---- build timing (the creator preview's hitch, 2026-12-06): the parts of a Build / Dress, printed for the first of each body
+    // model and for any that takes over avatarTimeMs (data/perf.json, default 25 ms): "[AVATAR] build kc_knight 41.2 ms (body 12.0, ...)"
+    static readonly HashSet<string> _timedOnce = new();
+    System.Diagnostics.Stopwatch? _tw; List<string>? _tParts; long _tLast;
+    void TStart() { _tw = System.Diagnostics.Stopwatch.StartNew(); _tParts = new List<string>(8); _tLast = 0; }
+    void TMark(string part)
+    {
+        if (_tw == null || _tParts == null) return;
+        long now = _tw.ElapsedTicks; _tParts.Add($"{part} {(now - _tLast) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.0}"); _tLast = now;
+    }
+    void TEnd(string what, string key)
+    {
+        if (_tw == null || _tParts == null) return;
+        double ms = _tw.Elapsed.TotalMilliseconds; _tw = null;
+        if (_timedOnce.Add(what + "|" + key) || ms > PerfCfg.F("avatarTimeMs", 25f)) GD.Print($"[AVATAR] {what} {key} {ms:0.0} ms ({string.Join(", ", _tParts)})");
+        _tParts = null;
     }
 
     void DressBody(Func<string, Item?> eq, Color classTint, Color? outfitTint)
@@ -900,6 +927,34 @@ public partial class Avatar : Node3D
     static AnimationLibrary Library(string key, Skeleton3D target)
     {
         if (_libs.TryGetValue(key, out var lib)) return lib;
+        // the library (clips scaled to the pelvis height, the sliced attacks) and the measured strides depend only on the skeleton's rest
+        // pose: the chibi class models all share the game's one rig, so a model with the same rest pose as one built before takes its
+        // library and strides as they are (each new class in the creator rebuilt them: duplicating and resampling every clip)
+        string sig = SkelSig(target);
+        if (_libBySig.TryGetValue(sig, out var k0) && _libs.TryGetValue(k0, out var shared))
+        {
+            _libs[key] = shared; if (_strides.TryGetValue(k0, out var st)) _strides[key] = st;
+            return shared;
+        }
+        lib = LibraryBuild(key, target); _libBySig[sig] = key; return lib;
+    }
+    static readonly Dictionary<string, string> _libBySig = new();
+    /// <summary>The skeleton's bones and rest poses (rounded to 0.1 mm / 0.0001), as one string: equal = the same clips and strides.</summary>
+    static string SkelSig(Skeleton3D sk)
+    {
+        var sb = new System.Text.StringBuilder(sk.GetBoneCount() * 40);
+        for (int i = 0; i < sk.GetBoneCount(); i++)
+        {
+            var r = sk.GetBoneRest(i); var q = r.Basis.GetRotationQuaternion();
+            sb.Append(sk.GetBoneName(i)).Append(':').Append(sk.GetBoneParent(i)).Append(':')
+              .Append(Mathf.RoundToInt(r.Origin.X * 1e4f)).Append(',').Append(Mathf.RoundToInt(r.Origin.Y * 1e4f)).Append(',').Append(Mathf.RoundToInt(r.Origin.Z * 1e4f)).Append(',')
+              .Append(Mathf.RoundToInt(q.X * 1e4f)).Append(',').Append(Mathf.RoundToInt(q.Y * 1e4f)).Append(',').Append(Mathf.RoundToInt(q.Z * 1e4f)).Append(',').Append(Mathf.RoundToInt(q.W * 1e4f)).Append(';');
+        }
+        return sb.ToString();
+    }
+    static AnimationLibrary LibraryBuild(string key, Skeleton3D target)
+    {
+        AnimationLibrary lib;
         int tp = target.FindBone("pelvis"); float tgt = tp >= 0 ? target.GetBoneRest(tp).Origin.Z : 1f;
         if (!UseSources && ResourceLoader.Exists(Baked) && GD.Load<AnimationLibrary>(Baked) is { } baked)
         {

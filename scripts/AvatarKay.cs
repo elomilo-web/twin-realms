@@ -100,14 +100,18 @@ public partial class Avatar
         string path = model != "" ? KayPath(model) : "";
         if (path == "" || !ResourceLoader.Exists(path)) { if (model != "") GD.PrintErr("[AVATAR] kaykit model missing: " + model + " " + path); return false; }
         KayModel = model; _libKey = "kk_" + model;
-        Body = GD.Load<PackedScene>(path).Instantiate<Node3D>(); Body.Name = "Body"; AddChild(Body);
+        var ps = GD.Load<PackedScene>(path); TMark("load");
+        Body = ps.Instantiate<Node3D>(); Body.Name = "Body"; AddChild(Body);
         Body.Rotation = new Vector3(0, Mathf.Pi, 0);   // glTF faces +Z, the game faces -Z
+        TMark("body");
         _sk = (Skeleton3D)Body.FindChild("Skeleton3D", true, false)!;
         if (_sk.FindBone("Head") >= 0) _sk.AddChild(new HeadLook { Name = "HeadLook", Av = this });
         KayShape(ap);
         Color? mul = tint; if (KayTint is { } kt) mul = (mul ?? Colors.White) * kt;
         bool kc = _kc = KayRaceKit(ap);   // the chibi class heroes (KC_*.glb): race parts, race colours, male / female hair
+        TMark("shape+race");
         if (kc) KcFace(ap);   // the creator's eyes, brows, mouth and cheeks on the chibi head (AvatarFace.cs), before it is coloured
+        TMark("face");
         foreach (var c in _sk.GetChildren())
         {
             if (c is not MeshInstance3D mi) continue;
@@ -126,8 +130,11 @@ public partial class Avatar
                     else if (mi.GetActiveMaterial(s) is BaseMaterial3D b) mi.SetSurfaceOverrideMaterial(s, MatCache.Tinted(b, m));
                 }
         }
+        TMark("colours");
         if (kc) KcHair(ap);   // the creator's hair style: which hair part shows, plus its toy pieces (AvatarHead.cs)
+        TMark("hair");
         foreach (var mi in _kkCape) CapeRig(mi);   // the cape swings on its own bone and stays clear of the legs (AvatarCape.cs)
+        TMark("cape");
         return true;
     }
 
@@ -153,15 +160,45 @@ public partial class Avatar
         if (ap.Tusks) want.Add("Race_Tusks");
         if (ap.Beard) want.Add("Race_Beard");
         if (ap.Race != "") want.Add("Race_Extra_" + ap.Race);
-        var src = GD.Load<PackedScene>(kit).Instantiate<Node3D>();
-        if (src.FindChild("Skeleton3D", true, false) is Skeleton3D ksk)
-            foreach (var c in ksk.GetChildren())
-                if (c is MeshInstance3D mi && want.Contains(mi.Name.ToString()))
+        // the kit's meshes are read once (PartsOf) and new mesh nodes made from them: instancing the whole kit (every race's parts) for
+        // every hero, villager and creator preview, to keep three of its meshes, was a large share of a body's build
+        foreach (var t in PartsOf(kit)) if (want.Contains(t.Name)) AddPartTpl(t);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- skinned parts on the game's rig, read once per file
+    /// <summary>One skinned mesh of a part file (race kit, chibi gear): what a new mesh node needs to look like the file's own.</summary>
+    sealed class PartTpl
+    {
+        public string Name = ""; public Mesh? Mesh; public Skin? Skin; public Transform3D Xf = Transform3D.Identity; public Material? MatOverride;
+        public Material?[] Over = Array.Empty<Material?>(); public GeometryInstance3D.ShadowCastingSetting Cast = GeometryInstance3D.ShadowCastingSetting.On; public bool Visible = true;
+    }
+    static readonly Dictionary<string, List<PartTpl>> _partTpl = new();
+    /// <summary>The skinned meshes under a part file's Skeleton3D (the file is instanced once, read, and freed; the resources stay shared).</summary>
+    static List<PartTpl> PartsOf(string path)
+    {
+        if (_partTpl.TryGetValue(path, out var l)) return l;
+        l = new List<PartTpl>();
+        var src = GD.Load<PackedScene>(path).Instantiate<Node3D>();
+        if (src.FindChild("Skeleton3D", true, false) is Skeleton3D sk)
+            foreach (var c in sk.GetChildren())
+                if (c is MeshInstance3D mi)
                 {
-                    ksk.RemoveChild(mi); mi.Owner = null; _sk.AddChild(mi); mi.Skeleton = mi.GetPathTo(_sk);
+                    var t = new PartTpl { Name = mi.Name.ToString(), Mesh = mi.Mesh, Skin = mi.Skin, Xf = mi.Transform, MatOverride = mi.MaterialOverride, Cast = mi.CastShadow, Visible = mi.Visible };
+                    int n = mi.GetSurfaceOverrideMaterialCount(); t.Over = new Material?[n];
+                    for (int s = 0; s < n; s++) t.Over[s] = mi.GetSurfaceOverrideMaterial(s);
+                    l.Add(t);
                 }
         src.Free();
-        return true;
+        _partTpl[path] = l; return l;
+    }
+    /// <summary>A new mesh node from a part template, skinned to this body's skeleton.</summary>
+    MeshInstance3D AddPartTpl(PartTpl t)
+    {
+        var mi = new MeshInstance3D { Name = t.Name, Mesh = t.Mesh, Skin = t.Skin, Transform = t.Xf, MaterialOverride = t.MatOverride, CastShadow = t.Cast, Visible = t.Visible };
+        for (int s = 0; s < t.Over.Length; s++) if (t.Over[s] != null) mi.SetSurfaceOverrideMaterial(s, t.Over[s]);
+        _sk.AddChild(mi); mi.Skeleton = mi.GetPathTo(_sk);
+        return mi;
     }
 
     /// <summary>Race colours on a chibi class hero: materials KC_Skin, KC_Hair, KC_Eyes take the race's skin, hair and eye colours
@@ -345,7 +382,7 @@ public partial class Avatar
         }
     }
     /// <summary>World Lab / dev: read data/kc_gear.json again.</summary>
-    public static void ResetGearCfg() { _gearDoc = null; }
+    public static void ResetGearCfg() { _gearDoc = null; _partTpl.Clear(); }
 
     readonly Dictionary<string, (string path, List<MeshInstance3D> meshes)> _kcGear = new();
     bool _kc;   // a chibi hero (has the female hair part): takes race parts and chibi gear
@@ -396,19 +433,15 @@ public partial class Avatar
                 foreach (var p in pt.EnumerateObject())
                     if (it!.Name.Contains(p.Name, StringComparison.OrdinalIgnoreCase)) { try { tint = Color.FromHtml(p.Value.GetString() ?? ""); } catch { } break; }
             var list = new List<MeshInstance3D>();
-            var src = GD.Load<PackedScene>(path).Instantiate<Node3D>();
-            if (src.FindChild("Skeleton3D", true, false) is Skeleton3D gsk)
-                foreach (var c in gsk.GetChildren())
-                    if (c is MeshInstance3D mi)
-                    {
-                        mi.Owner = null; gsk.RemoveChild(mi); _sk.AddChild(mi);   // owner cleared first: else Godot warns (with a C# backtrace) for every gear piece
-                        mi.Skeleton = mi.GetPathTo(_sk); list.Add(mi);   // (2026-12-05: this had slipped into the comment above, so changed gear was never freed)
-                        if (slot == "head") _kkHead.Add(mi);
-                        if (tint is { } t)   // shared tinted copies (MatCache), one per (material, tint) for every wearer
-                            for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
-                                if (mi.GetActiveMaterial(s) is BaseMaterial3D bm) mi.SetSurfaceOverrideMaterial(s, MatCache.Tinted(bm, t));
-                    }
-            src.Free();
+            // the piece's meshes read once per file (PartsOf), new nodes made from them: no instancing of the .glb for every dressing
+            foreach (var pt0 in PartsOf(path))
+            {
+                var mi = AddPartTpl(pt0); list.Add(mi);
+                if (slot == "head") _kkHead.Add(mi);
+                if (tint is { } t)   // shared tinted copies (MatCache), one per (material, tint) for every wearer
+                    for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
+                        if (mi.GetActiveMaterial(s) is BaseMaterial3D bm) mi.SetSurfaceOverrideMaterial(s, MatCache.Tinted(bm, t));
+            }
             if (slot == "cape") foreach (var mi in list) CapeRig(mi);   // gear capes swing clear of the legs too (AvatarCape.cs)
             _kcGear[slot] = (key, list);
         }
