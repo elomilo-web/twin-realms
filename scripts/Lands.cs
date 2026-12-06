@@ -614,11 +614,32 @@ public static class Lands
             }
             finally { if (later) SceneryLod.EndLater(centre, "trees: nodes"); else SceneryLod.End(); }   // (later: the nodes a step a frame)
         }
+        // later: one model's batch a step (Kit model, windy and tinted copies, transforms), into this land's own batch, whose nodes then go in a
+        // step at a time too (round 7: the whole land's models in one piece took 36 ms)
+        IEnumerator<bool> CommitSteps()
+        {
+            var batch = SceneryLod.On ? new SceneryBatch() : null;
+            foreach (var b in batches.Values)
+            {
+                if (!GodotObject.IsInstanceValid(parent) || World.I == null) yield break;
+                var p = Kit.Get(b.M.Name); if (p == null) continue;
+                var prev = SceneryLod.Open; SceneryLod.Open = batch;   // (World.Chunked adds to the open batch)
+                try
+                {
+                    var local = new Transform3D(Basis.Identity.Scaled(Vector3.One * b.M.Scale), Vector3.Zero) * p.Xf;
+                    var list = new List<Transform3D>(b.Xf.Count); foreach (var t in b.Xf) list.Add(t * local);
+                    World.I!.Chunked(Flora.Windy(b.Leaf is { } lf && lf != Colors.White ? LeafTinted(b.M.Name, p.Mesh, lf) : p.Mesh), list, b.Col, 1800f, null, b.Tree ? TreeChop.Register : null);
+                }
+                finally { SceneryLod.Open = prev; }
+                yield return false;
+            }
+            batch?.CommitLater(centre, "trees: nodes");
+        }
         if (!late) { Cols(0, cols.Count); Commit(false); return; }
         // round 6: 250 shapes a piece took 20-100 ms; 40 is a few ms (the trunk colliders before the trees, which find theirs by position)
-        int step = Math.Max(1, (int)PerfCfg.F("lands.collidersPerPiece", 40));
+        int step = Math.Max(1, (int)PerfCfg.F("lands.collidersPerPiece", 16));   // (round 7: 40 took up to 14 ms)
         for (int a = 0; a < cols.Count; a += step) { int a0 = a, b0 = Math.Min(cols.Count, a + step); LateBuild.Add(centre, () => Cols(a0, b0), "trees: colliders"); }
-        LateBuild.Add(centre, () => Commit(true), "trees: batch");
+        LateBuild.AddSteps(centre, "trees: batch", CommitSteps());
     }
     static void Vegetation(Land L, Dictionary<string, Batch> batches, List<(float r, float h, Vector3 at, bool tree)> col)
     {

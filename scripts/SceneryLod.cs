@@ -176,7 +176,10 @@ public static class SceneryLod
     /// <summary>The merged surfaces' arrays (any thread: decimates the parts not yet done).</summary>
     internal static List<MSurf> MergeData(List<(FarPart p, Transform3D x, Color c)> items)
     {
-        var groups = new Dictionary<object, Acc>(); var order = new List<object>();
+        // one surface per material, cut at scenery.farSurfVerts vertices (round 7: a 21,728-vertex far mesh took 29 ms to hand to the engine
+        // in one go; the pieces go in one a step, Pump)
+        int maxV = Math.Max(1000, (int)PerfCfg.F("scenery.farSurfVerts", 6000));
+        var groups = new Dictionary<object, Acc>(); var order = new List<(object key, Acc a)>();
         foreach (var (p, x, col) in items)
         {
             p.Finish();
@@ -184,7 +187,7 @@ public static class SceneryLod
             foreach (var s in p.S)
             {
                 object key = (object?)s.Mat ?? NoMat;
-                if (!groups.TryGetValue(key, out var a)) { groups[key] = a = new Acc(); order.Add(key); }
+                if (!groups.TryGetValue(key, out var a) || a.V.Count > 0 && a.V.Count + s.V.Length > maxV) { groups[key] = a = new Acc(); order.Add((key, a)); }
                 int b0 = a.V.Count;
                 if (s.T != null && !a.HasT) { a.HasT = true; for (int k = a.T.Count / 4; k < b0; k++) { a.T.Add(1); a.T.Add(0); a.T.Add(0); a.T.Add(1); } }
                 for (int i = 0; i < s.V.Length; i++)
@@ -205,9 +208,9 @@ public static class SceneryLod
             }
         }
         var res = new List<MSurf>(order.Count);
-        foreach (var key in order)
+        foreach (var (key, a) in order)
         {
-            var a = groups[key]; if (a.I.Count < 3) continue;
+            if (a.I.Count < 3) continue;
             res.Add(new MSurf
             {
                 Mat = key as Material, V = a.V.ToArray(), N = a.N.ToArray(), C = a.C.ToArray(), I = a.I.ToArray(),
@@ -222,17 +225,31 @@ public static class SceneryLod
     {
         if (d == null || d.Count == 0) return null;
         var am = new ArrayMesh();
-        foreach (var s in d)
-        {
-            var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max);
-            arr[(int)Mesh.ArrayType.Vertex] = s.V; arr[(int)Mesh.ArrayType.Normal] = s.N; arr[(int)Mesh.ArrayType.Color] = s.C;
-            if (s.UV != null) arr[(int)Mesh.ArrayType.TexUV] = s.UV;
-            if (s.T != null) arr[(int)Mesh.ArrayType.Tangent] = s.T;
-            arr[(int)Mesh.ArrayType.Index] = s.I;
-            am.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
-            if (s.Mat != null) am.SurfaceSetMaterial(am.GetSurfaceCount() - 1, s.Mat);
-        }
+        foreach (var s in d) AddSurface(am, s);
         return am.GetSurfaceCount() > 0 ? am : null;
+    }
+    static void AddSurface(ArrayMesh am, MSurf s)
+    {
+        var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max);
+        arr[(int)Mesh.ArrayType.Vertex] = s.V; arr[(int)Mesh.ArrayType.Normal] = s.N; arr[(int)Mesh.ArrayType.Color] = s.C;
+        if (s.UV != null) arr[(int)Mesh.ArrayType.TexUV] = s.UV;
+        if (s.T != null) arr[(int)Mesh.ArrayType.Tangent] = s.T;
+        arr[(int)Mesh.ArrayType.Index] = s.I;
+        am.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
+        if (s.Mat != null) am.SurfaceSetMaterial(am.GetSurfaceCount() - 1, s.Mat);
+    }
+    /// <summary>A mesh made a surface per call (Pump): true when <paramref name="done"/> got it.</summary>
+    static Func<List<MSurf>?, bool> Stepwise(Action<ArrayMesh?> done)
+    {
+        ArrayMesh? am = null; int i = 0;
+        return d =>
+        {
+            if (d == null || d.Count == 0) { done(null); return true; }
+            am ??= new ArrayMesh();
+            AddSurface(am, d[i++]);
+            if (i < d.Count) return false;
+            done(am.GetSurfaceCount() > 0 ? am : null); am = null; i = 0; return true;
+        };
     }
 
     /// <summary>A merged far mesh of whole meshes (sky island trees, SkyLod.cs); origin = the node's position. Null when nothing could be read.</summary>
@@ -252,14 +269,15 @@ public static class SceneryLod
     public static void MergeMeshesLater(List<(Mesh m, Transform3D world, Color c)> items, Vector3 origin, Action<ArrayMesh> done)
     {
         var l = MeshItems(items, origin); if (l.Count == 0) return;
-        Enqueue(new Job { At = origin, Work = () => MergeData(l), Apply = d => { if (ToMesh(d) is { } m) done(m); } });
+        Enqueue(new Job { At = origin, Work = () => MergeData(l), Apply = Stepwise(m => { if (m != null) done(m); }) });
     }
 
     // ---------------------------------------------------------------- the far-mesh worker (2026-12-06: "Charting the far lands" took 4.9 s)
     // The far meshes are built after the world is shown: decimation and merging on a worker thread (one at a time, the job nearest the hero
     // first), the meshes made on the main thread a few milliseconds a frame (Pump). Until a cell's far mesh is in, its near models draw out to
     // their own range (the scenery's visEnd), so nothing pops out; then they hand over to it (visibility parent).
-    sealed class Job { public Vector3 At; public Func<List<MSurf>?> Work = null!; public Action<List<MSurf>?> Apply = null!; public List<MSurf>? Result; }
+    sealed class Job { public Vector3 At; public Func<List<MSurf>?> Work = null!; public Func<List<MSurf>?, bool> Apply = null!; public List<MSurf>? Result; }
+    static Job? _cur;   // (the job whose mesh is going in a surface a step)
     static readonly List<Job> _queue = new(); static readonly object _qLock = new(); static bool _working; static Vector3 _focus;
     static readonly System.Collections.Concurrent.ConcurrentQueue<Job> _done = new();
     /// <summary>Far meshes still being built (the worker's queue and the finished ones not yet handed to the scene).</summary>
@@ -296,14 +314,16 @@ public static class SceneryLod
     public static void Pump()
     {
         if (Player.Instance is { } pl && GodotObject.IsInstanceValid(pl) && pl.IsInsideTree()) { var p = pl.GlobalPosition; lock (_qLock) _focus = p; }
-        if (_done.IsEmpty) return;
+        if (_cur == null && _done.IsEmpty) return;
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); double budget = PerfCfg.F("scenery.pumpMs", 3f) * System.Diagnostics.Stopwatch.Frequency / 1000.0;
-        while (_done.TryDequeue(out var j))
+        while (_cur != null || _done.TryDequeue(out _cur))
         {
+            var j = _cur!; bool fin = true;
             long a0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            try { j.Apply(j.Result); } catch (Exception e) { GD.PushWarning("[SCENERY] far mesh not placed: " + e.Message); }
+            try { fin = j.Apply(j.Result); } catch (Exception e) { GD.PushWarning("[SCENERY] far mesh not placed: " + e.Message); }
+            if (fin) _cur = null;
             double am = (System.Diagnostics.Stopwatch.GetTimestamp() - a0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            if (am > 25 && !LoadScreen.Busy) GD.Print($"[LATE] slow piece 'far mesh': {am:0} ms ({System.Linq.Enumerable.Sum(j.Result ?? new List<MSurf>(), s => s.V.Length)} vertices)");
+            if (am > 25 && !LoadScreen.Busy) GD.Print($"[LATE] slow piece 'far mesh surface': {am:0} ms");
             if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > budget) break;
         }
     }
@@ -340,14 +360,24 @@ public static class SceneryLod
         public void Build()
         {
             Dirty = false; if (!Ready || !GodotObject.IsInstanceValid(Node)) return;
-            // never mesh-less (every tree of the cell felled): the near models depend on this node's distance check (visibility parent)
-            Node.Mesh = Merge(Shown(out _)) ?? Empty;
+            BuildLater();   // merged on the worker and handed in a surface a step, like the first time (the old mesh shows meanwhile)
         }
         /// <summary>Builds the far mesh on the worker, then hands the near models over to it.</summary>
         internal void BuildLater()
         {
             int ver = 0;
-            Enqueue(new Job { At = Centre, Work = () => MergeData(Shown(out ver)), Apply = d => Arrive(d, ver) });
+            ArrayMesh? am = null; int i = 0;
+            Enqueue(new Job
+            {
+                At = Centre, Work = () => MergeData(Shown(out ver)),
+                Apply = d =>
+                {
+                    if (d == null || !GodotObject.IsInstanceValid(Node) || Hidden || d.Count == 0) { am = null; Arrive(d, ver, null); return true; }
+                    am ??= new ArrayMesh(); AddSurface(am, d[i++]);
+                    if (i < d.Count) return false;
+                    Arrive(d, ver, am); return true;
+                },
+            });
         }
         /// <summary>Out of the scenario for now (the overworld hidden while the hero is in a dungeon or lair: Over.Visible = false). Setting the
         /// mesh of a visibility parent then made the renderer complain ("dep_instance->array_index == -1", ~117 times in a lair), so changes wait.</summary>
@@ -362,12 +392,13 @@ public static class SceneryLod
             }
         }
         internal (List<MSurf> d, int ver)? Waiting;
-        internal void Arrive(List<MSurf>? d, int ver)
+        internal void Arrive(List<MSurf>? d, int ver, ArrayMesh? made = null)
         {
             if (!GodotObject.IsInstanceValid(Node) || d == null) return;   // (failed: the near models keep drawing to their own range)
             if (Hidden) { Waiting = (d, ver); if (!_dirty.Contains(this)) _dirty.Add(this); return; }   // (placed by Flush once the land is shown again)
             Waiting = null;
-            Node.Mesh = ToMesh(d) ?? Empty; Node.Visible = true; Ready = true;
+            var mesh = made ?? ToMesh(d);
+            Node.Mesh = mesh != null && mesh.GetSurfaceCount() > 0 ? mesh : Empty; Node.Visible = true; Ready = true;
             if (Node.IsInsideTree())
                 foreach (var n in Near) if (GodotObject.IsInstanceValid(n) && n.IsInsideTree()) n.VisibilityParent = n.GetPathTo(Node);
             int now; lock (_items) now = _ver;
