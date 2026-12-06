@@ -44,7 +44,10 @@ public partial class Ui
             var ic = new ItemSlot { Item = it, CustomMinimumSize = new Vector2(36, 36) }; h.AddChild(ic);
             ic.Hover += on => ShowTip(on ? it : null, ic, null); ic.DropGem = k => SocketGem(it, -1, k);
             ic.Clicked += right => { if (!right && _gemSel != "") SocketGem(it, -1, _gemSel); };
-            var nm = Lbl(it.Name, 13, it.Color.Lightened(.15f), h); nm.CustomMinimumSize = new Vector2(150, 0); nm.ClipText = true; nm.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; nm.VerticalAlignment = VerticalAlignment.Center;
+            var nm = Lbl(it.Name, 13, it.Color.Lightened(.15f), h); nm.CustomMinimumSize = new Vector2(150, 0); nm.VerticalAlignment = VerticalAlignment.Center;
+            // a long name ('Mythic Talisman of the Rift', 'Sturdy Ember Gauntlets') at a smaller size over two lines, not cut off (bot round 19)
+            var nf = nm.GetThemeFont("font"); float nw = nf != null ? nf.GetStringSize(it.Name, HorizontalAlignment.Left, -1, 13).X : it.Name.Length * 7.5f;
+            if (nw > 148f) { nm.AddThemeFontSizeOverride("font_size", 11); nm.AutowrapMode = TextServer.AutowrapMode.WordSmart; nm.MaxLinesVisible = 2; nm.ClipText = true; nm.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; }
             for (int i = 0; i < it.Sockets; i++)
             {
                 int si = i; string have = GemDb.At(it, i);

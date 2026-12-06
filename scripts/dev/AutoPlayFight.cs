@@ -34,6 +34,23 @@ public partial class AutoPlay
     /// <summary>Fights one foe until it dies, the hero dies, or the time is up. style: "mix" (everything), "melee" (no skills), "skills".</summary>
     /// <summary>A fight is on (Fight running): the hero_stuck detector holds off (bodies, swings and staggers hold the hero by design).</summary>
     public bool FightOn;
+
+    /// <summary>The radius of a monster's own collider (Enemy.Ready: the capsule's radius is Def.R, not scaled; its hit body is R x scale).</summary>
+    static float ColliderR(Enemy e)
+    {
+        foreach (var c in e.GetChildren()) if (c is CollisionShape3D { Shape: CapsuleShape3D cap }) return cap.Radius;
+        return e.Def.R;
+    }
+
+    /// <summary>Build mode off (the build key, as a player does; set directly if the key did not take): with it on, Attack digs with the
+    /// hotbar's block or tool instead of swinging the weapon.</summary>
+    async Task LeaveBuildMode(string why)
+    {
+        if (!Player.BuildMode || !HasHero) return;
+        await TapA(Inputs.BuildMode); await Frame();
+        if (Player.BuildMode) Player.BuildMode = false;
+        Timeline($"{why}: build mode was on (Attack would dig); turned off, the weapon in hand");
+    }
     /// <summary>How far under the land the hero is (null: not under it): outside dungeons, more than 3 m below both the ground and the
     /// water there. Fights and pets are not judged down there.</summary>
     public static float? HeroUnderLand()
@@ -48,6 +65,10 @@ public partial class AutoPlay
         string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.DamageTaken, lastHit = 0; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
         float reach = RangedHero ? 9f : 2.3f; bool locked = false;
         float approachBest = float.MaxValue, approachStuck = 0; int stuckStage = 0; var approachFrom = P.GlobalPosition;
+        // round 19: what the 'no headway' window saw (the hero's own travel and the foe's), and a spell of swinging when pressed against it
+        float winTravel = 0, pressedUntil = -1f; var lastHeroPos = P.GlobalPosition; var winFoeFrom = e.GlobalPosition;
+        // never fight with the build hotbar in hand: there Attack digs (round 19: a slime 'fought' with Stone in hand, no damage)
+        await LeaveBuildMode($"fight {name}");
         // a foe at 0 hp or below that is not dead: its kill was already paid (Enemy.Die ran) but its state was set back to alive afterwards
         // (seen 2026-12-06: a Slime at -6/200 hp; thorns killed it during its own strike and the strike's end set it to Recover). Not a fight.
         if (e.Hp <= 0 && !e.Dead)
@@ -81,6 +102,14 @@ public partial class AutoPlay
                 // a monster's body right in front (the foe itself, wider than its middle suggests, or another one in a doorway): that is
                 // within reach, so strike it instead of pushing into it (round 10: pressed into a Wraith in a dungeon doorway for 30 s)
                 var bodyAhead = d > reach ? BodyAhead(2.4f) : null;
+                if (bodyAhead != null && bodyAhead != e && bodyAhead.Hp > 0 && !bodyAhead.Dead && (bodyAhead.Type == e.Type || bodyAhead.Hunting))
+                {
+                    // another one of the same kind (the lair's shades all bear the hero's name) or one hunting the hero: fight that one
+                    // instead of three swings at it and back to pushing (round 19: 'Shade of Briimir stands in the way' while fighting a Shade of Briimir)
+                    Timeline($"fight {name}: another {bodyAhead.Def.N} ({(bodyAhead.Hunting ? "hunting the hero" : "same kind")}, {(bodyAhead.GlobalPosition - P.GlobalPosition).Length():0.0} m) stands in the way; fighting that one");
+                    e = bodyAhead; name = e.Def.N; lastHp = e.DamageTaken; lastHit = t; approachStuck = 0; stuckStage = 0; approachBest = float.MaxValue;
+                    continue;
+                }
                 if (bodyAhead != null && bodyAhead != e && bodyAhead.Hp > 0 && !bodyAhead.Dead)
                 {
                     Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
@@ -89,7 +118,7 @@ public partial class AutoPlay
                     lastHit = t;   // swings at a blocker are not 'attacks on the target without damage' (round 14: a slime in the way)
                     continue;
                 }
-                if (d > reach && bodyAhead == null)
+                if (d > reach && bodyAhead == null && t >= pressedUntil)
                 {
                     Hold(Inputs.Forward, true); Hold(Inputs.Sprint, d > 8f && P.St > 25f);
                     if (P.IsOnFloor() && BlockedAhead()) await TapA(Inputs.Jump);
@@ -105,18 +134,35 @@ public partial class AutoPlay
                     // headway is the hero's own: a foe walking up to a held hero shrank the distance and reset the escalation before
                     // its jump stage (round 12: hero_stuck at an arena tier wall after the side-steps, no jump)
                     var hp2 = P.GlobalPosition; bool heroMoved = Flat(hp2 - approachFrom) > .3f;
+                    winTravel += Flat(hp2 - lastHeroPos); lastHeroPos = hp2;
                     if (heroMoved) approachFrom = hp2;
-                    if (nd < approachBest - .4f && heroMoved) { approachBest = nd; approachStuck = 0; stuckStage = 0; }
+                    if (!IsInstanceValid(e)) continue;
+                    // pressed against the target, whatever its size: the hero held still while walking at it, and the target's body is
+                    // straight ahead or its collider/body edge within 2.5 m flat: that is reach, so swing (round 19: Scarletta, r 1.5 x 3.2)
+                    var tf = e.GlobalPosition - hp2; float bodyR = Mathf.Max(ColliderR(e), e.Def.R * e.ScaleF());
+                    if (!heroMoved && approachStuck >= .4f && Mathf.Abs(tf.Y) < Mathf.Max(3f, e.HeightM()) && (BodyAhead(3.5f) == e || Flat(tf) <= bodyR + 2.5f))
+                    {
+                        Timeline($"fight {name}: pressed against it (centre {tf.Length():0.0} m, {Flat(tf):0.0} flat, body r {bodyR:0.0}): swinging");
+                        Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false); pressedUntil = t + 2.5f; approachStuck = 0; stuckStage = 0; continue;
+                    }
+                    if (nd < approachBest - .4f && heroMoved) { approachBest = nd; approachStuck = 0; stuckStage = 0; winTravel = 0; winFoeFrom = e.GlobalPosition; }
                     else if ((approachStuck += .1f) >= 1.5f)
                     {
-                        approachStuck = 0; approachBest = nd; stuckStage++;
+                        float foeMoved = Flat(e.GlobalPosition - winFoeFrom), heroWent = winTravel;
+                        var ah = BodyAhead(3.5f); string ahead = ah == null ? "nothing" : ah == e ? "the target" : ah.Def.N;
+                        string diag = $"[d {d:0.0}, centre {tf.Length():0.0} ({Flat(tf):0.0} flat, {tf.Y:+0.0;-0.0} up), R*scale {e.Def.R * e.ScaleF():0.0}, collider r {ColliderR(e):0.0}, " +
+                                      $"body ahead: {ahead}, hero went {heroWent:0.0} m, foe went {foeMoved:0.0} m in {approachStuck:0.0} s]";
+                        approachStuck = 0; approachBest = nd; winTravel = 0; winFoeFrom = e.GlobalPosition;
+                        // the hero walked but the foe kept its distance (a boss that dashes past and blinks): no wall to get round, keep chasing
+                        if (heroWent > 1.5f) { Timeline($"fight {name}: no headway, the foe keeps its distance {diag}: chasing on"); Hold(Inputs.Sprint, P.St > 25f); continue; }
+                        stuckStage++;
                         Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
                         int sd = SideOpen() ?? (Rng.Next(2) == 0 ? 1 : -1);
                         switch (stuckStage)
                         {
-                            case 1: Timeline($"fight {name}: no headway, side-step {(sd > 0 ? "right" : "left")}"); await TapA(sd > 0 ? Inputs.Right : Inputs.Left, .8f); t += .8f; break;
-                            case 2: Timeline($"fight {name}: no headway, back 2 m and side-step {(sd > 0 ? "left" : "right")}"); await TapA(Inputs.Back, .7f); await TapA(sd > 0 ? Inputs.Left : Inputs.Right, 1f); t += 1.7f; break;
-                            case 3: Timeline($"fight {name}: no headway, jump forward"); Hold(Inputs.Forward, true); await TapA(Inputs.Jump); await Wait(.6f); Hold(Inputs.Forward, false); t += .6f; break;
+                            case 1: Timeline($"fight {name}: no headway {diag}, side-step {(sd > 0 ? "right" : "left")}"); await TapA(sd > 0 ? Inputs.Right : Inputs.Left, .8f); t += .8f; break;
+                            case 2: Timeline($"fight {name}: no headway {diag}, back 2 m and side-step {(sd > 0 ? "left" : "right")}"); await TapA(Inputs.Back, .7f); await TapA(sd > 0 ? Inputs.Left : Inputs.Right, 1f); t += 1.7f; break;
+                            case 3: Timeline($"fight {name}: no headway {diag}, jump forward"); Hold(Inputs.Forward, true); await TapA(Inputs.Jump); await Wait(.6f); Hold(Inputs.Forward, false); t += .6f; break;
                             default:
                                 if (IsInstanceValid(e) && nd < 60f)
                                 {

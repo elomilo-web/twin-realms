@@ -577,12 +577,18 @@ public partial class AutoPlay
         Quiet(40); await Landed("shadow portal crossing");
         if (World.Realm != 1) { Issue("high", "portal_cross_failed", $"standing in the lit Shadow Portal did not take the hero to the Shadow Realm (realm {World.Realm})", shotOk: true); return; }
         await Shot("shadow_realm"); Did("crossed into the Shadow Realm by the portal");
+        // the landing spot (the game stands the hero ~1.2 m in front of the lit return portal) and the portal's cell if it is up already,
+        // read once now: the search after the landing fight goes from there, not from wherever a chase took the hero (round 19)
+        var landAt = P.GlobalPosition;
+        Vector3I? rpFound = BlockWorld.I?.Area is { } ba0 ? FindBlock(ba0, landAt, ShadowGen.Portal, 6) : null;
+        Timeline($"shadow realm: landed at {Fmt(landAt)}; return portal {(rpFound is { } r0 ? $"at block ({r0.X},{r0.Y},{r0.Z})" : "not built yet")}");
         var e = NearestFoe(30f); if (e != null) await Fight(e, 15f, "mix");
         // back: the return portal stands beside the landing spot. The game builds it once its ground has streamed in (ShadowPortal
         // _pending: up to 20 s after the crossing); round 18 looked at once and called it missing, so wait for it
-        Vector3I? rpFound = null; double tr = Now;
-        await Until(() => BlockWorld.I?.Area is { } bw && (rpFound = FindBlock(bw, P.GlobalPosition, ShadowGen.Portal, 14)) != null, 22f, .5f);
-        Timeline($"return portal: {(rpFound != null ? "found" : "none")} after {Now - tr:0.0} s of waiting");
+        double tr = Now;
+        if (rpFound == null)
+            await Until(() => BlockWorld.I?.Area is { } bw && (rpFound = FindBlock(bw, landAt, ShadowGen.Portal, 14)) != null, 22f, .5f);
+        Timeline($"return portal: {(rpFound != null ? "found" : "none")} after {Now - tr:0.0} s of waiting (searched round the landing spot, the hero {Flat(P.GlobalPosition - landAt):0} m from it)");
         if (BlockWorld.I?.Area is { } b2 && rpFound is { } rp)
         {
             await ThroughPortal(b2, rp, "return portal", () => LoadScreen.Busy || World.Realm != 1);
@@ -590,7 +596,7 @@ public partial class AutoPlay
             if (World.Realm == 1) Issue("medium", "portal_return_failed", "standing in the return portal (7 s) did not bring the hero back to the Lands", shotOk: true);
             else { await Shot("back_from_shadow"); Did("came back through the return portal"); }
         }
-        else Issue("medium", "portal_return_missing", $"no return portal within 14 blocks of the hero in the Shadow Realm 22 s after landing (hero at {Fmt(P.GlobalPosition)})", shotOk: true);
+        else Issue("medium", "portal_return_missing", $"no return portal within 14 blocks of the landing spot {Fmt(landAt)} in the Shadow Realm 22 s after landing (hero at {Fmt(P.GlobalPosition)})", shotOk: true);
         if (World.Realm != 0) { await Hop(World.OnGround(0, 9, .6f), "home from the Shadow Realm"); }
     }
     /// <summary>

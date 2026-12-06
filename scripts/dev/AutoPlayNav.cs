@@ -397,6 +397,10 @@ public partial class AutoPlay
     public async Task<bool> UseThing(Node3D thing, string label, Func<bool>? done = null, float arrive = 1.9f, float timeout = 40f)
     {
         if (!IsInstanceValid(thing)) return false;
+        // an NPC is talked to from 2.5 m (Interact reaches 3.4 m, InteractFocus): closing the last metre on a villager who wanders took
+        // the rest of the 40 s (round 19: 'Odile, Pet Trader, 2 m left in 40 s', then the town watchdog); and never past the phase's time
+        if (thing is Npc) arrive = Mathf.Max(arrive, 2.5f);
+        timeout = Mathf.Min(timeout, Mathf.Max(6f, Left - 10f));
         bool got = await MoveTo(() => IsInstanceValid(thing) ? thing.GlobalPosition : P.GlobalPosition, arrive, timeout, label: label);
         if (!IsInstanceValid(thing)) return false;
         // the short-cut aims at the thing's position now (an NPC on a schedule moves, and a stuck walker snaps to its next waypoint);
