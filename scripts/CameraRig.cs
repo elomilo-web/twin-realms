@@ -9,6 +9,7 @@ public partial class CameraRig : Node3D
     public float Sensitivity => 0.0025f * Game.Set.Sens;
     public float MinPitch = -1.2f, MaxPitch = 0.9f;
     public float Distance = 5.0f;
+    bool _jammed;   // the camera is pressed into the hero's head: the hero is not drawn
 
     Node3D _pivot = null!;
     SpringArm3D _arm = null!;
@@ -366,7 +367,7 @@ public partial class CameraRig : Node3D
         {
             // first person: the hero (HeadLayer) is not drawn, the view model (FpLayer: the arms) is; third person the other way round.
             // Near 0.04 m: the hands and the held item at the bottom of the view never clip, and depth stays fine far out
-            _fpWas = fp; _cam.CullMask = fp ? AllLayers & ~HeadLayer : AllLayers & ~FpLayer; _cam.Near = fp ? .04f : .05f;
+            _fpWas = fp; _jammed = false; _cam.CullMask = fp ? AllLayers & ~HeadLayer : AllLayers & ~FpLayer; _cam.Near = fp ? .04f : .05f;
             _frame = Vector3.Zero; _frameDist = _framePitch = 0f; _lead = Vector3.Zero; _fpRel = Vector3.Zero;
             if (!fp) { _camLen = -1f; _pitch = Mathf.Clamp(_pitch, MinPitch, MaxPitch); _pivot.Rotation = new Vector3(_pitch, 0, 0); }
         }
@@ -396,6 +397,10 @@ public partial class CameraRig : Node3D
         var sh = FitShoulder(new Vector3(Feel.Shoulder + shoulderX, Feel.ShoulderUp, 0f));
         _arm.Position = sh.LengthSquared() < _arm.Position.LengthSquared() ? sh : _arm.Position.Lerp(sh, 1f - Mathf.Exp(-20f * (float)delta));   // in at once, out smoothly
         KeepHeroInSight();
+        // a wall or trunk pushed the camera into the hero's head (autoplay 2026-12-06: a hat filled a third of the screen): stop drawing the
+        // hero then, as first person does (the shadow stays); hysteresis so it does not flicker at the edge
+        if (_camLen < .75f && !_jammed) { _jammed = true; _cam.CullMask = AllLayers & ~HeadLayer & ~FpLayer; }
+        else if (_camLen > 1.05f && _jammed) { _jammed = false; _cam.CullMask = AllLayers & ~FpLayer; }
         _camPos = _cam.Position; _camSet = true;
         _cam.HOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.X;
         _cam.VOffset = (float)GD.RandRange(-1.0, 1.0) * _shake * 0.3f + _kick.Y + _bob;

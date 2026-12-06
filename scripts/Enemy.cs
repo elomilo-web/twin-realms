@@ -336,6 +336,31 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _barRatio = 2f;   // the fill is rebuilt at the new size on the next check
     }
 
+    // ---- plate budget: the PlateMax nearest monsters that want a plate (hunting or within 12 m), worked out at most 5 times a second
+    const int PlateMax = 4;
+    static readonly List<(float d, Enemy e)> _gateList = new(); static readonly HashSet<Enemy> _gateOk = new(); static ulong _gateMs;
+    static bool PlateGate(Enemy me)
+    {
+        ulong now = Time.GetTicksMsec();
+        if (now - _gateMs > 200)
+        {
+            _gateMs = now; _gateList.Clear(); _gateOk.Clear();
+            if (Player.Instance is { } pl)
+            {
+                var pp = pl.GlobalPosition;
+                foreach (var e in All)
+                {
+                    if (!IsInstanceValid(e) || e.Dead || e.Proxy || e.Def.Boss || !e.IsInsideTree()) continue;
+                    float d = e.GlobalPosition.DistanceTo(pp);
+                    if (e.Hunting || d < 12f) _gateList.Add((d, e));
+                }
+                _gateList.Sort((a, b) => a.d.CompareTo(b.d));
+                for (int i = 0; i < _gateList.Count && i < PlateMax; i++) _gateOk.Add(_gateList[i].e);
+            }
+        }
+        return _gateOk.Contains(me);
+    }
+
     void PlateTick(float dt, float distP)
     {
         _plateChk -= dt;
@@ -345,6 +370,9 @@ public partial class Enemy : CharacterBody3D, IDamageable
             bool want = !Dead && !Proxy && (Targeting.Current == this || Hunting || (Def.Boss && distP < 90f) || distP < 12f);
             // not right at the lens: a monster between the camera and the hero drew its name huge across the screen (autoplay, 2026-12-06)
             if (want && GetViewport()?.GetCamera3D() is { } cam && cam.GlobalPosition.DistanceTo(GlobalPosition + Vector3.Up * .8f) < 3f + Def.R * ScaleF()) want = false;
+            // a pack showed every name at once, stacked into an unreadable heap (autoplay 2026-12-06, dungeon shot 0138): only the nearest
+            // few plain monsters keep their plates; the target and bosses always do
+            if (want && Targeting.Current != this && !Def.Boss && !PlateGate(this)) want = false;
             _plateWant = want ? 1f : 0f;
             if (_badge != null && Game.D.Level != _badgeLvl) RefreshBadge();
             PlateSize();

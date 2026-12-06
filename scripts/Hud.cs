@@ -98,6 +98,20 @@ public partial class HudCanvas : Control
     string _tipName = ""; Rect2 _tipAt;
     readonly System.Collections.Generic.Dictionary<(string, int, int), string> _short = new();
     /// <summary>A hotbar label that fits w: the full name, else its first word, else cut with an ellipsis (cached).</summary>
+    /// <summary>A line of text cut at a word to fit w pixels, ending in "…" (whole when it fits).</summary>
+    string Ellipsize(string s, float w, int size)
+    {
+        if (F.GetStringSize(s, HorizontalAlignment.Left, -1, size).X <= w) return s;
+        int end = s.Length;
+        while (end > 1)
+        {
+            int sp = s.LastIndexOf(' ', end - 1); end = sp > 0 ? sp : end - 1;
+            string t = s[..end].TrimEnd(' ', ':', ',', '-') + "…";
+            if (F.GetStringSize(t, HorizontalAlignment.Left, -1, size).X <= w) return t;
+        }
+        return "…";
+    }
+
     string ShortName(string n, float w, int size)
     {
         if (_short.TryGetValue((n, (int)w, size), out var s)) return s;
@@ -274,7 +288,8 @@ public partial class HudCanvas : Control
                 float left = Story.HoursLeft(q); if (left >= 0) line += $"  ({left:0.0} h left)";
                 aq.Insert(0, (q.Name, line, sg));
             }
-            _aqShow.Clear(); for (int i = 0; i < aq.Count && i < 3; i++) _aqShow.Add(i > 0 ? aq[i].name + ": " + aq[i].line : aq[i].line);
+            // each line cut to the tracker's width with an ellipsis (a long one ran off the right edge of the screen: autoplay 2026-12-06, shot 0194)
+            _aqShow.Clear(); for (int i = 0; i < aq.Count && i < 3; i++) _aqShow.Add(Ellipsize(i > 0 ? aq[i].name + ": " + aq[i].line : aq[i].line, u * 24, fs(1f)));
             _aqTitle = aq.Count > 0 ? aq[0].name.ToUpper() : "";
         }
         if (aq.Count > 0)
@@ -433,7 +448,8 @@ public partial class HudCanvas : Control
         float ss = Mathf.Max(36, u * 4.4f), hx = pad, hy = sz.Y - pad - ss;
         Zoom("hotbar", new Vector2(hx, sz.Y - pad));   // grows from the bottom-left corner (the hover test maps the mouse back through _zx)
         _durT -= dtv; if (_durT <= 0) { _durT = .5f; _durWarn = Durability.Warning(d); }   // (twice a second: it composes its text)
-        if (_durWarn is { } durWarn) Txt(new Vector2(hx, hy - fs(1f) * .9f), durWarn.text, fs(1f), durWarn.col);   // A-13: worn gear warning above the hotbar
+        // A-13: worn gear warning above the hotbar, clear of the skill names drawn at hy - 4 (it sat on them: autoplay 2026-12-06, shot 0138)
+        if (_durWarn is { } durWarn) Txt(new Vector2(hx, hy - 8 - fs(.78f) - 4), durWarn.text, fs(1f), durWarn.col);
         // unspent points: shown for a few seconds when new points arrive (level up), not all game; the pause menu always lists them
         int unspent = d.AttrPts + d.SkillPts + d.RankPts;
         if (unspent > _lastPts) _ptsShowT = 10f; _lastPts = unspent; _ptsShowT -= (float)GetProcessDeltaTime();
@@ -725,6 +741,7 @@ public partial class HudCanvas : Control
         for (int j = 0; j < lines.Length; j++) Txt(new Vector2(r.Position.X + 3, y0 + j * fsz), lines[j], fsz, col, HorizontalAlignment.Center, w);
     }
 
+    Color[] _shPx = System.Array.Empty<Color>(); Vector2 _shAt; float _shYaw; ulong _shMs;   // the Shadow Realm minimap, cached
     void DrawMini(Player p, Vector2 c, float rad)
     {
         using var _prof = Prof.Scope(Prof.Minimap);
@@ -750,6 +767,29 @@ public partial class HudCanvas : Control
             {
                 int px = Mathf.FloorToInt((pos.X - Dungeon.Origin.X) / Dungeon.Tile), pz = Mathf.FloorToInt((pos.Z - Dungeon.Origin.Z) / Dungeon.Tile);
                 var o = To(pos.X, pos.Z); if (Dungeon.Seen(px, pz) && (o - c).Length() < rad - 4) DrawCircle(o, 4f, down ? new Color(1f, .75f, .38f) : new Color(.5f, .88f, 1f));
+            }
+        }
+        else if (ShadowGen.Inside(me.X, me.Y))
+        {
+            // the Shadow Realm lies far off the overworld map (x ~9000): the map lookup clamped to its edge and the whole minimap was ocean blue
+            // (autoplay 2026-12-06, shot 0155). Its own ground instead: height-shaded violet, lava in ember red; sampled a few times a second
+            if (_shPx.Length != n * n || (me - _shAt).Length() > 2f || Mathf.Abs(Mathf.AngleDifference(yaw, _shYaw)) > .05f || Time.GetTicksMsec() - _shMs > 700)
+            {
+                if (_shPx.Length != n * n) _shPx = new Color[n * n];
+                _shAt = me; _shYaw = yaw; _shMs = Time.GetTicksMsec(); float h0 = p.GlobalPosition.Y;
+                for (int iy = 0; iy < n; iy++) for (int ix = 0; ix < n; ix++)
+                {
+                    var o = new Vector2((ix + .5f) * step - rad, (iy + .5f) * step - rad); var w = o / rad * span / 2; var wp = me + r * w.X - f * w.Y;
+                    if (!ShadowGen.Inside(wp.X, wp.Y)) { _shPx[iy * n + ix] = new Color(.55f, .12f, .06f); continue; }
+                    if (ShadowGen.LavaAt(wp.X, wp.Y)) { _shPx[iy * n + ix] = new Color(.85f, .28f, .1f); continue; }
+                    float k = Mathf.Clamp(.5f + (ShadowGen.Height(wp.X, wp.Y) - h0) / 24f, 0f, 1f);
+                    _shPx[iy * n + ix] = new Color(.16f, .1f, .26f).Lerp(new Color(.62f, .5f, .82f), k);
+                }
+            }
+            for (int iy = 0; iy < n; iy++) for (int ix = 0; ix < n; ix++)
+            {
+                var o = new Vector2((ix + .5f) * step - rad, (iy + .5f) * step - rad); if (o.Length() > rad - 1) continue;
+                DrawRect(new Rect2(c + o - new Vector2(step, step) / 2, new Vector2(step + .5f, step + .5f)), _shPx[iy * n + ix]);
             }
         }
         else if (World.MapTex != null)

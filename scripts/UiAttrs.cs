@@ -56,10 +56,11 @@ public partial class Ui
     /// <summary>Weapon hit as a range ("11-13"): the pipeline's hit x the type bonus, +-10% (the swing's random spread).</summary>
     static string CombatHitRange(PlayerStats d) { float h = DamageMath.Hit(d); return $"{h * .9f:0}-{h * 1.1f:0}"; }
     /// <summary>Armor with the share of physical damage it stops from foes of the hero's level: "12 (-35%)".</summary>
-    static string CombatArmor(PlayerStats d) => $"{d.Defense()} (-{DamageMath.ArmorCut(d.Defense(), d.Level) * 100:0}%)";
-    static string CombatMr(PlayerStats d) { float mr = DamageMath.HeroMagicResist(d); return $"{mr:0} (-{DamageMath.ArmorCut(mr, d.Level) * 100:0}%)"; }
+    // (2026-12-06: the bracket says what it is: "0% (-35%)" on a resistance read like a penalty, not the damage cut it is)
+    static string CombatArmor(PlayerStats d) => $"{d.Defense()} (-{DamageMath.ArmorCut(d.Defense(), d.Level) * 100:0}% dmg)";
+    static string CombatMr(PlayerStats d) { float mr = DamageMath.HeroMagicResist(d); return $"{mr:0} (-{DamageMath.ArmorCut(mr, d.Level) * 100:0}% dmg)"; }
     /// <summary>A resistance with the whole cut of that damage type (magic resist, then the resistance): "15% (-38%)".</summary>
-    static string CombatRes(PlayerStats d, string type) => $"{Mathf.Clamp(StatPipeline.Key("res_" + type), -100, 75):0.#}% (-{(1 - DamageMath.HeroTakenMul(d, type, d.Level)) * 100:0}%)";
+    static string CombatRes(PlayerStats d, string type) => $"{Mathf.Clamp(StatPipeline.Key("res_" + type), -100, 75):0.#}% (-{(1 - DamageMath.HeroTakenMul(d, type, d.Level)) * 100:0}% dmg)";
     /// <summary>The hover text of a Character window row: the formula in words with this hero's numbers, and the stat pipeline's steps.</summary>
     static string CombatTip(PlayerStats d, string row)
     {
