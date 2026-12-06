@@ -90,27 +90,51 @@ public static class FloatText
             else if (crit) col = new Color(1f, .75f, .2f);               // amber-gold
             else if (plain) col = new Color(.93f, .88f, .75f);           // parchment
         }
+        using var _prof = Prof.Scope(Prof.FloatText);
         float px = (isNum ? 0.0045f : 0.006f) * UiScale.Hud("float");   // Settings > Interface: damage numbers size
-        var l = new Label3D
-        {
-            Text = text, Modulate = col, FontSize = (int)(48 * size), OutlineSize = 10, PixelSize = px,
-            OutlineModulate = new Color(.05f, .03f, .03f, .95f),
-            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true,
-        };
-        scene.AddChild(l);
+        var l = Take(scene);
+        l.Text = text; l.Modulate = col; l.FontSize = (int)(48 * size); l.PixelSize = px; l.Scale = Vector3.One; l.Visible = true;
         float dx = isNum ? (GD.Randf() - .5f) * .9f : 0f;
         l.GlobalPosition = pos + new Vector3(dx, 0, 0);
-        var tw = l.CreateTween();
+        var tw = l.CreateTween(); _tw[l] = tw;
         tw.SetParallel(true);
         if (crit)
         {
             l.Scale = Vector3.One * 1.4f;
             tw.TweenProperty(l, "scale", Vector3.One, 0.12f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-            var shake = l.CreateTween();
-            for (int i = 0; i < 4; i++) shake.TweenProperty(l, "position:x", pos.X + dx + (i % 2 == 0 ? .04f : -.04f), 0.03f);
+            for (int i = 0; i < 4; i++) tw.TweenProperty(l, "position:x", pos.X + dx + (i % 2 == 0 ? .04f : -.04f), 0.03f).SetDelay(i * .03f);
         }
         tw.TweenProperty(l, "position:y", pos.Y + (isNum ? 1.0f : 1.3f), 0.8f);
         tw.TweenProperty(l, "modulate:a", 0f, 0.5f).SetDelay(0.3f);
-        tw.Chain().TweenCallback(Callable.From(l.QueueFree));
+        tw.Chain().TweenCallback(Callable.From(() => Give(l)));
+    }
+
+    // ---- the pool (data/perf.json floatText): numbers are reused Label3Ds, not a node made and freed per hit; past `max` on screen the
+    // oldest is taken over (a fight with spells on 25 monsters made hundreds a second)
+    static readonly System.Collections.Generic.Stack<Label3D> _free = new();
+    static readonly System.Collections.Generic.LinkedList<Label3D> _live = new();
+    static readonly System.Collections.Generic.Dictionary<Label3D, Tween> _tw = new();
+    static Label3D Take(Node scene)
+    {
+        Label3D? l = null;
+        while (_free.Count > 0 && l == null) { var f = _free.Pop(); if (GodotObject.IsInstanceValid(f) && f.IsInsideTree() && f.GetParent() == scene) l = f; }
+        if (l == null && _live.Count >= (int)PerfCfg.F("floatText.max", 60) && _live.First is { } old)
+        {
+            _live.RemoveFirst(); var o = old.Value;
+            if (GodotObject.IsInstanceValid(o) && o.GetParent() == scene) { if (_tw.TryGetValue(o, out var t) && t.IsValid()) t.Kill(); l = o; }
+        }
+        if (l == null)
+        {
+            l = new Label3D { OutlineSize = 10, OutlineModulate = new Color(.05f, .03f, .03f, .95f), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true };
+            scene.AddChild(l);
+        }
+        _live.Remove(l); _live.AddLast(l); return l;
+    }
+    static void Give(Label3D l)
+    {
+        _tw.Remove(l); _live.Remove(l);
+        if (!GodotObject.IsInstanceValid(l)) return;
+        if (_free.Count >= (int)PerfCfg.F("floatText.keep", 40)) { l.QueueFree(); return; }
+        l.Visible = false; _free.Push(l);
     }
 }

@@ -85,7 +85,8 @@ public partial class Loot : Node3D
         }
         else shape = new MeshInstance3D { Mesh = Pot != null ? new CylinderMesh { TopRadius = .1f, BottomRadius = .13f, Height = .3f } : new BoxMesh { Size = new Vector3(.3f, .3f, .3f) }, MaterialOverride = mat };
         AddChild(shape);
-        AddChild(new OmniLight3D { LightColor = c, OmniRange = 4f, LightEnergy = LootLook.LightEnergy });
+        // (fades out with distance: a field of drops after a big fight lit the whole clustered light list far beyond where it shows)
+        AddChild(new OmniLight3D { LightColor = c, OmniRange = 4f, LightEnergy = LootLook.LightEnergy, ShadowEnabled = false, DistanceFadeEnabled = true, DistanceFadeBegin = PerfCfg.F("vfx.lootLightFar", 30f), DistanceFadeLength = 8f });
         // the menu picture on a camera-facing card with a rarity halo and ground ring; the shape above until it is ready (LootLook.cs)
         string key = Item != null ? ItemPreview.ForItem(Item) : Pot != null ? "pot:" + Pot : Gem != null ? "gem:" + Gem : Cube != null ? "cube:" + Cube : "";
         if (key != "") LootLook.Add(this, key, Item != null ? Items.RarityColor(Item.Rar) : c, Item?.Rar ?? 9, shape);

@@ -33,7 +33,11 @@ public static class Prof
         World = Id("world"), WorldEnv = Id("world.env"), Flora = Id("flora"), Water = Id("water"), Weather = Id("weather"), Ambient = Id("ambient"),
         Hud = Id("hud"), HudDraw = Id("hud_draw"), Minimap = Id("hud_draw.minimap"), Ui = Id("ui"), Camera = Id("camera"),
         SpellFx = Id("spellfx"), Vfx = Id("vfx"), ChannelFx = Id("channelfx"), Torches = Id("torches"), Net = Id("net"),
-        Gather = Id("gather"), Breakables = Id("breakables"), Placed = Id("placed"), Structures = Id("structures"), Sites = Id("sites"), Lands = Id("lands"), Zones = Id("zones"), Main = Id("main");
+        Gather = Id("gather"), Breakables = Id("breakables"), Placed = Id("placed"), Structures = Id("structures"), Sites = Id("sites"), Lands = Id("lands"), Zones = Id("zones"), Main = Id("main"),
+        // parts (a dot: inside whatever system made them, not added to the timed total): effects made, damage numbers, a monster's
+        // animation, move and statuses, the hero's spell casts, the strike hit tests
+        VfxMake = Id("fx.sparks"), FloatText = Id("fx.text"), EnemyAnim = Id("enemies.anim"), EnemyMove = Id("enemies.move"), EnemyStatus = Id("enemies.status"),
+        EnemyBrain = Id("enemies.brain"), PlayerCast = Id("player.cast"), Strike = Id("player.strike"), Loot = Id("loot");
 
     public readonly struct Sc : IDisposable
     {

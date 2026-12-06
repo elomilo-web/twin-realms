@@ -243,8 +243,41 @@ public static class Vfx
         var g = new Gradient(); g.SetColor(0, pts[0].c); g.SetOffset(0, pts[0].t); g.SetColor(1, pts[^1].c); g.SetOffset(1, pts[^1].t);
         for (int i = 1; i < pts.Length - 1; i++) g.AddPoint(pts[i].t, pts[i].c); return g;
     }
-    static Curve Shrink() { var c = new Curve(); c.AddPoint(new Vector2(0, 1)); c.AddPoint(new Vector2(1, 0)); return c; }
-    static Curve Grow() { var c = new Curve(); c.AddPoint(new Vector2(0, .4f)); c.AddPoint(new Vector2(1, 1)); return c; }
+    // (shared, never changed after: a new Curve per burst made the engine bake a new curve texture each time)
+    static Curve? _shrink, _grow;
+    static Curve Shrink() { if (_shrink != null) return _shrink; var c = new Curve(); c.AddPoint(new Vector2(0, 1)); c.AddPoint(new Vector2(1, 0)); return _shrink = c; }
+    static Curve Grow() { if (_grow != null) return _grow; var c = new Curve(); c.AddPoint(new Vector2(0, .4f)); c.AddPoint(new Vector2(1, 1)); return _grow = c; }
+
+    // ---- budgets for one-shot effects (data/perf.json vfx): bursts share their quad meshes; past sparkBudget live sprites a new burst is
+    // thinned (and one far from the camera is thinner still); at most flashLights flashes light the scene at once, the nearest to the camera
+    static readonly Dictionary<(int, StandardMaterial3D), QuadMesh> _quads = new();
+    static QuadMesh Quad(float size, StandardMaterial3D mat)
+    {
+        var k = (Mathf.RoundToInt(size * 100f), mat);
+        if (!_quads.TryGetValue(k, out var q)) _quads[k] = q = new QuadMesh { Size = new Vector2(k.Item1 / 100f, k.Item1 / 100f), Material = mat };
+        return q;
+    }
+    static int _liveSparks;
+    static int Thin(Vector3 pos, int count)
+    {
+        float k = 1f;
+        if (Game.Root?.GetViewport()?.GetCamera3D() is { } cam) { float d = cam.GlobalPosition.DistanceTo(pos); float far = PerfCfg.F("vfx.sparkFar", 45f); if (d > far) k = Mathf.Max(.25f, far / d); }
+        float budget = PerfCfg.F("vfx.sparkBudget", 1500f);
+        if (budget > 0 && _liveSparks > budget * .5f) k *= Mathf.Clamp(1.5f - _liveSparks / budget, .15f, 1f);
+        return Mathf.Max(Mathf.Min(2, count), Mathf.RoundToInt(count * k));
+    }
+    static readonly List<OmniLight3D> _flashes = new();
+    /// <summary>Room for a new flash light at pos: under the cap, or by putting out the flash farthest from the camera (false: this one is farther).</summary>
+    static bool FlashRoom(Vector3 pos)
+    {
+        _flashes.RemoveAll(l => !GodotObject.IsInstanceValid(l) || !l.IsInsideTree());
+        int cap = (int)PerfCfg.F("vfx.flashLights", 6); if (cap <= 0 || _flashes.Count < cap) return true;
+        var cam = Game.Root?.GetViewport()?.GetCamera3D(); if (cam == null) return false;
+        var cp = cam.GlobalPosition; OmniLight3D? far = null; float fd = cp.DistanceSquaredTo(pos);
+        foreach (var l in _flashes) { float d = cp.DistanceSquaredTo(l.GlobalPosition); if (d > fd) { fd = d; far = l; } }
+        if (far == null) return false;
+        _flashes.Remove(far); far.QueueFree(); return true;
+    }
 
     static void Later(Node n, float t) { var root = Game.Root; if (root == null) return; root.GetTree().CreateTimer(t, false).Timeout += () => { if (GodotObject.IsInstanceValid(n)) n.QueueFree(); }; }
     static T Add<T>(T n, Vector3 pos) where T : Node3D { Game.Root?.AddChild(n); n.GlobalPosition = pos; return n; }
@@ -252,21 +285,26 @@ public static class Vfx
     /// <summary>One-shot burst of soft glowing sprites.</summary>
     public static CpuParticles3D Sparks(Vector3 pos, Gradient ramp, int count, float speed, float life, float size, float gravity = -4f, bool additive = true, float spread = 180f, Vector3? dir = null, float emitR = 0.1f, string set = "")
     {
+        using var _prof = Prof.Scope(Prof.VfxMake);
+        count = Thin(pos, count); _liveSparks += count;
         var p = new CpuParticles3D
         {
             Amount = count, Lifetime = life, OneShot = true, Explosiveness = .95f, Emitting = true, Direction = dir ?? Vector3.Up, Spread = spread,
             InitialVelocityMin = speed * .35f, InitialVelocityMax = speed, Gravity = new Vector3(0, gravity, 0), DampingMin = 1f, DampingMax = 3f,
-            Mesh = new QuadMesh { Size = new Vector2(size, size), Material = SpriteMat(additive, set) }, ColorRamp = ramp, ScaleAmountMin = .5f, ScaleAmountMax = 1.3f, ScaleAmountCurve = set is "smoke" or "fire" || (set == "" && !additive) ? Grow() : Shrink(),   // smoke and flames swell; sparks, stars and wisps shrink away
+            Mesh = Quad(size, SpriteMat(additive, set)), ColorRamp = ramp, ScaleAmountMin = .5f, ScaleAmountMax = 1.3f, ScaleAmountCurve = set is "smoke" or "fire" || (set == "" && !additive) ? Grow() : Shrink(),   // smoke and flames swell; sparks, stars and wisps shrink away
             EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = emitR, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         Spin(p, set, set is "smoke" or "fire" ? 90f : 0f);
-        Add(p, pos); Later(p, life + .4f); return p;
+        Add(p, pos); Later(p, life + .4f);
+        int n = count; Game.Root?.GetTree().CreateTimer(life + .4f, false).Connect(Timer.SignalName.Timeout, Callable.From(() => _liveSparks = Mathf.Max(0, _liveSparks - n)));
+        return p;
     }
 
     /// <summary>A light that flashes and fades.</summary>
     public static void Flash(Vector3 pos, Color c, float energy, float range, float time)
     {
-        var l = Add(new OmniLight3D { LightColor = c, LightEnergy = energy, OmniRange = range, ShadowEnabled = false }, pos);
+        if (!FlashRoom(pos)) return;
+        var l = Add(new OmniLight3D { LightColor = c, LightEnergy = energy, OmniRange = range, ShadowEnabled = false }, pos); _flashes.Add(l);
         l.CreateTween().TweenProperty(l, "light_energy", 0f, time).SetEase(Tween.EaseType.Out); Later(l, time + .05f);
     }
 

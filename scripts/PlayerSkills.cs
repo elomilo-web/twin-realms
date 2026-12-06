@@ -277,6 +277,7 @@ public partial class Player
 
     void Execute(SkillCalc c, Enemy? forced = null, bool echo = false)
     {
+        using var _prof = Prof.Scope(Prof.PlayerCast);   // frame profiler part: one spell's effect made (Prof.cs)
         var k = c.Def; var origin = MuzzlePos(); var col = Dmg.TypeColor(c.Type);
         SpellStyles.Note(c);   // F-12: impacts and beams of this skill look up its power
         if (!_castFxDone) CastFx(c, origin); _castFxDone = false;   // weapon skills and auto-casts: the cast animation plays at the impact

@@ -56,19 +56,36 @@
     "soonAfter": 0.05
   },
   "torches": {
-    "_help": "Torches and campfires (Props.cs Torch). flameFar: metres from the camera beyond which the flame and smoke particles stop (drawn and simulated); the light and the glowing ember stay. 0 = always on.",
-    "flameFar": 55
+    "_help": "Torches and campfires (Props.cs Torch). flameFar: metres from the camera beyond which the flame and smoke particles stop (drawn and simulated); the light and the glowing ember stay. 0 = always on. fogNear: metres from the camera within which a block torch lights the volumetric fog (its halo); farther ones light only the world (0 = all torches in the fog, the old way).",
+    "flameFar": 55,
+    "fogNear": 30
+  },
+  "vfx": {
+    "_help": "One-shot effects (Vfx.cs Sparks, Fx.Burst, Flash). sparkBudget: live burst sprites on screen; past half of it new bursts are thinned (down to 15%), so a spell storm on 25 monsters does not stack thousands of CPU particles. sparkFar: metres from the camera beyond which a burst is thinned by distance (down to a quarter). flashLights: at most this many flash lights at once (explosions, impacts); a new one replaces the one farthest from the camera, or is skipped when it is the farthest itself. shotLights: projectiles (fire bolts, magic shots) carrying a light at once (Projectile.cs). 0 = no caps. lootLightFar: metres from the camera where a loot drop's glow light starts fading out (over 8 m).",
+    "sparkBudget": 1500,
+    "sparkFar": 45,
+    "flashLights": 6,
+    "shotLights": 6,
+    "lootLightFar": 30
+  },
+  "floatText": {
+    "_help": "Damage numbers (Combat.cs FloatText): reused Label3Ds. max: on screen at once (past it the oldest is taken over). keep: idle labels kept for reuse.",
+    "max": 60,
+    "keep": 40
   },
   "npcs": {
-    "_help": "Villagers (Props.cs Npc). animFar: metres from the camera beyond which a villager's model stops animating (it is small there and the pose holds). animCheck: seconds between those looks. One well outside the camera's view (more than ~78 degrees off its axis) also stops; a speaking villager always animates.",
+    "_help": "Villagers (Props.cs Npc). animFar: metres from the camera beyond which a villager's model stops animating (it is small there and the pose holds). animCheck: seconds between those looks. One out of the picture (feet, middle and head all outside the view widened by enemies.viewMargin) also stops; a speaking villager always animates. drawFar: metres beyond which the villager's model is not drawn (0 = always).",
+    "drawFar": 150,
     "animFar": 60,
     "animCheck": 0.25
   },
   "enemies": {
-    "_help": "Monster cost (Enemy.cs, read through scripts/PerfCfg.cs). sleepCheck: seconds between looks for a monster asleep for distance or the active cap (zones.json maxActive); it was every tick (+-25% jitter spreads them). lodNear: metres inside which an idle monster always runs every tick. lodDist: beyond this (or out of the camera's view) an idle, unhurt monster thinks and moves only every lodEvery-th physics tick with the summed time (1 = off). offViewStill: true = an idle monster well outside the camera's view does not animate (its body's processing is paused; the pose holds and nobody sees it). Fighting monsters, puppets of a host and anything hit always run every tick.",
+    "_help": "Monster cost (Enemy.cs, read through scripts/PerfCfg.cs). sleepCheck: seconds between looks for a monster asleep for distance or the active cap (zones.json maxActive); it was every tick (+-25% jitter spreads them). lodNear: metres inside which an idle monster always runs every tick. lodDist: beyond this (or out of the camera's view) an idle, unhurt monster thinks and moves only every lodEvery-th physics tick with the summed time (1 = off). offViewStill: true = an idle monster out of the picture does not animate (its body's processing is paused; the pose holds and nobody sees it). viewMargin: 'out of the picture' = its feet, middle and head all outside the camera's real view widened by this factor (1.35 = a third past each screen edge) and more than 4 m from the camera; a monster on screen never pauses. shadowFar: metres from the camera beyond which a monster (not a boss) casts no shadow (0 = always). Fighting monsters, puppets of a host, anything hit, the dead dissolving and dev checks (Enemy.NoLod) always run every tick.",
+    "viewMargin": 1.35,
+    "shadowFar": 45,
     "sleepCheck": 0.3,
     "lodNear": 12,
-    "lodDist": 30,
+    "lodDist": 40,
     "lodEvery": 3,
     "offViewStill": true
   }

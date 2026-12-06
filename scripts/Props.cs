@@ -62,8 +62,12 @@ public partial class Torch : Node3D
         if ((_farT -= (float)delta) <= 0 && GetViewport()?.GetCamera3D() is { } cam)
         {
             _farT = .4f + GD.Randf() * .2f; float far = PerfCfg.F("torches.flameFar", 55f);
-            bool isFar = far > 0 && cam.GlobalPosition.DistanceSquaredTo(GlobalPosition) > far * far;
+            float d2 = cam.GlobalPosition.DistanceSquaredTo(GlobalPosition);
+            bool isFar = far > 0 && d2 > far * far;
             if (isFar != _far) { _far = isFar; ShowFlames(Flames && !isFar); }
+            // a block torch glows in the volumetric fog only near the camera (torches.fogNear): every lit froxel costs, and far off the halo is a few pixels
+            float fn = PerfCfg.F("torches.fogNear", 30f);
+            if (HueFlicker && fn > 0) { float fe = d2 < fn * fn ? 2.5f : 0f; if (_l.LightVolumetricFogEnergy != fe) _l.LightVolumetricFogEnergy = fe; }
         }
         // shared time-based noise (three sines per torch, phase-shifted): no per-torch state beyond the phase
         float t = Game.PlayTime, f = Mathf.Sin(t * 9f + _ph) * 0.14f + Mathf.Sin(t * 23f + _ph) * 0.07f + (HueFlicker ? Mathf.Sin(t * 3.1f + _ph * 2f) * .05f : 0f);
@@ -392,8 +396,10 @@ public partial class Npc : Node3D, IInteractable
         bool off = false;
         if (GetViewport()?.GetCamera3D() is { } cam && !Speaking)
         {
-            var c = GlobalPosition + Vector3.Up - cam.GlobalPosition; float l = c.Length();
-            off = l > PerfCfg.F("npcs.animFar", 60f) || (l > 3f && c.Dot(-cam.GlobalBasis.Z) / l < .2f);
+            float l = GlobalPosition.DistanceTo(cam.GlobalPosition), m = PerfCfg.F("enemies.viewMargin", 1.35f);   // (the monsters' screen test: Enemy.OffView)
+            off = l > PerfCfg.F("npcs.animFar", 60f) || (l > 4f && !Targeting.OnScreen(cam, GlobalPosition, out _, m) && !Targeting.OnScreen(cam, GlobalPosition + Vector3.Up, out _, m) && !Targeting.OnScreen(cam, GlobalPosition + Vector3.Up * 2f, out _, m));
+            // beyond npcs.drawFar the villager is not drawn at all (a few pixels; its model is a dozen draw calls with shadows)
+            float hf = PerfCfg.F("npcs.drawFar", 150f); if (_av != null && hf > 0) { bool show = l < hf; if (_av.Visible != show) _av.Visible = show; }
         }
         if (off == _animOff || _av == null) return;
         _animOff = off; _av.ProcessMode = off ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;

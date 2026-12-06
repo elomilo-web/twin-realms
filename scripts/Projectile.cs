@@ -91,8 +91,10 @@ public partial class Projectile : Node3D
             var trail = new CpuParticles3D { Amount = fire ? 48 : 26, Lifetime = fire ? .45f : .3f, LocalCoords = false, Gravity = new Vector3(0, fire ? 2.5f : 0f, 0), Spread = 180, InitialVelocityMin = .1f, InitialVelocityMax = fire ? 1.2f : .5f,
                 Mesh = new QuadMesh { Size = new Vector2(r * 3.6f, r * 3.6f), Material = Vfx.SpriteMat(!fire, look) }, ColorRamp = g, ScaleAmountCurve = sc, EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = r * .5f };
             Vfx.Spin(trail, look, 180f); AddChild(trail); if (!fire) _boltTrail = trail;
-            if (fire) AddChild(new OmniLight3D { LightColor = c, OmniRange = 8f, LightEnergy = 2.2f });
-            else if (Own == 'p' && _lights < 6) { _lights++; _hasLight = true; AddChild(new OmniLight3D { LightColor = c, OmniRange = 3f, LightEnergy = .8f, ShadowEnabled = false }); }
+            // lit shots: at most vfx.shotLights carry a light at once (data/perf.json), fire bolts too (a meteor or star shower lit dozens)
+            int lightCap = (int)PerfCfg.F("vfx.shotLights", 6); if (lightCap <= 0) lightCap = int.MaxValue;
+            if (fire) { if (_lights < lightCap) { _lights++; _hasLight = true; AddChild(new OmniLight3D { LightColor = c, OmniRange = 8f, LightEnergy = 2.2f }); } }
+            else if (Own == 'p' && _lights < lightCap) { _lights++; _hasLight = true; AddChild(new OmniLight3D { LightColor = c, OmniRange = 3f, LightEnergy = .8f, ShadowEnabled = false }); }
         }
         if (Vel.LengthSquared() > 0.01f && Kind == "arrow") LookAt(GlobalPosition + Vel, Vector3.Up);
     }

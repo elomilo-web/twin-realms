@@ -804,7 +804,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         Hp = MaxHp; Rescale(false); GlobalPosition = _home; ResetPhysicsInterpolation(); _state = Def.Kind == "dragon" ? State.Sleep : State.Idle; _deadT = 0; _stun = 0; Status.Clear();
         CollisionLayer = 2; CollisionMask = 1 | 2; _label.Visible = true; _body.Visible = true; _body.Rotation = Vector3.Zero; Velocity = Vector3.Zero; _flT = 0; if (_killT > 0) { _killT = 0; KillFlash(false); }
         _body.Position = Vector3.Zero; _body.Scale = Vector3.One; for (int i = 0; i < _mats.Count; i++) { _mats[i].Transparency = BaseMaterial3D.TransparencyEnum.Disabled; _mats[i].AlbedoColor = _baseCols[i]; }
-        _tk = (-1, 0, default);
+        _tk = (-1, 0, default); BodyRun(true);
     }
 
     // ---- performance (data/perf.json enemies; the frame-time bench, tools/perf.ps1)
@@ -826,18 +826,43 @@ public partial class Enemy : CharacterBody3D, IDamageable
     public static Enemy[] All { get { if (_snapDirty) { _snap = _all.ToArray(); _snapDirty = false; } return _snap; } }
     public override void _EnterTree() { if (_reg && !_all.Contains(this)) { _all.Add(this); _snapDirty = true; } }
     public override void _ExitTree() { if (_all.Remove(this)) _snapDirty = true; }
+    float _shT; bool _shOff; List<GeometryInstance3D>? _shMeshes;
+    /// <summary>
+    /// A monster farther than enemies.shadowFar from the camera casts no shadow (data/perf.json): a soft few-pixel blob that cost every
+    /// body part a draw in each of the sun's shadow splits. Checked twice a second; the meshes are listed once per body.
+    /// </summary>
+    void ShadowLod(float dt)
+    {
+        if ((_shT -= dt) > 0 || _body == null || !IsInstanceValid(_body)) return; _shT = .4f + GD.Randf() * .2f;
+        float far = PerfCfg.F("enemies.shadowFar", 45f); if (far <= 0) return;
+        var cam = GetViewport()?.GetCamera3D(); if (cam == null) return;
+        bool off = cam.GlobalPosition.DistanceSquaredTo(GlobalPosition) > far * far && !Def.Boss;
+        if (off == _shOff && _shMeshes != null) return;
+        if (_shMeshes == null || _shMeshes.Count > 0 && !IsInstanceValid(_shMeshes[0]) || (_shMeshes.Count > 0 && !_body.IsAncestorOf(_shMeshes[0])))
+        {   // (re)list the body's meshes and remember which cast shadows to begin with
+            _shMeshes = new(); foreach (var n in _body.FindChildren("*", "GeometryInstance3D", true, false)) if (n is GeometryInstance3D g && g.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off) _shMeshes.Add(g);
+            _shOff = false;
+        }
+        if (off == _shOff) return; _shOff = off;
+        foreach (var g in _shMeshes) if (IsInstanceValid(g)) g.CastShadow = off ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
+    }
     Godot.Collections.Array<Rid>? _selfEx;
     /// <summary>The ray-exclude list holding only this body, made once (each new Array crossed into the engine on every ray).</summary>
     Godot.Collections.Array<Rid> SelfEx() => _selfEx ??= new Godot.Collections.Array<Rid> { GetRid() };
-    static ulong _camFrame; static Vector3 _camPos, _camFwd; static bool _camOk;
-    /// <summary>Well outside the camera's view (more than ~78 degrees off its axis, or no camera): read once a physics frame for all monsters.</summary>
+    static ulong _camFrame; static Camera3D? _cam;
+    /// <summary>
+    /// Out of the picture: neither its feet, middle nor head fall within the camera's real view widened by enemies.viewMargin (1.35 = a third
+    /// past each screen edge), and it is more than 4 m from the camera. A monster anywhere on screen, or just off its edge, never counts.
+    /// No camera: never off view.
+    /// </summary>
     bool OffView()
     {
         ulong f = Engine.GetPhysicsFrames();
-        if (f != _camFrame) { _camFrame = f; var cam = GetViewport()?.GetCamera3D(); _camOk = cam != null; if (cam != null) { _camPos = cam.GlobalPosition; _camFwd = -cam.GlobalBasis.Z; } }
-        if (!_camOk) return false;
-        var d = GlobalPosition + Vector3.Up - _camPos; float l = d.Length();
-        return l > 1f && d.Dot(_camFwd) / l < .2f;
+        if (f != _camFrame) { _camFrame = f; _cam = GetViewport()?.GetCamera3D(); }
+        if (_cam == null || !IsInstanceValid(_cam)) return false;
+        var p = GlobalPosition; if (p.DistanceSquaredTo(_cam.GlobalPosition) < 16f) return false;
+        float m = PerfCfg.F("enemies.viewMargin", 1.35f), h = HeightM();
+        return !Targeting.OnScreen(_cam, p, out _, m) && !Targeting.OnScreen(_cam, p + Vector3.Up * h * .5f, out _, m) && !Targeting.OnScreen(_cam, p + Vector3.Up * h, out _, m);
     }
 
     // ------------------------------------------------------------------ AI
@@ -870,12 +895,13 @@ public partial class Enemy : CharacterBody3D, IDamageable
         }
         if (_asleep || (!Visible && Active)) { _asleep = false; Visible = true; if (_mdlAp != null) _mdlAp.Active = true; BodyRun(true); }
         PlateTick(dt, distP);
+        ShadowLod(dt);
         // level of detail (data/perf.json enemies): an idle monster far off or out of the camera's view thinks and moves every lodEvery-th
         // tick with the summed time (its move scaled to match), and one out of view does not animate; fights, puppets and near ones run every tick
         float lodK = 1f;
         bool idleFar = !NoLod && !Puppet && !Hunting && (_state is State.Idle or State.Sleep) && distP > PerfCfg.F("enemies.lodNear", 12f) && _launch <= 0 && _flash <= 0;
         bool offView = idleFar && OffView();
-        BodyRun(!(offView && PerfCfg.On("enemies.offViewStill")));
+        if (_state != State.Dead) BodyRun(!(offView && PerfCfg.On("enemies.offViewStill")));   // (the dead: the dissolve below decides)
         if (idleFar && (offView || distP > PerfCfg.F("enemies.lodDist", 30f)) && PerfCfg.F("enemies.lodEvery", 3f) > 1)
         {
             _lodAcc += dt; if (++_lodN < (int)PerfCfg.F("enemies.lodEvery", 3f)) return;
@@ -933,7 +959,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 _body.Position = new Vector3(0, -k * HeightM() * .5f, 0); _body.Scale = Vector3.One * (1 - k * .35f);
                 for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = _baseCols[i] with { A = 1 - k };
                 if (k >= 1 && RespawnTime <= 0) { QueueFree(); return; }
-                if (k >= 1) Visible = false;
+                if (k >= 1) { Visible = false; BodyRun(false); }   // gone until it respawns: its body stops animating too (perf)
             }
             if (_deadT > 8f)
             {
@@ -954,6 +980,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         // statuses: damage over time (mitigated by resistances only), freeze/stun, slows and roots
         // (the callback is made once per monster: a lambda here allocated a closure for every monster on every tick)
         _dotDied = false;
+        using (Prof.Scope(Prof.EnemyStatus))
         Status.Tick(dt, _dotCb ??= (type, amount, col) =>
         {
             if (_dotDied) return;
@@ -1112,6 +1139,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _kb = _kb.MoveToward(Vector3.Zero, 22f * dt);
         // the block world: monsters wade slowly through water and lava and float rather than sink like stones
         if (BlockWorld.Enabled && BlockWorld.FluidAt(GlobalPosition + Vector3.Up * .6f) != "") { spdMul *= Blocks.F("fluids.swim.enemySpeed", .55f); v.Y = Mathf.Max(v.Y, -1.5f); }
+        var _mv = Prof.Scope(Prof.EnemyMove);   // (profiler part: steering, block steps, MoveAndSlide; ends after the contact step below)
         bool navJump = NavSteer(ref move, dt); NavGrazeStuck();   // round walls and out of corners on the blocks (EnemyNav.cs)
         if (Detouring && move.LengthSquared() > .01f) _yaw = Mathf.LerpAngle(_yaw, Util.YawTo(move.X, move.Z), 1f - Mathf.Exp(-12f * dt));   // going round: face the way it walks
         MoveWant = move * spdMul;
@@ -1127,6 +1155,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (stepFloor0 && IsOnFloor() && stepY0 - GlobalPosition.Y is var stepDrop && stepDrop > .2f && stepDrop <= BlockStep.DownMax + .05f) { _stepE.Add(-stepDrop); _body.Position += Vector3.Up * stepDrop; }
         else if (BlockWorld.Enabled && !Flier) BlockStep.StickDown(this, stepFloor0);   // rolled off a block edge: down like a stair
         if (NavContactStep() is var navUp && navUp > 0) { _stepE.Add(navUp); _body.Position += Vector3.Down * navUp; }   // pressed into a step it can climb (EnemyNav.cs)
+        _mv.Dispose();
         Rotation = new Vector3(0, _yaw, 0);
         if (_legs.Count > 0)
         {
@@ -1135,7 +1164,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             _legPh = Mathf.Wrap(_legPh + hs * dt * 2.2f / Mathf.Max(0.25f, Def.R), 0, Mathf.Tau);
             for (int i = 0; i < _legs.Count; i++) { float ph = _legPh + ((i == 0 || i == 3) ? 0 : Mathf.Pi); _legs[i].Rotation = new Vector3(Mathf.Sin(ph) * 0.65f * amt, 0, 0); }
         }
-        AnimateAvatar();
+        using (Prof.Scope(Prof.EnemyAnim)) AnimateAvatar();
     }
 
     // ------------------------------------------------------------------ pets (Pet.cs): this enemy as a body only, and being bound in a Soul Cube (Cube.cs)
