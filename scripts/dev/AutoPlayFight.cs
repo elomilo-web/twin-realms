@@ -34,6 +34,14 @@ public partial class AutoPlay
     /// <summary>Fights one foe until it dies, the hero dies, or the time is up. style: "mix" (everything), "melee" (no skills), "skills".</summary>
     /// <summary>A fight is on (Fight running): the hero_stuck detector holds off (bodies, swings and staggers hold the hero by design).</summary>
     public bool FightOn;
+    /// <summary>How far under the land the hero is (null: not under it): outside dungeons, more than 3 m below both the ground and the
+    /// water there. Fights and pets are not judged down there.</summary>
+    public static float? HeroUnderLand()
+    {
+        if (!HasHero || Dungeon.Active) return null; var p = P.GlobalPosition; float g = World.GroundAt(p.X, p.Z);
+        return p.Y < g - 3f && p.Y < Lands.WaterAt(p.X, p.Z) - 3f ? g - p.Y : null;
+    }
+
     public async Task<bool> Fight(Enemy e, float timeout = 40f, string style = "mix")
     {
         if (!IsInstanceValid(e)) return true;
@@ -56,7 +64,13 @@ public partial class AutoPlay
                 if (!IsInstanceValid(e) || e.Dead || e.Hp <= 0) break;
                 if (!HasHero || P.Dead) { Timeline($"died fighting {name}"); return false; }
                 if (Ui.AnyOpen && Ui.InGame) Ui.I!.Close();
-                var to = e.GlobalPosition - P.GlobalPosition; float d = Flat(to);
+                // full 3D distance (round 17: hero and pet under the world, the wolf 70 m above, read as '0.5 m' flat)
+                var to = e.GlobalPosition - P.GlobalPosition; float d = to.Length();
+                if (HeroUnderLand() is { } under)
+                {
+                    Timeline($"fight {name}: the hero is {under:0} m under the land at {Fmt(P.GlobalPosition)} (foe {to.Y:+0;-0} m above): back to the surface, the fight not judged meanwhile");
+                    await Hop(World.OnGround(P.GlobalPosition.X, P.GlobalPosition.Z, .5f), "the hero was under the land in a fight"); lastHit = t; continue;
+                }
                 if (d > 40f) { if (!await MoveTo(() => IsInstanceValid(e) ? e.GlobalPosition : P.GlobalPosition, 12f, 20f, label: name)) break; continue; }
                 // lock on now and then (Tab), as players do in a duel
                 if (!locked && d < 15f && Rng.NextDouble() < .5) { await TapA(Inputs.Lock); locked = true; }
@@ -85,7 +99,7 @@ public partial class AutoPlay
                     await Wait(.1f); t += .1f;
                     lastHit = t;   // walking up is not 'attacking without damage' (round 12: a 46 m walk counted toward the 14 s)
                     // no headway toward the foe: escalate, never the same push for more than ~1.5 s (round 10: 30 s against a thin trunk)
-                    float nd = IsInstanceValid(e) ? Flat(e.GlobalPosition - P.GlobalPosition) : 0f;
+                    float nd = IsInstanceValid(e) ? (e.GlobalPosition - P.GlobalPosition).Length() : 0f;
                     // headway is the hero's own: a foe walking up to a held hero shrank the distance and reset the escalation before
                     // its jump stage (round 12: hero_stuck at an arena tier wall after the side-steps, no jump)
                     var hp2 = P.GlobalPosition; bool heroMoved = Flat(hp2 - approachFrom) > .3f;
@@ -130,7 +144,9 @@ public partial class AutoPlay
                 if (IsInstanceValid(e)) { if (e.DamageTaken > lastHp + .01f) { lastHp = e.DamageTaken; lastHit = t; } }
                 if (t - lastHit > 14f && IsInstanceValid(e) && !e.Dead)
                 {
-                    Issue("medium", "fight_no_damage", $"{name}: 14 s of attacks at {d:0.0} m without a point of damage (hp {e.Hp:0}/{e.MaxHp:0}, weapon {Game.D.WType()})", shotOk: true);
+                    var gap = e.GlobalPosition - P.GlobalPosition;
+                    if (Mathf.Abs(gap.Y) > 2.5f) Timeline($"fight {name}: no damage in 14 s, but the foe is {gap.Y:+0.0;-0.0} m above/below ({Flat(gap):0.0} m flat): not judged");
+                    else Issue("medium", "fight_no_damage", $"{name}: 14 s of attacks at {d:0.0} m ({Flat(gap):0.0} m flat, {gap.Y:+0.0;-0.0} m up) without a point of damage (hp {e.Hp:0}/{e.MaxHp:0}, weapon {Game.D.WType()}{(Game.D.Weapon is { } wpn && Durability.Broken(wpn) ? ", worn out" : "")})", shotOk: true);
                     lastHit = t;   // once per 14 s
                     if (style != "skills") { Hold(Inputs.Forward, true); await Wait(.4f); Hold(Inputs.Forward, false); }
                 }

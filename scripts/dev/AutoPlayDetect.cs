@@ -181,6 +181,14 @@ public partial class AutoPlay
         Say($"phase {p.Name}: {p.Fps:0} fps, worst frame {p.WorstMs:0} ms, {p.Spikes50} frames over 50 ms");
     }
     bool _lateAtStart;
+    /// <summary>A solid block within 1.5 m under a point (a floor to stand on: caves, spawner rooms).</summary>
+    static bool SolidBelow(Vector3 p)
+    {
+        if (BlockWorld.I?.Area is not { } a) return false;
+        int x = Blocks.Cell(p.X), z = Blocks.Cell(p.Z), y0 = Blocks.Cell(p.Y + .1f);
+        for (int y = y0; y >= Blocks.Cell(p.Y - 1.5f); y--) { byte id = a.Get(x, y, z); if (id != 0 && id != 255) return true; }
+        return false;
+    }
     public void Did(string what) { _ps?.Did.Add(what); Timeline("did: " + what); }
 
     // ================================================================ every frame: frame time; four times a second: the detectors
@@ -336,7 +344,8 @@ public partial class AutoPlay
                 if (e.DeadFor > 30 && !m.ToldCorpse && e.RespawnTime <= 0) { m.ToldCorpse = true; Issue("low", "corpse_not_freed", $"{nm} dead {e.DeadFor:0} s and still shown at {Fmt(pos)}"); }
                 continue;
             }
-            if (!Dungeon.Active && pos.Y < World.GroundAt(pos.X, pos.Z) - 12f && pos.Y < Lands.WaterAt(pos.X, pos.Z) - 12f && !m.Told) { m.Told = true; Issue("high", "monster_fell_out", $"{nm} is {World.GroundAt(pos.X, pos.Z) - pos.Y:0} m under the ground at {Fmt(pos)}", shotOk: true); }
+            // (a solid block under its feet: a cave or a spawner room, not out of the world; round 17, the world agent)
+            if (!Dungeon.Active && pos.Y < World.GroundAt(pos.X, pos.Z) - 12f && pos.Y < Lands.WaterAt(pos.X, pos.Z) - 12f && !m.Told && !SolidBelow(pos)) { m.Told = true; Issue("high", "monster_fell_out", $"{nm} is {World.GroundAt(pos.X, pos.Z) - pos.Y:0} m under the ground at {Fmt(pos)}", shotOk: true); }
             if (Dungeon.Active && pos.Y < Dungeon.Origin.Y - 60f && !m.Told) { m.Told = true; Issue("high", "monster_fell_out", $"{nm} fell out of the dungeon (y {pos.Y:0})"); }
             if (pos.DistanceTo(m.Pos) > .25f) { m.Pos = pos; m.MovedAt = Now; }
             float dist = Flat(pos - me);

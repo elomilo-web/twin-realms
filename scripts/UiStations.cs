@@ -143,9 +143,13 @@ public partial class Ui
         int shownMats = 0;
         foreach (var kv in d.Mats.OrderBy(k => GatherDb.Mat(k.Key).Name))
         {
-            if (kv.Value <= 0) continue; var m = GatherDb.Mat(kv.Key); string id = kv.Key; int onG = Total(id); shownMats++;
-            var cell = new ItemSlot { IconId = m.Name, Count = kv.Value - onG, Tint = m.Col, CustomMinimumSize = new Vector2(44, 44), TooltipText = $"{m.Name} x{kv.Value}{(onG > 0 ? $" ({onG} on the grid)" : "")}\nClick: put 1 on the grid   Right-click: 5" };
-            cell.Clicked += right => AddMat(id, right ? 5 : 1); mg.AddChild(cell);
+            if (kv.Value <= 0) continue; var m = GatherDb.Mat(kv.Key); string id = kv.Key; int onG = Total(id), have = kv.Value; shownMats++;
+            void MatCell()
+            {
+                var cell = new ItemSlot { IconId = m.Name, Count = have - onG, Tint = m.Col, CustomMinimumSize = new Vector2(44, 44), TooltipText = $"{m.Name} x{have}{(onG > 0 ? $" ({onG} on the grid)" : "")}\nClick: put 1 on the grid   Right-click: 5" };
+                cell.Clicked += right => AddMat(id, right ? 5 : 1); mg.AddChild(cell);
+            }
+            if (shownMats <= 36) MatCell(); else Later(mg, MatCell);   // (a long materials list: the rest over the next frames, round 17)
         }
         if (shownMats == 0) CraftHint(left, "Your pack holds no materials yet.", 13);
 
@@ -197,11 +201,18 @@ public partial class Ui
         var ls = Scroll(book, 370); ls.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled; var list = Inner(ls); list.AddThemeConstantOverride("separation", 4);
         if (recs.Count == 0) CraftHint(list, empty);
         else if (only && canMake == 0) CraftHint(list, "Nothing you can make right now. Untick Only craftable to see every recipe and what it needs.");
-        string lastGroup = "";
+        // autoplay round 17: a long book (rebuilt after every click) made 180-380 ms frames; the first entries are built now, the rest a
+        // few ms a frame after (Later, as the shop list does)
+        string lastGroup = ""; int built = 0;
         foreach (var r0 in recs)
         {
             var r = r0; if (only && !Makeable(r)) continue;   // the switch hides what cannot be made now (the grid still finds every recipe)
-            if (r.Group != "" && r.Group != lastGroup) { lastGroup = r.Group; Lbl(r.Group, 12, UiTheme.Highlight, list); }
+            string? grp = null; if (r.Group != "" && r.Group != lastGroup) { lastGroup = r.Group; grp = r.Group; }
+            if (built++ < 14) BookEntry(r, grp); else Later(list, () => BookEntry(r, grp));
+        }
+        void BookEntry(CraftRec r, string? grp)
+        {
+            if (grp != null) Lbl(grp, 12, UiTheme.Highlight, list);
             bool ok = r.Blocked == null && CanPay(r.Cost), on = r == cur;
             var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
             pc.AddThemeStyleboxOverride("panel", UiTheme.Box(ok ? new Color(.2f, .16f, .1f, .92f) : new Color(.07f, .06f, .06f, .85f), on ? UiTheme.Highlight : ok ? new Color(.55f, .46f, .3f, .8f) : new Color(.3f, .26f, .22f, .6f), on ? 2 : 1, 6, 4));

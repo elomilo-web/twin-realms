@@ -35,7 +35,17 @@ public partial class AutoPlay
     public async Task Hop(Vector3 at, string why)
     {
         Shortcuts++; Timeline($"short-cut teleport to ({at.X:0},{at.Y:0},{at.Z:0}): {why}");
-        ReleaseAll(); P.Teleport(at, P.Rotation.Y); await Wait(.4f); await GroundReady(at);
+        ReleaseAll();
+        // a long hop (round 17: 800 m, no load screen, into a hill whose chunk was not built: the hero fell under the world): wait for the
+        // target's ground (5 s at most), then stand him on it (World.StandAt) unless the target is well above it (a sky island, a roof)
+        if (!Dungeon.Active && BlockWorld.I != null && Flat(at - P.GlobalPosition) > 200f)
+        {
+            double tw = Now; await Until(() => BlockWorld.I == null || BlockWorld.I.ReadyAround(at, 1), 5f, .1f);
+            float stand = World.StandAt(at.X, at.Z);
+            if (at.Y < stand + 20f) at = new Vector3(at.X, Mathf.Max(at.Y, stand + .2f), at.Z);
+            Timeline($"long hop: ground {(BlockWorld.I?.ReadyAround(at, 1) == true ? "ready" : "not ready")} after {Now - tw:0.0} s, placed at y {at.Y:0.0} (stand {stand:0.0})");
+        }
+        P.Teleport(at, P.Rotation.Y); await Wait(.4f); await GroundReady(at);
         await Landed("hop");
     }
     /// <summary>After any teleport, fast travel or portal: waits until the loading screen has lifted and the hero stands on the floor (5 s

@@ -87,7 +87,9 @@ public partial class AutoPlay
             int inPack = d.Inv.Count(x => ReferenceEquals(x, it));
             if (inPack != 1) Issue("high", inPack == 0 ? "item_vanished" : "item_duplicated", $"taking off {it.Name} ({slot}) put it in the pack {inPack} times");
             string sigOff = StatSig(d);
-            if (sigOff == sig0 && (it.Dmg != 0 || it.Def != 0 || it.Hp != 0 || it.Mp != 0)) Issue("medium", "gear_no_stat_change", $"taking off {it.Name} ({slot}: dmg {it.Dmg} def {it.Def} hp {it.Hp} mp {it.Mp}) did not change the hero's numbers ({sig0})");
+            // (a worn-out item gives no stats while worn, A-13: taking it off changes nothing; round 17's dmg 2 katana was one)
+            if (Durability.Broken(it)) Timeline($"inventory: {it.Name} is worn out (no stats while worn): the stat change is not judged");
+            else if (sigOff == sig0 && (it.Dmg != 0 || it.Def != 0 || it.Hp != 0 || it.Mp != 0)) Issue("medium", "gear_no_stat_change", $"taking off {it.Name} ({slot}: dmg {it.Dmg} def {it.Def} hp {it.Hp} mp {it.Mp}) did not change the hero's numbers ({sig0})");
             var back = Descendants(OpenPanel()).OfType<ItemSlot>().FirstOrDefault(c => ReferenceEquals(c.Item, it) && c.Empty == "");
             if (back == null) { Issue("high", "pack_item_not_shown", $"{it.Name} is in the pack but no pack cell shows it"); d.Eq[slot] = it; d.Inv.Remove(it); badSlots.Add(slot); continue; }
             await Click(back, "pack: wear " + it.Name);
@@ -203,10 +205,17 @@ public partial class AutoPlay
         await Click(sellTab, "shop: Sell tab"); await Wait(.5f);
         // the row of this item: a "Sell Ng" button beside its name
         Button? sb = null;
-        foreach (var b in Buttons(OpenPanel()).Where(b => ButtonText(b).StartsWith("Sell ") && ButtonText(b).EndsWith("g") && !ButtonText(b).StartsWith("Sell all")))
+        // (round 17: climbing three parents reached the whole list, so the first material row "matched" and a material was sold: the row
+        // is the nearest parent holding exactly one Sell button)
+        static bool IsSell(Button b) => ButtonText(b).StartsWith("Sell ") && ButtonText(b).EndsWith("g") && !ButtonText(b).StartsWith("Sell all");
+        foreach (var b in Buttons(OpenPanel()).Where(IsSell))
         {
-            Node? row = b.GetParent(); for (int up = 0; up < 3 && row != null; up++, row = row.GetParent())
+            Node? row = b.GetParent();
+            while (row != null && Descendants(row).OfType<Button>().Count(IsSell) == 1)
+            {
                 if (Descendants(row).OfType<Label>().Any(l => l.Text.Contains(it.Name))) { sb = b; break; }
+                row = row.GetParent();
+            }
             if (sb != null) break;
         }
         if (sb == null) { Issue("medium", "shop_item_not_listed", $"the shop's Sell tab shows no row for {it.Name} (pack {d.Inv.Count})", shotOk: true); await CloseMenu("shop"); Cover("sell an item", "ran: the item was not listed"); return; }
@@ -251,7 +260,9 @@ public partial class AutoPlay
     Vector3I? PutBlockAhead(byte id)
     {
         if (BlockWorld.I?.Area is not { } a || id == 0) return null;
-        var f = P.Facing(); var fwd = new Vector3(f.X, 0, f.Z).Normalized();
+        // ahead of the camera, not the body (round 17: the block went where the hero faced, the crosshair looked elsewhere, and one
+        // 0.5 rad turn per try was too little to bring it round)
+        var fwd = new Vector3(-Mathf.Sin(Yaw), 0, -Mathf.Cos(Yaw));
         foreach (float dist in new[] { 2f, 2.6f, 1.6f })
         {
             var at = P.GlobalPosition + fwd * dist; int x = Blocks.Cell(at.X), z = Blocks.Cell(at.Z), y0 = Blocks.Cell(P.GlobalPosition.Y + .2f);
@@ -296,7 +307,7 @@ public partial class AutoPlay
                 cell = PutBlockAhead(Blocks.Id(def.Block));
                 if (cell == null) { Cover("craft at " + st, "skipped: no free cell for its block"); return; }
                 Timeline($"craft {st}: dev: set a {def.Block} block at {cell} (as a placed station)"); await Wait(.3f);
-                LookAtPoint(Blocks.Centre(cell.Value.X, cell.Value.Y, cell.Value.Z)); await Wait(.25f);
+                await AimAtBlock(cell.Value, def.Name);
                 await TapA(Inputs.Use);
                 byPlayer = await Until(() => Ui.AnyOpen && Ui.I!.PanelName == "craft", 1.5f, .05f);
                 if (!byPlayer) Issue("medium", "station_use_failed", $"Interact facing the {def.Name} block ({Flat(Blocks.Centre(cell.Value.X, cell.Value.Y, cell.Value.Z) - P.GlobalPosition):0.0} m) did not open it; prompt '{P.Prompt}'", shotOk: true);
@@ -335,6 +346,14 @@ public partial class AutoPlay
             if (cell is { } c && BlockWorld.I != null) BlockWorld.I.Change(c.X, c.Y, c.Z, 0);
         }
     }
+    /// <summary>Turns the crosshair onto a block a few frames, as a hand on the mouse does, until the game shows its Interact prompt.</summary>
+    async Task AimAtBlock(Vector3I c, string what)
+    {
+        var at = Blocks.Centre(c.X, c.Y, c.Z);
+        for (int i = 0; i < 30; i++) { LookAtPoint(at); await Frame(); if (i >= 3 && P.Prompt.Contains("Use")) break; }
+        await Wait(.1f);
+        Timeline($"aim at the {what} block: prompt '{P.Prompt}'");
+    }
     static string Trim(string s, int n) => s.Length <= n ? s : s[..n] + "...";
 
     async Task CookOne()
@@ -353,7 +372,7 @@ public partial class AutoPlay
             bool byPlayer = await Until(() => Ui.AnyOpen && Ui.I!.PanelName == "cooking_fire", 1.5f, .05f);
             if (!byPlayer)
             {
-                LookAtPoint(Blocks.Centre(cell.Value.X, cell.Value.Y, cell.Value.Z)); await Wait(.3f); await TapA(Inputs.Use);
+                await AimAtBlock(cell.Value, "cooking station"); await TapA(Inputs.Use);
                 byPlayer = await Until(() => Ui.AnyOpen && Ui.I!.PanelName == "cooking_fire", 1.5f, .05f);
             }
             if (!byPlayer)
@@ -423,8 +442,11 @@ public partial class AutoPlay
         {
             if (await OpenByKey("journal", Inputs.Journal))
             {
+                // the Active tab (the journal keeps the tab last looked at; the menus phase may have left it on Finished), and the card's
+                // title is in capitals (round 17 read it case-sensitively)
+                if (Buttons(OpenPanel()).FirstOrDefault(b => ButtonText(b).StartsWith("Active")) is { } actTab) { await Click(actTab, "journal: Active"); await Wait(.3f); }
                 await Wait(.3f); string jt = AllText(OpenPanel());
-                if (!jt.Contains(q.Name)) Issue("medium", "quest_not_in_journal", $"the journal does not show the active quest '{q.Name}'", shotOk: true);
+                if (!jt.Contains(q.Name, StringComparison.OrdinalIgnoreCase)) Issue("medium", "quest_not_in_journal", $"the journal does not show the active quest '{q.Name}'", shotOk: true);
                 await CloseMenu("journal");
             }
             if (!Quests.Active().Contains(q)) Issue("high", "quest_not_tracked", $"'{q.Name}' is active but not in Quests.Active (the tracker's list)");
@@ -432,11 +454,18 @@ public partial class AutoPlay
             Timeline($"quest tracker: the HUD {(hud.Contains(q.Name) ? "shows" : "has no label with")} '{q.Name}' (it may draw its text)");
         }
         // ---- the objective: kill what it asks
+        // (round 17: a level 58 Warchief with 14 447 hp, among the village's training dummies, against a worn-out blade: never killed. The
+        // quest counts the kind, not the level: low-level foes, on open ground, with the weapon mended)
         string type = q.MatchType != "" ? q.MatchType : "wolf"; int kills = 0;
+        if (Game.Q(q.Id).S == 1)
+        {
+            var (fs, fsT) = await WalkableOpenGround(P.GlobalPosition.X, P.GlobalPosition.Z, 25f, "open ground for the quest fight"); await MoveTo(fs, 3f, fsT, label: "open ground for the quest fight");
+            if (d.Weapon is { } wq && Durability.Broken(wq)) { wq.Dur = -1; Game.Notify(); Timeline($"dev: {wq.Name} mended (it was worn out)"); }
+        }
         while (Game.Q(q.Id).S == 1 && Left > 25)
         {
             int n0 = Game.Q(q.Id).N;
-            var e = SpawnFoe(type, Math.Max(1, d.Level - 2), 7f, wake: true); await Wait(.3f);
+            var e = SpawnFoe(type, Math.Clamp(d.Level - 2, 1, 5), 7f, wake: true); await Wait(.3f);
             await Fight(e, Mathf.Min(25f, Left - 20f));
             if (!IsInstanceValid(e) || e.Dead)
             {
@@ -643,7 +672,8 @@ public partial class AutoPlay
         // ---- it follows: a 15 m walk
         var dir = P.Facing(); var goal = P.GlobalPosition + new Vector3(dir.X, 0, dir.Z).Normalized() * 15f;
         await MoveTo(goal, 1.5f, 10f, sprint: false, shortcut: false, label: "a walk with the pet", report: false);
-        bool follows = await Until(() => PetWorld.Out is { } o && IsInstanceValid(o) && Flat(o.GlobalPosition - P.GlobalPosition) < 8f, 6f);
+        bool follows = await Until(() => PetWorld.Out is { } o && IsInstanceValid(o) && o.GlobalPosition.DistanceTo(P.GlobalPosition) < 8f, 6f);
+        if (HeroUnderLand() is { } und) { Cover("pet", $"ran: caught; the hero ended {und:0} m under the land, follow and fight not judged"); return; }
         if (!follows) Issue("high", "pet_not_following", $"after a {Flat(goal - spot):0} m walk the pet is {(PetWorld.Out is { } o2 && IsInstanceValid(o2) ? Flat(o2.GlobalPosition - P.GlobalPosition).ToString("0.0") + " m" : "not")} away", shotOk: true);
         // ---- it fights: a foe on the hero, the hero idle (and unhurt)
         bool fought = false; bool god = Admin.God;
@@ -655,7 +685,9 @@ public partial class AutoPlay
                 var foe = SpawnFoe("wolf", Math.Max(1, d.Level - 1), 4f, wake: true); await Wait(.4f); float hp0 = foe.Hp;
                 fought = await Until(() => !IsInstanceValid(foe) || foe.Dead || foe.Hp < hp0 - .5f, 14f);
                 await Shot("pet_fight");
-                if (!fought) Issue("high", "pet_not_fighting", $"the pet did not hurt a wolf attacking the idle hero in 14 s (pet {(PetWorld.Out is { } o3 && IsInstanceValid(o3) ? Flat(o3.GlobalPosition - foe.GlobalPosition).ToString("0.0") + " m from it" : "not out")})", shotOk: true);
+                string petAt = PetWorld.Out is { } o3 && IsInstanceValid(o3) && IsInstanceValid(foe) ? $"{o3.GlobalPosition.DistanceTo(foe.GlobalPosition):0.0} m from it ({foe.GlobalPosition.Y - o3.GlobalPosition.Y:+0.0;-0.0} m up)" : "not out";
+                if (!fought && (HeroUnderLand() != null || (IsInstanceValid(foe) && Mathf.Abs(foe.GlobalPosition.Y - P.GlobalPosition.Y) > 3f))) Timeline($"pet: no damage in 14 s, but the hero is under the land or the wolf far above/below (pet {petAt}): not judged");
+                else if (!fought) Issue("high", "pet_not_fighting", $"the pet did not hurt a wolf attacking the idle hero in 14 s (pet {petAt})", shotOk: true);
                 if (IsInstanceValid(foe) && !foe.Dead) await Fight(foe, Mathf.Min(15f, Left - 5f));
             }
             finally { Admin.God = god; }
