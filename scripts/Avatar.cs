@@ -954,7 +954,69 @@ public partial class Avatar : Node3D
     }
     static AnimationLibrary LibraryBuild(string key, Skeleton3D target)
     {
-        AnimationLibrary lib;
+        foreach (var _ in LibrarySteps(key, target, int.MaxValue)) { }
+        return _libs[key];
+    }
+
+    // ---- the first clip library built ahead, a few clips a frame (the title screen: WarmClips), so the creator's first body finds it ready
+    static bool _warmStarted; static Resource? _bakedRef;   // (the clips file kept referenced so it stays cached)
+    static IEnumerator<int>? _warm; static Skeleton3D? _warmSk; static Node3D? _warmBody; static string _warmSig = "", _warmKey = "";
+    /// <summary>
+    /// Starts building the clip library of the chibi rig in the background of the title screen: data/perf.json avatarWarmClips clips a
+    /// frame (default 6) on host's process frames. Idempotent; a body built meanwhile simply builds its own (the first one done is kept).
+    /// </summary>
+    public static void WarmClips(Node host)
+    {
+        if (_warm != null || host == null || !GodotObject.IsInstanceValid(host) || !host.IsInsideTree() || !KayKit) return;
+        string model = "";
+        if (KayCfg is { } k && k.TryGetProperty("byClass", out var bc) && bc.ValueKind == JsonValueKind.Object)
+            foreach (var p in bc.EnumerateObject()) { model = KayValue(p.Value, 0).model; if (model != "") break; }
+        if (model == "" && KayCfg is { } k2) model = S(k2, "default");
+        string path = model != "" ? KayPath(model) : "";
+        if (path == "" || !ResourceLoader.Exists(path) || _libs.ContainsKey("kk_" + model)) return;
+        // the model and the baked clips are loaded on a worker first (Ui.WarmHeroModels loads the models one at a time; the clips
+        // file is asked for here): a plain load of either on the main thread would be a hitch of its own
+        bool baked = !UseSources && ResourceLoader.Exists(Baked);
+        if (_warmStarted) return; _warmStarted = true;
+        if (baked && !ResourceLoader.HasCached(Baked)) ResourceLoader.LoadThreadedRequest(Baked);
+        _warm = Enumerable.Empty<int>().GetEnumerator();   // (marks the warm-up as under way)
+        var tree = host.GetTree(); long t0 = 0; int waited = 0;
+        bool BakedReady() => !baked || ResourceLoader.HasCached(Baked) || ResourceLoader.LoadThreadedGetStatus(Baked) == ResourceLoader.ThreadLoadStatus.Loaded;
+        void Step()
+        {
+            if (_warm == null) { tree.ProcessFrame -= Step; return; }
+            if (_warmSk == null)
+            {   // phase 1: wait (up to ~20 s) for the model (Ui.WarmHeroModels) and the clips file, then one frame to make the rig
+                if ((!ResourceLoader.HasCached(path) || !BakedReady()) && ++waited < 1200) return;
+                if (baked && !ResourceLoader.HasCached(Baked) && ResourceLoader.LoadThreadedGetStatus(Baked) == ResourceLoader.ThreadLoadStatus.Loaded) _bakedRef = ResourceLoader.LoadThreadedGet(Baked);
+                var body = GD.Load<PackedScene>(path)?.Instantiate<Node3D>();
+                if (body == null || body.FindChild("Skeleton3D", true, false) is not Skeleton3D sk) { body?.Free(); tree.ProcessFrame -= Step; _warm = null; return; }
+                _warmBody = body; _warmSk = sk; _warmKey = "kk_" + model; _warmSig = SkelSig(sk);
+                _warm = LibrarySteps(_warmKey, sk, Mathf.Max(1, (int)PerfCfg.F("avatarWarmClips", 6f))).GetEnumerator();
+                t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                return;
+            }
+            if (_libBySig.ContainsKey(_warmSig)) { tree.ProcessFrame -= Step; WarmDone(); return; }   // a body built it first
+            bool more; try { more = _warm.MoveNext(); } catch (Exception e) { GD.PushWarning("[AVATAR] clip warm-up: " + e.Message); more = false; }
+            if (more) return;
+            tree.ProcessFrame -= Step;
+            if (_libs.ContainsKey(_warmKey) && !_libBySig.ContainsKey(_warmSig)) _libBySig[_warmSig] = _warmKey;
+            GD.Print($"[AVATAR] clips warmed for {_warmKey} over {(System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0} ms of frames");
+            WarmDone();
+        }
+        tree.ProcessFrame += Step;
+    }
+    static void WarmDone()
+    {
+        _warm = null; _warmSk = null;
+        if (_warmBody != null && GodotObject.IsInstanceValid(_warmBody)) _warmBody.Free();
+        _warmBody = null;
+    }
+
+    /// <summary>The library build in steps: yields after every perStep clips copied and after each sliced attack; the last step stores it.</summary>
+    static IEnumerable<int> LibrarySteps(string key, Skeleton3D target, int perStep)
+    {
+        AnimationLibrary lib; int done = 0;
         int tp = target.FindBone("pelvis"); float tgt = tp >= 0 ? target.GetBoneRest(tp).Origin.Z : 1f;
         if (!UseSources && ResourceLoader.Exists(Baked) && GD.Load<AnimationLibrary>(Baked) is { } baked)
         {
@@ -967,6 +1029,7 @@ public partial class Avatar : Node3D
                 for (int t = 0; t < a.GetTrackCount(); t++) if (a.TrackGetType(t) == Animation.TrackType.Position3D)
                         for (int i = 0; i < a.TrackGetKeyCount(t); i++) a.TrackSetKeyValue(t, i, (Vector3)a.TrackGetKeyValue(t, i) * k);
                 lib.AddAnimation(n, a);
+                if (++done % perStep == 0) yield return done;
             }
             // clips the game now plays that the baked file does not have yet: merged from the source libraries where they exist (the editor,
             // a dev build). The release build has no sources: re-bake (godot --headless --path . -- --bake-anims) so it gets them.
@@ -979,10 +1042,11 @@ public partial class Avatar : Node3D
             }
         }
         else lib = Merge(tgt, null);
-        AddAttackAnims(lib);
+        foreach (var _ in AttackAnimSteps(lib)) if (perStep != int.MaxValue) yield return ++done;
+        if (perStep != int.MaxValue) yield return ++done;
         MeasureStrides(key, lib, target);
         GD.Print($"[AVATAR] {key}: {lib.GetAnimationList().Count} clips");
-        _libs[key] = lib; return lib;
+        _libs[key] = lib;
     }
 
     /// <summary>--list-anims: prints every clip name in the source animation libraries (to pick names for "clips").</summary>
@@ -1076,9 +1140,11 @@ public partial class Avatar : Node3D
     public static string TwoHandAnim(string id) =>
         Cfg.TryGetProperty("twoHandAnims", out var m) && S(m, id) is { Length: > 0 } t && AttackDefs().ContainsKey(t) ? t : id;
     /// <summary>Cuts every attack animation out of its source clip (sampled at 30 frames a second) and adds it to the library.</summary>
-    static void AddAttackAnims(AnimationLibrary lib)
+    static void AddAttackAnims(AnimationLibrary lib) { foreach (var _ in AttackAnimSteps(lib)) { } }
+    /// <summary>AddAttackAnims one attack at a time (yields after each one cut), for the warm-up spread over frames.</summary>
+    static IEnumerable<int> AttackAnimSteps(AnimationLibrary lib)
     {
-        foreach (var (id, d) in AttackDefs())
+        foreach (var (id, d) in AttackDefs().ToList())
         {
             if (!lib.HasAnimation(d.Clip) || lib.HasAnimation(AtkName(id))) continue;
             var src = lib.GetAnimation(d.Clip); float len = (float)src.Length, t0 = Mathf.Clamp(d.From, 0, 1) * len, t1 = Mathf.Clamp(d.To, 0, 1) * len;
@@ -1098,6 +1164,7 @@ public partial class Avatar : Node3D
             }
             SliceRootCurve(src, a, t0, t1, d.Reverse);   // the slice of a root-motion clip keeps its travel timing
             lib.AddAnimation(AtkName(id), a);
+            yield return 1;
         }
     }
     /// <summary>

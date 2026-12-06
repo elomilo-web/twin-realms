@@ -1076,7 +1076,7 @@ public partial class Ui : CanvasLayer
     {
         using var _w = Work("ShowTitle");
         InGame = false; Input.MouseMode = Input.MouseModeEnum.Visible;
-        if (!_slotInit) { _slotInit = true; Game.Slot = Game.File().Last; WarmHeroModels(); }
+        if (!_slotInit) { _slotInit = true; Game.Slot = Game.File().Last; WarmHeroModels(); Avatar.WarmClips(this); }
         var v = Frame("title", "TWIN REALMS", new Vector2(1060, 640), ShowTitle);
         Row(v, "Two worlds. One hero. Press R to cross between Light and Shadow.", Dim, 15);
         var top = new HBoxContainer(); v.AddChild(top); top.AddThemeConstantOverride("separation", 8);

@@ -758,6 +758,9 @@ public partial class Enemy : CharacterBody3D, IDamageable
     /// <summary>Stamps this enemy's damage type and on-hit statuses onto a hit against the player.</summary>
     public HitInfo OnHit(HitInfo h) { h.Type = Def.DmgType; h.Attacker ??= this; if (Def.OnHit != null) foreach (var kv in Def.OnHit) h.With(kv.Key, kv.Value); return h; }
 
+    /// <summary>Every point of damage this monster has taken (blows and damage over time), whatever it healed meanwhile: dev checks
+    /// read hits from this, since net health hides them on a boss that heals (Scarletta's rot wave heals her ~270 hp a second for 8 s).</summary>
+    public float DamageTaken;
     public void TakeHit(HitInfo h)
     {
         if (Dead) return;
@@ -774,7 +777,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (Duelist && !DuelHit(h, ref dmg)) return;   // dodged, immune, or soaked by the Eclipse barrier
         if (Scarletta) ScarHitTaken(ref dmg);          // the Bloom counts it; broken, she takes more
         if (IsRaid) RaidHitTaken(ref dmg);             // exposed raid bosses take more (EnemyRaid.cs)
-        Hp -= dmg; _flash = 0.12f; NoteDamage(h, dmg);
+        Hp -= dmg; DamageTaken += dmg; _flash = 0.12f; NoteDamage(h, dmg);
         if (h.Attacker is Pet byPet && AggroHero == null && GD.Randf() < PetDb.R("aggroSwitchChance", .45f)) { PetFoe = byPet; _petAggroT = PetDb.R("aggroSwitchTime", 6f); _heroT = 0; }
         // stagger (decided here, on the host/owner): a big hit or crit cancels the wind-up; bosses only every Nth qualifying hit
         // poise (decided here, on the host/owner; EnemyStrike.cs): blows wear it down, a broken poise staggers it and cancels its swing
@@ -1086,7 +1089,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             if (_dotDied) return;
             if (Scarletta && type == "poison") { int hn = Mathf.Max(1, Mathf.RoundToInt(amount)); Hp = Mathf.Min(MaxHp, Hp + hn); FloatText.Spawn(this, GlobalPosition + new Vector3(GD.Randf() - .5f, HeightM() + 0.1f, 0), "+" + hn, new Color(.5f, 1f, .4f), 0.7f); return; }   // rot feeds her
             float d = type == "true" ? amount : amount * (1 - Mathf.Clamp(ResPct(type), -100, 90) / 100f) * Status.TakenMul;
-            int n = Mathf.Max(1, Mathf.RoundToInt(d)); Hp -= n; FloatText.Spawn(this, GlobalPosition + new Vector3(GD.Randf() - .5f, HeightM() + 0.1f, 0), n.ToString(), col, 0.7f);
+            int n = Mathf.Max(1, Mathf.RoundToInt(d)); Hp -= n; DamageTaken += n; FloatText.Spawn(this, GlobalPosition + new Vector3(GD.Randf() - .5f, HeightM() + 0.1f, 0), n.ToString(), col, 0.7f);
             if (Hp <= 0) { _dotDied = true; Die(null); }
         });
         if (_dotDied) return;

@@ -35,7 +35,7 @@ public partial class AutoPlay
     public async Task<bool> Fight(Enemy e, float timeout = 40f, string style = "mix")
     {
         if (!IsInstanceValid(e)) return true;
-        string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.Hp, lastHit = 0; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
+        string name = e.Def.N; float t = 0, hp0 = e.Hp, lastHp = e.DamageTaken, lastHit = 0; int kills0 = Game.D.Kills; float myHp0 = P.Hp;
         float reach = RangedHero ? 9f : 2.3f; bool locked = false;
         float approachBest = float.MaxValue, approachStuck = 0; int stuckStage = 0;
         // a foe at 0 hp or below that is not dead: its kill was already paid (Enemy.Die ran) but its state was set back to alive afterwards
@@ -112,7 +112,8 @@ public partial class AutoPlay
                 else if (r < .84) spent = await SideStep();
                 else { await TapA(Inputs.Attack, .9f); Swings += 2; spent = .9f; }   // held: the chain on repeat
                 t += spent;
-                if (IsInstanceValid(e)) { if (e.Hp < lastHp - .01f) { lastHp = e.Hp; lastHit = t; } }
+                // damage dealt, not net health: a boss healing itself (Scarletta's rot wave) hides real hits from a health check
+                if (IsInstanceValid(e)) { if (e.DamageTaken > lastHp + .01f) { lastHp = e.DamageTaken; lastHit = t; } }
                 if (t - lastHit > 14f && IsInstanceValid(e) && !e.Dead)
                 {
                     Issue("medium", "fight_no_damage", $"{name}: 14 s of attacks at {d:0.0} m without a point of damage (hp {e.Hp:0}/{e.MaxHp:0}, weapon {Game.D.WType()})", shotOk: true);
