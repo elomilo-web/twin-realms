@@ -18,6 +18,8 @@ namespace TwinRealms;
 public partial class Ui
 {
     static readonly Dictionary<string, string> _catLast = new(), _catFind = new();
+    /// <summary>The id of the All chip (every category at once).</summary>
+    const string AllCat = "*all";
     CatView? _catView;
 
     sealed class CatView
@@ -40,9 +42,13 @@ public partial class Ui
     {
         var cv = new CatView { Key = key, Word = word }; _catView = cv;
         var flow = new HFlowContainer(); flow.AddThemeConstantOverride("h_separation", 4); flow.AddThemeConstantOverride("v_separation", 4); head.AddChild(flow); cv.Flow = flow;
+        // 2026-12-06 (the owner: "an option for show all as well as categories"): the All chip comes first and is what a list opens on
+        // the first time; it shows every category, each under its name
+        var allB = Btn("All", () => { _catLast[key] = AllCat; CatRefresh(cv); }, true); allB.FocusMode = Control.FocusModeEnum.None; allB.TooltipText = "Show everything";
+        flow.AddChild(allB); cv.Chips[AllCat] = allB;
         foreach (var (id, name) in cats)
         {
-            if (cv.Chips.ContainsKey(id)) continue;
+            if (cv.Chips.ContainsKey(id) || id == AllCat) continue;
             var box = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; box.AddThemeConstantOverride("separation", 6); box.SetMeta("cat", id); list.AddChild(box);
             var hl = Lbl(name.ToUpperInvariant(), 12, UiTheme.Highlight, box); hl.Visible = false;
             cv.Cats.Add((id, name, box, hl));
@@ -100,18 +106,19 @@ public partial class Ui
             });
             counts[id] = n;
         }
-        string cur = _catLast.GetValueOrDefault(cv.Key, "");
-        if (!counts.ContainsKey(cur)) cur = cv.Cats.FirstOrDefault(c => counts[c.Id] > 0).Id ?? cv.Cats[0].Id;
-        int shown = 0;
+        string cur = _catLast.GetValueOrDefault(cv.Key, AllCat);   // (first time: All)
+        if (cur != AllCat && !counts.ContainsKey(cur)) cur = AllCat;
+        bool every = f != "" || cur == AllCat; int shown = 0, sum = 0;
         foreach (var (id, name, box, head) in cv.Cats)
         {
-            bool vis = f != "" ? counts[id] > 0 : id == cur; box.Visible = vis; head.Visible = f != "" && vis; if (vis) shown += counts[id];
+            bool vis = every ? counts[id] > 0 : id == cur; box.Visible = vis; head.Visible = every && vis && cv.Cats.Count > 1; if (vis) shown += counts[id]; sum += counts[id];
             if (cv.Chips.TryGetValue(id, out var b))
             {
                 b.Text = $"{name}  {counts[id]}"; Mark(b, f == "" && id == cur);
                 b.Modulate = counts[id] > 0 || (f == "" && id == cur) ? Colors.White : new Color(1, 1, 1, .5f);
             }
         }
+        if (cv.Chips.TryGetValue(AllCat, out var ab)) { ab.Text = $"All  {sum}"; Mark(ab, f == "" && cur == AllCat); }
         if (cv.Flow != null) cv.Flow.Visible = cv.Cats.Count > 1 || f != "";
         if (cv.Count != null) { cv.Count.Text = $"{okAll} of {all} {cv.Word}"; cv.Count.AddThemeColorOverride("font_color", okAll > 0 ? Good : Dim); }
         if (cv.Empty != null)
@@ -129,7 +136,7 @@ public partial class Ui
             if (n is Control k && k.HasMeta("cat"))
             {
                 string id = k.GetMeta("cat").AsString(); bool was = k.Visible && c.IsVisibleInTree();
-                _catLast[cv.Key] = id; _catFind[cv.Key] = ""; UiPrefs.CraftableOnly = UiPrefs.CraftableOnly && c.GetMeta("ok", true).AsBool();
+                if (_catLast.GetValueOrDefault(cv.Key, AllCat) != AllCat) _catLast[cv.Key] = id; _catFind[cv.Key] = ""; UiPrefs.CraftableOnly = UiPrefs.CraftableOnly && c.GetMeta("ok", true).AsBool();   // (All already shows every category)
                 CatRefresh(cv); return !was;
             }
         return false;

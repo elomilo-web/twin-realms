@@ -200,7 +200,7 @@ public partial class Ui
             var cb = Btn(r.Btn, () => Smithed(() => Craft(1))); cb.CustomMinimumSize = new Vector2(110, 34); cb.Disabled = !ok; cb.AddThemeColorOverride("font_color", ok ? UiTheme.Highlight : Dim); br.AddChild(cb);
             if (r.Repeat)
             {
-                int many = direct ? 5 : Math.Max(curTimes, 5); var c5 = Btn($"{r.Btn} x{(direct || curTimes <= 1 ? 5 : curTimes)}", () => Smithed(() => { if (direct || curTimes > 1) Craft(direct ? 5 : curTimes); else { for (int k = 0; k < 5; k++) { if (cur == null || !CanPay(cur.Cost)) break; if (GridEmpty()) Fill(cur); if (!cur.Do()) break; CraftedLife(cur); } GridClear(); if (cur != null && CanPay(cur.Cost)) Fill(cur); Sfx.UiConfirm(); Re(); } }));
+                int many = direct ? 5 : Math.Max(curTimes, 5); var c5 = Btn($"{r.Btn} x{(direct || curTimes <= 1 ? 5 : curTimes)}", () => Smithed(() => Sfx.Batched(() => { if (direct || curTimes > 1) Craft(direct ? 5 : curTimes); else { for (int k = 0; k < 5; k++) { if (cur == null || !CanPay(cur.Cost)) break; if (GridEmpty()) Fill(cur); if (!cur.Do()) break; CraftedLife(cur); } GridClear(); if (cur != null && CanPay(cur.Cost)) Fill(cur); Sfx.UiConfirm(); Re(); } })));   // (one of each sound for the batch)
                 c5.CustomMinimumSize = new Vector2(110, 34); c5.Disabled = !ok; c5.AddThemeColorOverride("font_color", ok ? UiTheme.Highlight : Dim); br.AddChild(c5); _ = many;
             }
         }
@@ -311,12 +311,13 @@ public partial class Ui
         foreach (var s in Stations.Smelts.Values) Lbl($"{s.Need} {GatherDb.Mat(s.In).Name}  ->  {s.N} {GatherDb.Mat(s.Out).Name}   ({s.Time:0} s)", 12, Parch, left);
         var right2 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; right2.AddThemeConstantOverride("separation", 8); cols.AddChild(right2);
         var slots = new HBoxContainer(); slots.AddThemeConstantOverride("separation", 22); right2.AddChild(slots);
+        var hints = new List<Label>();
         void SlotBox(string title, string mat, int n, string hint, Action take)
         {
             var b = new VBoxContainer(); b.AddThemeConstantOverride("separation", 3); slots.AddChild(b); Lbl(title, 13, UiTheme.Highlight, b);
             var m = n > 0 ? GatherDb.Mat(mat) : null;
             var s = new ItemSlot { IconId = m?.Name ?? "", Count = n, Tint = m?.Col ?? Colors.White, CustomMinimumSize = new Vector2(76, 76), TooltipText = m != null ? $"{m.Name} x{n}\nClick: take it back" : "Empty" };
-            s.Clicked += _ => take(); b.AddChild(s); var hl = Lbl(hint, 12, Dim, b); hl.CustomMinimumSize = new Vector2(120, 0); hl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            s.Clicked += _ => take(); b.AddChild(s); var hl = Lbl(hint, 12, Dim, b); hl.CustomMinimumSize = new Vector2(120, 0); hl.AutowrapMode = TextServer.AutowrapMode.WordSmart; hints.Add(hl);
         }
         Stations.Smelts.TryGetValue(f.In, out var cs);
         SlotBox("INPUT", f.In, f.InN, cs != null && f.InN > 0 ? $"{f.Prog:0.0} / {cs.Time:0} s" : "ore or scraps", () => { Back(f.In, f.InN); f.In = ""; f.InN = 0; f.Prog = 0; Game.Notify(); Re(); });
@@ -327,14 +328,32 @@ public partial class Ui
             if (f.Xp > 0) { LifeSkills.Award("smithing", f.Xp); f.Xp = 0; }
             f.Out = ""; f.OutN = 0; Sfx.Play("pickup"); Game.Notify(); Re();
         });
+        ProgressBar? bar = null;
         if (cs != null && f.InN >= cs.Need)
         {
-            var bar = new ProgressBar { MinValue = 0, MaxValue = cs.Time, Value = f.Prog, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 10), MouseFilter = Control.MouseFilterEnum.Ignore }; right2.AddChild(bar);
+            bar = new ProgressBar { MinValue = 0, MaxValue = cs.Time, Value = f.Prog, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 10), MouseFilter = Control.MouseFilterEnum.Ignore }; right2.AddChild(bar);
             if (f.Burn <= 0 && f.FuelN <= 0) Row(right2, "The forge needs fuel.", new Color(1f, .6f, .5f), 13);
             else if (f.OutN > 0 && (f.Out != cs.Out || f.OutN + cs.N > Stations.Slot)) Row(right2, "Take the output out first.", new Color(1f, .6f, .5f), 13);
         }
         Header("What burns", right2);
         Row(right2, string.Join(",   ", Stations.Fuel.Select(kv => $"{GatherDb.Mat(kv.Key).Name} {kv.Value:0} s")), Parch, 12);
+        // 2026-12-06 (the owner: "forge not updating doneness when viewing"): the open window runs the furnace 4 times a second and
+        // updates the timers and the bar in place; when a slot's contents change (a batch done, the fire out) it rebuilds
+        var snap = (f.In, f.InN, f.Fuel, f.FuelN, f.Out, f.OutN);
+        var tick = new Timer { WaitTime = .25, Autostart = true, ProcessCallback = Timer.TimerProcessCallback.Idle }; v.AddChild(tick);
+        tick.Timeout += () =>
+        {
+            if (!GodotObject.IsInstanceValid(v) || PanelName != "forge") return;
+            Stations.ForgeRun(f);
+            if ((f.In, f.InN, f.Fuel, f.FuelN, f.Out, f.OutN) != snap) { Re(); return; }
+            Stations.Smelts.TryGetValue(f.In, out var cs2);
+            if (hints.Count >= 2)
+            {
+                hints[0].Text = cs2 != null && f.InN > 0 ? $"{f.Prog:0.0} / {cs2.Time:0} s" : "ore or scraps";
+                hints[1].Text = f.Burn > 0 ? $"burning: {f.Burn:0} s left" : "the fire is out";
+            }
+            if (bar != null && GodotObject.IsInstanceValid(bar)) bar.Value = f.Prog;
+        };
     }
 
     // ---------------------------------------------------------------- the pack's Materials tab: potions are drunk with a click

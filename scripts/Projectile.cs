@@ -204,6 +204,7 @@ public partial class Projectile : Node3D
             to = (Vector3)hit["position"]; end = true; _worldHit = true;
             if (Own == 'p' && hit["collider"].As<Node>()?.GetParent() is Npc shot && Player.Instance is { } shooter) Crime.Struck(shot, Game.D.WpnDmg(), shooter);   // F-32: a shot into a villager is a crime
         }
+        else if (Hitbox.SolidBlock(to)) { end = true; _worldHit = true; }   // into a block (a shot started inside one passes its collision faces)
         if (Own == 'p' && Breakables.ShotHit(this, from, to) is { } bp) { to = bp; end = true; _worldHit = true; }   // A-36: a shot breaks a crate, barrel or pot in its way
         GlobalPosition = to;
         if (_streak != null && (Homing || _age < dt * 1.5f || BlockWorld.FluidAt(to) == "water")) AimStreak();   // straight shots keep their first aim

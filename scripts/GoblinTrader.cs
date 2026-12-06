@@ -9,7 +9,9 @@ namespace TwinRealms;
 /// Goblin traders underground (2026-12-06; data/blocks_mining.json "goblinTrader"): while our hero is a few metres under the land (in a
 /// cave or a mineshaft, SkyLife.HeroUnder), now and then a friendly goblin with a lantern turns up beside them. E opens a small shop in
 /// yes/no steps (Ui.Ask): a few deals picked for the visit from torches, ores, food, potions and the next pickaxe tier (ToolDb), then the
-/// general wares (Ui.OpenShop). It leaves after "stay" seconds, or when the hero walks off or climbs out. Local to our own game.
+/// general wares (Ui.OpenShop). Each deal sells once per goblin, then the next is offered; with all sold it says goodbye and leaves.
+/// It leaves after "stay" seconds, or when the hero walks off or climbs out. Its body is a real (neutral) monster, goblinTrader: it can be
+/// attacked, and killing it calls the Goblin King (GoblinKing.cs). Local to our own game.
 /// Dev: "/goblin" calls one now.
 /// </summary>
 public partial class GoblinTrader : Node3D, IInteractable
@@ -20,9 +22,9 @@ public partial class GoblinTrader : Node3D, IInteractable
     static float _everyLo = 45, _everyHi = 90, _chance = .35f, _minDepth = 4, _stay = 150, _leaveDist = 36, _cooldown = 240, _distLo = 3, _distHi = 6; static int _deals = 4;
     static bool _loaded, _reg; static float _next = 30f; static GoblinTrader? _cur;
 
-    public string TraderName = "Snikk"; float _life, _awayT; readonly List<Offer> _mine = new(); int _idx; Enemy? _body; string _line = "";
+    public string TraderName = "Snikk"; float _life, _awayT; readonly List<Offer> _mine = new(); int _idx; Enemy? _body; string _line = ""; bool _done;
     public string Prompt => $"Trade with {TraderName} the goblin";
-    public bool CanInteract => _life < _stay;
+    public bool CanInteract => _life < _stay && !_done && (_body == null || IsInstanceValid(_body) && !_body.Dead && !_body.Hunting);
 
     static void Load()
     {
@@ -66,7 +68,7 @@ public partial class GoblinTrader : Node3D, IInteractable
         if (Spawn(hero, false)) _next = Math.Max(_next, _cooldown);
     }
     /// <summary>Per frame (SkyLife): nothing to do unless a goblin is out.</summary>
-    public static void Tick(float dt) { }
+    public static void Tick(float dt) => GoblinKing.CrownTick(dt);
 
     static bool Spawn(Vector3 hero, bool any)
     {
@@ -98,8 +100,17 @@ public partial class GoblinTrader : Node3D, IInteractable
         var pool = new List<Offer>(_offers); int want = Math.Min(_deals, pool.Count);
         while (_mine.Count < want && pool.Count > 0) { int i = (int)(GD.Randi() % (uint)pool.Count); var o = pool[i]; pool.RemoveAt(i); if (o.Pick && PickTier() <= 0) continue; _mine.Add(o); }
         _line = _greet[(int)(GD.Randi() % (uint)_greet.Length)];
-        try { _body = Enemy.MakeBody("goblin", Math.Max(1, Game.D.Level)); AddChild(_body); } catch (Exception e) { GD.PushWarning("[GOBLIN] body: " + e.Message); }
-        AddChild(new Label3D { Text = TraderName + "\n<goblin trader>", Position = new Vector3(0, 2.1f, 0), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = .006f, Modulate = new Color(.7f, 1f, .55f), OutlineSize = 8, NoDepthTest = false });
+        // the body: a neutral monster (it only fights back when struck) that can be killed; this node follows it and holds the shop
+        if (EnemyDb.Has("goblinTrader") && GetParent() is Node par)
+        {
+            _body = new Enemy { Type = "goblinTrader", Level = Math.Max(1, Game.D.Level), Ambusher = true, NoLeash = true, AnyRealm = true, RespawnTime = 0, Prefix = TraderName + " the ", Position = Position };
+            par.CallDeferred(Node.MethodName.AddChild, _body);
+        }
+        else
+        {
+            try { _body = Enemy.MakeBody("goblin", Math.Max(1, Game.D.Level)); AddChild(_body); } catch (Exception e) { GD.PushWarning("[GOBLIN] body: " + e.Message); }
+            AddChild(new Label3D { Text = TraderName + "\n<goblin trader>", Position = new Vector3(0, 2.1f, 0), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = .006f, Modulate = new Color(.7f, 1f, .55f), OutlineSize = 8, NoDepthTest = false });
+        }
         AddChild(new OmniLight3D { Position = new Vector3(.4f, 1.2f, .3f), LightColor = new Color(1f, .75f, .4f), OmniRange = 7f, LightEnergy = 1.4f, ShadowEnabled = false });
     }
 
@@ -107,18 +118,31 @@ public partial class GoblinTrader : Node3D, IInteractable
     {
         float dt = (float)delta; _life += dt;
         var p = Player.Instance;
+        bool own = _body != null && _body.Type == "goblinTrader";
+        if (own && (!IsInstanceValid(_body) || _body!.Dead))
+        {   // killed: the Goblin King comes for the gold
+            var at = IsInstanceValid(_body) ? _body!.GlobalPosition : GlobalPosition;
+            Ui.Note($"{TraderName} squeals as he falls... something answers from the dark!", new Color(1f, .7f, .3f));
+            GoblinKing.Summon(at);
+            if (_cur == this) _cur = null; QueueFree(); return;
+        }
+        if (own && _body!.IsInsideTree()) GlobalPosition = _body.GlobalPosition;   // the shop stays with the body
         if (p != null)
         {
             var to = p.GlobalPosition - GlobalPosition; to.Y = 0;
-            if (to.LengthSquared() > .01f) Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(to.X, to.Z), 1f - Mathf.Exp(-4f * dt)), 0);
+            if (!own && to.LengthSquared() > .01f) Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(to.X, to.Z), 1f - Mathf.Exp(-4f * dt)), 0);
             bool away = to.Length() > _leaveDist || !SkyLife.HeroUnder || Dungeon.Active; _awayT = away ? _awayT + dt : 0;
         }
-        if (_life > _stay || _awayT > 8f || p == null)
+        if ((_life > _stay || _awayT > 8f || p == null) && !(own && _body!.Hunting && _awayT < 30f))   // a fight keeps it here (until the hero runs off)
         {
             if (p != null && GlobalPosition.DistanceTo(p.GlobalPosition) < 30f) Ui.Note($"{TraderName}: \"{_bye[(int)(GD.Randi() % (uint)_bye.Length)]}\"", Ui.Dim);
-            Fx.Dust(GlobalPosition, .8f); if (_cur == this) _cur = null; QueueFree();
+            Fx.Dust(GlobalPosition, .8f); if (_cur == this) _cur = null;
+            if (own && IsInstanceValid(_body)) _body!.QueueFree();
+            QueueFree();
         }
     }
+
+    public override void _ExitTree() { if (_body != null && IsInstanceValid(_body) && _body.Type == "goblinTrader" && !_body.Dead && !_body.IsQueuedForDeletion()) _body.QueueFree(); }   // (a /goblin call or a reload: the body goes with the shop)
 
     static int PickTier()
     {
@@ -142,6 +166,12 @@ public partial class GoblinTrader : Node3D, IInteractable
         if (Ui.I == null || !IsInstanceValid(this)) return;
         while (i < _mine.Count && Describe(_mine[i]).what == "") i++;
         _idx = i; var d = Game.D;
+        if (_mine.Count == 0)
+        {   // every deal bought: goodbye, and off it goes
+            _done = true; _life = Mathf.Max(_life, _stay - 3f);
+            Ui.I.Ask($"{TraderName}: \"All sold! Gobbo's pack is empty. {_bye[(int)(GD.Randi() % (uint)_bye.Length)]}\"", "Goodbye", "Close", _ => { });
+            return;
+        }
         if (i >= _mine.Count)
         {
             Ui.I.Ask($"{TraderName}: \"That's all Gobbo carries in the pack. Want a look at the other stuff?\"", "Browse wares", "Goodbye", b => { if (b) Ui.I?.OpenShop("buy"); });
@@ -152,7 +182,8 @@ public partial class GoblinTrader : Node3D, IInteractable
         {
             if (!yes) { Show(_idx + 1); return; }
             if (!Buy(_mine[_idx], price)) { Show(_idx + 1); return; }
-            Show(_mine[_idx].Pick ? _idx + 1 : _idx);   // the same deal again (another bundle), past a bought pick
+            _mine.RemoveAt(_idx);   // each deal sells once per goblin: the next offer takes its place
+            Show(_idx < _mine.Count ? _idx : 0);
         });
     }
     bool Buy(Offer o, int price)

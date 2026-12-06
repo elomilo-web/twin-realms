@@ -98,6 +98,20 @@ public partial class Enemy
         a = b = GlobalPosition + fw * (d - r * .5f) + Vector3.Up * Mathf.Clamp(HeightM() * Tune.F("enemyAtk.strikeHeight", .55f), .3f, 6f);
     }
 
+    /// <summary>
+    /// 2026-12-06 (the owner: "mobs hitting from very far away when stuck on blocks, hitting the player unseen"): a blow, a ground shape
+    /// or a shot lands only along a clear line from the monster's chest to the point struck: no full block between (Hitbox.BlockClear,
+    /// which also fails for a monster inside blocks) and no wall (a physics ray on layer 1 stopping short of the target's body).
+    /// </summary>
+    internal bool StrikeSees(Vector3 at)
+    {
+        if (Tune.F("enemyAtk.needSight", 1) < .5f) return true;
+        var from = GlobalPosition + Vector3.Up * Mathf.Clamp(HeightM() * .6f, .3f, 1.4f);
+        if (!Hitbox.BlockClear(from, at)) return false;
+        var d = at - from; float len = d.Length(); if (len < .45f) return true;
+        return !RayHits(from, from + d * ((len - .4f) / len), 1);
+    }
+
     /// <summary>One physics frame of the strike: sweep the hitbox from last frame against the heroes (and a pet it fights). Host / owner only.</summary>
     void StrikeTick(Node3D? target)
     {
@@ -115,8 +129,9 @@ public partial class Enemy
         {
             if (_stHit.Contains(t.GetInstanceId()) || t is not IDamageable dm || dm.Dead) continue;
             var body = t is Player p ? p.HurtBody() : t is Pet ? new Hitbox.Body(t.GlobalPosition, Tune.F("hitbox.petHeight", 1f), Tune.F("hitbox.petRadius", .45f))
-                     : new Hitbox.Body(t.GlobalPosition, Tune.F("hitbox.heroHeight", 1.75f), Tune.F("hitbox.heroRadius", .36f));
+                     : new Hitbox.Body(t.GlobalPosition, Tune.F("hitbox.heroHeight", 1.75f) * Player.HeroScale, Tune.F("hitbox.heroRadius", .36f) * Player.HeroScale);
             if (!Hitbox.Sweep(_stA, _stB, a, b, Mathf.Max(r, _stR), body, out var at) && !ReachAssist(t, body, out at)) continue;
+            if (!StrikeSees(at)) continue;   // a wall, a floor or the block it is stuck in between: no blow through it
             if (t is Player hero && hero.IFrames)
             {
                 if (!_stDodged) { _stDodged = true; StrikesDodged++; hero.Dodged(this); }

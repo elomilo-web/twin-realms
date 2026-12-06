@@ -626,7 +626,7 @@ void fragment() {
         }
         Heal(p);
     }
-    static float Ground(Vector3 p) => Dungeon.Active || World.GroundAt(p.X, p.Z) < -50f ? p.Y : World.GroundAt(p.X, p.Z);
+    static float Ground(Vector3 p) => SkillGround.Y(p + Vector3.Up * .3f);   // (blocks and caves, not the land's surface above them)
     /// <summary>A bare node to hang target effects on (dev rows); freed after `life` s.</summary>
     static Node3D Dummy(Vector3 at, float life)
     {

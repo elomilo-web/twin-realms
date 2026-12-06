@@ -48,6 +48,7 @@ public static class StatPipeline
         if (_loaded) return; _loaded = true;
         using var doc = JsonUtil.Load("res://data/stats.json"); var r = doc.RootElement;
         _pctFloor = Mathf.Clamp(JsonUtil.F(r, "pctFloor", .1f), 0f, 1f);
+        MoveNormalCap = JsonUtil.F(r, "moveNormalCap", 25f);
         void Read(string name, Dictionary<string, (float, float)> into)
         {
             if (!r.TryGetProperty(name, out var o) || o.ValueKind != System.Text.Json.JsonValueKind.Object) return;
@@ -126,7 +127,41 @@ public static class StatPipeline
         }
         ts.Clear();
         foreach (var m in _mods) ts[m.key] += m.v;
+        FoldMove(d, ts);
         foreach (var kv in ts.All.ToList()) { float cl = ClampKey(kv.Key, kv.Value); if (cl != kv.Value) { _clamped[kv.Key] = kv.Value; ts[kv.Key] = cl; } }
+    }
+
+    /// <summary>Most move speed % that NORMAL sources may add together (data/stats.json moveNormalCap; 25 = base run + 25%).</summary>
+    public static float MoveNormalCap { get; private set; } = 25f;
+    /// <summary>The move total before the normal-source cap (for the Character window), and the normal / special parts after it.</summary>
+    public static float MoveNormal { get; private set; }
+    public static float MoveSpecial { get; private set; }
+    /// <summary>
+    /// 2026-12-06 (the owner: "at level 11 I ran extremely fast"): move speed from normal sources (race, class, attributes, ordinary gear,
+    /// gems, the skill tree, life skills) is mostly FLAT m/s ("moveFlat", turned into a % of the base run speed here) plus small %,
+    /// and all of it together is capped at +MoveNormalCap %. Special sources come on top of that cap: buffs (skills, food, potions),
+    /// titles, enchantments (inscription runes), Golden Wings and named dungeon uniques. Player.cs keeps reading TS["move"] as a %.
+    /// </summary>
+    static void FoldMove(PlayerStats d, TreeStats ts)
+    {
+        float flat = 0, normal = 0, special = 0;
+        foreach (var m in _mods)
+        {
+            if (m.key == "moveFlat") flat += m.v;
+            else if (m.key == "move") { if (IsSpecialMove(d, m.st, m.src)) special += m.v; else normal += m.v; }
+        }
+        float run = Mathf.Max(1f, Feel.Run), raw = normal + flat / run * 100f;
+        float n = Mathf.Clamp(raw, -60f, MoveNormalCap);
+        MoveNormal = n; MoveSpecial = special;
+        if (flat != 0 || n != raw) _clamped["move"] = raw + special;   // the Character window's "move" line shows the fold as one step
+        ts["move"] = n + special;
+    }
+    static bool IsSpecialMove(PlayerStats d, StatStage st, string src)
+    {
+        if (st == StatStage.Buffs || src.StartsWith("title ") || src.EndsWith(" runes") || src == "set bonuses") return true;
+        if (st != StatStage.Gear) return false;
+        foreach (var kv in d.Eq) if (kv.Value is { } it && it.Name == src && (it.Wings || it.Unique)) return true;
+        return false;
     }
 
     // ---- derived stats: cached per PlayerStats
@@ -195,7 +230,7 @@ public static class StatPipeline
         Attr(hp, "Vit", T("hpPerVit", 2.8f)); Gear(hp, i => i.Hp); Key(hp, "hp"); Key(hp, "hpP", "pct:hpP");
         var mp = New("maxMp", 1); Step(mp, StatStage.Base, "mpBase", T("mpBase", 50)); Step(mp, StatStage.Level, LvlSrc(T("mpPerLevel", 2)), d.Level * T("mpPerLevel", 2));
         Attr(mp, "Mag", T("mpPerMag", 6)); Gear(mp, i => i.Mp); Key(mp, "mp"); Key(mp, "mpP", "pct:mpP");
-        var st = New("maxSt", 1); Step(st, StatStage.Base, "staminaBase", T("staminaBase", 90)); Attr(st, "Dex", T("staminaPerDex", 3)); Key(st, "st");
+        var st = New("maxSt", 1); Step(st, StatStage.Base, "staminaBase", T("staminaBase", 90)); Attr(st, "Vit", T("staminaPerVit", 3)); Key(st, "st");   // (2026-12-06: Vitality, was Dexterity: Con = health and stamina)
         // armor: rounded, no longer truncated (round mode 1, was 2): at the 0.4 scale truncation threw away up to a whole point of a smaller number
         var df = New("defense", 1); Attr(df, "Vit", T("defensePerVit", .2f)); Gear(df, i => i.Def); Key(df, "def");
         var asp = New("atkSpeed"); Step(asp, StatStage.Base, "base", 1); Attr(asp, "Dex", T("attackSpeedPerDex", .012f)); Key(asp, "aspd", "pct:aspd");

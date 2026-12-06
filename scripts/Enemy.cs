@@ -938,6 +938,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (Def.Boss) { Ui.Banner(Def.N, "has fallen"); Sfx.Play("level"); if (FromDungeon) Dungeon.OnBossDown(this); }
         if (PackId > 0 && Overworld && !Def.Boss && !Ambusher) RespawnTime = Zones.RespawnRoll() * Threat.RespawnMul;   // packs refill quickly (zones.json rules.respawn)
         else if (!Arena && !Summoned && !FromDungeon && !Ambusher && RespawnTime <= 0) RespawnTime = (Def.Boss ? Tune.F("monsters.bossRespawn", 600) : Tune.F("monsters.respawn", 260)) * Threat.RespawnMul;   // the land refills faster the longer you play
+        if (Overworld && !Ambusher && !Def.Boss) RespawnTime = SpawnRules.RespawnDelay(this, RespawnTime);   // no instant refill; slower by day (SpawnRules.cs)
         Game.Save();
     }
 
@@ -1126,7 +1127,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             if (_deadT > 8f)
             {
                 if (Puppet) Visible = false;   // the host decides when it comes back
-                else if (RespawnTime > 0) { Visible = false; if (_deadT > RespawnTime && (PackId > 0 ? pl == null || (pl.GlobalPosition - _home).Length() > Zones.RespawnClear : distP > 95f)) Respawn(); }   // packs: once no hero is near the camp
+                else if (RespawnTime > 0) { Visible = false; if (_deadT > RespawnTime && (PackId > 0 ? pl == null || (pl.GlobalPosition - _home).Length() > Zones.RespawnClear : distP > 95f) && (Def.Boss || SpawnRules.Clear(_home))) Respawn(); }   // never beside a hero or in view (SpawnRules.cs)   // packs: once no hero is near the camp
                 else { PoolBody(); QueueFree(); }
             }
             Velocity = new Vector3(0, v.Y, 0); MoveAndSlide();

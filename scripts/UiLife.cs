@@ -71,7 +71,7 @@ public partial class Ui
             cb.Disabled = pay == null || !fire; PriceStyle(cb, pay != null && fire); br.AddChild(cb);
             if (known)
             {
-                var c5 = Btn("Cook x5", () => { if (Player.Instance?.AtFire != true) return; for (int i = 0; i < 5; i++) if (Cooking.Cook(Game.D, rr) != null) break; OpenCooking(); }, true);
+                var c5 = Btn("Cook x5", () => { if (Player.Instance?.AtFire != true) return; Sfx.Batched(() => { for (int i = 0; i < 5; i++) if (Cooking.Cook(Game.D, rr) != null) break; }); OpenCooking(); }, true);
                 c5.Disabled = pay == null || !fire; PriceStyle(c5, pay != null && fire); br.AddChild(c5);
             }
             Lbl($"+{r.Xp} xp", 12, Dim, br).VerticalAlignment = VerticalAlignment.Center;

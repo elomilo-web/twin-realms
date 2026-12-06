@@ -113,8 +113,10 @@ public partial class Ui : CanvasLayer
     void AddNote(string t, Color c)
     {
         var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        pc.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(.04f, .035f, .03f, .8f), BorderColor = c, BorderWidthLeft = 3, CornerRadiusTopRight = 6, CornerRadiusBottomRight = 6, ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 3, ContentMarginBottom = 3 });
-        var l = Lbl(t, 16, c, pc); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(300, 0);
+        // 2026-12-06 (the owner: "remove black banner behind looting alerts, make looting alerts smaller"): no dark box, just the
+        // outlined text, a size smaller
+        pc.AddThemeStyleboxOverride("panel", new StyleBoxEmpty { ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = 0, ContentMarginBottom = 0 });
+        var l = Lbl(t, 13, c, pc); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(260, 0); l.AddThemeConstantOverride("outline_size", 4);
         while (_notes.GetChildCount() >= 6) { var old = _notes.GetChild(0); _notes.RemoveChild(old); old.QueueFree(); }
         float nk = UiScale.Hud("notes"); _notes.Scale = new Vector2(nk, nk); _notes.Position = new Vector2(22, 120 + (UiScale.Hud("bars") - 1f) * 110f);   // Settings > Interface: notes size; kept under the player bars however big they are
         _notes.AddChild(pc);
@@ -761,7 +763,7 @@ public partial class Ui : CanvasLayer
 
     // ---------------------------------------------------------------- character
     public void OpenCharacter() => OpenCharacterPanel();
-    const float CharW = 1050, CharH = 472;   // F-41: the Character window's three tabs share one size (was 1120 x 620, and All bonuses a 620 x 600 window of its own)
+    const float CharW = 1300, CharH = 520;   // (2026-12-06: wider for the attribute preview column and taller for the regen rows, UiAttrs.cs)   // F-41: the Character window's three tabs share one size (was 1120 x 620, and All bonuses a 620 x 600 window of its own)
     /// <summary>What one attribute point gives, measured: the derived stats before and after ten extra points, divided by ten.</summary>
     static string PerPoint(Action<int> add)
     {
@@ -833,12 +835,12 @@ public partial class Ui : CanvasLayer
             }
         }
         var rc1 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rc1.AddThemeConstantOverride("separation", UiTheme.Gap); right.AddChild(rc1);
-        var rc2 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rc2.AddThemeConstantOverride("separation", UiTheme.Gap); right.AddChild(rc2);
+        var rc2 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rc2.AddThemeConstantOverride("separation", UiTheme.Gap); right.AddChild(rc2); right.AddChild(AttrPreviewColumn());   // 2026-12-06: what one more point in the hovered / selected attribute changes (UiAttrs.cs)
         Section(rc1, "Offense", new (string, string, Color?, int)[] { ("Weapon hit", CombatHitRange(d), null, 3), ("Weapon DPS", $"{DamageMath.Dps(d, d.Weapon):0}", null, -1), ("Spell power", $"x{d.SpellPow():0.00}", null, 4), ("Crit chance", P(d.CritChance() * 100), null, 6),
             ("Crit damage", $"x{d.CritMult():0.0}", null, -1), ("Attack speed", $"x{d.AtkSpeed():0.00}", null, 7), ("Cast speed", "+" + P(TS["castSpd"]), null, -1),
             ("Cooldowns", "-" + P(TS["cdr"]), null, -1), ("Skill damage", "+" + P(TS["skillP"]), null, -1), ("All damage", "+" + P(TS["allP"]), null, -1) });
         Section(rc1, "Other", new (string, string, Color?, int)[] { ("Armor pen", $"{TS["armorPen"]:0} + {TS["armorPenP"]:0}%", null, -1), ("Magic pen", $"{TS["magicPen"]:0} + {TS["magicPenP"]:0}%", null, -1), ("Status time", "+" + P(TS["statusP"]), null, -1),
-            ("Move speed", "+" + P(TS["move"]), null, -1), ("XP bonus", "+" + P(TS["xpP"]), null, -1) });
+            ("Move speed", $"{Feel.Run * (1 + TS["move"] / 100f):0.0} m/s (+{TS["move"]:0.#}%)", null, -1), ("XP bonus", "+" + P(TS["xpP"]), null, -1) });
         Section(rc2, "Defense", new (string, string, Color?, int)[] { ("Health", $"{d.MaxHp()}", new Color("ff8a7a"), 0), ("Mana", $"{d.MaxMp()}", new Color("8fb0ff"), 1), ("Stamina", $"{d.MaxSt()}", new Color("7ee08a"), 2),
             ("Armor", CombatArmor(d), null, 5), ("Magic resist", CombatMr(d), null, -1), ("Evade", P(TS["evade"]), null, -1),
             ("Tenacity", P(TS["tenacity"]), null, -1), ("Block", P(TS["block"]), null, -1), ("Life leech", P(TS["leech"]), null, -1) });
@@ -863,9 +865,9 @@ public partial class Ui : CanvasLayer
             var a = Snap(); add(1); var b = Snap(); add(-1);
             foreach (var kv in deltas) { float dv = b[kv.Key] - a[kv.Key]; if (Mathf.Abs(dv) < .004f) continue; kv.Value.Text = (dv > 0 ? "+" : "") + dv.ToString(fmts[kv.Key]); kv.Value.AddThemeColorOverride("font_color", dv > 0 ? new Color("7ee08a") : new Color("ff6a5a")); }
         }
-        void Attr(string name, string desc, string icon, int val, Action<int> add, Color col)
+        void Attr(string id, string name, string desc, string icon, int val, Action<int> add, Color col)
         {
-            var pc = new PanelContainer { TooltipText = desc + "\n" + PerPoint(add) }; pc.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(.03f, .025f, .02f, .7f), col with { A = .45f }, 1, UiTheme.CardPadX, UiTheme.CardPadY, 0)); mid.AddChild(pc);
+            var pc = new PanelContainer { TooltipText = desc + "\n" + PerPoint(add) }; pc.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(.03f, .025f, .02f, .7f), col with { A = .45f }, 1, UiTheme.CardPadX, UiTheme.CardPadY, 0)); mid.AddChild(pc); AttrHover(pc, id);
             var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); pc.AddChild(h);
             var ic = new Control { CustomMinimumSize = new Vector2(34, 34), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; ic.Draw += () => Icons.Draw(ic, icon, new Vector2(17, 17), 30); h.AddChild(ic);
             var nv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; nv.AddThemeConstantOverride("separation", -2); h.AddChild(nv);
@@ -881,8 +883,8 @@ public partial class Ui : CanvasLayer
                 if (k == 1) { b.MouseEntered += () => Preview(add, true); b.MouseExited += () => Preview(add, false); var tw = b.CreateTween().SetLoops(); tw.TweenProperty(b, "modulate:a", .65f, .8f); tw.TweenProperty(b, "modulate:a", 1f, .8f); }
             }
         }
-        Attr("Strength", "Melee damage and heavy weapons", "sword", d.Str, n => d.Str += n, new Color("ff7a5a")); Attr("Dexterity", "Bows, attack speed and crits", "bow", d.Dex, n => d.Dex += n, new Color("7ee08a"));
-        Attr("Vitality", "Health, stamina and armor", "hp", d.Vit, n => d.Vit += n, new Color("ffd36a")); Attr("Magic", "Mana and spell power", "zap", d.Mag, n => d.Mag += n, new Color("8fb0ff"));
+        Attr("str", "Strength", "Melee damage and heavy weapons", "sword", d.Str, n => d.Str += n, new Color("ff7a5a")); Attr("dex", "Dexterity", "Bows, attack speed and crits", "bow", d.Dex, n => d.Dex += n, new Color("7ee08a"));
+        Attr("vit", "Vitality", "Health, stamina, armor and health regen", "hp", d.Vit, n => d.Vit += n, new Color("ffd36a")); Attr("mag", "Magic", "Mana and spell power", "zap", d.Mag, n => d.Mag += n, new Color("8fb0ff"));
         ExtraAttrRows(mid);   // A-14: Wisdom, Agility, Luck, Endurance as a compact grid (UiAttrs.cs, data/stats.json "attributes")
     }
     // ---------------------------------------------------------------- journal

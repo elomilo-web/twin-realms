@@ -89,6 +89,47 @@ public partial class Player
     // the locked foe first, else the aimed one, else the nearest in front of the view) becomes a dash: the hero shoots in low and fast with
     // after-images and speed lines, the swing held at its start, then strikes on arrival; the first contact gets a short slow-motion.
     bool _gcOn, _gcHit; float _gcT; Enemy? _gcTgt; Vector3 _gcVel;
+
+    // ------------------------------------------------------------------ the swing follows where the player points
+    // 2026-12-06 (the owner: "attacking and turning direction should change the trajectory of the attack where the player is pointing"):
+    // a swing faces the locked foe; without a lock, the held move direction, else the camera. The aim assist (a foe in front picked by
+    // TryAttack, or the auto target) only counts while it lies within attack.assistCone degrees of that; and through the wind-up, up to
+    // the blade's active frame, the hero keeps turning toward it (attack.steerRate), the blade hitbox with the body.
+    /// <summary>Where the player points now (yaw): the locked foe, else the held move direction (camera-relative), else the camera.</summary>
+    float PointYaw()
+    {
+        if (Targeting.Current is { } lk && IsInstanceValid(lk) && !lk.Dead) { var d = lk.GlobalPosition - GlobalPosition; return Util.YawTo(d.X, d.Z); }
+        float camYaw = Rig?.Yaw ?? _modelYaw;
+        bool captured = Input.MouseMode == Input.MouseModeEnum.Captured || BotKeys;
+        var input = captured ? Input.GetVector(Inputs.Left, Inputs.Right, Inputs.Forward, Inputs.Back) : Vector2.Zero;
+        if (input.LengthSquared() > .04f) { var d = new Vector3(input.X, 0, input.Y).Rotated(Vector3.Up, camYaw); return Util.YawTo(d.X, d.Z); }
+        return camYaw;
+    }
+    bool InAssistCone(Enemy? e, float yaw)
+    {
+        if (e == null || !IsInstanceValid(e) || e.Dead) return false;
+        var d = e.GlobalPosition - GlobalPosition; return Mathf.Abs(Util.AngDiff(yaw, Util.YawTo(d.X, d.Z))) <= Mathf.DegToRad(Tune.F("attack.assistCone", 50f));
+    }
+    /// <summary>At the swing's start (after TryAttack picked a facing): an assist target off to the side of where the player points is dropped.</summary>
+    void SteerBegin()
+    {
+        if (_atk == null || _atkSkill != null || Ranged || _aerial || _critTgt != null || Targeting.Current != null || Tune.F("attack.steer", 1) < .5f) return;
+        float want = PointYaw();
+        if (_magnet != null && InAssistCone(_magnet, want)) return;   // the foe in front: aim assist stays
+        _magnet = null; _modelYaw = _spinBase = want;
+    }
+    /// <summary>Each frame of the wind-up (up to the active frame): the body keeps turning to where the player points.</summary>
+    void SteerTick(float dt)
+    {
+        if (_atk == null || _atkDur <= 0 || _atkT <= 0 || _atkSkill != null || Ranged || _aerial || _gcOn || _critTgt != null || Tune.F("attack.steer", 1) < .5f) return;
+        ActiveWindow(_atk, out float s0, out _); if (1f - _atkT / _atkDur >= s0) return;   // from the active frame on, the cut is committed
+        float want = PointYaw();
+        if (Targeting.Current != null && _magnet == Targeting.Current) return;   // locked: the step-in faces it (Magnet)
+        if (Targeting.Current == null && _magnet != null) { if (InAssistCone(_magnet, want)) return; _magnet = null; }
+        float y = Mathf.LerpAngle(_modelYaw, want, 1f - Mathf.Exp(-Tune.F("attack.steerRate", 14f) * dt));
+        if (_atk.Spin != 0) { _spinBase += Util.AngDiff(_modelYaw, y); return; }   // a spinning step: its base turns, the spin rides on it
+        _modelYaw = _spinBase = y;
+    }
     /// <summary>At the start of a melee attack (TryAttack, via AerialBegin): turn it into a dash-strike when the foe is in the gap range.</summary>
     void GapBegin()
     {
@@ -96,7 +137,7 @@ public partial class Player
         if (Tune.F("gap.on", 1) < .5f || _aerial || _atk == null || _atkSkill != null || Ranged || _critTgt != null || !IsOnFloor() || Mounted || Swimming || Flying) return;
         float min = Tune.F("gap.min", 3f), max = Tune.F("gap.max", 8f);
         Enemy? t = Targeting.Current is { } lk && IsInstanceValid(lk) && !lk.Dead ? lk : null;
-        if (t == null && Targeting.Aim is { } am && IsInstanceValid(am) && !am.Dead) t = am;
+        if (t == null && Targeting.Aim is { } am && IsInstanceValid(am) && !am.Dead && InAssistCone(am, PointYaw())) t = am;
         if (t == null)
         {   // nothing aimed: the nearest foe within the gap in front of the view
             float camYaw = Rig?.Yaw ?? _modelYaw, best = max, cone = Mathf.DegToRad(Tune.F("gap.cone", 35f));

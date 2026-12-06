@@ -1,0 +1,11 @@
+{
+  "_help": "2026-12-06 spawn rules every overworld spawner follows (scripts/SpawnRules.cs). day = the hours [from, to) of the game clock; in the day hostile spawns come at dayHostileRate of their night rate (ambush chance, flier chance; respawn timers stretched by 1/rate) and non-hostile ones (flee / neutral animals) at dayPassiveRate. Nothing respawns or spawns within minDist metres of any hero, nor inside our camera's view (avoidView; viewFar = how far the view counts, metres) when another spot will do. respawnMin = the shortest time (s) a camp member stays dead after a kill. Excluded on purpose: summons, bosses' adds, spawner blocks, arena waves, dungeons. caveFliers = the cave bats (SkyLife): at most areaCap spawned per areaCell metres square per areaWindow seconds, killCooldown s before the next after one dies, spawned at spawnDist [min,max] metres out of sight (blocks between the hero and the spot). Dev: /spawnrules.",
+  "day": [6, 19],
+  "dayHostileRate": 0.5,
+  "dayPassiveRate": 0.88,
+  "minDist": 24,
+  "avoidView": true,
+  "viewFar": 90,
+  "respawnMin": 60,
+  "caveFliers": { "areaCell": 48, "areaCap": 4, "areaWindow": 300, "killCooldown": 75, "spawnDist": [24, 34] }
+}

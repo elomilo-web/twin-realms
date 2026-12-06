@@ -15,11 +15,13 @@ public static class Affixes
     static readonly (string key, float lo, float hi, float per)[] Pool =
     {
         // damage
-        ("allP", 3, 6, .1f), ("meleeP", 4, 8, .14f), ("rangedP", 4, 8, .14f), ("spellP", 4, 8, .14f), ("skillP", 4, 8, .12f), ("powerP", 6, 12, .16f), ("finisherP", 6, 12, .16f),
-        ("physicalP", 5, 10, .15f), ("fireP", 5, 10, .15f), ("frostP", 5, 10, .15f), ("lightningP", 5, 10, .15f), ("poisonP", 5, 10, .15f), ("shadowP", 5, 10, .15f), ("holyP", 5, 10, .15f),
-        ("crit", 2, 4, .05f), ("critD", 8, 16, .25f), ("armorPenP", 4, 9, .1f), ("magicPenP", 4, 9, .1f), ("aoeP", 5, 10, .12f), ("statusP", 6, 12, .15f),
-        // speed and cooldowns
-        ("aspd", 3, 7, .08f), ("castSpd", 4, 8, .08f), ("cdr", 3, 6, .06f), ("move", 3, 6, .05f), ("reach", 4, 8, .06f),
+        // (2026-12-06 play-test stat audit: % growth per item level roughly halved, so a level-50 legendary roll is ~10-15%, not 20-40%;
+        //  big % stays on uniques, sets, wings, buffs and runes)
+        ("allP", 2, 4, .05f), ("meleeP", 3, 6, .07f), ("rangedP", 3, 6, .07f), ("spellP", 3, 6, .07f), ("skillP", 3, 6, .06f), ("powerP", 4, 8, .08f), ("finisherP", 4, 8, .08f),
+        ("physicalP", 3, 7, .08f), ("fireP", 3, 7, .08f), ("frostP", 3, 7, .08f), ("lightningP", 3, 7, .08f), ("poisonP", 3, 7, .08f), ("shadowP", 3, 7, .08f), ("holyP", 3, 7, .08f),
+        ("crit", 1, 2, .025f), ("critD", 5, 10, .12f), ("armorPenP", 3, 6, .05f), ("magicPenP", 3, 6, .05f), ("aoeP", 4, 8, .08f), ("statusP", 5, 10, .1f),
+        // speed and cooldowns (move is flat m/s now: it and every normal source together stop at +25% of the base run, StatPipeline.FoldMove)
+        ("aspd", 2, 4, .04f), ("castSpd", 3, 6, .05f), ("cdr", 2, 4, .03f), ("moveFlat", .1f, .2f, .003f), ("reach", 4, 8, .06f),
         // defences and resources (hp, def, mr, regenHp on the 2026-12-05 x0.4 number scale)
         ("hp", 2.4f, 5.6f, .88f), ("hpP", 3, 7, .1f), ("mp", 5, 12, 1.6f), ("mpP", 3, 7, .1f), ("st", 5, 12, .4f), ("def", .8f, 2, .24f), ("mr", 1.2f, 2.8f, .2f),
         ("regenHp", .4f, 1, .048f), ("regenMp", .8f, 2, .08f), ("leech", .5f, 1.5f, .02f), ("mleech", .5f, 1.5f, .02f), ("evade", 2, 4, .04f), ("tenacity", 5, 12, .15f), ("block", 4, 8, .1f), ("thorns", 4, 10, .12f),
@@ -52,7 +54,7 @@ public static class Affixes
     }
     /// <summary>Flat stats round to whole numbers; percentages to one decimal.</summary>
     // (2026-12-05 number scale: health, armor, magic resist and health regen x0.4; armor and magic resist now keep one decimal)
-    public static float Round(string key, float v) => key is "hp" or "mp" or "st" or "wis" or "agi" or "lck" or "end" ? Mathf.Round(v) : Mathf.Round(v * 10f) / 10f;
+    public static float Round(string key, float v) => key is "hp" or "mp" or "st" or "wis" or "agi" or "lck" or "end" ? Mathf.Round(v) : key == "moveFlat" ? Mathf.Round(v * 100f) / 100f : Mathf.Round(v * 10f) / 10f;
 
     /// <summary>Each smith hone (+1 to +10) raises the item's base stats and bonus stats by this share.</summary>
     public const float HonePer = .08f;

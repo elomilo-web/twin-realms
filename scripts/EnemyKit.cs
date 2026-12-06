@@ -287,6 +287,8 @@ public partial class Enemy
             if (_stHit.Contains(t.GetInstanceId()) || t is not IDamageable dm || dm.Dead) continue;
             var body = t is Player p ? p.HurtBody() : new Hitbox.Body(t.GlobalPosition, Tune.F("hitbox.petHeight", 1f), Tune.F("hitbox.petRadius", .45f));
             if (!area.Hits(body, out var at)) continue;
+            // a clear line to it: from the monster for its own shapes, from the shape's middle for one laid at the hero (a leap, a blast)
+            var o = area.O; if (new Vector2(o.X - GlobalPosition.X, o.Z - GlobalPosition.Z).LengthSquared() < 1.5f ? !StrikeSees(at) : !Hitbox.BlockClear(o + Vector3.Up * .4f, at)) continue;
             if (t is Player hero && hero.IFrames)
             {
                 if (!_stDodged) { _stDodged = true; StrikesDodged++; hero.Dodged(this); }
@@ -324,6 +326,7 @@ public partial class Enemy
         int n = a?.Count ?? 1; float spread = Mathf.DegToRad(a?.Spread ?? 0f);
         var from = GlobalPosition + new Vector3(0, Mathf.Clamp(1.4f * _scale, .4f, 5f), 0); var to = pl.GlobalPosition + new Vector3(0, 1.1f, 0);
         var dir = (to - from).Normalized();
+        if (Tune.F("enemyAtk.needSight", 1) > .5f && (Hitbox.SolidBlock(from) || !Hitbox.BlockClear(from, to, .1f, .6f))) return;   // inside blocks or a wall of blocks between: no shot
         for (int i = 0; i < n; i++)
         {
             float ang = n > 1 ? (i - (n - 1) * .5f) * spread : 0f;

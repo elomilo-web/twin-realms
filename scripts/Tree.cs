@@ -14,6 +14,9 @@ public class TreeNode
     public int Layer;   // 0 = the base tree (data/skilltree.json), 1 = the advanced tree (data/skilltree_adv.json, A-15)
 }
 
+/// <summary>2026-12-06: one class circle of the base tree's web (data/skilltree.json clusters): drawn as a ring with its name; Core = one of the seven core classes round the hub.</summary>
+public class TreeCluster { public string Id = "", Name = ""; public float X, Y, R; public Color Col = Colors.White; public bool Core; }
+
 /// <summary>An advanced path (A-15): the stronger form of one base path (Mage -> Archmage). Root = its gate node.</summary>
 public class AdvPath { public string Id = "", Name = "", Base = "", BaseName = "", Desc = ""; public int Root; public Color Col = Colors.White; }
 
@@ -35,6 +38,8 @@ public static class TreeDb
     public static List<TreeNode> Nodes = new();
     public static Dictionary<string, string> FlagText = new();
     public static Dictionary<string, int> Starts = new();
+    /// <summary>The base tree's class circles (2026-12-06 web layout).</summary>
+    public static readonly List<TreeCluster> Clusters = new();
     public static int Version = 1;
     static bool _loaded;
     /// <summary>The tree node a class begins on (free; everything grows from it).</summary>
@@ -51,7 +56,7 @@ public static class TreeDb
     public static readonly HashSet<string> Known = BuildKnown();
     static HashSet<string> BuildKnown()
     {
-        var k = new HashSet<string> { "meleeP", "rangedP", "spellP", "allP", "hp", "hpP", "mp", "mpP", "st", "def", "crit", "critD", "aspd", "move", "cdr", "leech", "mleech", "regenHp", "regenMp",
+        var k = new HashSet<string> { "meleeP", "rangedP", "spellP", "allP", "hp", "hpP", "mp", "mpP", "st", "def", "crit", "critD", "aspd", "move", "moveFlat", "natRegenP", "cdr", "leech", "mleech", "regenHp", "regenMp",
             "block", "thorns", "chain", "burn", "magToDmg", "magToBow", "strToBow", "mcost", "cleave", "multi", "pierce", "manaShield", "undying", "rage",
             "armorPen", "armorPenP", "magicPen", "magicPenP", "mr", "tenacity", "evade", "statusP", "healP", "xpP", "skillP", "aoeP", "castSpd",
             "finisherP", "finisherStun", "finisherUp", "powerP", "knockP", "reach", "healIn", "statusImmune", "ccImmune", "luck", "goldP",
@@ -90,6 +95,9 @@ public static class TreeDb
         Version = (int)JsonUtil.F(r, "version", 1);
         Nodes.Sort((a, b) => a.Id.CompareTo(b.Id));
         Rings[0] = ReadRings(r, new[] { 400f, 900f, 1520f });
+        if (r.TryGetProperty("clusters", out var cls) && cls.ValueKind == JsonValueKind.Array)
+            foreach (var c in cls.EnumerateArray())
+                Clusters.Add(new TreeCluster { Id = JsonUtil.S(c, "id"), Name = JsonUtil.S(c, "name"), X = JsonUtil.F(c, "x"), Y = JsonUtil.F(c, "y"), R = JsonUtil.F(c, "r", 400), Col = Color.FromHtml(JsonUtil.S(c, "col", "#ffffff")), Core = c.TryGetProperty("core", out var co) && co.ValueKind == JsonValueKind.True });
         BaseCount = Nodes.Count; LoadAdvanced();
         // "+N to a skill's level" (skill_*, school_*) and "learn a form" (form_*) keys used by nodes are stat keys too
         foreach (var n in Nodes) foreach (var k in n.Mods.Keys) if (k.StartsWith("skill_") || k.StartsWith("school_") || k.StartsWith("form_")) Known.Add(k);
@@ -214,7 +222,7 @@ public static class TreeDb
             "meleeP" => $"+{s(v)}% melee damage", "rangedP" => $"+{s(v)}% bow damage", "spellP" => $"+{s(v)}% spell and magic damage", "allP" => $"+{s(v)}% all damage",
             "hp" => $"+{s(v)} max health", "hpP" => $"{(v > 0 ? "+" : "")}{s(v)}% max health", "mp" => $"+{s(v)} max mana", "mpP" => $"+{s(v)}% max mana", "st" => $"+{s(v)} max stamina",
             "def" => $"+{s(v)} armor (cuts physical damage taken)", "crit" => $"+{s(v)}% critical chance", "critD" => $"+{s(v)}% critical damage (crits hit harder)", "aspd" => $"+{s(v)}% attack speed",
-            "move" => $"{(v > 0 ? "+" : "")}{s(v)}% movement speed", "cdr" => $"-{s(v)}% spell cooldowns", "leech" => $"{s(v)}% of damage dealt restores health",
+            "move" => $"{(v > 0 ? "+" : "")}{s(v)}% movement speed", "moveFlat" => $"{(v > 0 ? "+" : "")}{v:0.###} m/s movement speed", "natRegenP" => $"{(v > 0 ? "+" : "")}{s(v)}% natural regeneration", "cdr" => $"-{s(v)}% spell cooldowns", "leech" => $"{s(v)}% of damage dealt restores health",
             "mleech" => $"{s(v)}% of damage dealt restores mana", "regenHp" => $"+{s(v)} health per second", "regenMp" => $"+{s(v)} mana per second",
             "block" => $"+{s(v)}% of a blocked blow stopped", "thorns" => $"Reflect {s(v)}% of melee damage", "chain" => $"+{s(v)} chain lightning jumps", "burn" => $"+{s(v)}% burn damage",
             "magToDmg" => $"Melee weapon hit +{s(v)} per Magic point", "magToBow" => $"Bow hit +{s(v)} per Magic point", "strToBow" => $"Bow hit +{s(v)} per Strength point", "mcost" => $"{(v > 0 ? "+" : "")}{s(v)}% spell mana cost",

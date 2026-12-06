@@ -15,6 +15,8 @@ public partial class HeroPose : SkeletonModifier3D
 {
     /// <summary>Goals, set by Player every physics frame: crouch 0..1, and the swing's pitch in radians (up positive).</summary>
     public float Crouch, AimPitch;
+    /// <summary>Set by Player each frame: the hip sink of a block step (0..1, a share of the crouch), on top of the crouch.</summary>
+    public float StepDip;
     /// <summary>Set by Player each physics frame: forward acceleration (m/s2, + speeding up), ground speed, the share the body outruns the clip
     /// (Avatar.OverSpeed), the torso's counter-twist toward a locked foe (radians) and the bend toward a low melee target (radians, up +).</summary>
     public float Accel, Speed, Over, TorsoYaw, MeleePitch;
@@ -37,9 +39,12 @@ public partial class HeroPose : SkeletonModifier3D
         float dt = Mathf.Clamp((float)delta, .0001f, .1f);
         _c = Mathf.MoveToward(_c, Mathf.Clamp(Crouch, 0, 1), dt * 5f);
         _p = Mathf.Lerp(_p, AimPitch, 1f - Mathf.Exp(-14f * dt));
-        if (_c > .001f && _pel >= 0)
+        // a block step (2026-12-06, the owner: "moving up blocks is too snappy"): the same hip sink and knee bend, eased in and out over the
+        // step by Player (StepDip, game.move.stepDip), so the legs flex over the rise instead of the body popping up
+        float cc = Mathf.Max(_c, Mathf.Clamp(StepDip, 0f, 1f));
+        if (cc > .001f && _pel >= 0)
         {
-            float e = _c * _c * (3f - 2f * _c);
+            float e = cc * cc * (3f - 2f * cc);
             bool legs = _tl >= 0 && _cl >= 0 && _fl >= 0 && _tr >= 0 && _cr >= 0 && _fr >= 0;
             Transform3D footL = legs ? sk.GetBoneGlobalPose(_fl) : Transform3D.Identity, footR = legs ? sk.GetBoneGlobalPose(_fr) : Transform3D.Identity;
             if (legs)

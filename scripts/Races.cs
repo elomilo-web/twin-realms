@@ -7,6 +7,8 @@ namespace TwinRealms;
 public class RaceDef
 {
     public string Id = "", Name = "", Desc = ""; public int Pts;
+    /// <summary>2026-12-06: natural regeneration per second (races.json naturalRegen; fixed, costs food; PlayerRegen.cs).</summary>
+    public float NatHp = .5f, NatMp = 1.2f, NatSt = 24f;
     public Dictionary<string, int> Attr = new(); public Dictionary<string, float> Mods = new();
     public List<PassiveDef> Passives = new();   // the racial passive (F-35)
     public Appearance Look = new();
@@ -25,9 +27,16 @@ public static class Races
     {
         if (_d.Count > 0) return;
         using var doc = JsonUtil.Load("res://data/races.json");
+        var nat = doc.RootElement.TryGetProperty("naturalRegen", out var nr) && nr.ValueKind == JsonValueKind.Object ? nr : default;
         foreach (var p in doc.RootElement.GetProperty("races").EnumerateObject())
         {
             var e = p.Value; var r = new RaceDef { Id = p.Name, Name = JsonUtil.S(e, "n", p.Name), Desc = JsonUtil.S(e, "d"), Pts = (int)JsonUtil.F(e, "pts") };
+            if (nat.ValueKind == JsonValueKind.Object)
+            {
+                var dfl = nat.TryGetProperty("default", out var dv) ? dv : default; var own = nat.TryGetProperty(p.Name, out var ov) ? ov : dfl;
+                float N(string k, float d0) => own.ValueKind == JsonValueKind.Object ? JsonUtil.F(own, k, dfl.ValueKind == JsonValueKind.Object ? JsonUtil.F(dfl, k, d0) : d0) : d0;
+                r.NatHp = N("hp", .5f); r.NatMp = N("mp", 1.2f); r.NatSt = N("st", 24f);
+            }
             if (e.TryGetProperty("a", out var a)) foreach (var x in a.EnumerateObject()) r.Attr[x.Name] = x.Value.GetInt32();
             if (e.TryGetProperty("mods", out var m)) foreach (var x in m.EnumerateObject()) r.Mods[x.Name] = x.Value.GetSingle();
             r.Passives = PassiveDef.List(e, "passive");

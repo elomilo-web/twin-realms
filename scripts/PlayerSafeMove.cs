@@ -174,6 +174,9 @@ public partial class Player
             q.Exclude = new Godot.Collections.Array<Rid> { GetRid() }; q.HitBackFaces = true;
             var hit = space.IntersectRay(q);
             nothing = hit.Count == 0 || IsBounds(hit["collider"].AsGodotObject());   // (the safety floor is not ground)
+            // 2026-12-06: solid blocks below us in the block world are a floor whose collision is being rebuilt (a dug block's chunk
+            // re-meshing), not the void: BlockFloorGuard holds the hero on them (godot.log: "[SAFE] fell into the void" over and over at y -40)
+            if (nothing && BlockSafety.SolidBelow(p, 400)) nothing = false;
         }
         // round 17: a hero that fell through the ground landed on the safety floor (y -75) and stood there for minutes: on a floor, so not
         // "floorless", and above the "deep" line. On the safety floor: back at once; far under the land and not on blocks (a cave floor,
@@ -184,16 +187,24 @@ public partial class Player
             float land = World.GroundAt(p.X, p.Z);   // (the land's own height: not a sky island's top above it)
             byte below = BlockWorld.At(p + Vector3.Down * .3f);
             bool onBlocks = below != 0 && below != 255 && Blocks.Def(below).Solid;
-            under = p.Y < land - 20f && !onBlocks;
+            // 2026-12-06 (the owner: "getting pulled from void over and over while mining"): the block world decides, not the land's height.
+            // In a cave or a mine (air where the body is, blocks under it or over it) a hero is never "under the ground"; standing on
+            // anything at all is not either (the safety floor is caught above as onBounds)
+            under = p.Y < land - 20f && !onBlocks && !IsOnFloor() && !BlockSafety.Cave(p, HeroH);
         }
         _underT = under ? _underT + dt : 0f;
         bool now = onBounds || _underT >= 1f;
         _voidT = deep || floorless && nothing ? _voidT + dt : 0f;
         if (!now && _voidT < (deep ? .1f : .5f)) return;
         _voidT = 0; _underT = 0;
-        Vector3? to = _safeOk && _safeAt.DistanceTo(p) < 600f ? _safeAt : Dungeon.Active ? null : World.OnGround(p.X, p.Z, .6f);
+        // where to: under the land (a cave, a mine) a free spot on the blocks right here first, never up onto the surface while there is one
+        // (the owner: "while mining underground i am clipping and spawning above ground"); then the last safe spot; the land's top last
+        bool underLand = !Dungeon.Active && World.I != null && !deep && p.Y < World.GroundAt(p.X, p.Z) - 3f;
+        Vector3? to = underLand ? FloorNear(p) : null;
+        if (to == null && _safeOk && _safeAt.DistanceTo(p) < 600f) to = _safeAt;
+        if (to == null && !Dungeon.Active) to = World.OnGround(p.X, p.Z, .6f);
         if (to == null) { Respawner.PlayerDied(); return; }   // a dungeon with no safe spot known: out to the resting place
-        GD.Print($"[SAFE] fell into the void at {p}: back to {to.Value}");
+        GD.Print($"[SAFE] fell into the void at {p} ({(onBounds ? "on the safety floor" : deep ? "under bedrock" : under ? "under the land, not in a cave" : "nothing below")}): back to {to.Value}");
         Ui.Flash(new Color(0, 0, 0));
         Teleport(to.Value + Vector3.Up * .1f, Rotation.Y);
         Ui.Note("You were pulled back from the void", new Color(.8f, .8f, 1f));
@@ -204,15 +215,26 @@ public partial class Player
 
     // one query object reused (round 23 allocation cut: a new engine object and exclude array several times a second)
     PhysicsShapeQueryParameters3D? _safeQ;
+    static float _capS = 1f;
     PhysicsShapeQueryParameters3D SafeQuery(Vector3 feet, Vector3 motion, bool core = false)
     {
         _safeQ ??= new PhysicsShapeQueryParameters3D { CollisionMask = 1, Exclude = new Godot.Collections.Array<Rid> { GetRid() } };
-        _safeQ.Shape = core ? _coreCap : _safeCap; _safeQ.Transform = new Transform3D(Basis.Identity, feet + Vector3.Up * (core ? CoreLift : SafeLift)); _safeQ.Motion = motion;
+        float hs = HeroScale;   // the test shapes follow the hero's size (game.scale.hero); the height never under 2r on the way
+        if (hs != _capS)
+        {
+            _capS = hs;
+            _safeCap.Height = Mathf.Max(_safeCap.Height, 1.7f * hs); _safeCap.Radius = .38f * hs; _safeCap.Height = 1.7f * hs;
+            _coreCap.Height = Mathf.Max(_coreCap.Height, 1.1f * hs); _coreCap.Radius = .26f * hs; _coreCap.Height = 1.1f * hs;
+        }
+        _safeQ.Shape = core ? _coreCap : _safeCap; _safeQ.Transform = new Transform3D(Basis.Identity, feet + Vector3.Up * (core ? CoreLift : SafeLift) * hs); _safeQ.Motion = motion;
         return _safeQ;
     }
 
-    /// <summary>True when the hero's body fits with its feet at <paramref name="feet"/> (no world geometry inside it).</summary>
-    public bool Fits(Vector3 feet) => Free(feet, false);
+    /// <summary>True when the hero's body fits with its feet at <paramref name="feet"/>: no world geometry inside it, and (2026-12-06) not
+    /// inside solid blocks either. A chunk's collision is only its outer faces, so the middle of a hill or a mine's rock has no collider at
+    /// all: the old test said "fits" there, and the unstick lift put a hero mining at y -40 into the rock over the tunnel (then the buried
+    /// lift carried him to the surface).</summary>
+    public bool Fits(Vector3 feet) => Free(feet, false) && !BlockSafety.BodyInRock(feet, HeroH);
     bool Free(Vector3 feet, bool core)
     {
         var space = GetWorld3D()?.DirectSpaceState; if (space == null) return true;
@@ -244,7 +266,9 @@ public partial class Player
         if (Free(p, true)) { _stuckT = 0; return; }   // the core is clear: touching a slope, a step edge or a wall is not stuck
         _stuckT += .2f; if (_stuckT < .2f) return;   // touching for one check is normal (sliding along a wall); twice in a row is stuck
         // straight up first (fell into the ground), then rings outward at the same height and a step up
-        for (float up = .25f; up <= 6f; up += .25f) if (Fits(p + Vector3.Up * up)) { Place(p + Vector3.Up * up); return; }
+        // 2026-12-06: up by at most a block and a bit before the rings (a hero wedged in a mine's wall went up through the tunnel's roof
+        // into the rock over it, which had no collider, and on to the surface)
+        for (float up = .25f; up <= 1.25f; up += .25f) if (Fits(p + Vector3.Up * up)) { Place(p + Vector3.Up * up); return; }
         for (float rr = .5f; rr <= 4f; rr += .5f)
             for (int i = 0; i < 12; i++)
             {
@@ -252,6 +276,115 @@ public partial class Player
                 if (Fits(p + o)) { Place(p + o); return; }
                 if (Fits(p + o + Vector3.Up)) { Place(p + o + Vector3.Up); return; }
             }
+        for (float up = 1.5f; up <= 6f; up += .25f) if (Fits(p + Vector3.Up * up)) { Place(p + Vector3.Up * up); return; }
         void Place(Vector3 q) { GlobalPosition = q; Velocity = Vector3.Zero; _stuckT = 0; ResetPhysicsInterpolation(); }
+    }
+
+    // ---------------------------------------------------------------- mining safety (2026-12-06)
+    float _guardLog;
+    /// <summary>
+    /// After the move, every physics frame: the feet sank into a solid block (the block world's data says so) while its collision was not
+    /// there: a chunk re-meshing after a dig, a frame's lag. The owner: "clipping through the ground while mining". Hold the hero on the
+    /// block's top (the model eases over the correction, no pop) when there is room for the body over it. Allocation-free.
+    /// </summary>
+    void BlockFloorGuard(float y0)
+    {
+        if (!BlockWorld.Enabled || Flying || Swimming || _onLadder || InBoat != null || Velocity.Y > .5f || BlockWorld.I?.Area is not { } a) return;
+        var p = GlobalPosition;
+        int cx = Blocks.Cell(p.X), cy = Blocks.Cell(p.Y), cz = Blocks.Cell(p.Z);
+        if (BlockStep.TopAt(a, cx, cy, cz, p.X, p.Z) is not float top) return;   // the feet in air, a fluid, a door: nothing to stand on
+        float sunk = top - p.Y;
+        // more than a hair in (standing puts the feet on the top), and only what one frame's fall or a lag spike sinks (a body deep in
+        // rock is the buried lift's: VoidTick)
+        if (sunk < .06f || sunk > Mathf.Max(.7f, y0 - p.Y + .15f)) return;
+        float h = Mounted ? 1.7f : HeroH;
+        if (BlockSafety.Rock(a, cx, Blocks.Cell(top + .3f), cz) || BlockSafety.Rock(a, cx, Blocks.Cell(top + h - .15f), cz)) return;   // no room over it
+        GlobalPosition = new Vector3(p.X, top + .01f, p.Z);
+        if (Velocity.Y < 0) Velocity = new Vector3(Velocity.X, 0, Velocity.Z);
+        _stepEase.Add(top + .01f - p.Y);   // drawn from where it was, eased up (no pop)
+        if (Game.PlayTime - _guardLog > 5) { _guardLog = (float)Game.PlayTime; GD.Print($"[SAFE] sank {sunk:0.00} m into the blocks at ({p.X:0.0}, {p.Y:0.0}, {p.Z:0.0}) with no collision there yet: held on top"); }
+    }
+
+    /// <summary>A spot to stand on the blocks near <paramref name="p"/> (same column first, then rings up to 3 cells out; down first, then
+    /// up, 16 cells each way): the rescue target under the land, so a hero in a cave or mine stays in it. Null: none found.</summary>
+    Vector3? FloorNear(Vector3 p)
+    {
+        if (BlockWorld.I?.Area is not { } a) return null;
+        int cx = Blocks.Cell(p.X), cy = Blocks.Cell(p.Y), cz = Blocks.Cell(p.Z), need = Mathf.Max(1, Mathf.CeilToInt(HeroH * Blocks.Inv));
+        for (int r = 0; r <= 3; r++)
+            for (int dz = -r; dz <= r; dz++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue;   // the ring only
+                    for (int k = 0; k <= 32; k++)
+                    {
+                        int dy = k <= 16 ? -k : k - 16;   // 0, -1 .. -16, then +1 .. +16
+                        int x = cx + dx, y = cy + dy, z = cz + dz;
+                        if (!BlockSafety.Rock(a, x, y, z)) continue;
+                        bool room = true; for (int u = 1; u <= need && room; u++) room = BlockSafety.Free(a, x, y + u, z);
+                        if (!room) continue;
+                        var q = new Vector3((x + .5f) * Blocks.Size, (y + 1) * Blocks.Size + .02f, (z + .5f) * Blocks.Size);
+                        if (Free(q, false)) return q;
+                    }
+                }
+        return null;
+    }
+}
+
+/// <summary>
+/// The block world's own answer to "is this a cave or the void" (2026-12-06): the hero's void rescue and the monsters' ground guard used
+/// the land's height, so a hero mining 40 m down was "under the ground" and pulled back again and again. All allocation-free reads of the
+/// block data (255 = not loaded counts as nothing).
+/// </summary>
+public static class BlockSafety
+{
+    /// <summary>A full solid cube (no slab, stair, door, fluid): what a body can never be inside.</summary>
+    public static bool Rock(BlockArea a, int x, int y, int z) { byte id = a.Get(x, y, z); if (id == 0 || id == 255) return false; var d = Blocks.Def(id); return d.Solid && !d.IsFluid && d.Shape == ""; }
+    /// <summary>Anything solid at all (a floor: slabs and stairs too).</summary>
+    public static bool Solid(BlockArea a, int x, int y, int z) { byte id = a.Get(x, y, z); if (id == 0 || id == 255) return false; var d = Blocks.Def(id); return d.Solid && !d.IsFluid; }
+    /// <summary>Room for a body: loaded and not solid.</summary>
+    public static bool Free(BlockArea a, int x, int y, int z) { byte id = a.Get(x, y, z); if (id == 255) return false; if (id == 0) return true; var d = Blocks.Def(id); return !d.Solid || d.IsFluid; }
+
+    /// <summary>The body (feet at <paramref name="feet"/>, <paramref name="h"/> tall) has its middle inside full solid cubes (its feet, waist or head).</summary>
+    public static bool BodyInRock(Vector3 feet, float h)
+    {
+        if (!BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
+        int x = Blocks.Cell(feet.X), z = Blocks.Cell(feet.Z);
+        return Rock(a, x, Blocks.Cell(feet.Y + .15f), z) || Rock(a, x, Blocks.Cell(feet.Y + h * .5f), z) || Rock(a, x, Blocks.Cell(feet.Y + h - .15f), z);
+    }
+
+    /// <summary>Solid blocks within <paramref name="cells"/> cells under <paramref name="p"/> (its column and four points 0.3 m round it).</summary>
+    public static bool SolidBelow(Vector3 p, int cells)
+    {
+        if (!BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
+        int y0 = Blocks.Cell(p.Y), y1 = Mathf.Max(Blocks.MinY, y0 - cells);
+        for (int i = 0; i < 5; i++)
+        {
+            float ox = i == 1 ? .3f : i == 2 ? -.3f : 0f, oz = i == 3 ? .3f : i == 4 ? -.3f : 0f;
+            int x = Blocks.Cell(p.X + ox), z = Blocks.Cell(p.Z + oz);
+            for (int y = y0; y >= y1; y--) if (Solid(a, x, y, z)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>A roof: solid blocks within <paramref name="cells"/> cells over the head (feet <paramref name="p"/>, <paramref name="h"/> tall).</summary>
+    public static bool Roof(Vector3 p, float h, int cells)
+    {
+        if (!BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
+        int x = Blocks.Cell(p.X), z = Blocks.Cell(p.Z), y0 = Blocks.Cell(p.Y + h);
+        for (int y = y0; y <= y0 + cells && y <= Blocks.MaxY; y++) if (Solid(a, x, y, z)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// In a cave or a mine: the body's middle is in air (not inside rock), with a floor of blocks close under it or a roof over it. A body in
+    /// a cave is never "under the ground" (the hero's void rescue, Enemy.GroundGuard).
+    /// </summary>
+    public static bool Cave(Vector3 p, float h = 1.5f)
+    {
+        if (!BlockWorld.Enabled || BlockWorld.I?.Area is not { } a) return false;
+        int x = Blocks.Cell(p.X), z = Blocks.Cell(p.Z);
+        if (Rock(a, x, Blocks.Cell(p.Y + h * .5f), z)) return false;
+        return SolidBelow(p, Mathf.CeilToInt(8f * Blocks.Inv)) || Roof(p, h, Mathf.CeilToInt(48f * Blocks.Inv));
     }
 }

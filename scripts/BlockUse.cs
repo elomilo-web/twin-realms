@@ -246,7 +246,9 @@ public static class BlockStep
     /// <summary>Highest ledge (m) walked up without a jump, like a stair (data/tuning.json game.move.stepMax): one whole 1 m block.</summary>
     public static float Max => Tune.F("move.stepMax", 1.05f);
     /// <summary>Seconds the drawn body takes to rise over a step (or sink after a step down); the physics body moves at once.</summary>
-    public static float Time => Mathf.Max(.02f, Tune.F("move.stepTime", .15f));
+    public static float Time => Mathf.Max(.02f, Tune.F("move.stepTime", .22f));
+    /// <summary>Seconds the drawn body takes to settle after a walk down a ledge (game.move.stepDownTime).</summary>
+    public static float DownTime => Mathf.Max(.02f, Tune.F("move.stepDownTime", .18f));
     /// <summary>Deepest drop (m) the feet follow down while walking (floor snap) instead of falling: no fall clip, no landing for one block.</summary>
     public static float DownMax => Mathf.Max(.1f, Tune.F("move.stepDownMax", 1.05f));
 
@@ -420,15 +422,25 @@ public static class Buckets
 /// </summary>
 public struct StepEase
 {
-    float _from, _t;
+    float _from, _t, _dur;
     /// <summary>Metres the model is drawn below the body right now (negative after a step down).</summary>
     public float Off;
-    public void Add(float d) { Off = Mathf.Clamp(Off + d, -1.6f, 1.6f); _from = Off; _t = 0; }
+    /// <summary>0..1 over a step up (a sine bump: 0 at both ends, 1 half way), 0 otherwise: the knee and hip flex (HeroPose.StepDip).</summary>
+    public float Dip;
+    public void Add(float d)
+    {
+        Off = Mathf.Clamp(Off + d, -1.6f, 1.6f); _from = Off; _t = 0;
+        _dur = Off > 0 ? BlockStep.Time : BlockStep.DownTime;
+    }
     public float Tick(float dt)
     {
-        if (_from == 0) return Off = 0;
-        _t += dt; float k = Mathf.Clamp(_t / BlockStep.Time, 0, 1); Off = _from * (1 - k) * (1 - k);
-        if (k >= 1) { _from = 0; Off = 0; }
+        if (_from == 0) { Dip = 0; return Off = 0; }
+        // 2026-12-06 (the owner: "moving up blocks is too snappy and quick, should be more fluid and natural"): longer (stepTime 0.22) and
+        // half smoothstep, half ease-out: the rise starts gently instead of at full speed, and settles softly at the top
+        _t += dt; float k = Mathf.Clamp(_t / Mathf.Max(.02f, _dur), 0, 1);
+        float e = .5f * k * k * (3f - 2f * k) + .5f * (1f - (1f - k) * (1f - k));
+        Off = _from * (1f - e); Dip = _from > 0 ? Mathf.Sin(k * Mathf.Pi) : 0f;
+        if (k >= 1) { _from = 0; Off = 0; Dip = 0; }
         return Off;
     }
 }

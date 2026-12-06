@@ -191,9 +191,7 @@ public partial class Player
         var push = _kb * .3f + _hitKb; v.X += push.X; v.Z += push.Z;
 
         // ---- regeneration (the same rules as in the hero's own body)
-        if (_stLockT <= 0) St = Mathf.Min(D.MaxSt(), St + Feel.StRegen * (1 + FK("stRegenP") / 100f) * dt);
-        Hp = Mathf.Min(D.MaxHp(), Hp + (TS["regenHp"] + Tune.F("player.hpRegenBase", 0) + D.Vit * Tune.F("player.hpRegenPerVit", .008f)) * HealIn * dt);
-        Mp = Mathf.Min(D.MaxMp(), Mp + (Tune.F("player.mpRegenBase", 1.5f) + TS["regenMp"] + D.Mag * Tune.F("player.mpRegenPerMag", .05f)) * dt);
+        RegenTick(dt, _stLockT <= 0, FK("stRegenP"));   // natural (race, costs food) + bonus (PlayerRegen.cs)
 
         // ---- facing: the way we move; the view in first person; held on the target while an ability goes off
         var flat = new Vector3(v.X, 0, v.Z);

@@ -233,6 +233,26 @@ public partial class Player
     }
 }
 
+/// <summary>
+/// 2026-12-06 (owner: "most spells not working underground"): the floor under a point for skills and their effects. World.GroundAt is the
+/// land's smooth SURFACE height, so in caves, mines, cellars and under roofs every placed skill (zones, strikes, leaps, summons, novas'
+/// rings, the aim disc) was put on the grass far above the hero, and the area checks (|dy| &lt; 4 m) then missed every foe below.
+/// Order: the dungeon's own floor height; the loaded blocks near the point's own height (BlockWorld.StandTop: caves, mines, houses);
+/// below the land's surface (a column not loaded, another area): the point's own height; otherwise the surface.
+/// </summary>
+public static class SkillGround
+{
+    public static float Y(Vector3 p)
+    {
+        if (Dungeon.Active) return p.Y;
+        if (BlockWorld.StandTop(p.X, p.Z, p.Y + .3f) is float t) return t;
+        float g = World.GroundAt(p.X, p.Z);
+        if (g < -50f || p.Y < g - 1.5f) return p.Y;
+        return g;
+    }
+    public static Vector3 At(Vector3 p) => new(p.X, Y(p), p.Z);
+}
+
 /// <summary>The class resource bar, centred over the hotbar (drawn only when the shown number changes).</summary>
 public partial class ClassResBar : Control
 {
@@ -496,7 +516,7 @@ public partial class Minion : Node3D
         var tw = CreateTween(); tw.TweenProperty(_body, "scale", Vector3.One * .02f, .25f); tw.TweenCallback(Callable.From(QueueFree));
     }
 
-    float GroundY(Vector3 p, Player pl) => Dungeon.Active ? pl.GlobalPosition.Y : World.GroundAt(p.X, p.Z);
+    float GroundY(Vector3 p, Player pl) => SkillGround.Y(new Vector3(p.X, Fly ? GlobalPosition.Y - 2.2f : GlobalPosition.Y + .5f, p.Z));   // (the floor near the minion: caves too)
 
     public override void _Process(double delta)
     {

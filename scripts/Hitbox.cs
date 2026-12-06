@@ -38,6 +38,28 @@ public static class Hitbox
         public Vector3 B => Feet + Vector3.Up * Mathf.Max(Height - Radius, Height * .5f);
     }
 
+    /// <summary>A full solid block (not fluid, not a shaped block such as a slab or a stair) fills this point.</summary>
+    public static bool SolidBlock(Vector3 p)
+    {
+        if (!BlockWorld.Enabled) return false;
+        byte id = BlockWorld.At(p); if (id == 0 || id == 255) return false;
+        var d = Blocks.Def(id); return d.Solid && !d.IsFluid && d.Shape == "";
+    }
+    /// <summary>
+    /// 2026-12-06 (the owner: "mobs hitting from very far away when stuck on blocks, hitting the player unseen"): the block world's own
+    /// line test, sampled every game.hitbox.losStep m from a to b (the first skipStart m and the last skipEnd m left out, for the
+    /// attacker's and the target's own cells). A body inside blocks sees nothing: a chunk's collision is only its outer faces, so a
+    /// physics ray started inside a block passes straight out. True = no full solid block in between (always true without blocks).
+    /// </summary>
+    public static bool BlockClear(Vector3 a, Vector3 b, float skipStart = .1f, float skipEnd = .2f)
+    {
+        if (!BlockWorld.Enabled) return true;
+        var d = b - a; float len = d.Length(); if (len < .01f) return !SolidBlock(a);
+        d /= len; float step = Mathf.Max(.1f, Tune.F("hitbox.losStep", .25f)), end = len - skipEnd;
+        for (float s = skipStart; s <= end; s += step) if (SolidBlock(a + d * s)) return false;
+        return true;
+    }
+
     /// <summary>
     /// Sweeps a weapon segment from last frame (a0-b0) to this frame (a1-b1), in steps no longer than hitbox.sweepStep (so a fast swing cannot
     /// pass through a body between two frames), against a body. rad = the weapon's thickness. Contact = the point on the body's surface.

@@ -30,7 +30,7 @@ public partial class SkyLife : Node
 
     public static void Build(Node3D over)
     {
-        Load(); GoblinTrader.Register(); Register();
+        Load(); GoblinTrader.Register(); Register(); SpawnRules.Register();
         if (Net.Dedicated || _i != null && IsInstanceValid(_i)) return;
         _i = new SkyLife { Name = "SkyLife" }; (over.GetParent() ?? over).AddChild(_i);
     }
@@ -78,14 +78,15 @@ public partial class SkyLife : Node
             {
                 var e = k.Live[i];
                 if (!IsInstanceValid(e)) { k.Live.RemoveAt(i); continue; }
-                if (e.Dead) { k.Live.RemoveAt(i); continue; }
+                if (e.Dead) { k.Live.RemoveAt(i); k.Next = Mathf.Max(k.Next, k.Key == "cave" ? SpawnRules.CaveKillCd : k.EveryLo); continue; }   // a kill: no instant refill (data/spawning.json)
                 float d = e.GlobalPosition.DistanceTo(at);
                 bool gone = d > k.Despawn || (k.Key == "cave" && !HeroUnder && d > 24f) || (k.Night && !night && !e.Hunting);
                 if (gone && (!e.Hunting || d > k.Despawn * 1.5f)) { Fx.Dust(e.GlobalPosition, .6f); e.QueueFree(); k.Live.RemoveAt(i); }
             }
             k.Next -= step; if (k.Next > 0) continue;
             k.Next = k.EveryLo + GD.Randf() * (k.EveryHi - k.EveryLo);
-            if (k.Live.Count >= k.Max || GD.Randf() > k.Chance || !Fits(k, at, night)) continue;
+            if (k.Live.Count >= k.Max || GD.Randf() > k.Chance * SpawnRules.Rate(true) || !Fits(k, at, night)) continue;   // fewer by day
+            if (k.Key == "cave" && SpawnRules.CaveRoom(at) <= 0) continue;   // this area had its share of bats lately
             Spawn(k, at, w);
         }
     }
@@ -112,13 +113,16 @@ public partial class SkyLife : Node
             float alt = k.AltLo + GD.Randf() * (k.AltHi - k.AltLo), rad = k.RLo + GD.Randf() * (k.RHi - k.RLo);
             if (k.Key == "cave")
             {
-                if (!CaveSpot(at, k.DistLo, k.DistHi, out pos)) continue; centre = pos;
+                if (!CaveSpot(at, Mathf.Max(k.DistLo, SpawnRules.CaveDistLo), Mathf.Max(k.DistHi, SpawnRules.CaveDistHi), out pos)) continue; centre = pos;
+                if (SpawnRules.CaveRoom(at) <= 0) break; SpawnRules.CaveSpawned(at);
             }
             else
             {
-                float a = a0 + i * .7f, d = k.DistLo + GD.Randf() * (k.DistHi - k.DistLo);
-                var off = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                centre = at + off * (rad * .4f); pos = at + off * d; pos.Y = World.GroundAt(pos.X, pos.Z) + alt;
+                // out of the camera's view and at least minDist away when a direction allows it (data/spawning.json)
+                float lo = Mathf.Max(k.DistLo, SpawnRules.MinDist), hi = Mathf.Max(k.DistHi, lo), a = a0 + i * .7f, d = lo + GD.Randf() * (hi - lo);
+                var off = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); pos = at + off * d; pos.Y = World.GroundAt(pos.X, pos.Z) + alt;
+                for (int t = 0; t < 8 && SpawnRules.InView(pos); t++) { a += Mathf.Tau / 8f; off = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); pos = at + off * d; pos.Y = World.GroundAt(pos.X, pos.Z) + alt; }
+                centre = at + off * (rad * .4f);
             }
             var e = new Enemy { Type = type, Level = Math.Max(1, Game.LevelAt(pos.X, pos.Z, 0) + k.LevelAdd), Ambusher = true, NoLeash = true, AnyRealm = true, RespawnTime = 0,
                 SkyMode = k.Key == "cave" ? "cave" : "sky", SkyAlt = alt, SkyRadius = rad, SkySwoopEvery = k.SwoopLo + GD.Randf() * (k.SwoopHi - k.SwoopLo), SkyCentre = centre, Position = pos };
@@ -131,11 +135,14 @@ public partial class SkyLife : Node
     /// <summary>A free spot in the cave round the hero: two air blocks over each other, lo..hi metres away (a handful of tries).</summary>
     static bool CaveSpot(Vector3 at, float lo, float hi, out Vector3 pos)
     {
-        for (int t = 0; t < 14; t++)
+        // out of sight: blocks between the hero's eyes and the spot (never in front of a hero mining a tunnel), and no hero within minDist
+        var eye = at + Vector3.Up * 1.6f;
+        for (int t = 0; t < 24; t++)
         {
             float a = GD.Randf() * Mathf.Tau, d = lo + GD.Randf() * (hi - lo);
-            var p = at + new Vector3(Mathf.Cos(a) * d, 1f + GD.Randf() * 2.5f, Mathf.Sin(a) * d);
-            if (BlockWorld.At(p) == 0 && BlockWorld.At(p + Vector3.Up * Blocks.Size) == 0 && BlockWorld.At(p + Vector3.Down * Blocks.Size) == 0) { pos = p; return true; }
+            var p = at + new Vector3(Mathf.Cos(a) * d, (GD.Randf() - .5f) * 6f, Mathf.Sin(a) * d);
+            if (BlockWorld.At(p) == 0 && BlockWorld.At(p + Vector3.Up * Blocks.Size) == 0 && BlockWorld.At(p + Vector3.Down * Blocks.Size) == 0
+                && !SpawnRules.HeroNear(p, SpawnRules.MinDist) && SpawnRules.BlockedLine(eye, p + Vector3.Up * .5f)) { pos = p; return true; }
         }
         pos = at; return false;
     }

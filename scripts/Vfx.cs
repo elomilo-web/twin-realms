@@ -215,7 +215,8 @@ public static class Vfx
     /// <summary>A texture lying flat on the ground (scorch mark, frost rime, rune circle) that fades out. Lit like the ground around it.</summary>
     public static void GroundMark(Vector3 pos, string set, float size, Color c, float hold, float fade, bool glow = false)
     {
-        if (!Dungeon.Active && World.GroundAt(pos.X, pos.Z) > -50f) pos.Y = Mathf.Max(pos.Y, World.GroundAt(pos.X, pos.Z));
+        bool under = !Dungeon.Active && pos.Y < World.GroundAt(pos.X, pos.Z) - 1.5f;   // a cave or mine: the land's surface is overhead, not underfoot
+        if (!Dungeon.Active) pos.Y = under ? SkillGround.Y(pos + Vector3.Up * .3f) : Mathf.Max(pos.Y, SkillGround.Y(pos + Vector3.Up * .3f));
         var tex = Tex(set);   // shared per (texture, colour, glow) (MatCache); the fade is the mesh's own Transparency
         var mat = MatCache.Get("vfx.mark|" + tex.GetInstanceId() + "|" + MatCache.Hex(c) + (glow ? "|g" : ""), () => new StandardMaterial3D
         {
@@ -224,7 +225,7 @@ public static class Vfx
         });
         // tilted to the slope (sampled across the mark) and lifted over the grass, so hillsides and meadows do not swallow it
         var up = Vector3.Up; float lift = .06f;
-        if (!Dungeon.Active && World.GroundAt(pos.X, pos.Z) > -50f)
+        if (!Dungeon.Active && !under && World.GroundAt(pos.X, pos.Z) > -50f)
         {
             float e = size * .4f, hx = World.GroundAt(pos.X + e, pos.Z) - World.GroundAt(pos.X - e, pos.Z), hz = World.GroundAt(pos.X, pos.Z + e) - World.GroundAt(pos.X, pos.Z - e);
             up = new Vector3(-hx, 2 * e, -hz).Normalized(); lift = .18f;
@@ -353,7 +354,7 @@ public static class Vfx
     {
         while (_scorches.Count > 0 && (!GodotObject.IsInstanceValid(_scorches.Peek()) || _scorches.Count >= MaxScorches))
         { var old = _scorches.Dequeue(); if (GodotObject.IsInstanceValid(old)) old.QueueFree(); }
-        float gy = World.GroundAt(pos.X, pos.Z); if (!Dungeon.Active && gy > -50f) pos.Y = gy;
+        if (!Dungeon.Active) pos.Y = SkillGround.Y(pos + Vector3.Up * .3f);   // (blocks, caves: not the land's surface overhead)
         float d = Mathf.Max(1.5f, radius * 2.2f);
         var dec = new Decal { TextureAlbedo = ScorchTex(), Size = new Vector3(d, 3f, d), CullMask = 1, LowerFade = .3f, UpperFade = .3f };
         Add(dec, pos); dec.Rotation = new Vector3(0, GD.Randf() * Mathf.Tau, 0); _scorches.Enqueue(dec);
@@ -404,7 +405,7 @@ public static class Vfx
         for (int i = 0; i < 22; i++)
         {
             float a = i / 22f * Mathf.Tau + rg.RandfRange(-.1f, .1f), r = radius * rg.RandfRange(.45f, .95f), s = rg.RandfRange(.6f, 1.5f);
-            var p = pos + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r); p.Y = World.GroundAt(p.X, p.Z) > -5 && !Dungeon.Active ? World.GroundAt(p.X, p.Z) : pos.Y;
+            var p = pos + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r); p.Y = !Dungeon.Active ? SkillGround.Y(p + Vector3.Up * .5f) : pos.Y;
             var m = Add(new MeshInstance3D { Mesh = shard, MaterialOverride = ice, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, p);
             m.Rotation = new Vector3(Mathf.Sin(a) * .45f, 0, -Mathf.Cos(a) * .45f); // lean outward from the centre
             m.Scale = new Vector3(s, .01f, s);
@@ -446,7 +447,7 @@ public static class Vfx
     {
         while (_frosts.Count > 0 && (!GodotObject.IsInstanceValid(_frosts.Peek()) || _frosts.Count >= MaxFrosts))
         { var old = _frosts.Dequeue(); if (GodotObject.IsInstanceValid(old)) old.QueueFree(); }
-        float gy = World.GroundAt(pos.X, pos.Z); if (!Dungeon.Active && gy > -50f) pos.Y = gy;
+        if (!Dungeon.Active) pos.Y = SkillGround.Y(pos + Vector3.Up * .3f);   // (blocks, caves: not the land's surface overhead)
         float d = Mathf.Max(2f, radius * 2.2f);
         var dec = new Decal { TextureAlbedo = FrostTex(), Size = new Vector3(d, 3f, d), CullMask = 1, LowerFade = .3f, UpperFade = .3f };
         Add(dec, pos); dec.Rotation = new Vector3(0, GD.Randf() * Mathf.Tau, 0); _frosts.Enqueue(dec);
@@ -467,7 +468,7 @@ public static class Vfx
         {
             float a = i / (float)n * Mathf.Tau + rg.RandfRange(-.2f, .2f), r = radius * rg.RandfRange(.55f, .95f), h = rg.RandfRange(.9f, 2.0f);
             var p = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
-            float gy = World.GroundAt(pos.X + p.X, pos.Z + p.Z); if (!Dungeon.Active && gy > -50f) p.Y = gy - pos.Y;
+            if (!Dungeon.Active) p.Y = SkillGround.Y(new Vector3(pos.X + p.X, pos.Y + .5f, pos.Z + p.Z)) - pos.Y;
             var m = new MeshInstance3D { Mesh = _iceMeshes[i % 2], MaterialOverride = _iceMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = p + Vector3.Up * h * .5f };
             holder.AddChild(m);
             float tilt = rg.RandfRange(.25f, .6f); m.Rotation = new Vector3(Mathf.Sin(a) * tilt, rg.Randf() * Mathf.Tau, -Mathf.Cos(a) * tilt);
@@ -509,7 +510,7 @@ public static class Vfx
     static void MarkDecal(Queue<Decal> q, ImageTexture tex, Vector3 pos, float d, float fade)
     {
         while (q.Count > 0 && (!GodotObject.IsInstanceValid(q.Peek()) || q.Count >= MaxGroundMarks)) { var old = q.Dequeue(); if (GodotObject.IsInstanceValid(old)) old.QueueFree(); }
-        float gy = World.GroundAt(pos.X, pos.Z); if (!Dungeon.Active && gy > -50f) pos.Y = gy;
+        if (!Dungeon.Active) pos.Y = SkillGround.Y(pos + Vector3.Up * .3f);   // (blocks, caves: not the land's surface overhead)
         var dec = new Decal { TextureAlbedo = tex, Size = new Vector3(d, 3f, d), CullMask = 1, LowerFade = .3f, UpperFade = .3f };
         Add(dec, pos); dec.Rotation = new Vector3(0, GD.Randf() * Mathf.Tau, 0); q.Enqueue(dec);
         dec.CreateTween().TweenProperty(dec, "modulate:a", 0f, fade).SetDelay(.4f).SetEase(Tween.EaseType.In); Later(dec, fade + .6f);
@@ -586,7 +587,7 @@ public static class Vfx
         }, 61, .05f), pos, radius * 2f, 5f);
         _bubbleMesh ??= new SphereMesh { Radius = .5f, Height = 1f, RadialSegments = 8, Rings = 4 };
         _bubbleMat ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(.5f, .85f, .2f, .65f) };
-        float gy = World.GroundAt(pos.X, pos.Z); if (!Dungeon.Active && gy > -50f) pos.Y = gy;
+        if (!Dungeon.Active) pos.Y = SkillGround.Y(pos + Vector3.Up * .3f);   // (blocks, caves: not the land's surface overhead)
         for (int i = 0; i < 5; i++)
         {
             float a = GD.Randf() * Mathf.Tau, r = radius * .7f * Mathf.Sqrt(GD.Randf()), s = .12f + GD.Randf() * .12f, rise = .5f + GD.Randf() * .6f, dl = i * .12f;

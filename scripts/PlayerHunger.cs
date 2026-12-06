@@ -9,8 +9,8 @@ namespace TwinRealms;
 /// <summary>
 /// Hunger (data/hunger.json; format in its "_help"). A meter from 0 to max, saved with the hero (PlayerStats.Stead.Hunger, -1 = full).
 /// It drains slowly with play time, faster while sprinting, fighting or swimming, not at all (or gently) inside a town. Dishes
-/// (Cooking.Eat) and raw foods (a click in the pack's Materials tab) fill it. Well fed: health comes back by itself. Hungry: stamina
-/// refills more slowly (a "hunger" debuff in the buff row). Starving: health drains slowly but never below 1, so hunger never kills.
+/// (Cooking.Eat) and raw foods (a click in the pack's Materials tab) fill it. Natural regeneration eats food (PlayerRegen.cs). Well fed:
+/// it runs faster. Hungry: slower (a "hunger" debuff in the buff row). Starving: none, and health and mana drain (health never below 1).
 /// When it runs low the hero eats something from the pack by itself (autoEat), so it nags without being a chore.
 /// </summary>
 public static class Hunger
@@ -90,7 +90,7 @@ public static class Hunger
 
 public partial class Player
 {
-    float _hungerT, _hungerEatT; bool _hungerDebuff;
+    float _hungerT, _hungerEatT, _starveNoteT; bool _hungerDebuff;
     const string HungerBuff = "hunger";
     /// <summary>Every physics frame (Stead.cs SteadTick): drain, the well-fed heal, starvation, the hungry debuff and eating by itself.</summary>
     void HungerTick(float dt)
@@ -104,21 +104,21 @@ public partial class Player
         else if (TownZones.At(GlobalPosition.X, GlobalPosition.Z) != null) mul *= Hunger.F("townMul", 0f);
         if (Arenas.Active) mul = 0;
         h = Mathf.Max(0, h - Hunger.F("drain", .9f) / 60f * mul * dt); Hunger.Value = h;
-        float maxHp = Game.D.MaxHp();
-        if (h >= Hunger.F("wellFed", 75) && Hp > 0 && Hp < maxHp) Hp = Mathf.Min(maxHp, Hp + Hunger.F("wellFedRegen", 1f) * dt);
-        if (h <= 0 && Hp > 1) Hp = Mathf.Max(1, Hp - Hunger.F("starveDps", .6f) * dt);
+        // (2026-12-06: the well-fed heal and starvation's drain moved to the natural regeneration, PlayerRegen.cs RegenTick)
         _hungerT -= dt; if (_hungerT > 0) return; _hungerT = .5f;
-        // hungry: stamina refills more slowly (a debuff the stat pipeline reads; refreshed now and then, not every frame)
+        // hungry: natural regeneration runs slower (a debuff the stat pipeline reads, natRegenP; refreshed now and then, not every frame)
         bool hungry = h <= Hunger.F("hungry", 25);
         int idx = Buffs.FindIndex(b => b.id == HungerBuff);
         if (hungry && (idx < 0 || Buffs[idx].t < 10f))
         {
             if (idx >= 0) Buffs.RemoveAt(idx);
-            Buffs.Add((HungerBuff, new Dictionary<string, float> { ["stRegenP"] = Hunger.F("hungryStRegenP", -40) }, 30f)); Game.RecalcTree();
-            if (!_hungerDebuff) Ui.Note(h <= 0 ? "You are starving: eat something (cooked food fills best)" : "You are getting hungry: eat something", new Color(1f, .75f, .45f));
+            Buffs.Add((HungerBuff, new Dictionary<string, float> { ["natRegenP"] = Hunger.F("hungryNatRegenP", -50) }, 30f)); Game.RecalcTree();
+            if (!_hungerDebuff) Ui.Note(h <= 0 ? "You are starving: health and mana drain and nothing regenerates by itself. Eat something!" : "You are getting hungry: your natural regeneration slows. Eat something", new Color(1f, .75f, .45f));
             _hungerDebuff = true;
         }
         else if (!hungry && _hungerDebuff) { if (idx >= 0) Buffs.RemoveAt(idx); _hungerDebuff = false; Game.RecalcTree(); }
+        _starveNoteT -= .5f;
+        if (h <= 0 && _starveNoteT <= 0) { _starveNoteT = 20f; Ui.Note("Starving: health and mana are draining. Eat food from your pack (click it in Materials).", new Color(1f, .45f, .35f)); }
         // eating by itself when low (not mid-fight)
         _hungerEatT -= .5f;
         if (_hungerEatT <= 0 && !InCombat) { _hungerEatT = 3f; Hunger.AutoEat(); }
@@ -135,6 +135,7 @@ public partial class HudCanvas
         var col = f > .25f ? full : low;
         if (h <= 0) col = low.Lerp(new Color(1, .3f, .2f), .5f + .5f * Mathf.Sin(Time.GetTicksMsec() / 180f));
         SlantBar(r, f, col, 4, 4);
-        Txt(new Vector2(r.Position.X, r.Position.Y + r.Size.Y + fsz), lbl + "  " + Hunger.State(h), fsz, f > .25f ? UiTheme.Dim : low.Lightened(.3f), HorizontalAlignment.Left, r.Size.X + 40);
+        Txt(new Vector2(r.Position.X, r.Position.Y + r.Size.Y + fsz), h <= 0 ? StarveLabel : lbl + "  " + Hunger.State(h), fsz, f > .25f ? UiTheme.Dim : low.Lightened(.3f), HorizontalAlignment.Left, r.Size.X + 80);   // (starving: the HUD says what it does)
     }
+    const string StarveLabel = "STARVING: HP / MP draining - eat!";
 }

@@ -129,7 +129,7 @@ public static class Threat
         bool force = ForceNext; ForceNext = false; if (force) lv = Mathf.Max(1, lv);
         if (!force && (lv <= 0 || Bot.Wanted() || Observer.Wanted() || Shots.Wanted() || MpBot.Wanted() != null)) { _spawnT = Interval(lv); return; }   // the test bots need a calm world
         // the timer ran out: only a chance of an ambush; otherwise wait part of another interval
-        if (!force && GD.Randf() > _chance) { _spawnT = Interval(lv) * Mathf.Clamp(_chanceSkip, .1f, 1f); return; }
+        if (!force && GD.Randf() > _chance * SpawnRules.Rate(true)) { _spawnT = Interval(lv) * Mathf.Clamp(_chanceSkip, .1f, 1f); return; }   // half as often by day (data/spawning.json)
         // who gets ambushed: any hero out in the world, away from Oakhaven (ours, or in a hosted world any player's)
         var spots = new List<(Vector3 at, long peer)>();
         if (hosting) { foreach (var h in Net.WorldHeroes()) spots.Add((h.GlobalPosition, h is RemoteHero rh ? rh.Peer : Net.MyId)); }
@@ -229,7 +229,7 @@ public static class Threat
         for (int i = 0; i < n; i++)
         {
             float a = i / (float)n * Mathf.Tau, r = 2f + GD.Randf() * 3f;
-            var e = new Enemy { Type = pool[(int)(GD.Randi() % (uint)pool.Length)], Level = lvl, Ambusher = true, NoLeash = true, AnyRealm = false, RespawnTime = 0, Position = World.OnGround(c.X + Mathf.Cos(a) * r, c.Z + Mathf.Sin(a) * r, .3f) };
+            var e = new Enemy { Type = pool[(int)(GD.Randi() % (uint)pool.Length)], Level = lvl, Ambusher = true, NoLeash = true, AnyRealm = false, RespawnTime = 0, Position = SpawnRules.Floor(World.OnGround(c.X + Mathf.Cos(a) * r, c.Z + Mathf.Sin(a) * r, .3f)) };   // on the block top
             if (led && i == 0)
             {   // a big pack is led: a few levels up, tougher, worth more (zones.json rules.leader*)
                 e.Leader = true; e.Prefix = _leaderPrefix == "" ? "" : _leaderPrefix + " ";

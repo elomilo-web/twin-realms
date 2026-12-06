@@ -24,7 +24,7 @@ public partial class Ui
             var a = a0; int val = d.AttrOf(a.Id);
             string per = string.Join(", ", a.Keys.Select(kv => TreeDb.StatText(kv.Key, kv.Value)));
             var pc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, TooltipText = $"{a.Name}: {a.Desc}\nEach point past {StatPipeline.AttrBase}: {per}" + (d.AttrPts > 0 ? "\nShift+click +1 to spend up to 5 points" : "") };
-            pc.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(.03f, .025f, .02f, .7f), a.Col with { A = .45f }, 1, 8, 3, 0)); g.AddChild(pc);
+            pc.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(.03f, .025f, .02f, .7f), a.Col with { A = .45f }, 1, 8, 3, 0)); g.AddChild(pc); AttrHover(pc, a.Id);
             var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 6); pc.AddChild(h);
             var ic = new Control { CustomMinimumSize = new Vector2(22, 22), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; string icon = a.Icon;
             ic.Draw += () => Icons.Draw(ic, icon, new Vector2(11, 11), 20); h.AddChild(ic);
@@ -50,6 +50,93 @@ public partial class Ui
             back += cur - b0; d.AddAttr(a.Id, b0 - cur);
         }
         return back;
+    }
+
+    // ---- 2026-12-06 (the owner's play test): the attribute preview column. Hover an attribute (or click it to keep it) and the right
+    // column lists exactly which derived stats one more point changes, before -> after, measured on the real stat pipeline.
+    static string _attrSel = "";
+    VBoxContainer? _attrPrevBox;
+    static readonly (string n, Func<PlayerStats, float> f, string fmt)[] PrevStats =
+    {
+        ("Health", d => d.MaxHp(), "0"), ("Mana", d => d.MaxMp(), "0"), ("Stamina", d => d.MaxSt(), "0"),
+        ("Weapon hit", d => DamageMath.Hit(d), "0.0"), ("Spell power", d => d.SpellPow(), "0.00"), ("Armor", d => d.Defense(), "0.0"),
+        ("Magic resist", d => DamageMath.HeroMagicResist(d), "0.0"), ("Crit chance %", d => d.CritChance() * 100, "0.0"), ("Crit damage", d => d.CritMult(), "0.00"),
+        ("Attack speed", d => d.AtkSpeed(), "0.000"), ("Move speed m/s", d => Feel.Run * (1 + Game.TS["move"] / 100f), "0.00"), ("Evade %", d => Game.TS["evade"], "0.0"),
+        ("Health regen /s (bonus)", d => Player.BonusRegen(d, StatPipeline.Key("stRegenP")).hp, "0.00"), ("Mana regen /s (bonus)", d => Player.BonusRegen(d, StatPipeline.Key("stRegenP")).mp, "0.00"),
+        ("Stamina regen /s (bonus)", d => Player.BonusRegen(d, StatPipeline.Key("stRegenP")).st, "0.0"),
+        ("Healing done %", d => Game.TS["healP"], "0.0"), ("Healing received %", d => Game.TS["healIn"], "0.0"), ("Block %", d => Game.TS["block"], "0.0"),
+        ("Tenacity %", d => Game.TS["tenacity"], "0.0"), ("Luck", d => Game.TS["luck"], "0.0"), ("Gold found %", d => Game.TS["goldP"], "0.0"),
+        ("Buff duration %", d => Game.TS["buffDurP"], "0.0"), ("Roll stamina cost %", d => Game.TS["rollCostP"], "0.0"), ("Gear wear %", d => Game.TS["wearP"], "0.0"),
+    };
+    static readonly Dictionary<string, (string n, string d, Color c)> ClassicAttrs = new()
+    {
+        ["str"] = ("Strength", "Melee damage and heavy weapons", new Color("ff7a5a")), ["dex"] = ("Dexterity", "Bows, attack speed and crits", new Color("7ee08a")),
+        ["vit"] = ("Vitality", "Health, stamina, armor and health regen", new Color("ffd36a")), ["mag"] = ("Magic", "Mana and spell power", new Color("8fb0ff")),
+    };
+    static (string n, string d, Color c) AttrInfo(string id)
+    {
+        if (ClassicAttrs.TryGetValue(id, out var c)) return c;
+        foreach (var a in StatPipeline.Attrs) if (a.Id == id) return (a.Name, a.Desc, a.Col);
+        return (id, "", Colors.White);
+    }
+
+    /// <summary>The derived stats that change with n more points in attribute id: (name, before, after, format). Measured, then put back.</summary>
+    public static List<(string n, float a, float b, string fmt)> AttrDelta(PlayerStats d, string id, int n = 1)
+    {
+        var before = new float[PrevStats.Length]; var after = new float[PrevStats.Length];
+        for (int i = 0; i < PrevStats.Length; i++) before[i] = PrevStats[i].f(d);
+        d.AddAttr(id, n); Game.RecalcTree();
+        try { for (int i = 0; i < PrevStats.Length; i++) after[i] = PrevStats[i].f(d); }
+        finally { d.AddAttr(id, -n); Game.RecalcTree(); }
+        var res = new List<(string, float, float, string)>();
+        for (int i = 0; i < PrevStats.Length; i++) if (Mathf.Abs(after[i] - before[i]) > .0004f) res.Add((PrevStats[i].n, before[i], after[i], PrevStats[i].fmt));
+        return res;
+    }
+
+    /// <summary>The Character window's right-hand preview column (filled by ShowAttrPreview).</summary>
+    Control AttrPreviewColumn()
+    {
+        var col = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0) }; col.AddThemeConstantOverride("separation", 1);
+        Lbl("ONE MORE POINT", 13, UiTheme.Highlight, col); col.AddChild(new HSeparator());
+        _attrPrevBox = new VBoxContainer(); _attrPrevBox.AddThemeConstantOverride("separation", 0); col.AddChild(_attrPrevBox);
+        ShowAttrPreview(_attrSel == "" ? "str" : _attrSel);
+        return col;
+    }
+    /// <summary>Hovering a row previews it; a click keeps it selected (shown when the mouse leaves).</summary>
+    void AttrHover(Control pc, string id)
+    {
+        pc.MouseFilter = Control.MouseFilterEnum.Pass;
+        pc.MouseEntered += () => ShowAttrPreview(id);
+        pc.MouseExited += () => ShowAttrPreview(_attrSel == "" ? id : _attrSel);
+        pc.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { _attrSel = id; ShowAttrPreview(id); } };
+    }
+    void ShowAttrPreview(string id)
+    {
+        var box = _attrPrevBox; if (box == null || !IsInstanceValid(box)) return;
+        foreach (var c in box.GetChildren()) c.QueueFree();
+        var d = Game.D; var (name, desc, col) = AttrInfo(id); int cur = d.AttrOf(id);
+        Lbl($"{name}  {cur} -> {cur + 1}" + (_attrSel == id ? "  (selected)" : ""), 15, col.Lightened(.3f), box);
+        var dl = Lbl(desc, 11, Dim, box); dl.AutowrapMode = TextServer.AutowrapMode.WordSmart; dl.CustomMinimumSize = new Vector2(240, 0);
+        var rows = AttrDelta(d, id);
+        if (rows.Count == 0) { Lbl("No change to your stats", 12, Dim, box); return; }
+        var g = new GridContainer { Columns = 2 }; g.AddThemeConstantOverride("h_separation", 8); g.AddThemeConstantOverride("v_separation", 0); box.AddChild(g);
+        foreach (var (n, a, b, fmt) in rows)
+        {
+            Lbl(n, 12, Dim, g).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            float dv = b - a; var l = Lbl($"{a.ToString(fmt)} -> {b.ToString(fmt)} ({(dv > 0 ? "+" : "")}{dv.ToString(fmt)})", 12, dv > 0 ? new Color("7ee08a") : new Color("ff6a5a"), g);
+            l.HorizontalAlignment = HorizontalAlignment.Right;
+        }
+        if (d.AttrPts > 0) Lbl($"{d.AttrPts} point{(d.AttrPts == 1 ? "" : "s")} to spend", 12, UiTheme.Highlight, box);
+    }
+
+    /// <summary>Regeneration on the sheet: the race's natural rate (costs food; x the food state now) + the bonus (free).</summary>
+    static string RegenText(float nat, float bonus, string fmt) => $"{(nat * Player.NaturalMul()).ToString(fmt)} + {bonus.ToString(fmt)}/s";
+    static string RegenTip(PlayerStats d)
+    {
+        var (nh, nm, ns) = Player.NaturalBase(d); float m = Player.NaturalMul();
+        return $"Natural regeneration ({Races.Get(d.Race).Name}, fixed): {nh:0.##} health, {nm:0.##} mana, {ns:0.#} stamina per second.\n" +
+               $"It eats food for what it restores. Food now: x{m:0.##}" + (Player.Starving ? " - STARVING: no natural regeneration, health and mana drain" : m > 1 ? " (well fed)" : m < 1 ? " (hungry)" : "") +
+               "\nBonus regeneration (gear, passives, skills, attributes, buffs) costs no food and is the second number.";
     }
 
     // ---- the Character window's combat numbers (2026-12-05 stat math audit, DamageMath.cs): what a stat turns into, and how, on hover

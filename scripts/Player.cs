@@ -31,7 +31,7 @@ public partial class Player : CharacterBody3D, IDamageable
     public readonly StatusSet Statuses = new();   // statuses on the hero (enemy on-hit effects come in the next round)
 
     const float Accel = 40f, AirAccel = 10f;
-    public const float HeroHeight = 1.8f;   // the capsule (_Ready): feet to head, for melee reach (A-04)
+    public static float HeroHeight => 1.8f * HeroScale;   // the capsule (_Ready): feet to head, for melee reach (A-04); x game.scale.hero
     const float JumpVelocity = 6.0f;   // the roll and the backstep: data/tuning.json game.roll / game.backstep (PlayerCombat.cs)
 
     SwordTrail _trail = null!;
@@ -75,7 +75,8 @@ public partial class Player : CharacterBody3D, IDamageable
         CollisionMask = 1 | 2;
         _gravity = (float)ProjectSettings.GetSetting("physics/3d/default_gravity");
         Hp = Game.D.MaxHp(); Mp = Game.D.MaxMp(); St = Game.D.MaxSt();
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.4f, Height = 1.8f }, Position = new Vector3(0, 0.9f, 0) });
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = HeroR, Height = HeroH }, Position = new Vector3(0, HeroH * .5f, 0) });   // (x game.scale.hero)
+        ViewH = 1.6f * HeroScale;
         // stay on the ground over bumps and down hills (the default 0.1 m snap launched the hero off every downslope), same speed up and down
         FloorSnapLength = .6f; FloorMaxAngle = Mathf.DegToRad(50); FloorConstantSpeed = true; FloorStopOnSlope = true;
         BuildModel();
@@ -99,6 +100,7 @@ public partial class Player : CharacterBody3D, IDamageable
     {
         _rig = new HeroRig { Name = "Model" }; AddChild(_rig); _model = _rig;
         _rig.Build(Races.Look(Game.D));
+        _rig.Scale *= HeroScale;   // 2026-12-06 (the owner: "scale player model and npcs down by 20 percent"): data/tuning.json game.scale.hero
         if (Avatar.Available)
         {
             // the drawn hero: base body + separate gear models. HeroRig stays as the invisible pose source (hand targets, look-at).
@@ -211,7 +213,8 @@ public partial class Player : CharacterBody3D, IDamageable
         if (Dead || World.Shifting || _moveT > 0 || Admin.God) return;   // Admin.God: /god (F-42)
         if (BackstabImmune) return;   // the backstab cinematic: nothing new lands (statuses from before it still tick, Statuses.Tick)
         if (h.Attacker is Enemy byFoe) PetWorld.HeroHitBy(byFoe);   // a defensive pet answers whoever strikes its master
-        if (IFrames) { if (h.Attacker is Enemy dg) Dodged(dg); return; }   // only the dodge's invincible window (PlayerCombat.cs): a blow before or after it lands
+        if (IFrames) { if (h.Attacker is Enemy dg) Dodged(dg); return; }
+        if (h.Attacker is Enemy gk && gk.Type == "goblinKing") GoblinKing.HeroHit(gk, this);   // the Goblin King's blows steal gold (GoblinKing.cs)   // only the dodge's invincible window (PlayerCombat.cs): a blow before or after it lands
         if (MergeTakeHit(h)) return;   // Soul Merge: the blow lands on the pet's health pool, not the hero (PlayerPetMerge.cs)
         var D = Game.D; var TS = Game.TS;
         // evade: a clean dodge (Halfling, Ranger passives)
@@ -869,9 +872,7 @@ public partial class Player : CharacterBody3D, IDamageable
         var push = _kb * .3f + _hitKb + swingStep; v.X += push.X; v.Z += push.Z;
 
         // ---- regeneration
-        if (_stLockT <= 0 && !_blocking && _atkT <= 0) St = Mathf.Min(D.MaxSt(), St + Feel.StRegen * (1 + StatPipeline.Key("stRegenP") / 100f) * dt);   // walking levels (F-25), Sunleaf Tea
-        Hp = Mathf.Min(D.MaxHp(), Hp + (TS["regenHp"] + Tune.F("player.hpRegenBase", 0) + D.Vit * Tune.F("player.hpRegenPerVit", .008f)) * HealIn * dt);
-        Mp = Mathf.Min(D.MaxMp(), Mp + (Tune.F("player.mpRegenBase", 1.5f) + TS["regenMp"] + D.Mag * Tune.F("player.mpRegenPerMag", .05f)) * dt);
+        RegenTick(dt, _stLockT <= 0 && !_blocking && _atkT <= 0, StatPipeline.Key("stRegenP"));   // natural (race, costs food) + bonus (gear, passives, buffs): PlayerRegen.cs
 
         // ---- facing
         var flat = new Vector3(v.X, 0, v.Z);
@@ -900,6 +901,7 @@ public partial class Player : CharacterBody3D, IDamageable
 
         float stepY0 = GlobalPosition.Y; bool stepFloor0 = IsOnFloor();
         Velocity = v; MoveAndSlide();
+        BlockFloorGuard(stepY0);   // sank into blocks whose collision is being rebuilt (a dig's re-mesh): held on top (PlayerSafeMove.cs)
         float movedY = GlobalPosition.Y;
         PerchTick(dt, stepY0);   // resting on an edge without "floor" (jumps still work from there), the jump buffer (PlayerSafeMove.cs)
         UnstickTick(dt);   // wedged inside a wall or the ground: lifted out to the nearest free spot (PlayerSafeMove.cs)
@@ -959,6 +961,7 @@ public partial class Player : CharacterBody3D, IDamageable
         float tilt = SwimTilt(dt, hv);   // swimming along: the body lies forward about the hips (PlayerSwim.cs)
         _model.Rotation = new Vector3(roll - tilt * 1.3f, _modelYaw, 0);
         _stepEase.Tick(dt);   // a block step: the model eases up (or down) over game.move.stepTime instead of popping (PlayerBlocks.StepUp)
+        if (_av != null && PoseLayer() is { } spl) spl.StepDip = Mounted || Flying || Swimming ? 0f : _stepEase.Dip * Tune.F("move.stepDip", .45f);   // the knees and hips flex over the rise (HeroPose)
         var swimOff = Vector3.Zero;
         if (tilt > .001f) { var piv = new Vector3(0, 1.05f, 0); swimOff = piv - Basis.FromEuler(_model.Rotation) * piv; }
         _model.Position = new Vector3(0, (Mounted ? _mountY : 0f) + bob + breath - crouch * .12f - StepLift + _chLift, 0) + swimOff;   // _chLift: levitating while channelling (PlayerChannel.cs)

@@ -186,7 +186,7 @@ public static class Zones
 
     static Enemy Make(CampSlot s)
     {
-        var e = new Enemy { Type = s.Type, Level = s.Level, PackId = s.PackId, AnyRealm = s.AnyRealm, NoLeash = s.NoLeash, Position = s.Pos, NetIdx = s.Idx, Puppet = Net.IsClient };
+        var e = new Enemy { Type = s.Type, Level = s.Level, PackId = s.PackId, AnyRealm = s.AnyRealm, NoLeash = s.NoLeash, Position = SpawnRules.Floor(s.Pos), NetIdx = s.Idx, Puppet = Net.IsClient };
         if (s.Leader) { e.Leader = true; e.Prefix = s.Prefix == "" ? "" : s.Prefix + " "; e.TierHp = LeaderHp; e.TierDmg = LeaderDmg; }
         if (s.Dead)
         {

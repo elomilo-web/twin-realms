@@ -9,8 +9,8 @@ public class QuestState { public int S; public int N; }   // S: 0 none, 1 active
 /// <summary>Everything that is saved. Plain public fields (serialised with IncludeFields).</summary>
 public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
 {
-    void IJsonOnDeserializing.OnDeserializing() => StatScale = 0;   // a save without "StatScale" is from before the number scale
-    void IJsonOnDeserialized.OnDeserialized() { DamageMath.MigrateHero(this); Shapeshift.Migrate(this); }   // (Shapeshift: older saves learn the forms of the pets they own)
+    void IJsonOnDeserializing.OnDeserializing() { StatScale = 0; AttrVer = 0; }   // a save without "StatScale" is from before the number scale (AttrVer: before the 2026-12-06 attribute refund)
+    void IJsonOnDeserialized.OnDeserialized() { DamageMath.MigrateHero(this); Shapeshift.Migrate(this); AttrRefund.Migrate(this); }   // (Shapeshift: older saves learn the forms of the pets they own)
     public string Name = "Hero", Class = "warrior", Race = "human", Body = "male";   // Body: base model (male/female)
     public HeroLook Look = new();   // the character creator's choices (AvatarLook.cs, focus F-36): body, face, hair, skin, markings, voice. Older saves load with the plain race look.
     public static readonly string[] Slots = { "weapon", "shield", "head", "armor", "hands", "feet", "trinket", "cape" };
@@ -64,6 +64,7 @@ public class PlayerStats : IJsonOnDeserializing, IJsonOnDeserialized
     public int ToolsVer;   // 2026-12-05 tools became pack items (Tools.cs ToolDb.Ensure, data/tools.json): 0 = the old owned tiers above are turned into items once
     public int Rod = 0;                                 // fishing rod owned (Fishing.cs, F-23): 0 none, 1 rod; older saves load without one
     public Dictionary<string, int> Life = new();        // life skill XP by id ("fishing"; LifeSkills.cs, F-23/F-24); older saves load with none
+    public int AttrVer = AttrRefund.Version;            // 2026-12-06: attribute points refunded once for the new rules (AttrRefund.cs); new heroes start marked, older saves load with 0
     public int LifeVer;                                  // 2026-12-06: the life-skill migration done (LifeSkills.Migrate seeds the new skills once); older saves load with 0
     public List<string> Recipes = new();                // cooking recipes learned (data/cooking.json; Cooking.cs, F-24); older saves load with the starting ones
     public List<string> BuildBar = new();                 // build-mode hotbar: up to 9 block keys (PlayerBlocks.cs), filled from the blocks owned

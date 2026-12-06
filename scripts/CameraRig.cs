@@ -231,7 +231,7 @@ public partial class CameraRig : Node3D
     /// </summary>
     void FirstPersonEye(Vector3 tp, float dt)
     {
-        var rel = new Vector3(0, 1.62f, 0);
+        var rel = new Vector3(0, 1.62f * Player.HeroScale, 0);   // (the head bone below wins; game.scale.hero)
         if (Target is Player fpp && fpp.Form != null) rel = new Vector3(0, fpp.ViewH, 0);   // a creature form: its own eyes (Shapeshift.cs)
         else if (Target is Player p && p.Av?.Skel is { } sk)
         {
@@ -278,11 +278,11 @@ public partial class CameraRig : Node3D
         if (_cam.KeepAspect == Camera3D.KeepAspectEnum.Width) { tanH = tanV; tanV = tanH / aspect; }
         float m = Mathf.Clamp(Tune.F("camera.lockFrame.margin", .82f), .3f, 1f); tanH *= m; tanV *= m;
         var b = new Basis(Vector3.Up, Rotation.Y) * new Basis(Vector3.Right, Mathf.Clamp(pitch, MinPitch, MaxPitch));
-        Vector3 f = -b.Z, r = b.X, u = b.Y, look = tp + new Vector3(0, 1.6f, 0) + frame;
+        Vector3 f = -b.Z, r = b.X, u = b.Y, look = tp + new Vector3(0, 1.6f * Player.HeroScale, 0) + frame;
         var ep = e.GlobalPosition; var off = ep - tp; float far = Tune.F("camera.lockFrame.farSep", 14f);
         if (off.Length() > far) ep = tp + off.Normalized() * far;
         float eh = Mathf.Min(e.HeightM(), Tune.F("camera.lockFrame.maxHeight", 4.5f)), er = Mathf.Min(e.Def.R * e.ScaleF(), Tune.F("camera.lockFrame.maxRadius", 1.6f));
-        float hr = Tune.F("camera.lockFrame.heroRadius", .45f), hh = Tune.F("camera.lockFrame.heroHeight", 2.0f);
+        float hr = Tune.F("camera.lockFrame.heroRadius", .45f) * Player.HeroScale, hh = Tune.F("camera.lockFrame.heroHeight", 2.0f) * Player.HeroScale;
         float need = 0f;
         void Box(Vector3 foot, float rad, float h)
         {
@@ -325,7 +325,7 @@ public partial class CameraRig : Node3D
             Vector3 frameGoal = Vector3.Zero; float distGoal = 0f, pitchGoal = 0f;
             if (locked && Targeting.Current is Enemy fe)
             {
-                var chest = fe.GlobalPosition + Vector3.Up * fe.HeightM() * .6f; var hero = tp + new Vector3(0, 1.6f, 0);
+                var chest = fe.GlobalPosition + Vector3.Up * fe.HeightM() * .6f; var hero = tp + new Vector3(0, 1.6f * Player.HeroScale, 0);
                 frameGoal = (chest - hero) * .35f;
                 pitchGoal = -.12f * Mathf.Clamp((fe.HeightM() - 2.5f) / 3f, 0f, 1f);
                 distGoal = FrameDist(tp, fe, frameGoal, _pitch + pitchGoal);
@@ -339,13 +339,13 @@ public partial class CameraRig : Node3D
             float kd = 1f - Mathf.Exp(-(float)delta / Mathf.Max(.02f, distGoal > _frameDist ? Tune.F("camera.lockFrame.outTime", .45f) : Tune.F("camera.lockFrame.inTime", .7f)));
             _frame = _frame.Lerp(frameGoal, kf); _frameDist = Mathf.Lerp(_frameDist, distGoal, kd); _framePitch = Mathf.Lerp(_framePitch, pitchGoal, kf);
             _pivot.Rotation = new Vector3(Mathf.Clamp(_pitch + _framePitch, MinPitch, MaxPitch), 0, 0);
-            _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
+            _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f * Player.HeroScale : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
             float stepY = Target is Player stepP ? -stepP.StepLift : 0f;   // a block step: the view rises with the eased model, not with the body's jump up
             var head = tp + new Vector3(0, (Target is Player vhp ? vhp.ViewH : 1.6f) + _sneakY + stepY, 0);   // (ViewH: a creature form's or a mount's height, Shapeshift.cs)
             // under a low eave or ceiling the head point itself can sit inside it, and every cast that starts there (the clear check
             // below, FitShoulder, the arm) passes out through it: the camera ended up in a roof (autoplay round 14 camera_in_geometry,
             // Oakhaven). Start from the chest then: the hero's body fits there.
-            if (InsideSolid(head, .2f)) head = tp + new Vector3(0, 1.1f, 0);
+            if (InsideSolid(head, .2f)) head = tp + new Vector3(0, 1.1f * Player.HeroScale, 0);
             var goal = head + _lead + _frame;
             GlobalPosition = GlobalPosition.Lerp(goal, 1f - Mathf.Exp(-14f * (float)delta));
             // the look point is pulled off the hero (look-ahead, lock framing toward the foe, the lag): never past a wall from the hero's
@@ -374,7 +374,7 @@ public partial class CameraRig : Node3D
         }
         _cam.Fov = (fp ? Game.Set.Fov + 5f : Game.Set.Fov) - pulse + (fp ? 3f : 6f) * sE;
         _kick *= Mathf.Exp(-16f * (float)delta); _bob *= Mathf.Exp(-9f * (float)delta);
-        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, Mathf.Max(1.6f, Distance + (Target is Player vdp ? vdp.ViewExtra : 0f)) + .4f * sE + _frameDist,1f - Mathf.Exp(-(10f - 4f * sE) * (float)delta));
+        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, Mathf.Max(1.6f, Distance * Tune.F("scale.camDist", .9f) + (Target is Player vdp ? vdp.ViewExtra : 0f)) + .4f * sE + _frameDist,1f - Mathf.Exp(-(10f - 4f * sE) * (float)delta));
         _shake = Mathf.Max(0, _shake - (float)delta * 1.2f);
         if (fp)
         {

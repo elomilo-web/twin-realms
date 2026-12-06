@@ -78,9 +78,10 @@ public partial class Player
     Vector3 AimGround(SkillDef k)
     {
         float range = k.Kind is "leap" or "blinkto" or "trap" or "turret" ? k.Range : k.Kind == "strike" ? 45f : 40f;
-        var p = AimPoint(range + 10f).point; var d = p - GlobalPosition; d.Y = 0;
-        if (d.Length() > range) d = d.Normalized() * range;
-        return Ground(GlobalPosition + d);
+        var p = AimPoint(range + 10f).point; var d = p - GlobalPosition; d.Y = 0; bool cut = d.Length() > range;
+        if (cut) d = d.Normalized() * range;
+        var q = GlobalPosition + d; if (!cut && Mathf.Abs(p.Y - GlobalPosition.Y) < 12f) q.Y = p.Y + .3f; else q.Y += .5f;   // the aimed spot's own height (a ledge, a cave floor), else the hero's
+        return Ground(q);
     }
     /// <summary>The checks TryCast makes before paying, without paying (quiet = no messages for "not ready").</summary>
     bool CanCast(string id, bool quiet)
@@ -279,7 +280,8 @@ public partial class Player
         if (forced != null && IsInstanceValid(forced)) return (forced.GlobalPosition + Vector3.Up * forced.HeightM() * .5f, forced);
         return AimPoint(range);
     }
-    Vector3 Ground(Vector3 p) { if (Dungeon.Active) return new Vector3(p.X, GlobalPosition.Y, p.Z); return new Vector3(p.X, World.GroundAt(p.X, p.Z), p.Z); }
+    /// <summary>The floor under p near p's own height (blocks, caves, dungeons; SkillGround). Pass p at the height it should look from (the hero's feet, an aim point).</summary>
+    Vector3 Ground(Vector3 p) { if (Dungeon.Active) return new Vector3(p.X, GlobalPosition.Y, p.Z); return SkillGround.At(p); }
     bool Crit(SkillCalc c) => c.Def.Crit || GD.Randf() < Game.D.CritChance() + c.CritC / 100f;
 
     void Execute(SkillCalc c, Enemy? forced = null, bool echo = false)
@@ -650,7 +652,7 @@ public partial class SkillZone : Node3D
             // seeking modifiers: the zone drifts after the nearest foe
             Enemy? best = null; float bd = 14f;
             foreach (var n in Enemy.All) if (n is Enemy e && !e.Dead && e.Active) { float dd = new Vector2(e.GlobalPosition.X - GlobalPosition.X, e.GlobalPosition.Z - GlobalPosition.Z).Length(); if (dd < bd) { bd = dd; best = e; } }
-            if (best != null && bd > .4f) { var to = best.GlobalPosition - GlobalPosition; to.Y = 0; var np = GlobalPosition + to.Normalized() * Mathf.Min(bd, 2.5f * dt); np.Y = Dungeon.Active ? GlobalPosition.Y : World.GroundAt(np.X, np.Z); GlobalPosition = np; }
+            if (best != null && bd > .4f) { var to = best.GlobalPosition - GlobalPosition; to.Y = 0; var np = GlobalPosition + to.Normalized() * Mathf.Min(bd, 2.5f * dt); np.Y = Dungeon.Active ? GlobalPosition.Y : SkillGround.Y(np + Vector3.Up * .5f); GlobalPosition = np; }
         }
         if (_t > Calc.Dur) { if (_fx != null) _fx.Emitting = false; Fx?.Stop(); Scale = Scale.Lerp(Vector3.Zero, .2f); if (_t > Calc.Dur + .4f) QueueFree(); }
     }

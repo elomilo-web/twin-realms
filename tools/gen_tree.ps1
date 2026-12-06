@@ -10,7 +10,7 @@
 # Changing the layout changes node ids: bump $version, and every hero gets all tree points back on load (Game.Load).
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
-$version = 4   # 2026-12-06: nine new classes (every hero's tree points are refunded on load)
+$version = 5   # 2026-12-06 web of class circles; 4 = 2026-12-06: nine new classes (every hero's tree points are refunded on load)
 $RS = 2.36   # 31 wedges (was 1.75 for 23, 1 for 13): every radius grows so the wedges keep their width
 $RA = 1.35   # the advanced tree's radii grow the same way (31 wedges instead of 23)
 
@@ -78,60 +78,107 @@ function Link($a, $b) { [void]$adj[$a].Add($b); [void]$adj[$b].Add($a) }
 function P($r, $deg) { $rad = $deg * [math]::PI / 180; return @(([math]::Cos($rad) * $r), ([math]::Sin($rad) * $r)) }
 function SmallName($mods) { $k = @($mods.Keys)[0]; if ($keyName.ContainsKey($k)) { return $keyName[$k] } return $k }
 
-# ------------------------------------------------------------------ base tree
+# ------------------------------------------------------------------ base tree (2026-12-06: a web of class circles)
+# The owner: "don't connect all classes to one circle in the skill tree; have core classes and then web to more circles of classes; the
+# tree should be bigger". A hub in the middle; a ring of seven CORE class circles around it (a spoke to the hub each, bridges between
+# neighbours); each core webs out to the circles of its related classes (a link path from the core's circle); the related circles are
+# bridged to their neighbours (in the family and across families) so cross-class builds stay open.
+# Every circle: the class start (a themed path's entry for the four themed circles) in the middle, an inner ring of 8, an outer ring of 16
+# holding the three PATH notables, a spur of four smalls from each path notable ending in its Mastery, and the keystone beyond the middle
+# path's Mastery. Bridges and links: hybrid smalls with a "Path of A and B" notable in the middle.
+$families = [ordered]@{
+  warrior = @("gladiator", "berserker", "samurai", "lancer")
+  monk    = @("boxer", "werewolf")
+  rogue   = @("assassin", "ninja", "wayfarer", "fortune")
+  mage    = @("spellblade", "elementalist", "chronomancer", "technomancer")
+  druid   = @("warden", "shaman", "shapeshifter")
+  cleric  = @("paladin", "angel", "bard")
+  warlock = @("necromancer", "summoner", "vampire", "demon")
+}
+$classes = @(); foreach ($f in $families.Keys) { $classes += $f; $classes += $families[$f] }   # (the advanced tree below lays its wedges out in this order)
 $n = $classes.Count; $d = 360.0 / $n
+$RC = 2600; $RK = @(5200, 6500)   # the core circles' distance from the hub; the related circles' (alternating, so neighbours do not overlap)
+$clusters = New-Object System.Collections.ArrayList
 $origin = Add-Node 0 0 "hub" "Heart of the Rift" (M allP 6 hpP 4) "#e3b04b" ""
-$starts = [ordered]@{}; $ring = @{}; $path1 = @{}; $gi = 0
-for ($i = 0; $i -lt $n; $i++) {
-  $c = $classes[$i]; $th = $Theme[$c]; $a = -90 + $i * $d; $col = $th.col; $si = 0
-  $p = P (900 * $RS) $a
-  if ($themed -contains $c) { $s = Add-Node $p[0] $p[1] "branch" $names[$c] (M allP 2) $col $c $branchDesc[$c] }
-  else { $s = Add-Node $p[0] $p[1] "start" $names[$c] ([ordered]@{}) $col $c; $starts[$c] = $s }
-  # inward path to the inner ring, with a spoke to the centre
-  $prev = $s
-  foreach ($r in 780, 660, 540) { $m = $generic[$gi++ % $generic.Count]; $p = P ($r * $RS) $a; $x = Add-Node $p[0] $p[1] "small" (SmallName $m) $m "#b8b0a0" $c; Link $prev $x; $prev = $x }
-  $ring[$i] = @()
-  foreach ($k in 0, 1, 2) { $m = $generic[$gi++ % $generic.Count]; $p = P (400 * $RS) ($a + $k * $d / 3); $x = Add-Node $p[0] $p[1] "small" (SmallName $m) $m "#b8b0a0" ""; $ring[$i] += $x }
-  Link $prev $ring[$i][0]; Link $ring[$i][0] $ring[$i][1]; Link $ring[$i][1] $ring[$i][2]
-  $m = $generic[$gi++ % $generic.Count]; $p = P (200 * $RS) $a; $sp = Add-Node $p[0] $p[1] "small" (SmallName $m) $m "#b8b0a0" ""; Link $ring[$i][0] $sp; Link $sp $origin
-  # outward path: five class smalls, a notable, the keystone
-  $prev = $s; $out = @()
-  foreach ($r in 1000, 1100, 1200, 1300, 1400) { $m = $th.small[$si++ % 4]; $p = P ($r * $RS) $a; $x = Add-Node $p[0] $p[1] "small" (SmallName $m) $m $col $c; Link $prev $x; $prev = $x; $out += $x }
-  $path1[$i] = $out[0]
-  $p = P (1520 * $RS) $a; $nt = Add-Node $p[0] $p[1] "notable" $th.nots[0][0] $th.nots[0][1] $col $c; Link $prev $nt
-  $p = P (1660 * $RS) $a; $ks = Add-Node $p[0] $p[1] "key" $th.key[0] $th.key[1] $col $c; Link $nt $ks
-  # two wheels: an entry small, four smalls around a notable
-  foreach ($w in 0, 1) {
-    $from = $out[1 + 2 * $w]; $ang = $a + ($(if ($w -eq 0) { -1 } else { 1 })) * $d * 0.3; $cr = (1150 + 200 * $w) * $RS
-    $cp = P $cr $ang; $m = $th.small[$si++ % 4]; $ep = P ($cr - 40) ($a + ($ang - $a) * 0.45)
-    $entry = Add-Node $ep[0] $ep[1] "small" (SmallName $m) $m $col $c; Link $from $entry
-    $center = Add-Node $cp[0] $cp[1] "notable" $th.nots[1 + $w][0] $th.nots[1 + $w][1] $col $c
-    $wheel = @()
-    foreach ($k in 0..3) { $wt = ($k * 90 + $ang) * [math]::PI / 180; $m = $th.small[$si++ % 4]; $x = Add-Node ($cp[0] + [math]::Cos($wt) * 75) ($cp[1] + [math]::Sin($wt) * 75) "small" (SmallName $m) $m $col $c; $wheel += $x; Link $x $center }
-    Link $entry $wheel[2]; foreach ($k in 0..3) { Link $wheel[$k] $wheel[($k + 1) % 4] }
+$starts = [ordered]@{}; $gi = 0; $circ = @{}
+function Gen { $m = $generic[$script:gi % $generic.Count]; $script:gi++; return $m }
+function Circle($c, $cx, $cy, $core) {
+  $th = $Theme[$c]; $col = $th.col; $si = 0
+  $face = [math]::Atan2(-$cy, -$cx) * 180 / [math]::PI   # towards the hub
+  if ($themed -contains $c) { $s = Add-Node $cx $cy "branch" $names[$c] (M allP 2) $col $c $branchDesc[$c] } else { $s = Add-Node $cx $cy "start" $names[$c] ([ordered]@{}) $col $c; $script:starts[$c] = $s }
+  $inner = @()
+  for ($k = 0; $k -lt 8; $k++) { $an = ($face + $k * 45 + 22.5) * [math]::PI / 180; $m = $th.small[$si++ % 4]; $x = Add-Node ($cx + [math]::Cos($an) * 170) ($cy + [math]::Sin($an) * 170) "small" (SmallName $m) $m $col $c; $inner += $x; Link $s $x }
+  for ($k = 0; $k -lt 8; $k += 2) { Link $inner[$k] $inner[$k + 1] }
+  $notAt = $(if ($core) { @{ 4 = 0; 8 = 1; 12 = 2 } } else { @{ 5 = 0; 8 = 1; 11 = 2 } })
+  $outer = @()
+  for ($k = 0; $k -lt 16; $k++) {
+    $an = ($face + $k * 22.5) * [math]::PI / 180; $px = $cx + [math]::Cos($an) * 340; $py = $cy + [math]::Sin($an) * 340
+    if ($notAt.ContainsKey($k)) { $nt = $th.nots[$notAt[$k]]; $x = Add-Node $px $py "notable" $nt[0] $nt[1] $col $c }
+    else { $m = $th.small[$si++ % 4]; $x = Add-Node $px $py "small" (SmallName $m) $m $col $c }
+    $outer += $x
   }
+  for ($k = 0; $k -lt 16; $k++) { Link $outer[$k] $outer[($k + 1) % 16] }
+  for ($k = 0; $k -lt 8; $k++) { Link $inner[$k] $outer[(2 * $k + 1) % 16] }
+  foreach ($k in @($notAt.Keys)) {
+    $j = $notAt[$k]; $an = ($face + $k * 22.5) * [math]::PI / 180; $prev = $outer[$k]
+    foreach ($st in 1..4) { $m = $th.small[($j + $st) % 4]; $x = Add-Node ($cx + [math]::Cos($an) * (340 + 80 * $st)) ($cy + [math]::Sin($an) * (340 + 80 * $st)) "small" (SmallName $m) $m $col $c; Link $prev $x; $prev = $x }
+    $mm = [ordered]@{}; foreach ($src in $th.small[$j], $th.small[($j + 1) % 4]) { foreach ($kk in @($src.Keys)) { $mm[$kk] = [math]::Round(([double]$mm[$kk] + 2.5 * $src[$kk]), 2) } }
+    $ms = Add-Node ($cx + [math]::Cos($an) * 750) ($cy + [math]::Sin($an) * 750) "notable" ($th.nots[$j][0] + " Mastery") $mm $col $c; Link $prev $ms
+    if ($j -eq 1) {
+      $m = $th.small[0]; $x1 = Add-Node ($cx + [math]::Cos($an) * 840) ($cy + [math]::Sin($an) * 840) "small" (SmallName $m) $m $col $c; Link $ms $x1
+      $ks = Add-Node ($cx + [math]::Cos($an) * 950) ($cy + [math]::Sin($an) * 950) "key" $th.key[0] $th.key[1] $col $c; Link $x1 $ks
+    }
+  }
+  [void]$script:clusters.Add([ordered]@{ id = $c; name = $names[$c]; x = [math]::Round($cx, 1); y = [math]::Round($cy, 1); r = 400; col = $col; core = [bool]$core })
+  $script:circ[$c] = $outer
 }
-# inner ring closes around; bridges between neighbouring wedges with a hybrid notable in the middle
-for ($i = 0; $i -lt $n; $i++) {
-  $j = ($i + 1) % $n; Link $ring[$i][2] $ring[$j][0]
-  $ca = $classes[$i]; $cb = $classes[$j]; $a = -90 + $i * $d; $prev = $path1[$i]
-  foreach ($k in 1..5) {
-    $p = P ((1000 + [math]::Sin($k / 6 * [math]::PI) * 70) * $RS) ($a + $d * $k / 6)
-    if ($k -eq 3) {
+function NearSmall($c, $tx, $ty) {
+  $best = -1; $bd = 1e18
+  foreach ($o in $circ[$c]) { $nd = $nodes[$o]; if ($nd.type -ne "small") { continue }; $dd = ($nd.x - $tx) * ($nd.x - $tx) + ($nd.y - $ty) * ($nd.y - $ty); if ($dd -lt $bd) { $bd = $dd; $best = $o } }
+  return $best
+}
+# a path of nodes from a to b (hybrid smalls with a hybrid notable in the middle; generic smalls for the hub's spokes)
+function Bridge($a, $b, $ca, $cb, $generic_) {
+  $na = $nodes[$a]; $nb = $nodes[$b]; $len = [math]::Sqrt(($nb.x - $na.x) * ($nb.x - $na.x) + ($nb.y - $na.y) * ($nb.y - $na.y))
+  $steps = [math]::Max(3, [int][math]::Round($len / 240)); $mid = [int][math]::Ceiling($steps / 2); $prev = $a
+  for ($s = 1; $s -le $steps; $s++) {
+    $f = $s / ($steps + 1); $x = $na.x + ($nb.x - $na.x) * $f; $y = $na.y + ($nb.y - $na.y) * $f
+    if ($generic_) { $m = Gen; $id = Add-Node $x $y "small" (SmallName $m) $m "#b8b0a0" "" }
+    elseif ($s -eq $mid) {
       $mods = [ordered]@{}; foreach ($src in $Theme[$ca].small[0], $Theme[$cb].small[0], $Theme[$ca].small[1]) { foreach ($kk in @($src.Keys)) { $mods[$kk] = [math]::Round(([double]$mods[$kk] + 2 * $src[$kk]), 2) } }
-      $x = Add-Node $p[0] $p[1] "notable" ("Path of " + $names[$ca] + " and " + $names[$cb]) $mods "#e3b04b" "hybrid"
-    } else { $th = $(if ($k -lt 3) { $Theme[$ca] } else { $Theme[$cb] }); $m = $th.small[($k + $i) % 4]; $x = Add-Node $p[0] $p[1] "small" (SmallName $m) $m "#d8c890" "hybrid" }
-    Link $prev $x; $prev = $x
+      $id = Add-Node $x $y "notable" ("Path of " + $names[$ca] + " and " + $names[$cb]) $mods "#e3b04b" "hybrid"
+    }
+    else { $th = $(if ($f -lt .5) { $Theme[$ca] } else { $Theme[$cb] }); $m = $th.small[$s % 4]; $id = Add-Node $x $y "small" (SmallName $m) $m "#d8c890" "hybrid" }
+    Link $prev $id; $prev = $id
   }
-  Link $prev $path1[$j]
+  Link $prev $b
 }
-foreach ($nd in $nodes) { $nd.adj = @($adj[$nd.id] | Sort-Object) }
+function Join-Circles($ca, $cb) {
+  $A = $clusters | Where-Object { $_.id -eq $ca }; $B = $clusters | Where-Object { $_.id -eq $cb }
+  Bridge (NearSmall $ca $B.x $B.y) (NearSmall $cb $A.x $A.y) $ca $cb $false
+}
+# the circles
+$cores = @($families.Keys); $nc = $cores.Count; $sector = 360.0 / $nc
+for ($i = 0; $i -lt $nc; $i++) {
+  $c = $cores[$i]; $A = -90 + $i * $sector; $p = P $RC $A; Circle $c $p[0] $p[1] $true
+  $kids = $families[$c]; $kn = $kids.Count
+  for ($k = 0; $k -lt $kn; $k++) { $an = $A + (($k + .5) / $kn - .5) * $sector * .9; $p = P $RK[$k % 2] $an; Circle $kids[$k] $p[0] $p[1] $false }
+}
+# spokes to the hub, the core ring, the links out to each family, and the bridges between related circles
+for ($i = 0; $i -lt $nc; $i++) {
+  $c = $cores[$i]; Bridge $origin (NearSmall $c 0 0) "" $c $true
+  Join-Circles $c $cores[($i + 1) % $nc]
+  $kids = $families[$c]
+  foreach ($k in $kids) { Join-Circles $c $k }
+  for ($k = 0; $k + 1 -lt $kids.Count; $k++) { Join-Circles $kids[$k] $kids[$k + 1] }
+  $next = $families[$cores[($i + 1) % $nc]]; Join-Circles $kids[$kids.Count - 1] $next[0]
+}foreach ($nd in $nodes) { $nd.adj = @($adj[$nd.id] | Sort-Object) }
 $flags = [ordered]@{
   cleave = "Power attacks and combo finishers strike every enemy around you."; multi = "Bows loose three arrows at once, each for 55% damage."; pierce = "Arrows and magic bolts pass through enemies."
   manaShield = "35% of damage you take is paid from your mana first."; undying = "Once every 3 minutes, a killing blow leaves you at 30% health instead."; rage = "You deal up to 50% more damage per point the more health you are missing."
 }
 $out = [ordered]@{ _help = "Generated by tools/gen_tree.ps1 (edit that, then run it). starts = class -> start node (free for that class). Types: start, branch (a themed path's first node: costs a point), small, notable, key (keystone), hub. Mods use the stat keys in docs/STATS.md. rings = radii of the faint background circles. The advanced tree is data/skilltree_adv.json."
-  version = $version; rings = @((400 * $RS), (900 * $RS), (1520 * $RS)); starts = $starts; flags = $flags; nodes = $nodes }
+  version = $version; rings = @(); clusters = $clusters; starts = $starts; flags = $flags; nodes = $nodes }
 $json = $out | ConvertTo-Json -Depth 6 -Compress
 [IO.File]::WriteAllText((Join-Path $root "data\skilltree.json"), $json, (New-Object Text.UTF8Encoding $false))
 "base nodes: $($nodes.Count)"
@@ -224,7 +271,7 @@ foreach ($ap in $Adv) {
 foreach ($c in $classes) { if (-not ($Adv | Where-Object { $_.base -eq $c })) { throw "no advanced path for $c" } }
 foreach ($nd in $nodes) { $nd.adj = @($adj[$nd.id] | Sort-Object) }
 $out = [ordered]@{ _help = "Generated by tools/gen_tree.ps1 (edit that, then run it). The ADVANCED tree (A-15): a second layer of the skill tree window. unlock.points = points a hero must have invested in the base tree before any advanced node can be taken; a path's gate also needs its base path's keystone OR unlock.armNodes nodes of that base path. Advanced nodes cost the same skill tree points (data/progression.json levelUp.tree per level). paths: advanced id -> name, base path (arm in data/skilltree.json), root = its gate node (ids here are local; the game adds the base tree's node count). Node types: gate, small, notable, key (capstone)."
-  version = $version; unlock = [ordered]@{ points = 100; armNodes = 8 }; rings = @((700 * $RA), (1780 * $RA)); paths = $paths; nodes = $nodes }
+  version = $version; unlock = [ordered]@{ points = 40; armNodes = 8 }; rings = @((700 * $RA), (1780 * $RA)); paths = $paths; nodes = $nodes }
 $json = $out | ConvertTo-Json -Depth 6 -Compress
 [IO.File]::WriteAllText((Join-Path $root "data\skilltree_adv.json"), $json, (New-Object Text.UTF8Encoding $false))
 "advanced nodes: $($nodes.Count), paths: $($paths.Count)"

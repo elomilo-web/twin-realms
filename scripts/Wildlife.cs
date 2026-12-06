@@ -34,7 +34,7 @@ public static class Wildlife
                 for (int i = 0; i < n; i++)
                 {
                     float ax = x + R(-4, 4), az = z + R(-4, 4);
-                    over.AddChild(new Enemy { Type = type, Level = Game.LevelAt(ax, az, 0), Position = World.OnGround(ax, az, 0.3f), Rotation = new Vector3(0, R(0, Mathf.Tau), 0) });
+                    over.AddChild(new Enemy { Type = type, Level = Game.LevelAt(ax, az, 0), Position = SpawnRules.Floor(World.OnGround(ax, az, 0.3f)), Rotation = new Vector3(0, R(0, Mathf.Tau), 0) });
                 }
                 placed++;
             }

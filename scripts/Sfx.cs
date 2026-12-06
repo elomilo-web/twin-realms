@@ -236,9 +236,15 @@ public partial class Sfx : Node
     /// <summary>Plays a sound at a pitch (1 = as recorded, a little random spread is added).</summary>
     public static void Play(string id, float vol, float pitch) => Play(id, vol, pitch, null);
     /// <summary>bus: null = by the sound's id (BusOf), else the bus to play on.</summary>
+    /// <summary>Set while a batch runs (craft x5, cook x5): each sound id plays once for the whole batch, not once per item (the owner,
+    /// 2026-12-06: "crafting multiple things at once playing craft sounds layered"). See Batched.</summary>
+    public static HashSet<string>? Batch;
+    /// <summary>Run act with each sound id allowed once (nested calls share the outer batch).</summary>
+    public static void Batched(Action act) { if (Batch != null) { act(); return; } Batch = new(); try { act(); } finally { Batch = null; } }
     public static void Play(string id, float vol, float pitch, string? bus)
     {
         if (I == null) return;
+        if (Batch != null && !Batch.Add(id)) return;
         if (SwingClass(id) is { } sc) { Feel.Load(); if (Feel.SwingSet && SwingSet.TryGetValue(sc, out var sl) && sl.Count > 0) { PlaySwing(sc, sl, vol, pitch); return; } }
         vol *= Gain.GetValueOrDefault(id, 1f);
         if (id == "click" && Files.ContainsKey("ui_click")) id = "ui_click";

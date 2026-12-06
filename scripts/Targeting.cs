@@ -15,7 +15,9 @@ public static class Targeting
     public static Enemy? Soft { get; private set; }
     /// <summary>What attacks and spells aim at: the lock, else the auto target.</summary>
     public static Enemy? Aim => Current ?? Soft;
-    public const float MaxRange = 32f, AutoRange = 22f;
+    /// <summary>2026-12-06 (the owner: "targeting is too aggressive and is targeting monsters very far away"): Tab lock reaches game.target.lockRange m (was 32), the auto / soft target game.target.softRange m (was 22); a lock is dropped past lockRange x dropMul.</summary>
+    public static float MaxRange => Tune.F("target.lockRange", 18f);
+    public static float AutoRange => Tune.F("target.softRange", 8f);
     public static readonly string[] AutoModes = { "Off", "Monsters that hit you", "Nearest", "Lowest health" };
     static MeshInstance3D? _ring; static StandardMaterial3D? _ringMat;
     static Enemy? _hostile; static float _hostileT, _pickT;
@@ -48,16 +50,21 @@ public static class Targeting
     public static bool SwitchSide(int dir)
     {
         var p = Player.Instance; if (p == null || Current == null) return false;
-        var nx = Nearest(p, 25f, Current, dir); if (nx == null) return false;
+        var nx = Nearest(p, MaxRange, Current, dir); if (nx == null || !Sighted(p, nx)) return false;
         Set(nx); return true;
     }
 
+    static PhysicsRayQueryParameters3D? _sq; static Rid _sqFor; static readonly Variant KCol = "collider";
+    /// <summary>A clear line from the hero's eyes to the foe's chest: no full block between (Hitbox.BlockClear) and no wall (one reused ray).</summary>
     static bool Sighted(Player p, Enemy e)
     {
         var from = p.GlobalPosition + Vector3.Up * 1.6f; var to = e.GlobalPosition + Vector3.Up * Mathf.Max(.6f, e.HeightM() * .6f);
-        var q = PhysicsRayQueryParameters3D.Create(from, to, 1, new Godot.Collections.Array<Rid> { p.GetRid() });
-        var r = p.GetWorld3D().DirectSpaceState.IntersectRay(q);
-        return r.Count == 0 || r["collider"].As<Node>() is Enemy;
+        if (!Hitbox.BlockClear(from, to, .2f, Mathf.Max(.3f, e.Def.R * e.ScaleF()))) return false;
+        var q = _sq ??= new PhysicsRayQueryParameters3D();
+        q.From = from; q.To = to; q.CollisionMask = 1; q.CollideWithBodies = true; q.CollideWithAreas = false;
+        if (_sqFor != p.GetRid()) { _sqFor = p.GetRid(); q.Exclude = new Godot.Collections.Array<Rid> { _sqFor }; }
+        using var r = p.GetWorld3D().DirectSpaceState.IntersectRay(q);
+        return r.Count == 0 || r[KCol].As<Node>() is Enemy;
     }
 
     /// <summary>Small gold diamond billboard at the locked target's chest, pulsing gently.</summary>
@@ -121,7 +128,7 @@ public static class Targeting
         {
             if (n is not Enemy e || e.Dead || !e.Active || !e.Visible || e.Def.Flee) continue;
             float dist = (e.GlobalPosition - p.GlobalPosition).Length();
-            if (dist > MaxRange || !OnScreen(cam, e.GlobalPosition + Vector3.Up, out float ang)) continue;
+            if (dist > MaxRange || !OnScreen(cam, e.GlobalPosition + Vector3.Up, out float ang) || !Sighted(p, e)) continue;
             float score = ang * 12f + dist * .25f;
             if (score < fs) { fs = score; first = e; }
             if (e == after) continue;
@@ -141,21 +148,26 @@ public static class Targeting
             foreach (var n in Enemy.All)
             {
                 if (n is not Enemy e || !Valid(e, p, AutoRange) || e.Proxy) continue;
-                if (OnScreen(cam, e.GlobalPosition + Vector3.Up, out float ang) && ang < aa) { aa = ang; ab = e; }
+                if (OnScreen(cam, e.GlobalPosition + Vector3.Up, out float ang) && ang < aa && Sighted(p, e)) { aa = ang; ab = e; }
             }
             if (ab != null) return ab;
         }
         if (mode == 1)
         {
             // the monster that last hit us or that we last hit, while the fight is fresh; otherwise the nearest one that is chasing us
-            if (Valid(_hostile, p, AutoRange) && World.Clock - _hostileT < 8f) return _hostile;
+            if (Valid(_hostile, p, AutoRange) && World.Clock - _hostileT < 8f && Sighted(p, _hostile!)) return _hostile;
         }
-        Enemy? best = null; float bs = 1e9f;
+        Enemy? best = null; float bs = 1e9f; var cam0 = p.Rig?.Camera;
         foreach (var n in Enemy.All)
         {
             if (n is not Enemy e || !Valid(e, p, AutoRange) || e.Proxy) continue;
             float dist = (e.GlobalPosition - p.GlobalPosition).Length();
-            float score = mode == 3 ? e.Hp + dist * .01f : dist;
+            // in front of the camera first: one off screen counts only when very close (target.softBehind m), and the angle from the
+            // crosshair weighs in (target.softAngleW m per radian), so the foe you look at wins over a nearer one beside you
+            float ang = 0f; bool seen = cam0 == null || OnScreen(cam0, e.GlobalPosition + Vector3.Up, out ang);
+            if (!seen && dist > Tune.F("target.softBehind", 2.5f)) continue;
+            if (!Sighted(p, e)) continue;
+            float score = (mode == 3 ? e.Hp + dist * .01f : dist) + (seen ? ang : Mathf.Pi) * Tune.F("target.softAngleW", 4f);
             if (score < bs) { bs = score; best = e; }
         }
         // "hit you" mode with nothing fresh: only the closest foe within a few steps (so it never pulls you toward idle camps)
@@ -172,21 +184,22 @@ public static class Targeting
             if (!gone)
             {
                 // lost: beyond 30 m or no line of sight for 1.5 s
-                bool lost = (Current.GlobalPosition - p.GlobalPosition).Length() > 30f || !Sighted(p, Current);
+                float far = (Current.GlobalPosition - p.GlobalPosition).Length();
+                bool lost = !Sighted(p, Current);
                 _lostT = lost ? _lostT + (float)p.GetPhysicsProcessDeltaTime() : 0f;
-                gone = _lostT > 1.5f;
+                gone = _lostT > Tune.F("target.lostSight", 1.2f) || far > MaxRange * Tune.F("target.dropMul", 1.25f);   // beyond range: dropped at once
             }
             if (gone)
             {
                 var old = Current; Clear();
-                if (old != null && GodotObject.IsInstanceValid(old) && old.Dead && Game.Set.AutoTarget > 0) { var nx = Nearest(p, 12f, old, 0); if (nx != null) Set(nx); }
+                if (old != null && GodotObject.IsInstanceValid(old) && old.Dead && Game.Set.AutoTarget > 0) { var nx = Nearest(p, Mathf.Min(12f, MaxRange), old, 0); if (nx != null && Sighted(p, nx)) Set(nx); }
             }
         }
         int mode = Game.Set.AutoTarget;
         if (Current != null || mode <= 0) Soft = null;
         else
         {
-            if (Soft != null && !Valid(Soft, p, AutoRange * 1.2f)) { Soft = null; _pickT = 0; }
+            if (Soft != null && (!Valid(Soft, p, AutoRange * 1.25f) || !Sighted(p, Soft))) { Soft = null; _pickT = 0; }
             _pickT -= (float)p.GetPhysicsProcessDeltaTime();
             if (_pickT <= 0) { _pickT = mode == 3 ? .25f : .4f; Soft = PickAuto(p, mode); }
         }

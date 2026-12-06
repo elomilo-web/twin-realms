@@ -117,14 +117,14 @@ public static class Ranch
         foreach (var l in _led.Keys.ToList())
             if (!GodotObject.IsInstanceValid(l.Body) || now > _led[l] || l.Body.GlobalPosition.DistanceTo(p.GlobalPosition) > R("leadRange", 10f) * 2.5f) { if (GodotObject.IsInstanceValid(l.Body)) StopLead(l, tag, now); else _led.Remove(l); }
         if (all.Count == 0) return;
-        // one animal per tick: where it stands, whether it grew up, whether it stands in a pen
+        // one animal per tick: where it stands, whether it grew up. (2026-12-06, the owner: a wild animal wandering into a pen is no
+        // longer claimed or announced to everyone; only leading one into a pen makes it yours, StopLead)
         var an = all[_rr++ % all.Count]; var pos = an.Body.GlobalPosition; var rec = Rec(an.AnimalId);
         if (rec != null)
         {
             rec.X = pos.X; rec.Y = pos.Y; rec.Z = pos.Z;
             if (rec.Baby && now - rec.Born > R("growTime", 600f)) { rec.Baby = false; an.Baby = false; Ui.Note($"Your young {an.Kind} has grown up", UiTheme.Highlight); }
         }
-        else if (!_led.ContainsKey(an) && an.AnimalId == "" && PenAt(pos) is { } pen) Claim(an, pen, tag, now);
     }
     static void Claim(ILivestock an, HashSet<Vector3I> pen, string tag, float now)
     {
@@ -133,7 +133,7 @@ public static class Ranch
         if (rec == null)
         {
             rec = new AnimalSave { Id = "a" + (++s.AnimalSeq), Kind = an.Kind, World = tag, Baby = an.Baby, Born = now, ProdT = now, BreedT = -99999f, LoveT = -99999f };
-            s.Animals.Add(rec); an.AnimalId = rec.Id; Ui.Note($"The {an.Kind} settles into your pen: it is yours now", UiTheme.Highlight); Sfx.Play("pickup", .6f);
+            s.Animals.Add(rec); an.AnimalId = rec.Id;   // (no pen alert: the owner, 2026-12-06)
         }
         rec.X = pos.X; rec.Y = pos.Y; rec.Z = pos.Z; rec.Hx = home.X; rec.Hy = home.Y; rec.Hz = home.Z;
         an.SetHome(home, pen); _live[rec.Id] = an;

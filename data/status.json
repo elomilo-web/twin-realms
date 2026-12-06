@@ -1,6 +1,7 @@
 {
  "_help": "Status effects. kind: dot (damage over time: pow = fraction of the triggering hit dealt per second, per stack), slow (pow = speed lost, 0-1), root (cannot move), stun, amp (pow = extra damage taken), weaken (pow = less damage dealt), shred (pow = armor removed per stack). dur = seconds (scaled by the source's statusP and the victim's tenacity). stacks = max stacks; at freezeAt stacks a chill becomes a freeze. type = damage type of a dot. Read by scripts/Status.cs.",
  "statuses": {
+  "goldGobbler": { "n": "Gold Gobbler", "kind": "curse", "dur": 2, "pow": 0, "stacks": 1, "col": "ffd24a", "d": "Goblin Crown curse: every metre walked costs 1 gold. +30% move speed, +10% gold from kills. Unequip the crown to end it." },
   "burn":   { "n": "Burning",    "kind": "dot",    "type": "fire",     "dur": 3,   "pow": 0.25, "stacks": 1,  "col": "ff8a2a", "d": "Takes fire damage every second." },
   "poison": { "n": "Poisoned",   "kind": "dot",    "type": "poison",   "dur": 4,   "pow": 0.10, "stacks": 10, "col": "7ad84a", "d": "Takes poison damage every second; stacks up to 10 times." },
   "rot":    { "n": "Scarlet Rot", "kind": "dot",   "type": "poison",   "dur": 15,  "pow": 0.025, "stacks": 1, "col": "c8486a", "d": "Scarletta's poison: damage every second for 15 s. Does not stack (a new blow only renews it); cleansing removes it, immunity keeps it off." },

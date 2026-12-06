@@ -293,7 +293,7 @@ public static class MountSeat
 public partial class Player
 {
     /// <summary>The camera's look height above the feet and extra arm length (CameraRig): the body's size while transformed or riding.</summary>
-    public float ViewH { get; private set; } = 1.6f;
+    public float ViewH { get; private set; } = 1.6f * .8f;   // (_Ready: 1.6 x HeroScale)
     public float ViewExtra { get; private set; }
     /// <summary>The shapeshift bar's title and its change-back keys (composed once a second / on shifting, not every frame).</summary>
     public string ShapeHead { get; private set; } = ""; public string ShapeBackKeys { get; private set; } = "";
@@ -313,8 +313,18 @@ public partial class Player
         cap.Height = Mathf.Max(cap.Height, r * 2f + .02f); cap.Radius = r; cap.Height = h;
         _capNode.Position = new Vector3(0, h * .5f, 0);
     }
-    void BodyNormal() { BodySize(1.8f, .4f); ViewH = 1.6f; ViewExtra = 0; }
-    void ViewFor(float h) { ViewH = Mathf.Clamp(h * .88f, .55f, 4.6f); ViewExtra = Mathf.Clamp((h - 1.7f) * Shapeshift.R("camPerM", 1.1f), Shapeshift.R("camMin", -2.2f), Shapeshift.R("camMax", 8f)); }
+    void BodyNormal() { BodySize(HeroH, HeroR); ViewH = 1.6f * HeroScale; ViewExtra = 0; }
+    void ViewFor(float h) { ViewH = Mathf.Clamp(h * .88f, .55f, 4.6f); ViewExtra = Mathf.Clamp((h - 1.7f * HeroScale) * Shapeshift.R("camPerM", 1.1f), Shapeshift.R("camMin", -2.2f), Shapeshift.R("camMax", 8f)); }
+
+    /// <summary>
+    /// The hero's size against the 1 m blocks (2026-12-06, the owner: "scale player model and npcs down by 20 percent"): data/tuning.json
+    /// game.scale.hero (0.8). The drawn model (HeroRig and the Avatar under it), the body capsule, the hurt box, the camera's look height,
+    /// the first-person eye (the head bone), the rider's seat and friends' copies all follow it. Villagers: game.scale.npc (Npc.ModelScale).
+    /// </summary>
+    public static float HeroScale => Mathf.Clamp(Tune.F("scale.hero", .8f), .4f, 1.5f);
+    /// <summary>The hero's body capsule on foot: 1.8 x 0.4 at scale 1.</summary>
+    public static float HeroH => 1.8f * HeroScale;
+    public static float HeroR => Mathf.Max(.25f, .4f * HeroScale);
 
     /// <summary>Become this creature (the pets menu's Transform, the Shapeshift key, /form). Wearing it already: change back.</summary>
     public void ShapeInto(string type, PetState? pet = null, bool dev = false)

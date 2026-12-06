@@ -64,7 +64,7 @@ public partial class Player
     {
         FloorSnapLength = BlockStep.DownMax;   // walking off a block follows it down (no fall, no landing); a jump or a launch never snaps
         if (_onLadder) return;
-        float up = BlockStep.StepUp(this, v); if (up > 0) _stepEase.Add(up);   // the shared step (monsters and pets use it too); the model and camera ease over it
+        float up = BlockStep.StepUp(this, v, .42f, Mounted ? 1.75f : HeroH * .97f); if (up > 0) _stepEase.Add(up);   // the shared step (monsters and pets use it too); the model and camera ease over it
     }
     /// <summary>After the move: a walk off a ledge that the floor snap followed down eases the model down too (instead of a 1 m pop).</summary>
     void StepDown(float y0, bool wasFloor)

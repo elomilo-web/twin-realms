@@ -26,11 +26,12 @@ public partial class Enemy
         top = Mathf.Min(top, World.GroundAt(p.X, p.Z) + .6f);   // (the land's own height: never onto a sky island or a roof over it)
         if (p.Y > top - .3f) return;
         if (RayHits(p + Vector3.Up * .6f, p + Vector3.Down * 1.5f, 1)) return;   // a real floor close below (a cave, under a sky island): let it land
+        if (BlockSafety.Cave(p, Mathf.Min(HeightM(), 2f))) return;   // 2026-12-06: in a cave or a mine by the block world (air round it, blocks under or over it): not buried
         if (p.Y < top - 5f && !_ggTold) { _ggTold = true; GD.Print($"[ENEMY] {Def.N} (level {Level}) was {top - p.Y:0} m under the ground at ({p.X:0}, {p.Y:0}, {p.Z:0}): put back on top"); }
         // no floor built here yet (or fallen through): wait on the surface until there is one
         GlobalPosition = p with { Y = top + .05f }; v.Y = 0; if (top - p.Y > 2f) ResetPhysicsInterpolation();
     }
-    float _grT = -1;
+    float _grT = -1; Vector3 _burAt; double _burT = -999; int _burN;
     /// <summary>
     /// Standing (once a second, overworld walkers): round 17 found Slimes and a Goblin standing at y -14, 17-33 m under the land, on
     /// something down there (fell through a hole in the ground's collision, then landed). Two cases, both put back on the land:
@@ -53,6 +54,20 @@ public partial class Enemy
             float chest = Mathf.Clamp(HeightM() * .6f, .5f, 1.4f);
             if (Solid(p + Vector3.Up * .3f) && Solid(p + Vector3.Up * chest))
             {
+                // 2026-12-06 (godot.log: a Wolf "buried ... lifted" six times at one spot, Bandits likewise): a monster whose home (spawn,
+                // respawn and walk-back point) lies inside blocks went back into them every respawn and every return. The home moves up
+                // with the lift; and one that keeps sinking at the same place (block data solid where its collision lets it stand) is
+                // put on the column's top and left alone there for a while instead of lifted again and again.
+                double now = Time.GetTicksMsec() / 1000.0;
+                bool again = now - _burT < Tune.F("enemyNav.buriedRepeatS", 30f) && _burAt.DistanceTo(p) < 2.5f;
+                _burN = again ? _burN + 1 : 1; _burAt = p; _burT = now;
+                if (_burN > 2)
+                {
+                    var top0 = World.OnGround(p.X, p.Z, .05f);
+                    if (_burN == 3) GD.Print($"[ENEMY] {Def.N} keeps sinking at ({p.X:0.0}, {p.Y:0.0}, {p.Z:0.0}): set on the column top {top0.Y:0.0}, home moved there");
+                    if (top0.Y > p.Y && top0.Y - p.Y < 40f) { GlobalPosition = top0; Velocity = Vector3.Zero; ResetPhysicsInterpolation(); }
+                    _home = GlobalPosition; return;
+                }
                 float c0 = Mathf.Floor(p.Y / Blocks.Size) * Blocks.Size, need = Mathf.Max(Blocks.Size, HeightM());
                 for (float up = Blocks.Size; up <= 40f; up += Blocks.Size)
                 {
@@ -60,6 +75,8 @@ public partial class Enemy
                     for (float h = .3f; h < need; h += Blocks.Size) if (Solid(q + Vector3.Up * h)) { room = false; break; }
                     if (!room) continue;
                     GD.Print($"[ENEMY] {Def.N} (level {Level}) was buried at ({p.X:0.0}, {p.Y:0.0}, {p.Z:0.0}): lifted {q.Y - p.Y:0.0} m to the first free cell");
+                    if (_home.DistanceTo(p) < 3f) _home = _home with { Y = Mathf.Max(_home.Y, q.Y) };
+                    else if (Solid(_home + Vector3.Up * .3f)) _home = World.OnGround(_home.X, _home.Z, .05f);   // its spawn / walk-back point is in there too: up with it
                     GlobalPosition = q; Velocity = Vector3.Zero; ResetPhysicsInterpolation(); return;
                 }
             }

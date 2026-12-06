@@ -85,6 +85,13 @@ public partial class TreeView : Control, IPadFocus
         var d = Game.D; var alloc = new HashSet<int>(d.Tree); alloc.Add(_start); var set = new HashSet<int>(d.Tree);
         DrawRect(new Rect2(Vector2.Zero, Size), Layer == 1 ? new Color(.045f, .03f, .06f) : new Color(.02f, .03f, .06f));
         var c0 = Size / 2 + _pan; foreach (var r in TreeDb.Rings[Layer]) DrawArc(c0, r * _scale * _zoom, 0, Mathf.Tau, 96, new Color(.15f, .22f, .32f, .35f), 1f);
+        if (Layer == 0)   // 2026-12-06: the class circles of the web, a soft disc and ring each (core classes brighter)
+            foreach (var cl in TreeDb.Clusters)
+            {
+                var cp = c0 + new Vector2(cl.X, cl.Y) * _scale * _zoom; float cr = cl.R * _scale * _zoom;
+                if (cp.X < -cr || cp.Y < -cr || cp.X > Size.X + cr || cp.Y > Size.Y + cr) continue;
+                DrawCircle(cp, cr, cl.Col with { A = cl.Core ? .07f : .045f }); DrawArc(cp, cr, 0, Mathf.Tau, 64, cl.Col with { A = cl.Core ? .55f : .35f }, cl.Core ? 2.5f : 1.5f);
+            }
         var onPath = _path != null ? new HashSet<int>(_path) : new HashSet<int>();
         bool afford = _path != null && _path.Count <= d.SkillPts;
         var pathCol = afford ? new Color(.45f, 1f, .6f) : new Color(1f, .55f, .45f);
@@ -133,6 +140,20 @@ public partial class TreeView : Control, IPadFocus
             var tl = new Vector2(Mathf.Clamp(p.X - w / 2, 4, Mathf.Max(4, Size.X - w - 4)), Mathf.Clamp(p.Y + r + 6, 4, Size.Y - fs - 8));
             DrawRect(new Rect2(tl - new Vector2(4, 1), new Vector2(w + 8, fs + 6)), new Color(0, 0, 0, .72f));
             DrawString(F, tl + new Vector2(0, fs), n.Name, HorizontalAlignment.Left, -1, fs, col);
+        }
+        ClusterLabels();
+    }
+    /// <summary>Zoomed out: each class circle's name in large type over it (CORE for the seven core classes), so the web reads as a map.</summary>
+    void ClusterLabels()
+    {
+        if (Layer != 0 || Z > 2.2f) return; var c0 = Size / 2 + _pan;
+        foreach (var cl in TreeDb.Clusters)
+        {
+            var cp = c0 + new Vector2(cl.X, cl.Y) * _scale * _zoom; if (cp.X < -80 || cp.Y < -80 || cp.X > Size.X + 80 || cp.Y > Size.Y + 80) continue;
+            string s = cl.Core ? cl.Name.ToUpperInvariant() + "  (core)" : cl.Name; int fs = cl.Core ? 17 : 14; float w = F.GetStringSize(s, HorizontalAlignment.Left, -1, fs).X;
+            var tl = cp - new Vector2(w / 2, cl.R * _scale * _zoom + fs + 6);
+            DrawRect(new Rect2(tl - new Vector2(5, 2), new Vector2(w + 10, fs + 8)), new Color(0, 0, 0, .65f));
+            DrawString(F, tl + new Vector2(0, fs), s, HorizontalAlignment.Left, -1, fs, cl.Col.Lightened(.4f));
         }
     }
     public override void _Process(double delta) { if (IsVisibleInTree()) QueueRedraw(); }   // slow pulse on available nodes

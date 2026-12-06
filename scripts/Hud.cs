@@ -76,7 +76,7 @@ public partial class HudCanvas : Control
     sealed class TextCache { long _k = long.MinValue; public string S = ""; public bool Stale(long k) { if (k == _k) return false; _k = k; return true; } }
     readonly TextCache _cName = new(), _cLv = new(), _cHp = new(), _cFps = new(), _cTgt = new(), _cSneak = new(), _cCharge = new(), _cCharge2 = new(), _cUnspent = new(), _cMacro = new(), _cChan = new(), _cDown = new();
     string _nameSrc = "", _promptSrc = "\u0001", _promptKey = "", _promptAct = "";
-    (string text, Color col)? _durWarn; float _durT;
+    (string text, Color col)? _durWarn; float _durT, _durShowT, _durAgainT; string _durLast = "";
     /// <summary>A hotbar skill slot's look, refreshed 4 times a second or when the slot's skill changes (Skills.Compute and the caster
     /// check allocate: six of each per frame were most of the HUD's garbage).</summary>
     sealed class SlotLook { public string Id = "\u0001", Icon = "", Full = "", Why = "", Cnt = ""; public float Mp, St; public bool Has; }
@@ -448,8 +448,13 @@ public partial class HudCanvas : Control
         float ss = Mathf.Max(36, u * 4.4f), hx = pad, hy = sz.Y - pad - ss;
         Zoom("hotbar", new Vector2(hx, sz.Y - pad));   // grows from the bottom-left corner (the hover test maps the mouse back through _zx)
         _durT -= dtv; if (_durT <= 0) { _durT = .5f; _durWarn = Durability.Warning(d); }   // (twice a second: it composes its text)
+        // 2026-12-06 (the owner: "worn out gear alert should not be persistent"): shown 6 s when the warning changes (a new piece wears), and
+        // again only after 5 minutes if it still stands
+        _durShowT -= dtv; _durAgainT -= dtv;
+        if (_durWarn is { } dwNow) { if (dwNow.text != _durLast || _durAgainT <= 0) { _durLast = dwNow.text; _durShowT = 6f; _durAgainT = 300f; } }
+        else _durLast = "";
         // A-13: worn gear warning above the hotbar, clear of the skill names drawn at hy - 4 (it sat on them: autoplay 2026-12-06, shot 0138)
-        if (_durWarn is { } durWarn) Txt(new Vector2(hx, hy - 8 - fs(.78f) - 4), durWarn.text, fs(1f), durWarn.col);
+        if (_durWarn is { } durWarn && _durShowT > 0) Txt(new Vector2(hx, hy - 8 - fs(.78f) - 4), durWarn.text, fs(1f), durWarn.col);
         // unspent points: shown for a few seconds when new points arrive (level up), not all game; the pause menu always lists them
         int unspent = d.AttrPts + d.SkillPts + d.RankPts;
         if (unspent > _lastPts) _ptsShowT = 10f; _lastPts = unspent; _ptsShowT -= (float)GetProcessDeltaTime();

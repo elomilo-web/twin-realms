@@ -28,7 +28,7 @@ public partial class Player
 
     // ------------------------------------------------------------------ hurtbox, i-frames
     /// <summary>The hero's body for monster hitboxes: a capsule from the feet (lower while crouching).</summary>
-    public Hitbox.Body HurtBody() => ShapeHurt(out var shb) ? shb : new(GlobalPosition,Sneaking ? Tune.F("hitbox.heroCrouchHeight", 1.3f) : Tune.F("hitbox.heroHeight", 1.75f), Tune.F("hitbox.heroRadius", .36f));
+    public Hitbox.Body HurtBody() => ShapeHurt(out var shb) ? shb : new(GlobalPosition, (Sneaking ? Tune.F("hitbox.heroCrouchHeight", 1.3f) : Tune.F("hitbox.heroHeight", 1.75f)) * HeroScale, Tune.F("hitbox.heroRadius", .36f) * HeroScale);   // (x game.scale.hero)
     float RollTime => Tune.F("roll.time", .6f);
     float _rollEl, _bsT, _bsEl, _bsDur, _bsDist, _bsFace; Vector3 _bsDir; float _rmPrev;
     /// <summary>The hop dodge playing (_bsT): 0 = the back hop, -1 / +1 = a side step to the hero's left / right.</summary>
@@ -88,7 +88,7 @@ public partial class Player
         if (Poise > 0) return false;
         Poise = MaxPoise;   // broken: it resets with the stagger
         bool heavy = pd >= Tune.F("poise.heavyHit", 26f) || h.Knock >= 8f;
-        float headY = GlobalPosition.Y + Tune.F("hitbox.heroHeight", 1.75f) * .82f;
+        float headY = GlobalPosition.Y + Tune.F("hitbox.heroHeight", 1.75f) * HeroScale * .82f;
         bool head = !heavy && ((h.At is { } at && at.Y >= headY) || h.From.Y > GlobalPosition.Y + Tune.F("poise.headFromAbove", .9f));
         _hurtKind = heavy ? "hitHeavy" : head ? "hitHead" : "hit";
         if (heavy) { _rmPrev = 0; _knockEl = 0; }
@@ -202,7 +202,7 @@ public partial class Player
             foreach (var node in GetTree().GetNodesInGroup("npcs"))
             {   // F-32: a blow that lands on a villager (and on no monster: a fight in the street is not an assault) is a crime (Crime.cs)
                 if (node is not Npc npc || npc.Down || !npc.IsVisibleInTree() || _swHit.Contains(npc.GetInstanceId()) || npc.GlobalPosition.DistanceSquaredTo(center) > 64f) continue;
-                var body = new Hitbox.Body(npc.GlobalPosition, 1.8f, .4f);
+                var body = new Hitbox.Body(npc.GlobalPosition, 1.8f * Npc.ModelScale, .4f * Npc.ModelScale);
                 for (int i = 0; i < n && i < _swN; i++)
                     if (Hitbox.Sweep(_swPrev[i].a, _swPrev[i].b, cur[i].a, cur[i].b, cur[i].r, body, out var at))
                     { _swHit.Add(npc.GetInstanceId()); Crime.Struck(npc, Game.D.WpnDmg() * _swMult, this); SpellFx.Play("hit_spark", at, .8f); break; }
@@ -464,6 +464,7 @@ public partial class Player
     /// the chain starts over after it.</summary>
     void AerialBegin()
     {
+        SteerBegin();   // the swing faces where the player points; an assist target off to the side is dropped (PlayerCombatChoreo.cs)
         GapBegin();   // a foe 3-8 m off: the swing becomes a dash-strike (PlayerCombatChoreo.cs)
         if (!_aerial || _atk == null) return;
         float snap = TwoHandStyle ? Tune.F("anim.snapTimeHeavy", .11f) : Tune.F("anim.snapTime", .075f);
@@ -478,6 +479,7 @@ public partial class Player
     /// </summary>
     bool AerialHold(float dt, ref Vector3 v)
     {
+        SteerTick(dt);   // the wind-up keeps turning to where the player points (PlayerCombatChoreo.cs)
         if (_gcOn) { if (_atkT <= 0 || _atk == null) GapEnd(); else return GapHold(dt); }   // the dash-strike's run in holds the swing too
         if (!_aerial || _atk == null || _atkT <= 0) return false;
         if (_aeLanded) return false;

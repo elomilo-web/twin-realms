@@ -783,7 +783,7 @@ void fragment(){
     static int _spawned;
     static Enemy SpawnOW(Node3D over, string type, float x, float z, int lvl, int pack = 0, bool leader = false, string prefix = "", bool anyRealm = false)
     {
-        var e = new Enemy { Type = type, Level = lvl, PackId = pack, AnyRealm = anyRealm, Position = World.OnGround(x, z, 0.3f) };
+        var e = new Enemy { Type = type, Level = lvl, PackId = pack, AnyRealm = anyRealm, Position = SpawnRules.Floor(World.OnGround(x, z, 0.3f)) };   // on the block top, not inside it
         if (leader) { e.Leader = true; e.Prefix = prefix == "" ? "" : prefix + " "; e.TierHp = Zones.LeaderHp; e.TierDmg = Zones.LeaderDmg; }
         over.AddChild(e);
         // online server: building hundreds of monsters leaves a lot of temporary model data; collect it as we go so memory never spikes

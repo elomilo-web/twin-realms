@@ -207,13 +207,17 @@ public partial class Npc : Node3D, IInteractable
     public float Hp, MaxHp, HurtAt, GoneAt; public bool Down, Gone; float _downT;
     public void KnockDown(float secs) { Down = true; _downT = secs; Goal = null; FaceAt = null; _av?.Play("die"); if (_av == null) Rotation = new Vector3(-1.45f, Rotation.Y, 0); }
     public void Die() { Gone = true; GoneAt = NpcSocial.Clock; KnockDown(1e9f); }
+    /// <summary>Villagers' size (2026-12-06, the owner: "scale player model and npcs down by 20 percent"): data/tuning.json game.scale.npc;
+    /// the model, the body capsule, the name plate and the hit body follow it.</summary>
+    public static float ModelScale => Mathf.Clamp(Tune.F("scale.npc", .8f), .4f, 1.5f);
     public override void _Ready()
     {
         AddToGroup("interact"); AddToGroup("npcs");
         var rg = new System.Random(Id.GetHashCode());
         if (Avatar.Available) BuildAvatar(rg); else BuildBody(rg);
-        var shape = new StaticBody3D { CollisionLayer = 1 }; shape.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = .4f, Height = 1.8f }, Position = new Vector3(0, .9f, 0) }); AddChild(shape);
-        AddChild(new Label3D { Text = NpcName, FontSize = 34, OutlineSize = 8, PixelSize = 0.005f * UiScale.Hud("plates"), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3(0, 2.25f, 0), Modulate = new Color(1f, .95f, .7f),
+        float ns = ModelScale;   // (game.scale.npc)
+        var shape = new StaticBody3D { CollisionLayer = 1 }; shape.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = .4f * ns, Height = 1.8f * ns }, Position = new Vector3(0, .9f * ns, 0) }); AddChild(shape);
+        AddChild(new Label3D { Text = NpcName, FontSize = 34, OutlineSize = 8, PixelSize = 0.005f * UiScale.Hud("plates"), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Position = new Vector3(0, 2.05f * ns + .2f, 0), Modulate = new Color(1f, .95f, .7f),
             VisibilityRangeEnd = 24f, VisibilityRangeEndMargin = 4f, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self });
         _phase = (float)rg.NextDouble() * 6f;
     }
@@ -236,7 +240,7 @@ public partial class Npc : Node3D, IInteractable
         bool female = Sex != "" ? Sex == "f" : role != "guard" && role != "arena" && role != "smith" && rg.Next(2) == 0;
         var ap = new Appearance { Female = female, Skin = skins[rg.Next(skins.Length)], Hair = hairs[Id == "maren" ? 3 : rg.Next(hairs.Length)], Beard = !female && rg.Next(4) == 0 };
         if (Avatar.Npc(role) is { } rcfg && Avatar.Str(rcfg, "ears") != "") { ap.PointyEars = true; ap.Skin = skins[rg.Next(2) == 0 ? 0 : 3]; }   // A-33: elf roles (data/avatar.json npcs.<role>.ears): pointed ears, fair skin
-        _av = new Avatar { Name = "Avatar", KayRole = $"npc:{Id},{Outfit},{role},{Role}" }; AddChild(_av); _av.Build(ap, Id + NpcName);   // KayKit model by id / role (data/avatar.json kaykit.npcs)
+        _av = new Avatar { Name = "Avatar", KayRole = $"npc:{Id},{Outfit},{role},{Role}", Scale = Vector3.One * ModelScale }; AddChild(_av); _av.Build(ap, Id + NpcName);   // KayKit model by id / role (data/avatar.json kaykit.npcs)
         var cfg = Avatar.Npc(role) ?? Avatar.Npc("talk");
         Color? tint = Tint ?? (cfg is { } c && Avatar.Str(c, "tint") != "" ? Color.FromHtml(Avatar.Str(c, "tint")) : Color.FromHsv((float)rg.NextDouble(), .35f, .95f));
         string wt = cfg is { } c2 ? Avatar.Str(c2, "weapon") : "";

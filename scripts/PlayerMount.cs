@@ -81,7 +81,7 @@ public partial class Player
         if (Sneaking) ToggleSneak(false);
         Mounted = true; _horse.Visible = true; _mountIsPet = pet != null; _mountTired = false; _mountSpecies = species;
         if (pet != null) { PetWorld.Riding = true; PetWorld.Despawn(); }
-        float rs = 1f, top = 1.8f, rad = .4f;
+        float rs = 1f, top = HeroH, rad = HeroR, hs = HeroScale;   // (hs: game.scale.hero, the rider's own size)
         if (species != "")
         {   // the species' own model under the hero; the box horse stays as the fallback when the data has no horse
             _ms = PetDb.Mount(species, level, pet); _ms.Flies = Shapeshift.Flies(species);
@@ -89,15 +89,15 @@ public partial class Player
             var holder = new Node3D(); _horse.AddChild(holder);
             _petBody = Enemy.MakeBody(species, level); holder.AddChild(_petBody); _petMount = holder;
             float hip = MountSeat.Place(_petBody, species, holder); rs = MountSeat.RiderScale(species);
-            _mountY = Mathf.Clamp(hip - MountSeat.HipH * rs, .2f, 4.6f);
+            _mountY = Mathf.Clamp(hip - MountSeat.HipH * rs * hs, .2f, 4.6f);
             top = _petBody.HeightM() * holder.Scale.X; rad = EnemyDb.Get(species).R * holder.Scale.X;
         }
         else { _ms = new MountStats { Speed = 10.5f, Gallop = 13f, Jump = 1f, Stamina = 80 }; _mountY = .9f; }
         _riderBase = _model.Scale; _riderScaled = rs < .999f; if (_riderScaled) _model.Scale = _riderBase * rs;   // (the rig carries the race's height and bulk)
         MountStMax = MountSt = Mathf.Max(10, _ms.Stamina);
         // the capsule covers mount and rider; the camera rises with the seat and pulls back for a big mount
-        BodySize(Mathf.Clamp(Mathf.Max(top, _mountY + 1.7f * rs), 1.8f, 3.6f), Mathf.Clamp(rad, .4f, .7f));
-        ViewH = 1.6f * rs + _mountY * .8f; ViewExtra = Mathf.Clamp((Mathf.Max(top, _mountY + 1.6f) - 2.4f) * .6f, 0f, 5f);
+        BodySize(Mathf.Clamp(Mathf.Max(top, _mountY + 1.7f * rs * hs), HeroH, 3.6f), Mathf.Clamp(rad, HeroR, .7f));
+        ViewH = 1.6f * rs * hs + _mountY * .8f; ViewExtra = Mathf.Clamp((Mathf.Max(top, _mountY + 1.6f * hs) - 2.4f) * .6f, 0f, 5f);
         string nm = pet != null ? pet.Name() : species != "" && species != "horse" ? PetDb.Species(species).Name : "";
         Ui.Note(nm != "" ? $"You ride {nm}" + (_ms.Flies ? $" ({Inputs.KeyOf(Inputs.Jump)} in the air to fly)" : "") + (Shapeshift.Swimmer(species) ? " (it swims)" : "") : "You mount your horse", new Color(0.8f, 0.9f, 1));
     }

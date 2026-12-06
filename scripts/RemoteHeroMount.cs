@@ -26,7 +26,7 @@ public partial class RemoteHero
                 _mountHolder = new Node3D(); _horse.AddChild(_mountHolder);
                 _mountBody = Enemy.MakeBody(species); _mountHolder.AddChild(_mountBody);
                 float rs = MountSeat.RiderScale(species);
-                _mountY = MountSeat.Place(_mountBody, species, _mountHolder) - MountSeat.HipH * rs;   // (their pose packet carries the seat height itself)
+                _mountY = MountSeat.Place(_mountBody, species, _mountHolder) - MountSeat.HipH * rs * Player.HeroScale;   // (their pose packet carries the seat height itself)
                 if (rs < .999f && _rig != null && IsInstanceValid(_rig)) { _riderBase = _rig.Scale; _rig.Scale = _riderBase * rs; _riderScaled = true; }
             }
         }
