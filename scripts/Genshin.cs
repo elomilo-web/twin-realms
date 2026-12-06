@@ -88,6 +88,16 @@ public static class Genshin
         if (b.Transparency != BaseMaterial3D.TransparencyEnum.Disabled && !cut) return b;
 
         float growBy = b.Grow ? b.GrowAmount : 0f, alphaCut = cut ? b.AlphaScissorThreshold : 0f;
+        // shared (MatCache): every avatar surface with the same inputs draws ONE pair of shader materials (it was a new pair per surface
+        // per avatar: monsters in gear, shades, Scarletta, puppets); the key holds everything read below
+        string key = "gs|" + (int)kind + "|" + (b.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? 2 : 1) + "|" + MatCache.Hex(b.AlbedoColor) + "|" + (b.AlbedoTexture?.GetInstanceId() ?? 0)
+                     + "|" + (b.VertexColorUseAsAlbedo ? 1 : 0) + "|" + alphaCut.ToString("0.####") + "|" + growBy.ToString("0.#####")
+                     + "|" + (b.EmissionEnabled ? MatCache.Hex(b.Emission) + "|" + b.EmissionEnergyMultiplier.ToString("0.####") : "-")
+                     + "|" + b.Metallic.ToString("0.###") + "|" + (b.NextPass?.GetInstanceId() ?? 0) + "|" + b.ResourceName;
+        return MatCache.Get(key, () => Make(b, kind, growBy, alphaCut));
+    }
+    static ShaderMaterial Make(BaseMaterial3D b, Kind kind, float growBy, float alphaCut)
+    {
         var m = new ShaderMaterial { Shader = b.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? _toonTwoSided : _toon, ResourceName = b.ResourceName };
         m.SetShaderParameter("albedo", b.AlbedoColor);
         if (b.AlbedoTexture != null) m.SetShaderParameter("albedo_tex", b.AlbedoTexture);
@@ -122,6 +132,8 @@ public static class Genshin
 
     /// <summary>A copy of a Genshin material with one more pass drawn on top (the gear edge glow), and optionally a glow colour.</summary>
     public static ShaderMaterial WithPass(ShaderMaterial src, Material pass, Color? emit = null, float energy = 0f)
+        => MatCache.Get("gsp|" + src.GetInstanceId() + "|" + pass.GetInstanceId() + "|" + (emit is { } e ? MatCache.Hex(e) + "|" + energy.ToString("0.###") : "-"), () => MakePass(src, pass, emit, energy));
+    static ShaderMaterial MakePass(ShaderMaterial src, Material pass, Color? emit, float energy)
     {
         var d = (ShaderMaterial)src.Duplicate();
         if (emit != null) { d.SetShaderParameter("emission", emit.Value); d.SetShaderParameter("emission_energy", energy); }

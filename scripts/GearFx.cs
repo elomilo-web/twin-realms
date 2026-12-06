@@ -87,13 +87,18 @@ public static class GearFx
                     mi.SetSurfaceOverrideMaterial(s, g); continue;
                 }
                 if (mi.GetActiveMaterial(s) is not BaseMaterial3D b) continue;
-                var d = (BaseMaterial3D)b.Duplicate(); Toon.Apply(d);
-                // only parts that already glow (gems, runes: TR_Glow_* / emissive) get brighter; metal, wood and cloth keep their own colour
-                if (weapon && t.Emit > 0 && b.EmissionEnabled) d.EmissionEnergyMultiplier = b.EmissionEnergyMultiplier * (1f + t.Emit * 2f);
-                // worn gems (crown, circlet) are tiny HDR emitters: in daylight the world glow blooms them into an orange blob, so keep them at a glint
-                if (!weapon && b.EmissionEnabled) d.EmissionEnergyMultiplier = Mathf.Min(b.EmissionEnergyMultiplier, ArmorGemCap);
-                if (edgeMat != null) d.NextPass = edgeMat;
-                if (mi.MaterialOverride != null) { mi.MaterialOverride = d; break; } else mi.SetSurfaceOverrideMaterial(s, d);
+                float emit = t.Emit;
+                // shared (MatCache) per (source, weapon / armour, glow, edge pass): was a copy per surface per piece of gear worn
+                var gd = MatCache.Variant(b, "gearfx|" + (weapon ? 1 : 0) + "|" + emit.ToString("0.###") + "|" + (edgeMat?.GetInstanceId() ?? 0), x =>
+                {
+                    Toon.Apply(x);
+                    // only parts that already glow (gems, runes: TR_Glow_* / emissive) get brighter; metal, wood and cloth keep their own colour
+                    if (weapon && emit > 0 && b.EmissionEnabled) x.EmissionEnergyMultiplier = b.EmissionEnergyMultiplier * (1f + emit * 2f);
+                    // worn gems (crown, circlet) are tiny HDR emitters: in daylight the world glow blooms them into an orange blob, so keep them at a glint
+                    if (!weapon && b.EmissionEnabled) x.EmissionEnergyMultiplier = Mathf.Min(b.EmissionEnergyMultiplier, ArmorGemCap);
+                    if (edgeMat != null) x.NextPass = edgeMat;
+                });
+                if (mi.MaterialOverride != null) { mi.MaterialOverride = gd; break; } else mi.SetSurfaceOverrideMaterial(s, gd);
             }
         }
         // high-tier armour with many bonus stats sheds a few motes of its colour
@@ -142,10 +147,11 @@ void fragment() {
         };
         var fade = new Gradient(); fade.SetColor(0, new Color(1, 1, 1, 0)); fade.SetColor(1, new Color(1, 1, 1, 0)); fade.AddPoint(.25f, Colors.White);
         pm.ColorRamp = new GradientTexture1D { Gradient = fade };
-        var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BlendMode = BaseMaterial3D.BlendModeEnum.Add, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        pm = MatCache.Get("gearfx.sparkpm|" + MatCache.Hex(c) + "|" + length.ToString("0.###"), () => pm);   // shared per colour and blade length
+        var mat = MatCache.Get("gearfx.spark", () => new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BlendMode = BaseMaterial3D.BlendModeEnum.Add, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, VertexColorUseAsAlbedo = true, AlbedoColor = new Color(1, 1, 1, 1),
             // first person: the held weapon is a hand's length from the camera, where these flat squares would fill the view; fade them out up close
-            DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha, DistanceFadeMinDistance = .7f, DistanceFadeMaxDistance = 1.3f };
+            DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha, DistanceFadeMinDistance = .7f, DistanceFadeMaxDistance = 1.3f });
         return new GpuParticles3D
         {
             Amount = Mathf.Max(2, rate * 2), Lifetime = 1.4, ProcessMaterial = pm, LocalCoords = false, Position = new Vector3(0, 0, from + length * .5f),

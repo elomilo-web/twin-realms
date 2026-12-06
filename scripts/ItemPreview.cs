@@ -454,7 +454,7 @@ public partial class ItemPreview : Node
             foreach (var n in src.FindChildren("*", "MeshInstance3D", true, false))
                 if (n is MeshInstance3D mi && mi.Mesh != null)
                     for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-                        if (mi.GetActiveMaterial(s) is BaseMaterial3D bm) { var d = (BaseMaterial3D)bm.Duplicate(); d.AlbedoColor *= t; mi.SetSurfaceOverrideMaterial(s, d); }
+                        if (mi.GetActiveMaterial(s) is BaseMaterial3D bm) mi.SetSurfaceOverrideMaterial(s, MatCache.Tinted(bm, t));   // shared per (source, tint) (MatCache)
         return src;
     }
 

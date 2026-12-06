@@ -77,12 +77,12 @@ void fragment() {
         // a single angel wing on her back
         _av.AddWings(new Color(.97f, .96f, .92f), gold, left: false, right: true, span: 1.45f, glow: .25f);
         if (!_av.IsKay) ScarHair();   // the strand hair is fitted to the realistic head (a KayKit head has its own)
-        AddChild(new GpuParticles3D { Position = new Vector3(0, 2.5f, 0), Amount = 40, Lifetime = 2.5f, ProcessMaterial = RotMotes(), DrawPass1 = new SphereMesh { Radius = .06f, Height = .12f, RadialSegments = 6, Rings = 3, Material = new StandardMaterial3D { AlbedoColor = new Color(.6f, 1f, .4f), EmissionEnabled = true, Emission = new Color(.5f, 1f, .3f), EmissionEnergyMultiplier = 2f, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded } } });
+        AddChild(new GpuParticles3D { Position = new Vector3(0, 2.5f, 0), Amount = 40, Lifetime = 2.5f, ProcessMaterial = RotMotes(), DrawPass1 = new SphereMesh { Radius = .06f, Height = .12f, RadialSegments = 6, Rings = 3, Material = MatCache.Get("scar.mote", () => new StandardMaterial3D { AlbedoColor = new Color(.6f, 1f, .4f), EmissionEnabled = true, Emission = new Color(.5f, 1f, .3f), EmissionEnergyMultiplier = 2f, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }) } });
         AddChild(new OmniLight3D { LightColor = new Color(1f, .82f, .45f), OmniRange = 10f, LightEnergy = 1.2f, Position = new Vector3(0, 4f, 0), ShadowEnabled = false });
         _av.Play("idleArmed");
     }
 
-    static ParticleProcessMaterial RotMotes() => new() { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere, EmissionSphereRadius = 2.5f, Direction = Vector3.Up, Spread = 60, InitialVelocityMin = .2f, InitialVelocityMax = .8f, Gravity = new Vector3(0, .3f, 0), ScaleMin = .5f, ScaleMax = 1.4f };
+    static ParticleProcessMaterial RotMotes() => MatCache.Get("scar.motesPm", () => new ParticleProcessMaterial { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere, EmissionSphereRadius = 2.5f, Direction = Vector3.Up, Spread = 60, InitialVelocityMin = .2f, InitialVelocityMax = .8f, Gravity = new Vector3(0, .3f, 0), ScaleMin = .5f, ScaleMax = 1.4f });
 
     /// <summary>
     /// Gothic realism look (realistic body): long flowing deep-red hair, the plate turned to polished gold and the robe to crimson,
@@ -101,9 +101,13 @@ void fragment() {
                 var cur = mi.GetSurfaceOverrideMaterial(s) as BaseMaterial3D; string nm = cur?.ResourceName ?? mi.Mesh.SurfaceGetMaterial(s)?.ResourceName ?? "";
                 BaseMaterial3D? src = nm.StartsWith("G_Metal") || nm.StartsWith("G_Leather") ? goldSrc : nm.StartsWith("G_Cloth") ? crimson : null;
                 if (src == null) continue;
-                var d = (BaseMaterial3D)src.Duplicate(); d.Uv1Triplanar = false; d.Uv1Scale = new Vector3(6, 6, 1); d.VertexColorUseAsAlbedo = false;
-                if (src == goldSrc) { d.AlbedoColor = new Color(1f, .82f, .5f); d.Roughness = .32f; d.Metallic = 1f; }
-                else d.AlbedoColor = new Color(.42f, .05f, .06f);
+                bool isGold = src == goldSrc;
+                var d = MatCache.Variant(src, "scar.gothic", x =>   // shared (MatCache): one gold, one crimson
+                {
+                    x.Uv1Triplanar = false; x.Uv1Scale = new Vector3(6, 6, 1); x.VertexColorUseAsAlbedo = false;
+                    if (isGold) { x.AlbedoColor = new Color(1f, .82f, .5f); x.Roughness = .32f; x.Metallic = 1f; }
+                    else x.AlbedoColor = new Color(.42f, .05f, .06f);
+                });
                 mi.SetSurfaceOverrideMaterial(s, d);
             }
         }
@@ -117,7 +121,7 @@ void fragment() {
         var k = KayKitWeapons.Make("katana_long") ?? GD.Load<PackedScene>(path).Instantiate<Node3D>();   // KayKit stand-in, same layout and length (weapons.json kaykit)
         float L = RT("bladeLength", 2.4f), sc = (L + .3f) / 2.59f;   // the model's tip is 2.59 m from the grip
         k.Rotation = new Vector3(-Mathf.Pi / 2, 0, 0); k.Scale = Vector3.One * sc; hold.AddChild(k);
-        var rot = new StandardMaterial3D { AlbedoColor = new Color(.55f, 1f, .4f), Metallic = .6f, Roughness = .25f, EmissionEnabled = true, Emission = new Color(.45f, 1f, .3f), EmissionEnergyMultiplier = 2.2f };
+        var rot = MatCache.Get("scar.rotEdge", () => new StandardMaterial3D { AlbedoColor = new Color(.55f, 1f, .4f), Metallic = .6f, Roughness = .25f, EmissionEnabled = true, Emission = new Color(.45f, 1f, .3f), EmissionEnergyMultiplier = 2.2f });
         foreach (var n in k.FindChildren("*", "MeshInstance3D", true, false))
             if (n is MeshInstance3D mi && mi.Mesh != null)
                 for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
@@ -127,9 +131,9 @@ void fragment() {
 
     void BoxKatana(Node3D hold, Color gold)
     {
-        var steel = new StandardMaterial3D { AlbedoColor = new Color(.86f, .88f, .9f), Metallic = .95f, Roughness = .18f };
-        var edge = new StandardMaterial3D { AlbedoColor = new Color(.5f, 1f, .35f), EmissionEnabled = true, Emission = new Color(.45f, 1f, .3f), EmissionEnergyMultiplier = 2.2f };
-        var wrap = new StandardMaterial3D { AlbedoColor = new Color(.35f, .08f, .12f), Roughness = .8f }; var guard = new StandardMaterial3D { AlbedoColor = gold, Metallic = .9f, Roughness = .3f };
+        var steel = MatCache.Get("scar.steel", () => new StandardMaterial3D { AlbedoColor = new Color(.86f, .88f, .9f), Metallic = .95f, Roughness = .18f });   // shared (MatCache)
+        var edge = MatCache.Get("scar.edge", () => new StandardMaterial3D { AlbedoColor = new Color(.5f, 1f, .35f), EmissionEnabled = true, Emission = new Color(.45f, 1f, .3f), EmissionEnergyMultiplier = 2.2f });
+        var wrap = MatCache.Get("scar.wrap", () => new StandardMaterial3D { AlbedoColor = new Color(.35f, .08f, .12f), Roughness = .8f }); var guard = MatCache.Get("scar.guard|" + MatCache.Hex(gold), () => new StandardMaterial3D { AlbedoColor = gold, Metallic = .9f, Roughness = .3f });
         hold.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(.045f, .045f, .42f) }, MaterialOverride = wrap, Position = new Vector3(0, 0, .08f) });
         hold.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .09f, BottomRadius = .09f, Height = .03f, RadialSegments = 12 }, MaterialOverride = guard, Position = new Vector3(0, 0, .3f), Rotation = new Vector3(Mathf.Pi / 2, 0, 0) });
         float L = RT("bladeLength", 2.4f); int segs = 6; var at = new Vector3(0, 0, .32f); float bend = 0;
@@ -153,9 +157,9 @@ void fragment() {
     {
         _av?.ShowHair();   // her plate must not hide it
         var tex = ResourceLoader.Exists("res://assets/textures/gothic/hair_strands.png") ? GD.Load<Texture2D>("res://assets/textures/gothic/hair_strands.png") : null;
-        StandardMaterial3D M(Color c, float e) => tex != null
+        StandardMaterial3D M(Color c, float e) => MatCache.Get("scar.hair|" + MatCache.Hex(c) + "|" + e.ToString("0.##") + (tex != null ? "|t" : ""), () => tex != null   // shared (MatCache)
             ? new StandardMaterial3D { AlbedoTexture = tex, Uv1Scale = new Vector3(.25f, 1, 1), AlbedoColor = c, Roughness = .6f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor, AlphaScissorThreshold = .4f, AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage, EmissionEnabled = true, Emission = c * .4f, EmissionEnergyMultiplier = e }
-            : new StandardMaterial3D { AlbedoColor = c, Roughness = .55f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, EmissionEnabled = true, Emission = c * .5f, EmissionEnergyMultiplier = e };
+            : new StandardMaterial3D { AlbedoColor = c, Roughness = .55f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, EmissionEnabled = true, Emission = c * .5f, EmissionEnergyMultiplier = e });
         var hairMat = M(new Color(.6f, .05f, .07f), .3f); var tipMat = M(new Color(.78f, .14f, .1f), .4f);
         const int Segs = HairSegs; float[] xs = { -.1f, -.05f, 0f, .05f, .1f };
         for (int s = 0; s < xs.Length; s++)
@@ -656,7 +660,7 @@ void fragment() {
         if (!on) { _bloomMesh?.QueueFree(); _bloomMesh = null; return; }
         if (_bloomMesh != null) return;
         _bloomMesh = new MeshInstance3D { Name = "Bloom" }; AddChild(_bloomMesh);
-        var petal = new StandardMaterial3D { AlbedoColor = new Color(.65f, .2f, .45f), EmissionEnabled = true, Emission = new Color(.6f, 1f, .3f), EmissionEnergyMultiplier = .8f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        var petal = MatCache.Get("scar.petal", () => new StandardMaterial3D { AlbedoColor = new Color(.65f, .2f, .45f), EmissionEnabled = true, Emission = new Color(.6f, 1f, .3f), EmissionEnergyMultiplier = .8f, CullMode = BaseMaterial3D.CullModeEnum.Disabled });
         for (int i = 0; i < 10; i++)
         {
             float a = i / 10f * Mathf.Tau; var piv = new Node3D { Rotation = new Vector3(0, a, 0) }; _bloomMesh.AddChild(piv);

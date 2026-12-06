@@ -46,6 +46,10 @@ public partial class LoadScreen : CanvasLayer
     public static void Show(string title, string subtitle = "", Texture2D? art = null, bool instant = false)
     {
         var s = I; if (!On || s == null || !IsInstanceValid(s)) return;
+        // an area change: the kept monster bodies of the area left are freed and the shared-material cache starts over (MatCache); the
+        // garbage collection that frees the dropped materials runs before the screen lifts (LiftLoop: Settle)
+        if (!s._want) { Enemy.PoolFlush(); MatCache.Clear(); }
+        s._settle = true;
         s._gen++; s._want = true; s._shownAt = Time.GetTicksMsec();
         s._title.Text = Spaced(title.ToUpper()); s._sub.Text = subtitle.ToUpper(); s._sub.Visible = subtitle != "";
         s._target = s._shown = 0f; s._stage.Text = ""; s._pct.Text = "";
@@ -135,9 +139,20 @@ public partial class LoadScreen : CanvasLayer
             if (el >= max) { timedOut = true; break; }
         }
         if (timedOut) GD.Print($"[LOAD] ground not ready after {max:0} s: lifting anyway");
+        if (_settle)
+        {   // the owner allows longer loads: let the area left finish freeing (queued frees run at frame end), then collect the garbage so
+            // every material no longer drawn is freed now and not mid-play, and give it a frame or two to settle before the screen lifts
+            _settle = false; SetProgress(Mathf.Max(_target, .98f), "Settling the dust");
+            for (int f = 0; f < 2; f++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(this) || gen != _gen || !_want) return; }
+            ulong g0 = Time.GetTicksMsec(); MatCache.Settle(false);
+            for (int f = 0; f < 2; f++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(this) || gen != _gen || !_want) return; }
+            GD.Print($"[LOAD] settled in {(Time.GetTicksMsec() - g0)} ms: {MatCache.LiveCount(GetTree().Root)} unique materials live, {MatCache.Count} cached");
+        }
         SetProgress(1f, null);
         Hide();
     }
+    /// <summary>A screen went up since the last settle (an area change): LiftLoop collects the garbage before lifting.</summary>
+    bool _settle;
     /// <summary>The block chunks around the hero (2 rings outdoors, 1 in a dungeon) are shown and something is under the feet.</summary>
     static (bool ok, float frac) GroundReady()
     {

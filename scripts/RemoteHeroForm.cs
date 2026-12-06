@@ -55,15 +55,7 @@ public partial class RemoteHero
     {
         if (_formBody == null || !IsInstanceValid(_formBody)) return;
         Color tint = f.Tint != "" && Color.HtmlIsValid(f.Tint) ? Color.FromHtml(f.Tint) : Colors.White;
-        foreach (var n in _formBody.FindChildren("*", "MeshInstance3D", true, false))
-        {
-            if (n is not MeshInstance3D mi || mi.Mesh == null) continue;
-            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-            {
-                if (mi.GetSurfaceOverrideMaterial(s) is not BaseMaterial3D m) continue;
-                if (f.Tint != "") m.AlbedoColor *= tint;
-                if (f.Glow) { m.EmissionEnabled = true; m.Emission = f.Col.Darkened(.15f); m.EmissionEnergyMultiplier = .9f; }
-            }
-        }
+        // shared materials (MatCache): tinted variants swapped in, never the shared ones changed
+        _formBody.FormRecolour(f.Tint != "" ? tint : null, f.Glow ? f.Col.Darkened(.15f) : null);
     }
 }

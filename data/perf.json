@@ -63,6 +63,24 @@
     "flameFar": 55,
     "fogNear": 30
   },
+  "scenery": {
+    "_help": "Instancing and distance detail of scattered scenery: the forest trees, rocks, bushes and flowers of the home land and the far lands, sky island trees, kit props (scripts/SceneryLod.cs, World.Chunked, Lands.cs, SkyLod.cs, Kit.cs). on: false = the old way (one MultiMesh per model per 64 m patch, every one drawn to its full range with shadows; all below off). patch: metres of a near patch (one MultiMesh per model; choppable trees stay instances in it). minPerPatch: a model with fewer instances than this in a patch joins its farPatch cell instead (thousands of 1-instance MultiMeshes before). far: scenery drawn past the far start gets, per farPatch cell, ONE merged mesh of all its models decimated at load to about farShare of the triangles (tints baked in, no wind, no shadows); the cell's near MultiMeshes draw while the camera is within farNear + farPatch/2 of the cell's centre, the merged mesh beyond (Godot visibility parent; a felled tree is cut out of it too). So far versions start at least farNear - 0.2 x farPatch metres away. fade / fadeMargin: cross-fade the near models in over that many metres (false = a plain swap). shadowFar: props (rocks, bushes, flowers; not trees) cast shadows only within it (a shadowless copy of the same MultiMesh draws beyond; 0 = always). skyFar: sky island trees swap to one merged far mesh past sky.shadowFar (else the thinning below). kitLods: kit models merged from several parts get automatic LODs again (Kit.WithLods). propSmall / propFar / propNoShadow: a kit prop (Kit.Add) smaller than propSmall metres is hidden past propFar metres; smaller than propNoShadow it casts no shadow.",
+    "on": true,
+    "patch": 64,
+    "farPatch": 128,
+    "minPerPatch": 6,
+    "far": true,
+    "farNear": 100,
+    "farShare": 0.3,
+    "fade": true,
+    "fadeMargin": 10,
+    "shadowFar": 70,
+    "skyFar": true,
+    "kitLods": true,
+    "propSmall": 4.5,
+    "propFar": 110,
+    "propNoShadow": 1.8
+  },
   "sky": {
     "_help": "Sky islands' detail by the camera's distance from the island's rim (scripts/SkyLod.cs; the islands were ~16 M of the fight's triangles). grassFar: grass drawn within it. shadowFar: trees cast shadows within it (beyond, the sun's far shadow splits skip them). thinFar / thinShare: past thinFar only this share of the trees is drawn (an even random thinning; the silhouette keeps its trees).",
     "grassFar": 90,

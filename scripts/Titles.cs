@@ -88,7 +88,7 @@ public static class FeatherTrail
         if (!_mats.TryGetValue(t.Trail, out var mat))
             _mats[t.Trail] = mat = new StandardMaterial3D { AlbedoColor = new Color(t.Trail, .95f), EmissionEnabled = true, Emission = t.Trail, EmissionEnergyMultiplier = t.Feathers ? .6f : 1.6f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
         _mesh ??= new QuadMesh { Size = new Vector2(.09f, .3f) }; _mote ??= new QuadMesh { Size = new Vector2(.12f, .12f) };
-        var f = new MeshInstance3D { Mesh = t.Feathers ? _mesh : _mote, MaterialOverride = (Material)mat.Duplicate(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var f = new MeshInstance3D { Mesh = t.Feathers ? _mesh : _mote, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         Game.Root.AddChild(f);
         f.GlobalPosition = at + new Vector3((GD.Randf() - .5f) * .6f, .6f + GD.Randf() * 1.1f, (GD.Randf() - .5f) * .6f);
         f.Rotation = new Vector3(GD.Randf() * Mathf.Tau, GD.Randf() * Mathf.Tau, GD.Randf() * Mathf.Tau);
@@ -96,7 +96,7 @@ public static class FeatherTrail
         var tw = f.CreateTween().SetParallel(true);
         tw.TweenProperty(f, "global_position", f.GlobalPosition + drift, life).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
         tw.TweenProperty(f, "rotation", f.Rotation + new Vector3(GD.Randf() * 3f, GD.Randf() * 4f, GD.Randf() * 3f), life);
-        tw.TweenProperty(f.MaterialOverride, "albedo_color:a", 0f, life * .7f).SetDelay(life * .3f);
+        tw.TweenProperty(f, "transparency", 1f, life * .7f).SetDelay(life * .3f);   // the shared trail material; the feather fades (was a copy per feather)
         tw.Chain().TweenCallback(Callable.From(f.QueueFree));
     }
 }

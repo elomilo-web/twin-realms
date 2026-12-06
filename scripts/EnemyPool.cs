@@ -20,7 +20,7 @@ public partial class Enemy
     /// <summary>A kept body and what the Enemy knew about it.</summary>
     sealed class Kept
     {
-        public Node3D Body = null!; public StandardMaterial3D[] Mats = null!; public Color[] Cols = null!;
+        public Node3D Body = null!; public TintSlot[] Mats = null!;
         public Node3D? Mdl; public AnimationPlayer? Ap; public CreatureModel? Cm; public Avatar? Av; public EnemyLook? Look;
         public string[] Clips = null!; public bool GFly; public float VWalk, VRun, MdlH, Bob, Lean, Sway; public Vector3 MdlPos;
     }
@@ -100,7 +100,7 @@ public partial class Enemy
             var k = st.Pop(); _pooled--;
             if (!IsInstanceValid(k.Body)) continue;
             _body = k.Body; AddChild(_body);
-            _mats.AddRange(k.Mats); _baseCols.AddRange(k.Cols);
+            _mats.AddRange(k.Mats);
             _mdl = k.Mdl; _mdlAp = k.Ap; _cm = k.Cm; _av = k.Av;
             _aIdle = k.Clips[0]; _aMove = k.Clips[1]; _aWalk = k.Clips[2]; _aAtk = k.Clips[3]; _aHit = k.Clips[4]; _aDie = k.Clips[5]; _aRun = k.Clips[6];
             _gFly = k.GFly; _vWalk = k.VWalk; _vRun = k.VRun; _mdlH = k.MdlH; _gBob = k.Bob; _gLean = k.Lean; _gSway = k.Sway; _mdlPos = k.MdlPos;
@@ -122,22 +122,22 @@ public partial class Enemy
     {
         if (_poolKey == "" || _bodyWait || Puppet || !PoolOn || _body == null || !IsInstanceValid(_body) || _legs.Count > 0 || _mdl == null && _av == null) return;
         if (!_pool.TryGetValue(_poolKey, out var st)) _pool[_poolKey] = st = new();
-        if (st.Count >= (int)PerfCfg.F("pool.perType", 8) || _pooled >= (int)PerfCfg.F("pool.max", 64)) return;
+        if (st.Count >= (int)PerfCfg.F("pool.perType", 4) || _pooled >= (int)PerfCfg.F("pool.max", 32)) return;
         if (_killT > 0) { _killT = 0; KillFlash(false); }
         if (_shOff && _shMeshes != null) foreach (var g in _shMeshes) if (IsInstanceValid(g)) g.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
         _shOff = false;
-        for (int i = 0; i < _mats.Count; i++) { _mats[i].Transparency = BaseMaterial3D.TransparencyEnum.Disabled; _mats[i].AlbedoColor = _baseCols[i]; }
+        PaintReset();
         _body.Transform = Transform3D.Identity; _body.Visible = true; _body.ProcessMode = ProcessModeEnum.Inherit;
         if (_mdlAp != null && _cm == null && _mdl != null) { _mdl.Position = _mdlPos; _mdl.Rotation = new Vector3(0, Mathf.Pi, 0); }   // (the gait layer's bob and lean)
         if (_cm != null) { _cm.Dead = false; _cm.Flash = false; _cm.Attack = -1; _cm.Breath = false; _cm.Speed = 0; }
         var sk = _mdl != null && _cm == null ? _mdl.FindChild("Skeleton3D", true, false) as Skeleton3D : _av?.Skel;
         var k = new Kept
         {
-            Body = _body, Mats = _mats.ToArray(), Cols = _baseCols.ToArray(), Mdl = _mdl, Ap = _mdlAp, Cm = _cm, Av = _av, Look = sk?.GetNodeOrNull<EnemyLook>("EnemyLook"),
+            Body = _body, Mats = _mats.ToArray(), Mdl = _mdl, Ap = _mdlAp, Cm = _cm, Av = _av, Look = sk?.GetNodeOrNull<EnemyLook>("EnemyLook"),
             Clips = new[] { _aIdle, _aMove, _aWalk, _aAtk, _aHit, _aDie, _aRun }, GFly = _gFly, VWalk = _vWalk, VRun = _vRun, MdlH = _mdlH, Bob = _gBob, Lean = _gLean, Sway = _gSway, MdlPos = _mdlPos,
         };
         RemoveChild(_body); st.Push(k); _pooled++;
-        _mats.Clear(); _baseCols.Clear(); _mdl = null; _mdlAp = null; _cm = null; _av = null; _shMeshes = null;
+        _mats.Clear(); _mdl = null; _mdlAp = null; _cm = null; _av = null; _shMeshes = null;
         _body = new Node3D { Name = "Body" }; AddChild(_body);   // (an empty stand-in till the free: nothing of the kept body is touched again)
     }
 
@@ -146,5 +146,15 @@ public partial class Enemy
     {
         foreach (var st in _pool.Values) foreach (var k in st) if (IsInstanceValid(k.Body)) k.Body.QueueFree();
         _pool.Clear(); _pooled = 0;
+    }
+    /// <summary>
+    /// An area change (MatCache.Settle: loading screens, dungeon / lair in or out, teleports): the kept bodies are of the area left, held
+    /// out of the tree with their meshes and materials, so they are freed.
+    /// </summary>
+    public static void PoolFlush() => PoolClear();
+    /// <summary>The kept bodies (out of the tree), for the dev material count.</summary>
+    public static IEnumerable<Node> PoolBodies()
+    {
+        foreach (var st in _pool.Values) foreach (var k in st) if (IsInstanceValid(k.Body)) yield return k.Body;
     }
 }

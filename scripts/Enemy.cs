@@ -71,8 +71,17 @@ public partial class Enemy : CharacterBody3D, IDamageable
     Vector3 _kb, _home, _recoilDir = Vector3.Back; float _recoilT, _recoilK;
     readonly List<Node3D> _legs = new(); float _legPh, _grazeT; Vector3 _grazeTo;
     Node3D _body = null!; StepEase _stepE;   // _stepE: the drawn body easing over a block step (BlockStep)
-    readonly List<StandardMaterial3D> _mats = new();
-    readonly List<Color> _baseCols = new();
+    /// <summary>
+    /// A tintable surface of the drawn body: the mesh, its surface (-1 = MaterialOverride) and its shared base material (MatCache).
+    /// The hit flash, wind-up red and status tint swap in the shared material of the wanted colour (never edit one: every monster of
+    /// the look draws it); the death fade is the mesh's own Transparency. Glow: the flash also lights it white (procedural animals).
+    /// </summary>
+    struct TintSlot { public GeometryInstance3D G; public int S; public BaseMaterial3D Src; public bool Glow; }
+    readonly List<TintSlot> _mats = new();
+    /// <summary>Build time: the materials made by Mat(), whose baked meshes become tint slots (BakeParts).</summary>
+    readonly HashSet<Material> _tintMats = new();
+    /// <summary>The dragon's breath put its glow out (it stays out, as before).</summary>
+    bool _noEmit;
     Label3D _label = null!;
     float _scale = 1f, _launch;
     bool _meleeSwing; int _summoned;
@@ -99,12 +108,66 @@ public partial class Enemy : CharacterBody3D, IDamageable
     bool CanReachUp(Node3D? target) => target != null && Melee.Reaches(GlobalPosition.Y, HeightM(), target is Player hero ? hero.StandY : target.GlobalPosition.Y, Player.HeroHeight);
     float LegK() => Def.Look == "deer" ? 1.8f : Def.Look == "rabbit" ? 0.55f : Def.Look == "boar" ? 0.75f : 1f; // leg length relative to a wolf
 
+    /// <summary>A shared body colour (MatCache); the parts drawn with it become tint slots when baked.</summary>
     StandardMaterial3D Mat(Color c, float emission = 0f)
     {
-        var m = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.85f };
-        if (emission > 0) { m.EmissionEnabled = true; m.Emission = c; m.EmissionEnergyMultiplier = emission; }
-        _mats.Add(m); _baseCols.Add(c); return m;
+        var m = MatCache.Colored(c, 0.85f, emission);
+        _tintMats.Add(m); return m;
     }
+    void SlotAdd(GeometryInstance3D g, int s, BaseMaterial3D src, bool glow = false) => _mats.Add(new TintSlot { G = g, S = s, Src = src, Glow = glow });
+    static void SlotSet(in TintSlot t, Material m)
+    {
+        if (!IsInstanceValid(t.G)) return;
+        if (t.S < 0) { if (t.G.MaterialOverride != m) t.G.MaterialOverride = m; }
+        else if (t.G is MeshInstance3D mi && mi.GetSurfaceOverrideMaterial(t.S) != m) mi.SetSurfaceOverrideMaterial(t.S, m);
+    }
+    BaseMaterial3D SlotBase(in TintSlot t) => _noEmit && t.Src.EmissionEnabled ? MatCache.Variant(t.Src, "noemit", d => d.EmissionEnabled = false) : t.Src;
+    /// <summary>Every tint slot to its colour: flash = white (glow slots lit white too); else the base, reddened by the wind-up w, then the status tint.</summary>
+    void Paint(bool flash, float w, Color st)
+    {
+        foreach (var t in _mats)
+        {
+            var b = SlotBase(t);
+            Material m;
+            if (flash) m = t.Glow ? MatCache.Variant(b, "flashglow", d => { d.AlbedoColor = Colors.White; d.EmissionEnabled = true; d.Emission = Colors.White; d.EmissionEnergyMultiplier = .9f; }) : MatCache.Albedo(b, Colors.White);
+            else
+            {
+                var c = b.AlbedoColor; if (w > 0) c = c.Lerp(new Color(1, 0.2f, 0.1f), w);
+                if (st.A > 0) c = c.Lerp(new Color(st.R, st.G, st.B), st.A);
+                m = MatCache.Albedo(b, c);
+            }
+            SlotSet(t, m);
+        }
+    }
+    /// <summary>
+    /// Hero forms (PlayerForm, RemoteHeroForm): every surface override of this body swapped for a shared variant tinted by tint and / or
+    /// glowing in glow (it used to change the body's own copies, which are shared now); its tint slots keep the variant as their base.
+    /// </summary>
+    public void FormRecolour(Color? tint, Color? glow)
+    {
+        if (_body == null || !IsInstanceValid(_body) || tint == null && glow == null) return;
+        string tag = "form|" + (tint is { } tt ? MatCache.Hex(tt) : "-") + "|" + (glow is { } gg ? MatCache.Hex(gg) : "-");
+        var map = new Dictionary<BaseMaterial3D, BaseMaterial3D>();
+        BaseMaterial3D V(BaseMaterial3D m)
+        {
+            if (map.TryGetValue(m, out var v)) return v;
+            return map[m] = MatCache.Variant(m, tag, x =>
+            {
+                if (tint is { } t) x.AlbedoColor *= t;
+                if (glow is { } g) { x.EmissionEnabled = true; x.Emission = g; x.EmissionEnergyMultiplier = .9f; }
+            });
+        }
+        for (int i = 0; i < _mats.Count; i++) if (_mats[i].S >= 0) { var t = _mats[i]; t.Src = V(t.Src); _mats[i] = t; }
+        foreach (var n in _body.FindChildren("*", "MeshInstance3D", true, false))
+            if (n is MeshInstance3D mi && mi.Mesh != null)
+                for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+                    if (mi.GetSurfaceOverrideMaterial(s) is BaseMaterial3D m) mi.SetSurfaceOverrideMaterial(s, V(m));
+        _tk = (-1, 0, default);
+    }
+    /// <summary>Back to the base materials, fully opaque (respawn, pooling).</summary>
+    void PaintReset() { foreach (var t in _mats) { SlotSet(t, SlotBase(t)); if (IsInstanceValid(t.G)) t.G.Transparency = 0; } }
+    /// <summary>The death fade: 0 = opaque .. 1 = gone, per mesh (no material change).</summary>
+    void Fade(float k) { foreach (var t in _mats) if (IsInstanceValid(t.G)) t.G.Transparency = k; }
 
     public override void _Ready()
     {
@@ -170,7 +233,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         Color col = Def.Color != 0x888888 ? JsonUtil.Hex(Def.Color) : DefaultColor(Type);
         if (Realm_() == 1 && Def.Color == 0x888888) col = col.Lerp(new Color(0.5f, 0.35f, 0.75f), 0.4f);
         _body = new Node3D { Name = "Body" }; AddChild(_body);
-        var main = Mat(col); var dark = Mat(col.Darkened(0.5f)); var glow = Mat(wraith || Def.Emissive ? new Color(0.7f, 0.4f, 1f) : new Color(1f, 0.3f, 0.2f), 2f);
+        var main = Mat(col, quad && Def.Emissive ? 0.6f : 0f); var dark = Mat(col.Darkened(0.5f)); var glow = Mat(wraith || Def.Emissive ? new Color(0.7f, 0.4f, 1f) : new Color(1f, 0.3f, 0.2f), 2f);   // (an emissive four-legged body glows in its own colour: BuildQuad)
         if (Proxy) { }   // a duel stand-in has no body of its own: the remote hero is drawn instead
         else if (IsDummy && BuildDummyBody()) { }   // a training dummy (TrainingDummy.cs)
         else if (Duelist && Avatar.Available) BuildDuelist();   // the Shadow Duel boss wears the hero (EnemyDuelist.cs)
@@ -191,7 +254,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         }
         else if (wraith)
         {
-            var ghost = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.35f, 0.85f, 0.65f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, EmissionEnabled = true, Emission = new Color(0.4f, 0.2f, 0.8f), EmissionEnergyMultiplier = 0.8f };
+            var ghost = MatCache.Get("enemy.ghost", () => new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.35f, 0.85f, 0.65f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, EmissionEnabled = true, Emission = new Color(0.4f, 0.2f, 0.8f), EmissionEnergyMultiplier = 0.8f });
             Add(new CylinderMesh { TopRadius = r * 0.7f, BottomRadius = 0.05f, Height = 2.1f }, ghost, new Vector3(0, 1.2f, 0));
             Add(new SphereMesh { Radius = r * 0.6f, Height = r * 1.2f }, ghost, new Vector3(0, 2.3f, 0));
             Add(new BoxMesh { Size = new Vector3(0.12f, 0.1f, 0.1f) }, glow, new Vector3(0.15f, 2.35f, -r * 0.5f)); Add(new BoxMesh { Size = new Vector3(0.12f, 0.1f, 0.1f) }, glow, new Vector3(-0.15f, 2.35f, -r * 0.5f));
@@ -217,7 +280,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             _scale = Def.Scale <= 0 ? 1f : Def.Scale;
         }
         bool vis = _body.Visible; var old = _body; RemoveChild(old); old.QueueFree();
-        _mats.Clear(); _baseCols.Clear(); _legs.Clear(); _parts.Clear();
+        _mats.Clear(); _tintMats.Clear(); _legs.Clear(); _parts.Clear();
         _mdl = null; _mdlAp = null; _av = null; _cm = null; _aCur = "";
         BuildShape(); _body.Visible = vis; _bodyRun = true; _tk = (-1, 0, default);   // (a fresh body processes; its materials take the tint again)
         return true;
@@ -239,11 +302,12 @@ public partial class Enemy : CharacterBody3D, IDamageable
         _badge = new Label3D { FontSize = 20, OutlineSize = 5, PixelSize = 0.006f, OutlineModulate = _nameOut with { A = 0 }, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             Position = new Vector3(0, y + 0.04f, 0), NoDepthTest = false, HorizontalAlignment = HorizontalAlignment.Left, Visible = false };
         AddChild(_badge); RefreshBadge();
-        _backMat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(.05f, .03f, .03f, 0f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = false };
-        _fillMat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(.72f, .12f, .1f, 0f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = false };
+        // one shared pair of bar materials for every monster: the plate's fade is each mesh's own Transparency
+        _backMat = MatCache.Get("enemy.plateBack", () => new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(.05f, .03f, .03f, .8f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = false });
+        _fillMat = MatCache.Get("enemy.plateFill", () => new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(.72f, .12f, .1f, 1f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = false });
         _fillMesh = new QuadMesh { Size = new Vector2(BarW, BarH * .7f) };
-        _barBack = new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(BarW + .04f, BarH + .04f) }, MaterialOverride = _backMat, Position = new Vector3(0, y - 0.04f, 0), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        _barFill = new MeshInstance3D { Mesh = _fillMesh, MaterialOverride = _fillMat, Position = new Vector3(0, y - 0.04f, 0.002f), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _barBack = new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(BarW + .04f, BarH + .04f) }, MaterialOverride = _backMat, Position = new Vector3(0, y - 0.04f, 0), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Transparency = 1f };
+        _barFill = new MeshInstance3D { Mesh = _fillMesh, MaterialOverride = _fillMat, Position = new Vector3(0, y - 0.04f, 0.002f), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Transparency = 1f };
         AddChild(_barBack); AddChild(_barFill);
     }
 
@@ -302,7 +366,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             _badge.Visible = vis; _badge.Modulate = _badge.Modulate with { A = _plateA }; _badge.OutlineModulate = _nameOut with { A = _nameOut.A * _plateA };
             bool bar = vis && _barRatio < .999f && Hp > 0;
             _barBack!.Visible = bar; _barFill!.Visible = bar;
-            _backMat!.AlbedoColor = _backMat.AlbedoColor with { A = .8f * _plateA }; _fillMat!.AlbedoColor = _fillMat.AlbedoColor with { A = _plateA };
+            _barBack.Transparency = 1f - _plateA; _barFill.Transparency = 1f - _plateA;   // (shared materials: the fade is per mesh)
         }
     }
 
@@ -429,8 +493,10 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (LogModels) GD.Print($"[MODEL] {Type}: bounds {box.Size.X:0.00} x {box.Size.Y:0.00} x {box.Size.Z:0.00}, scale {k:0.000}");
         _mdl.Scale = Vector3.One * k; _mdl.Rotation = new Vector3(0, Mathf.Pi, 0);   // glTF faces +Z, our monsters face -Z
         _mdl.Position = new Vector3(0, -(any ? box.Position.Y : 0) * k + Def.Lift, 0);
-        // own copies of the materials, registered for the hit flash and status tint; tint / the Shadow realm colour the model
+        // shared materials of this look (MatCache: one per source material, tint and glow, for every monster of the kind), registered as
+        // tint slots for the hit flash and status tint; tint / the Shadow realm colour the model
         Color? tint = Def.Tint != "" ? Color.FromHtml(Def.Tint) : Realm_() == 1 ? new Color(.85f, .78f, 1f) : null;
+        bool emis = Def.Emissive; string tag = "enemy|" + (tint is { } tg ? MatCache.Hex(tg) : "-") + (emis ? "|e" : "");
         foreach (var n in inst.FindChildren("*", "MeshInstance3D", true, false))
         {
             if (n is not MeshInstance3D mi || mi.Mesh == null) continue;
@@ -439,18 +505,27 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 if (mi.GetActiveMaterial(s) is not BaseMaterial3D m0) continue;
                 if (KayKitLook.Monster(m0.ResourceName) is { } kk)   // "KayKit, made darker": flat matte colour instead of the scanned texture
                 {
-                    var km = (StandardMaterial3D)kk.Duplicate(); var kc = tint is { } tk ? km.AlbedoColor * tk : km.AlbedoColor;
-                    if (Def.Emissive) { km.EmissionEnabled = true; km.Emission = (tint ?? kc).Darkened(.2f); km.EmissionEnergyMultiplier = .7f; }
-                    km.AlbedoColor = kc; mi.SetSurfaceOverrideMaterial(s, km); _mats.Add(km); _baseCols.Add(kc);
+                    var km = MatCache.Variant(kk, tag, d =>
+                    {
+                        var kc = tint is { } tk ? d.AlbedoColor * tk : d.AlbedoColor;
+                        if (emis) { d.EmissionEnabled = true; d.Emission = (tint ?? kc).Darkened(.2f); d.EmissionEnergyMultiplier = .7f; }
+                        d.AlbedoColor = kc;
+                    });
+                    mi.SetSurfaceOverrideMaterial(s, km); SlotAdd(mi, s, km);
                     continue;
                 }
                 var gsrc = GothicMats.For(m0.ResourceName);   // gothic creatures (tools/blender_gothic/creatures.py): shared realistic material on their UVs
-                var m = (BaseMaterial3D)(gsrc ?? m0).Duplicate(); var c = tint is { } tc ? m.AlbedoColor * tc : m.AlbedoColor;
-                if (gsrc != null) { m.Uv1Triplanar = false; m.Uv1Scale = new Vector3(3f, 3f, 1f); }
-                if (m0.ResourceName == "KK_Creature") m.TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps;   // blocky mobs: crisp pixel atlas
-                if (Def.Emissive) { m.EmissionEnabled = true; m.Emission = (tint ?? c).Darkened(.2f); m.EmissionEnergyMultiplier = .7f; }
-                m.AlbedoColor = c; mi.SetSurfaceOverrideMaterial(s, m);
-                if (m is StandardMaterial3D sm) { _mats.Add(sm); _baseCols.Add(c); }
+                bool pix = m0.ResourceName == "KK_Creature";
+                var m = MatCache.Variant((BaseMaterial3D)(gsrc ?? m0), tag + (gsrc != null ? "|g" : "") + (pix ? "|px" : ""), d =>
+                {
+                    var c = tint is { } tc ? d.AlbedoColor * tc : d.AlbedoColor;
+                    if (gsrc != null) { d.Uv1Triplanar = false; d.Uv1Scale = new Vector3(3f, 3f, 1f); }
+                    if (pix) d.TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps;   // blocky mobs: crisp pixel atlas
+                    if (emis) { d.EmissionEnabled = true; d.Emission = (tint ?? c).Darkened(.2f); d.EmissionEnergyMultiplier = .7f; }
+                    d.AlbedoColor = c;
+                });
+                mi.SetSurfaceOverrideMaterial(s, m);
+                if (m is StandardMaterial3D) SlotAdd(mi, s, m);
             }
         }
         _mdlAp = inst.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
@@ -522,8 +597,12 @@ public partial class Enemy : CharacterBody3D, IDamageable
     {
         var groups = new Dictionary<(Node3D, Material), SurfaceTool>();
         foreach (var (p, m, mat, t) in _parts) { if (!groups.TryGetValue((p, mat), out var st)) groups[(p, mat)] = st = new SurfaceTool(); st.AppendFrom(m, 0, t); }
-        foreach (var kv in groups) kv.Key.Item1.AddChild(new MeshInstance3D { Mesh = kv.Value.Commit(), MaterialOverride = kv.Key.Item2 });
-        _parts.Clear();
+        foreach (var kv in groups)
+        {
+            var mi = new MeshInstance3D { Mesh = kv.Value.Commit(), MaterialOverride = kv.Key.Item2 }; kv.Key.Item1.AddChild(mi);
+            if (kv.Key.Item2 is BaseMaterial3D bm && _tintMats.Contains(bm)) SlotAdd(mi, -1, bm);   // a body colour (Mat): tinted, flashed and faded
+        }
+        _parts.Clear(); _tintMats.Clear();
     }
 
     /// <summary>Four-legged body: torso, head, eyes, four swinging legs, plus deer antlers, rabbit ears or boar tusks.</summary>
@@ -532,7 +611,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
         string look = Def.Look; bool wild = look != "";
         float legK = LegK();
         float hipY = r * 0.75f * legK, dy = hipY - r * 0.75f;                                       // lift the body to sit on the legs
-        if (Def.Emissive) { main.EmissionEnabled = true; main.Emission = col; main.EmissionEnergyMultiplier = 0.6f; }
+        // (Def.Emissive: main was made glowing in its own colour, BuildShape; a shared material is never changed here)
         var eye = wild && !Def.Emissive ? Mat(new Color(0.05f, 0.04f, 0.04f)) : glow;
         float bodyL = look == "rabbit" ? 2.2f : look == "boar" ? 2.8f : 3.2f, bodyH = look == "boar" ? 1.7f : 1.4f;
         // rounded body: a horizontal capsule torso with a deeper chest, neck, skull, tapered snout and nose, ears, tail
@@ -822,7 +901,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     {
         Hp = MaxHp; Rescale(false); GlobalPosition = _home; ResetPhysicsInterpolation(); _state = Def.Kind == "dragon" ? State.Sleep : State.Idle; _deadT = 0; _stun = 0; Status.Clear();
         CollisionLayer = 2; CollisionMask = 1 | 2; _label.Visible = true; _body.Visible = true; _body.Rotation = Vector3.Zero; Velocity = Vector3.Zero; _flT = 0; if (_killT > 0) { _killT = 0; KillFlash(false); }
-        _body.Position = Vector3.Zero; _body.Scale = Vector3.One; for (int i = 0; i < _mats.Count; i++) { _mats[i].Transparency = BaseMaterial3D.TransparencyEnum.Disabled; _mats[i].AlbedoColor = _baseCols[i]; }
+        _body.Position = Vector3.Zero; _body.Scale = Vector3.One; PaintReset();
         _tk = (-1, 0, default); BodyRun(true);
     }
 
@@ -943,11 +1022,13 @@ public partial class Enemy : CharacterBody3D, IDamageable
         if (_killT > 0) { _killT -= dt; if (_killT <= 0) KillFlash(false); }
         // the hit flash, the wind-up's red and a status tint: written only when they change (writing every material of every monster
         // each tick made the renderer rebuild those materials all the time: the bench's fight spent most of its frame on monsters)
-        if (_flash > 0) { _flash -= dt; if (_tk.f != 1) { _tk = (1, 0, default); foreach (var m in _mats) m.AlbedoColor = Colors.White; } }
+        // (shared materials, MatCache: the colour's material is swapped in; the wind-up red goes in eighths, so a look has few shades)
+        if (_flash > 0) { _flash -= dt; if (_tk.f != 1) { _tk = (1, 0, default); Paint(true, 0, default); } }
         else
         {
             var st = Status.Tint; float w = _state == State.Wind ? 1f - Mathf.Clamp(_timer / Mathf.Max(0.01f, WindTotal), 0, 1) : 0f;
-            if (_tk != (0, w, st)) { _tk = (0, w, st); for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = (w > 0 ? _baseCols[i].Lerp(new Color(1, 0.2f, 0.1f), w) : _baseCols[i]).Lerp(new Color(st.R, st.G, st.B), st.A); }
+            w = Mathf.Round(w * 8f) / 8f;
+            if (_tk != (0, w, st)) { _tk = (0, w, st); Paint(false, w, st); }
         }
 
         if (_state == State.Dead)
@@ -970,13 +1051,12 @@ public partial class Enemy : CharacterBody3D, IDamageable
                 var sc = Def.Realm == 1 || Def.Kind == "wraith" ? new Color(.75f, .45f, 1f) : Def.Look != "" ? new Color(1f, .95f, .8f) : new Color(1f, .7f, .35f);
                 var g = new Gradient(); g.SetColor(0, new Color(1, 1, 1, .9f)); g.SetColor(1, new Color(sc, 0)); g.AddPoint(.3f, new Color(sc, .8f));
                 Vfx.Sparks(GlobalPosition + Vector3.Up * HeightM() * .3f, g, Def.Boss ? 60 : 22, 1.6f, 1.4f, .2f, 2.2f, true, 35f, Vector3.Up, HeightM() * .45f);
-                foreach (var m in _mats) m.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
             }
             if (_deadT >= D0)
             {
                 float k = Mathf.Clamp((_deadT - D0) / (D1 - D0), 0, 1);
                 _body.Position = new Vector3(0, -k * HeightM() * .5f, 0); _body.Scale = Vector3.One * (1 - k * .35f);
-                for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = _baseCols[i] with { A = 1 - k };
+                Fade(k);   // each mesh's own Transparency: the shared materials are not touched
                 if (k >= 1 && RespawnTime <= 0) { PoolBody(); QueueFree(); return; }   // its body is kept for the next of its kind (EnemyPool.cs)
                 if (k >= 1) { Visible = false; BodyRun(false); }   // gone until it respawns: its body stops animating too (perf)
             }
@@ -1135,7 +1215,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
             {
                 _yaw = Mathf.LerpAngle(_yaw, yawToP, 1f - Mathf.Exp(-3f * dt));
                 _breathT += dt;
-                if (_breathT < 1.0f) { foreach (var m in _mats) m.EmissionEnabled = false; break; }
+                if (_breathT < 1.0f) { if (!_noEmit) { _noEmit = true; _tk = (-1, 0, default); } break; }   // (glow out: the slots take an unlit variant)
                 if (_breathT < 2.8f)
                 {
                     _tick += dt;
@@ -1195,7 +1275,7 @@ public partial class Enemy : CharacterBody3D, IDamageable
     void PetBodyTick(float dt)
     {
         Velocity = PetVel;
-        if (_flash > 0) { _flash -= dt; foreach (var m in _mats) m.AlbedoColor = Colors.White; if (_flash <= 0) for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = _baseCols[i]; }
+        if (_flash > 0) { _flash -= dt; if (_tk.f != 1) { _tk = (1, 0, default); Paint(true, 0, default); } if (_flash <= 0) { _tk = (0, 0, default); Paint(false, 0, default); } }
         if (_state == State.Wind) { _timer -= dt; if (_timer <= 0) { _state = State.Recover; _timer = .3f; } }
         else if (_state == State.Recover) { _timer -= dt; if (_timer <= 0) _state = State.Idle; }
         else if (_state == State.Stagger) { _stun -= dt; if (_stun <= 0) _state = State.Idle; }

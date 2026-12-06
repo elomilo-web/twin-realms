@@ -33,7 +33,8 @@ public partial class Enemy : ILivestock
         else if (Realm_() == 1 && !Def.Emissive) tint = new Color(.85f, .78f, 1f);
         var c = CreatureModel.Make(Def.Proc, want, tint, Def.Emissive); if (c == null) return false;
         _cm = c; _mdl = c; _body.AddChild(c); c.Position = new Vector3(0, Def.Fly ? 0 : Def.Lift, 0);
-        foreach (var m in c.Mats) { _mats.Add(m); _baseCols.Add(m.AlbedoColor); }
+        c.Managed = true;   // the flash glow comes from our tint slots (the white flash lights them too)
+        foreach (var (g, s, m) in c.Slots) SlotAdd(g, s, m, true);
         CharRim.Apply(c);
         if (Def.Livestock && !PetBody) AddToGroup("livestock");
         return true;

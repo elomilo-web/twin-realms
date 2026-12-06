@@ -96,6 +96,7 @@ public partial class ProfHud : CanvasLayer
         _sb.Clear();
         _sb.Append($"F3 profiler   {Engine.GetFramesPerSecond():0} fps   frame {_ft:0.00} ms   process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.00} ms   physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:0.00} ms\n");
         _sb.Append($"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0}   prims {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1000:0}k   objects {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame):0}   nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}   vram {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB\n");
+        _sb.Append($"materials: unique live {MatCache.LiveCountCached(GetTree().Root)}   shared cache {MatCache.Count}   made {MatCache.Made}   (each live material holds descriptor slots)\n");
         var order = new List<int>(); double tot = 0;
         for (int i = 0; i < Prof.Count && i < _ema.Length; i++) { order.Add(i); if (!Prof.IsPart(i)) tot += _ema[i]; }
         order.Sort((a, b) => _ema[b].CompareTo(_ema[a]));

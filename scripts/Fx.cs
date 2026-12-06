@@ -86,7 +86,7 @@ public static class Fx
         var m = new MeshInstance3D
         {
             Mesh = new TorusMesh { InnerRadius = 0.85f, OuterRadius = 1f, Rings = 24, RingSegments = 6 },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(col, 0.8f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha },
+            MaterialOverride = MatCache.Unshaded(new Color(col, 0.8f)),   // shared per colour (MatCache): was a new material per ring
             Scale = new Vector3(0.2f, 0.2f, 0.2f),
         };
         root.AddChild(m); m.GlobalPosition = pos;

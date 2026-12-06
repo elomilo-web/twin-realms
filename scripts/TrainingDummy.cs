@@ -149,7 +149,7 @@ public partial class Enemy
         var mi = new MeshInstance3D { Mesh = p.Mesh, Transform = xf };
         for (int s = 0; s < p.Mesh.GetSurfaceCount(); s++)
             if ((mi.GetActiveMaterial(s) ?? p.Mesh.SurfaceGetMaterial(s)) is StandardMaterial3D m0)
-            { var m = (StandardMaterial3D)m0.Duplicate(); mi.SetSurfaceOverrideMaterial(s, m); _mats.Add(m); _baseCols.Add(m.AlbedoColor); }
+            { mi.SetSurfaceOverrideMaterial(s, m0); SlotAdd(mi, s, m0); }   // (the kit's own material; the flash and tint swap in shared variants, MatCache)
         _body.AddChild(mi);
         return true;
     }
@@ -195,8 +195,8 @@ public partial class Enemy
         }
         FlinchTick(dt);
         if (_killT > 0) { _killT -= dt; if (_killT <= 0) KillFlash(false); }
-        if (_flash > 0) { _flash -= dt; foreach (var m in _mats) m.AlbedoColor = Colors.White; }
-        else { var st = Status.Tint; for (int i = 0; i < _mats.Count; i++) _mats[i].AlbedoColor = _baseCols[i].Lerp(new Color(st.R, st.G, st.B), st.A); }
+        if (_flash > 0) { _flash -= dt; if (_tk.f != 1) { _tk = (1, 0, default); Paint(true, 0, default); } }
+        else { var st = Status.Tint; if (_tk != (0, 0, st)) { _tk = (0, 0, st); Paint(false, 0, st); } }
         // damage over time: counted by the meter, never kills
         Status.Tick(dt, (type, amount, col) =>
         {

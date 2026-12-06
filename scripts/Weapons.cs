@@ -339,7 +339,10 @@ public static class Weapons
     }
 
     // ---------------------------------------------------------------- meshes
+    /// <summary>A shared weapon material (MatCache: one per colour and finish for every weapon built); never changed after.</summary>
     static StandardMaterial3D M(Color c, float metal = 0, float rough = .8f, float emit = 0)
+        => MatCache.Get("wpn|" + MatCache.Hex(c) + "|" + metal.ToString("0.###") + "|" + rough.ToString("0.###") + "|" + emit.ToString("0.###"), () => MNew(c, metal, rough, emit));
+    static StandardMaterial3D MNew(Color c, float metal = 0, float rough = .8f, float emit = 0)
     {
         var m = new StandardMaterial3D { AlbedoColor = c, Metallic = metal, Roughness = rough };
         if (emit > 0) { m.EmissionEnabled = true; m.Emission = c; m.EmissionEnergyMultiplier = emit; }
@@ -359,11 +362,14 @@ public static class Weapons
         var km = KitModelFor(wt, it);
         if (km.Model != "" && BuildKit(parent, wt, km, it) is { } kr) return kr;
         int rar = it?.Rar ?? 0; var rc = Items.RarityColor(rar);
-        var steel = M(new Color(.78f, .8f, .85f), .85f, .3f); var dark = M(new Color(.32f, .33f, .36f), .8f, .4f);
-        var wood = Gfx.Tex(M(new Color(.42f, .28f, .16f)), "grain", .4f, true, .6f); var wrap = Gfx.Tex(M(new Color(.28f, .17f, .1f)), "cloth", .12f);
+        // shared (MatCache): textured and glowing ones under their own keys, made once (they were copies per weapon built)
+        var steel = rar >= 4
+            ? MatCache.Get("wpn.steel4|" + MatCache.Hex(rc), () => { var m = MNew(new Color(.78f, .8f, .85f), .85f, .3f); m.EmissionEnabled = true; m.Emission = rc; m.EmissionEnergyMultiplier = .08f; m.AlbedoColor = m.AlbedoColor.Lerp(rc, .12f); return m; })
+            : M(new Color(.78f, .8f, .85f), .85f, .3f);
+        var dark = M(new Color(.32f, .33f, .36f), .8f, .4f);
+        var wood = MatCache.Get("wpn.wood", () => Gfx.Tex(MNew(new Color(.42f, .28f, .16f)), "grain", .4f, true, .6f)); var wrap = MatCache.Get("wpn.wrap", () => Gfx.Tex(MNew(new Color(.28f, .17f, .1f)), "cloth", .12f));
         var gold = M(new Color(.88f, .7f, .32f), .9f, .3f); var gem = M(rc, .2f, .2f, rar >= 2 ? 2.2f : .8f);
         var accent = rar >= 3 ? gold : rar >= 1 ? M(rc.Darkened(.25f), .7f, .35f) : dark;
-        if (rar >= 4) { steel.EmissionEnabled = true; steel.Emission = rc; steel.EmissionEnergyMultiplier = .08f; steel.AlbedoColor = steel.AlbedoColor.Lerp(rc, .12f); }
         Node3D? b = null, t = null;
         float size = SizeOf(it) * Grand(wt);   // A-11: the built-in meshes grow with the item's size too (the marks with them); x the overall weapon scale
         Node3D Mark(float z) { var n = new Node3D { Position = new Vector3(0, 0, z * size) }; parent.AddChild(n); return n; }
@@ -510,11 +516,8 @@ public static class Weapons
                 foreach (var n in model.FindChildren("*", "MeshInstance3D", true, false))
                     if (n is MeshInstance3D mi && mi.Mesh != null)
                         for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-                            if (mi.GetActiveMaterial(s) is BaseMaterial3D bm)
-                            {
-                                var d = (BaseMaterial3D)bm.Duplicate(); d.AlbedoColor = bm.AlbedoColor * Colors.White.Lerp(ec.Value.Lightened(.2f), KayKitWeapons.ElementTint);
-                                mi.SetSurfaceOverrideMaterial(s, d);
-                            }
+                            if (mi.GetActiveMaterial(s) is BaseMaterial3D bm)   // shared per (atlas, element) (MatCache)
+                                mi.SetSurfaceOverrideMaterial(s, MatCache.Tinted(bm, Colors.White.Lerp(ec.Value.Lightened(.2f), KayKitWeapons.ElementTint)));
         }
         else
         foreach (var n in model.FindChildren("*", "MeshInstance3D", true, false))
@@ -523,9 +526,10 @@ public static class Weapons
                     if (mi.GetActiveMaterial(s) is BaseMaterial3D bm)
                     {
                         var src = GothicMats.For(bm.ResourceName) ?? bm;   // realistic shared material for G_* names
-                        var d = (BaseMaterial3D)src.Duplicate(); d.VertexColorUseAsAlbedo = true;
                         string mn = bm.ResourceName ?? "";
-                        if (ec != null && (mn.Contains("Metal") || mn.Contains("Glow"))) d.AlbedoColor = src.AlbedoColor * Colors.White.Lerp(ec.Value.Lightened(.2f), _elemTint);
+                        Color? et = ec != null && (mn.Contains("Metal") || mn.Contains("Glow")) ? Colors.White.Lerp(ec.Value.Lightened(.2f), _elemTint) : null;
+                        // shared per (material, element tint) (MatCache): was a copy per surface per weapon built
+                        var d = MatCache.Variant(src, "wpnkit|" + (et is { } e ? MatCache.Hex(e) : "-"), x => { x.VertexColorUseAsAlbedo = true; if (et is { } t) x.AlbedoColor = src.AlbedoColor * t; });
                         mi.SetSurfaceOverrideMaterial(s, d);
                     }
         float len = yMax * sc + ahead;   // hand to tip

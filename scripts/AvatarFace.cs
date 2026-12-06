@@ -142,19 +142,23 @@ public partial class Avatar
     void SetMark(Creator.MarkDef? mark, Color colour)
     {
         if (_bodyMi == null || !IsInstanceValid(_bodyMi) || _bodyMi.Mesh == null) return;
+        // never put a pass on a material other characters share (the overrides are shared now too, MatCache): the marked material is a
+        // shared variant per (material, marking, colour) that remembers its unmarked base ("markBase") so the marking can come off again
         for (int s = 0; s < _bodyMi.GetSurfaceOverrideMaterialCount(); s++)
         {
-            var m = _bodyMi.GetSurfaceOverrideMaterial(s);
-            if (m == null)
-            {   // never put a pass on a material other characters share
-                if (mark == null || _bodyMi.GetActiveMaterial(s) is not { } shared) continue;
-                m = (Material)shared.Duplicate(); _bodyMi.SetSurfaceOverrideMaterial(s, m);
-            }
-            if (mark == null) { if (m.NextPass is ShaderMaterial old && old.Shader == _markShader) m.NextPass = null; continue; }
-            _markShader ??= new Shader { Code = MarkCode };
-            var pass = new ShaderMaterial { Shader = _markShader };
-            pass.SetShaderParameter("mark", MarkTexture(mark)); pass.SetShaderParameter("tint", colour with { A = Mathf.Clamp(Creator.Num("markBox", "alpha", .85f), .1f, 1f) });
-            m.NextPass = pass;
+            var cur = _bodyMi.GetSurfaceOverrideMaterial(s);
+            var baseM = cur != null && cur.HasMeta("markBase") ? cur.GetMeta("markBase").AsGodotObject() as Material : cur;
+            if (mark == null) { if (cur != null && cur.HasMeta("markBase")) _bodyMi.SetSurfaceOverrideMaterial(s, baseM); continue; }
+            baseM ??= _bodyMi.GetActiveMaterial(s); if (baseM == null) continue;
+            var tint = colour with { A = Mathf.Clamp(Creator.Num("markBox", "alpha", .85f), .1f, 1f) }; var mk = mark; var bm = baseM;
+            var marked = MatCache.Variant(baseM, "mark|" + mark.Name + "|" + MatCache.Hex(tint), x =>
+            {
+                _markShader ??= new Shader { Code = MarkCode };
+                var pass = new ShaderMaterial { Shader = _markShader };
+                pass.SetShaderParameter("mark", MarkTexture(mk)); pass.SetShaderParameter("tint", tint);
+                x.NextPass = pass; x.SetMeta("markBase", bm);
+            });
+            _bodyMi.SetSurfaceOverrideMaterial(s, marked);
         }
     }
 
@@ -231,10 +235,16 @@ public partial class Avatar
         {
             if (mi.Mesh.SurfaceGetMaterial(s) is not BaseMaterial3D b || b.AlbedoTexture == null) continue;
             _irisShader ??= new Shader { Code = IrisCode };
-            var m = new ShaderMaterial { Shader = _irisShader };
-            m.SetShaderParameter("tex", b.AlbedoTexture); m.SetShaderParameter("iris", ap.Eyes);
-            m.SetShaderParameter("iris_r", Creator.Num("iris", "irisR", .086f)); m.SetShaderParameter("gain", Creator.Num("iris", "irisGain", 6f));
-            m.SetShaderParameter("glow", ap.GlowEyes ? Creator.Num("iris", "glow", 1.6f) : 0f);
+            float ir = Creator.Num("iris", "irisR", .086f), gain = Creator.Num("iris", "irisGain", 6f), glow = ap.GlowEyes ? Creator.Num("iris", "glow", 1.6f) : 0f;
+            var tex = b.AlbedoTexture; var eyes = ap.Eyes;
+            // shared per (eye texture, colour, numbers) (MatCache)
+            var m = MatCache.Get("iris|" + tex.GetInstanceId() + "|" + MatCache.Hex(eyes) + "|" + ir.ToString("0.####") + "|" + gain.ToString("0.###") + "|" + glow.ToString("0.###"), () =>
+            {
+                var sm = new ShaderMaterial { Shader = _irisShader };
+                sm.SetShaderParameter("tex", tex); sm.SetShaderParameter("iris", eyes);
+                sm.SetShaderParameter("iris_r", ir); sm.SetShaderParameter("gain", gain); sm.SetShaderParameter("glow", glow);
+                return sm;
+            });
             mi.SetSurfaceOverrideMaterial(s, m); any = true;
         }
         return any;

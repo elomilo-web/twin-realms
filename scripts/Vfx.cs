@@ -216,11 +216,12 @@ public static class Vfx
     public static void GroundMark(Vector3 pos, string set, float size, Color c, float hold, float fade, bool glow = false)
     {
         if (!Dungeon.Active && World.GroundAt(pos.X, pos.Z) > -50f) pos.Y = Mathf.Max(pos.Y, World.GroundAt(pos.X, pos.Z));
-        var mat = new StandardMaterial3D
+        var tex = Tex(set);   // shared per (texture, colour, glow) (MatCache); the fade is the mesh's own Transparency
+        var mat = MatCache.Get("vfx.mark|" + tex.GetInstanceId() + "|" + MatCache.Hex(c) + (glow ? "|g" : ""), () => new StandardMaterial3D
         {
-            AlbedoTexture = Tex(set), AlbedoColor = c, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            AlbedoTexture = tex, AlbedoColor = c, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 1f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             ShadingMode = glow ? BaseMaterial3D.ShadingModeEnum.Unshaded : BaseMaterial3D.ShadingModeEnum.PerPixel, BlendMode = glow ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix,
-        };
+        });
         // tilted to the slope (sampled across the mark) and lifted over the grass, so hillsides and meadows do not swallow it
         var up = Vector3.Up; float lift = .06f;
         if (!Dungeon.Active && World.GroundAt(pos.X, pos.Z) > -50f)
@@ -231,13 +232,14 @@ public static class Vfx
         var m = Add(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(size, size) }, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, pos + up * lift);
         float spin = GD.Randf() * Mathf.Tau; var fwd = up.Cross(new Vector3(Mathf.Cos(spin), 0, Mathf.Sin(spin))).Normalized();
         if (fwd.LengthSquared() > .5f) m.Basis = Basis.LookingAt(fwd, up);
-        m.CreateTween().TweenProperty(mat, "albedo_color:a", 0f, fade).SetDelay(hold); Later(m, hold + fade + .1f);
+        m.CreateTween().TweenProperty(m, "transparency", 1f, fade).SetDelay(hold); Later(m, hold + fade + .1f);
     }
-    static StandardMaterial3D Glow(Color c, float alpha = 1f, bool add = true) => new()
+    /// <summary>A shared glow material per (colour, alpha, blend) (MatCache): fades are the mesh's own Transparency, never the material's alpha.</summary>
+    static StandardMaterial3D Glow(Color c, float alpha = 1f, bool add = true) => MatCache.Get("vfx.glow|" + MatCache.Hex(new Color(c, alpha)) + (add ? "|a" : ""), () => new StandardMaterial3D
     {
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = add ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix,
         AlbedoColor = new Color(c, alpha), CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-    };
+    });
     public static Gradient Ramp(params (float t, Color c)[] pts)
     {
         var g = new Gradient(); g.SetColor(0, pts[0].c); g.SetOffset(0, pts[0].t); g.SetColor(1, pts[^1].c); g.SetOffset(1, pts[^1].t);
@@ -314,7 +316,7 @@ public static class Vfx
         Flash(pos + Vector3.Up * .5f, new Color(1f, .55f, .2f), 7f, radius * 3.5f, .45f);
         var core = Add(new MeshInstance3D { Mesh = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 16, Rings = 8 }, MaterialOverride = Glow(new Color(1f, .6f, .2f), .25f), Scale = Vector3.One * .3f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, pos);
         var tw = core.CreateTween().SetParallel(); tw.TweenProperty(core, "scale", Vector3.One * radius * .75f, .22f).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        tw.TweenProperty(core.MaterialOverride, "albedo_color:a", 0f, .4f); Later(core, .45f);
+        tw.TweenProperty(core, "transparency", 1f, .4f); Later(core, .45f);   // (shared material: the mesh fades)
         Sparks(pos, Ramp((0, new Color(1, .82f, .4f)), (.3f, new Color(1, .5f, .12f)), (1, new Color(.5f, .08f, .02f, 0))), 30, 7f, .7f, radius * .45f + .4f, 1.5f, false, 180f, null, radius * .25f, "fire");   // rolling flames (unshaded, normal blend: they read on bright ground too)
         Sparks(pos, Ramp((0, new Color(1, .95f, .7f)), (.4f, new Color(1, .6f, .2f)), (1, new Color(.6f, .1f, .02f, 0))), 26, 13f, .55f, .35f, -9f, true, 180f, null, .1f, "spark");   // flying embers
         Sparks(pos + Vector3.Up * .4f, Ramp((0, new Color(.25f, .22f, .2f, 0)), (.2f, new Color(.2f, .18f, .17f, .55f)), (1, new Color(.3f, .3f, .3f, 0))), 12, 2.2f, 1.8f, 2.2f, 1.2f, false, 60f, null, radius * .3f, "smoke");
@@ -386,7 +388,7 @@ public static class Vfx
     {
         var m = Add(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = .82f, OuterRadius = 1f, Rings = 40, RingSegments = 4 }, MaterialOverride = Glow(c, .85f), Scale = new Vector3(.2f, .05f, .2f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, pos);
         var tw = m.CreateTween().SetParallel(); tw.TweenProperty(m, "scale", new Vector3(radius, .08f, radius), time).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quart);
-        tw.TweenProperty(m.MaterialOverride, "albedo_color:a", 0f, time).SetDelay(time * .3f); Later(m, time + .05f);
+        tw.TweenProperty(m, "transparency", 1f, time).SetDelay(time * .3f); Later(m, time + .05f);   // (shared material: the mesh fades)
     }
 
     /// <summary>Frost nova: ice shards burst out of the ground in a ring, frost disc, snow motes and a cold flash.</summary>
@@ -395,8 +397,8 @@ public static class Vfx
         Flash(pos + Vector3.Up, new Color(.5f, .85f, 1f), 5f, radius * 2.5f, .6f);
         Ring(pos + Vector3.Up * .1f, radius, new Color(.55f, .9f, 1f), .45f);
         var disc = Add(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = .02f, RadialSegments = 40 }, MaterialOverride = Glow(new Color(.45f, .75f, 1f), .1f), Scale = new Vector3(radius, 1, radius), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, pos + Vector3.Up * .05f);
-        disc.CreateTween().TweenProperty(disc.MaterialOverride, "albedo_color:a", 0f, 1.4f).SetDelay(.4f); Later(disc, 1.9f);
-        var ice = new StandardMaterial3D { AlbedoColor = new Color(.7f, .92f, 1f, .85f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .1f, Metallic = .1f, EmissionEnabled = true, Emission = new Color(.35f, .75f, 1f), EmissionEnergyMultiplier = 1.4f, RimEnabled = true, Rim = 1f };
+        disc.CreateTween().TweenProperty(disc, "transparency", 1f, 1.4f).SetDelay(.4f); Later(disc, 1.9f);   // (shared material: the mesh fades)
+        var ice = MatCache.Get("vfx.novaIce", () => new StandardMaterial3D { AlbedoColor = new Color(.7f, .92f, 1f, .85f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .1f, Metallic = .1f, EmissionEnabled = true, Emission = new Color(.35f, .75f, 1f), EmissionEnergyMultiplier = 1.4f, RimEnabled = true, Rim = 1f });   // shared (MatCache)
         var shard = new CylinderMesh { TopRadius = 0, BottomRadius = .3f, Height = 1.7f, RadialSegments = 4, Rings = 1 };
         var rg = new RandomNumberGenerator();
         for (int i = 0; i < 22; i++)
@@ -771,7 +773,7 @@ public partial class LightningBolt : MeshInstance3D
     public override void _Ready()
     {
         Mesh = _im; TopLevel = true; GlobalTransform = Transform3D.Identity; CastShadow = ShadowCastingSetting.Off;
-        MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, VertexColorUseAsAlbedo = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        MaterialOverride = MatCache.Get("vfx.bolt", () => new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, VertexColorUseAsAlbedo = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled });   // shared (MatCache): the fade is in the vertex colours
         Build();
     }
     public override void _Process(double delta)

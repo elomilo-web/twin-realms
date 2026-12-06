@@ -230,8 +230,9 @@ public partial class Avatar
         foreach (var mi in _kkHair)
             for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0) && hairMat == null; s++)
                 if (mi.GetActiveMaterial(s) is BaseMaterial3D bm && bm.ResourceName.StartsWith("KC_Hair")) hairMat = bm;
-        hairMat ??= new StandardMaterial3D { AlbedoColor = ap.Hair, Roughness = .75f };
-        var ribbon = new StandardMaterial3D { AlbedoColor = Creator.KcRibbon, Roughness = .6f };
+        var hc = ap.Hair; var rc = Creator.KcRibbon;   // shared (MatCache)
+        hairMat ??= MatCache.Get("kc.hair|" + MatCache.Hex(hc), () => new StandardMaterial3D { AlbedoColor = hc, Roughness = .75f });
+        var ribbon = MatCache.Get("kc.ribbon|" + MatCache.Hex(rc), () => new StandardMaterial3D { AlbedoColor = rc, Roughness = .6f });
         var rest = _sk.GetBoneGlobalRest(hb); var at = Att("Head");
         void Piece(Mesh mesh, Basis basis, Vector3 pos, bool rib, bool top)
         {

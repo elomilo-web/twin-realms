@@ -130,7 +130,7 @@ public partial class ArmPose : SkeletonModifier3D
         }
         if (!need || top <= bot) return;
         _sTop = pt; _sBot = pb; _hasString = true;
-        var mat = new StandardMaterial3D { AlbedoColor = new Color(.93f, .89f, .8f), Roughness = .6f };
+        var mat = MatCache.Get("bow.string", () => new StandardMaterial3D { AlbedoColor = new Color(.93f, .89f, .8f), Roughness = .6f });   // shared (MatCache)
         MeshInstance3D Seg() => new() { Mesh = new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 4, Rings = 1 }, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Name = "BowString" };
         _segA = Seg(); _segB = Seg(); holder.AddChild(_segA); holder.AddChild(_segB);
         StringTo((_sTop + _sBot) / 2);
@@ -339,9 +339,9 @@ public partial class ArmPose : SkeletonModifier3D
     {
         float len = F("arrowLen", .78f);
         var root = new Node3D { Name = "NockedArrow", TopLevel = true };   // -Z = the arrow's point, origin = its nock
-        var wood = new StandardMaterial3D { AlbedoColor = new Color(.72f, .5f, .28f), Roughness = .7f };
-        var steel = new StandardMaterial3D { AlbedoColor = new Color(.82f, .85f, .9f), Metallic = .5f, Roughness = .35f };
-        var fl = new StandardMaterial3D { AlbedoColor = new Color(.92f, .3f, .3f), Roughness = .8f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        var wood = MatCache.Get("arrow.wood", () => new StandardMaterial3D { AlbedoColor = new Color(.72f, .5f, .28f), Roughness = .7f });   // shared (MatCache)
+        var steel = MatCache.Get("arrow.steel", () => new StandardMaterial3D { AlbedoColor = new Color(.82f, .85f, .9f), Metallic = .5f, Roughness = .35f });
+        var fl = MatCache.Get("arrow.fletch", () => new StandardMaterial3D { AlbedoColor = new Color(.92f, .3f, .3f), Roughness = .8f, CullMode = BaseMaterial3D.CullModeEnum.Disabled });
         void Add(Mesh mesh, Material m, Vector3 pos, Vector3 rot) =>
             root.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = m, Position = pos, Rotation = rot, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var alongZ = new Vector3(-Mathf.Pi / 2, 0, 0);   // a cylinder's +Y turned to -Z

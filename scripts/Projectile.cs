@@ -40,7 +40,6 @@ public partial class Projectile : Node3D
     { AddToGroup("projectiles");
         Color c = Tint ?? Kind switch { "arrow" => new Color(0.85f, 0.8f, 0.6f), "fire" => new Color(1f, 0.55f, 0.15f), "ebolt" => new Color(0.8f, 0.3f, 1f), _ => new Color(0.55f, 0.75f, 1f) };
         if (Kind == "arrow" && Tint != null) c = new Color(0.85f, 0.8f, 0.6f);
-        var mat = new StandardMaterial3D { AlbedoColor = c, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         if (Kind == "arrow")
         {
             // shaft, steel head and fletching (forward is -Z after LookAt); the chibi toy arrow (kk_made/proj_arrow, tools/kaykit/kk_creatures.py) when look.json kaykitMonsters.chibi

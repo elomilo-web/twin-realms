@@ -77,11 +77,12 @@ public partial class Loot : Node3D
         AddToGroup("loot");
         if (NetId > 0 && Time.GetTicksMsec() - _dropMs < 5000 && GlobalPosition.DistanceTo(_dropPos) < 3f) Hold = true;   // the copy of what we just dropped
         Color c = Gem != null ? GemDb.Col(Gem).Lightened(.1f) : Cube != null ? PetDb.Cube(Cube).Col.Lightened(.15f) : Gold > 0 ? new Color(1, .85f, .2f) : Pot == "hp" ? new Color(.9f, .2f, .25f) : Pot == "mp" ? new Color(.25f, .45f, 1f) : (Item?.Color ?? Colors.White);
-        var mat = new StandardMaterial3D { AlbedoColor = c, EmissionEnabled = true, Emission = c, EmissionEnergyMultiplier = 1.5f };
+        // shared per colour (MatCache): a field of drops after a big fight made a material per drop
+        var mat = MatCache.Get("loot|" + MatCache.Hex(c), () => new StandardMaterial3D { AlbedoColor = c, EmissionEnabled = true, Emission = c, EmissionEnergyMultiplier = 1.5f });
         Node3D shape;
         if (Gold > 0)
         {   // a little stack of gold coins
-            shape = new Node3D(); var gm = new StandardMaterial3D { AlbedoColor = new Color(1f, .82f, .25f), Metallic = .7f, Roughness = .3f, EmissionEnabled = true, Emission = new Color(1f, .75f, .2f), EmissionEnergyMultiplier = .35f };
+            shape = new Node3D(); var gm = MatCache.Get("loot.gold", () => new StandardMaterial3D { AlbedoColor = new Color(1f, .82f, .25f), Metallic = .7f, Roughness = .3f, EmissionEnabled = true, Emission = new Color(1f, .75f, .2f), EmissionEnergyMultiplier = .35f });
             for (int k = 0; k < 4; k++) shape.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .11f, BottomRadius = .11f, Height = .035f, RadialSegments = 14 }, MaterialOverride = gm, Position = new Vector3((k % 2) * .025f - .012f, -.1f + k * .04f, (k % 3) * .02f - .02f) });
         }
         else shape = new MeshInstance3D { Mesh = Pot != null ? new CylinderMesh { TopRadius = .1f, BottomRadius = .13f, Height = .3f } : new BoxMesh { Size = new Vector3(.3f, .3f, .3f) }, MaterialOverride = mat };
@@ -96,10 +97,10 @@ public partial class Loot : Node3D
         // rarity beam for rare+ items: thin additive column, fades after 6 s (or goes with the pickup)
         if (Item != null && (Item.Rar >= 2 || Item.Set != null || Item.Unique))
         {
-            var bm = new StandardMaterial3D { AlbedoColor = new Color(c, .35f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+            var bm = MatCache.Unshaded(new Color(c, .35f), true, false, true);   // shared per colour; the fade is the beam's Transparency
             var beam = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = .05f, BottomRadius = .09f, Height = 3f, RadialSegments = 8, Rings = 1 }, MaterialOverride = bm, Position = new Vector3(0, 1.3f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             AddChild(beam);
-            var tw = beam.CreateTween(); tw.TweenInterval(5f); tw.TweenProperty(bm, "albedo_color:a", 0f, 1f); tw.TweenCallback(Callable.From(beam.QueueFree));
+            var tw = beam.CreateTween(); tw.TweenInterval(5f); tw.TweenProperty(beam, "transparency", 1f, 1f); tw.TweenCallback(Callable.From(beam.QueueFree));
         }
         // a drop reserved for someone else shows whose it is
         if (NetId > 0 && Owner != 0 && Owner != Net.MyId)

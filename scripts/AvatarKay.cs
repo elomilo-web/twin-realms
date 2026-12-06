@@ -121,8 +121,9 @@ public partial class Avatar
             if (mul is { } m)
                 for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
                 {
-                    if (mi.GetSurfaceOverrideMaterial(s) is BaseMaterial3D own) own.AlbedoColor *= m;
-                    else if (mi.GetActiveMaterial(s) is BaseMaterial3D b) { var d = (BaseMaterial3D)b.Duplicate(); d.AlbedoColor *= m; mi.SetSurfaceOverrideMaterial(s, d); }
+                    // shared tinted materials (MatCache): the override may itself be shared (KayRecolour), so it is swapped, never changed
+                    if (mi.GetSurfaceOverrideMaterial(s) is BaseMaterial3D own) mi.SetSurfaceOverrideMaterial(s, MatCache.Tinted(own, m));
+                    else if (mi.GetActiveMaterial(s) is BaseMaterial3D b) mi.SetSurfaceOverrideMaterial(s, MatCache.Tinted(b, m));
                 }
         }
         if (kc) KcHair(ap);   // the creator's hair style: which hair part shows, plus its toy pieces (AvatarHead.cs)
@@ -173,8 +174,13 @@ public partial class Avatar
             string n = b.ResourceName;
             Color? col = n.StartsWith("KC_Skin") ? ap.Skin : n.StartsWith("KC_Hair") ? ap.Hair : n.StartsWith("KC_Eyes") ? ap.Eyes : null;
             if (col is not { } cc) continue;
-            var d = (BaseMaterial3D)b.Duplicate(); d.AlbedoColor = cc;
-            if (n.StartsWith("KC_Eyes") && ap.GlowEyes) { d.EmissionEnabled = true; d.Emission = cc; d.EmissionEnergyMultiplier = 2f; }
+            bool glowEye = n.StartsWith("KC_Eyes") && ap.GlowEyes;
+            // shared per (material, colour, glow) (MatCache): every hero / villager / foe of that race colour draws one
+            var d = MatCache.Variant(b, "kcrc|" + MatCache.Hex(cc) + (glowEye ? "|g" : ""), x =>
+            {
+                x.AlbedoColor = cc;
+                if (glowEye) { x.EmissionEnabled = true; x.Emission = cc; x.EmissionEnergyMultiplier = 2f; }
+            });
             mi.SetSurfaceOverrideMaterial(s, d);
         }
     }
@@ -285,8 +291,9 @@ public partial class Avatar
         if (!ResourceLoader.Exists(path)) return false;
         var wp = _kc ? KV("wings", "pos", new Vector3(.1f, .1f, -.27f)) : KV("wings", "posKK", new Vector3(.1f, .15f, -.42f));   // the Adventurers (Scarletta's Knight) have a deeper back
         if (kw.ValueKind == JsonValueKind.Object) span *= JsonUtil.F(kw, "span", 1f);
-        var fm = new StandardMaterial3D { AlbedoColor = feather.Lerp(Colors.White, .4f), Roughness = .5f, EmissionEnabled = glow > 0, Emission = feather, EmissionEnergyMultiplier = glow * .25f };
-        var em = new StandardMaterial3D { AlbedoColor = edge.Lerp(feather, .35f), Metallic = .6f, Roughness = .3f, EmissionEnabled = glow > 0, Emission = edge, EmissionEnergyMultiplier = glow * .4f };
+        string wk = MatCache.Hex(feather) + "|" + MatCache.Hex(edge) + "|" + glow.ToString("0.###");   // shared per (feather, edge, glow) (MatCache)
+        var fm = MatCache.Get("kay.wing|" + wk, () => new StandardMaterial3D { AlbedoColor = feather.Lerp(Colors.White, .4f), Roughness = .5f, EmissionEnabled = glow > 0, Emission = feather, EmissionEnergyMultiplier = glow * .25f });
+        var em = MatCache.Get("kay.wingEdge|" + wk, () => new StandardMaterial3D { AlbedoColor = edge.Lerp(feather, .35f), Metallic = .6f, Roughness = .3f, EmissionEnabled = glow > 0, Emission = edge, EmissionEnergyMultiplier = glow * .4f });
         var scene = GD.Load<PackedScene>(path);
         foreach (float s in new[] { 1f, -1f })
         {
@@ -394,11 +401,12 @@ public partial class Avatar
                 foreach (var c in gsk.GetChildren())
                     if (c is MeshInstance3D mi)
                     {
-                        mi.Owner = null; gsk.RemoveChild(mi); _sk.AddChild(mi);   // owner cleared first: else Godot warns (with a C# backtrace) for every gear piece mi.Skeleton = mi.GetPathTo(_sk); list.Add(mi);
+                        mi.Owner = null; gsk.RemoveChild(mi); _sk.AddChild(mi);   // owner cleared first: else Godot warns (with a C# backtrace) for every gear piece
+                        mi.Skeleton = mi.GetPathTo(_sk); list.Add(mi);   // (2026-12-05: this had slipped into the comment above, so changed gear was never freed)
                         if (slot == "head") _kkHead.Add(mi);
-                        if (tint is { } t)
+                        if (tint is { } t)   // shared tinted copies (MatCache), one per (material, tint) for every wearer
                             for (int s = 0; s < (mi.Mesh?.GetSurfaceCount() ?? 0); s++)
-                                if (mi.GetActiveMaterial(s) is BaseMaterial3D bm) { var d = (BaseMaterial3D)bm.Duplicate(); d.AlbedoColor *= t; mi.SetSurfaceOverrideMaterial(s, d); }
+                                if (mi.GetActiveMaterial(s) is BaseMaterial3D bm) mi.SetSurfaceOverrideMaterial(s, MatCache.Tinted(bm, t));
                     }
             src.Free();
             if (slot == "cape") foreach (var mi in list) CapeRig(mi);   // gear capes swing clear of the legs too (AvatarCape.cs)

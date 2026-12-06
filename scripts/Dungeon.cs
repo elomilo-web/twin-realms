@@ -123,6 +123,7 @@ public static partial class Dungeon
         else Teardown();
         Key = key; Depth = depth; Active = true;
         Inst = inst; Owner = owner; _forceLvl = lvl; Seed = seed != 0 ? seed : (int)(GD.Randi() & 0x3fffffff) + 1;
+        if (IsLair(key)) { Enemy.ShadeMat(); LoadScreen.SetProgress(.05f, "Gathering the shades"); LoadScreen.Draw(); }   // the shared shade overlay made up front, on the loading screen
         Generate(key, depth, poi?.Lvl ?? 3);
         if (inst != 0) Ui.Note(owner == Net.MyId ? "Party dungeon: your party can follow you in through any dungeon door" : $"You joined your party's dungeon (monster level {lvl})", Ui.Gold);
         w.SetOverworldActive(false);
@@ -161,6 +162,9 @@ public static partial class Dungeon
         if (Root != null && GodotObject.IsInstanceValid(Root)) Root.QueueFree();
         Root = null; _boss = null; Enemy.CurrentBoss = null; NetList.Clear();
         foreach (var n in Game.Root!.GetTree().GetNodesInGroup("projectiles")) n.QueueFree();
+        // the floor's decor, monsters and shades go with Root; the kept (pooled) monster bodies and the shared-material cache of the area
+        // left go too (also without a loading screen: bots); the loading screen collects the garbage before it lifts (LoadScreen.LiftLoop)
+        Enemy.PoolFlush(); MatCache.Clear();
     }
 
     static Func<int, int, int> Rng(int seed) { var r = new Random(seed); return (a, b) => r.Next(a, b + 1); }

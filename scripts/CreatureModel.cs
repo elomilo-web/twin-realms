@@ -21,8 +21,13 @@ public partial class CreatureModel : Node3D
     /// <summary>0..1 through a bite / blow wind-up, -1 = none.</summary>
     public float Attack = -1;
     public bool Breath, Airborne, Dead, Calm, Menace, Flash;
-    /// <summary>The body materials (skin, wing membrane): tint, hit flash and fades are done on these.</summary>
-    public readonly List<StandardMaterial3D> Mats = new();
+    /// <summary>
+    /// The body surfaces (skin, wing membrane, the chibi atlas): mesh, surface (-1 = MaterialOverride) and their SHARED material (MatCache,
+    /// one per species, tint and glow). Tint, hit flash and fades swap materials or use the mesh's Transparency; never edit these.
+    /// </summary>
+    public readonly List<(GeometryInstance3D g, int s, BaseMaterial3D m)> Slots = new();
+    /// <summary>An owner (Enemy) paints the slots itself (its flash lights them): the model leaves them alone.</summary>
+    public bool Managed;
     public string Id = "";
     /// <summary>World metres per design metre.</summary>
     public float K = 1;
@@ -55,7 +60,10 @@ public partial class CreatureModel : Node3D
         public Color Eye = new(.08f, .06f, .05f), Glow = new(1f, .4f, .1f); public float EyeGlow;
         /// <summary>Chibi toy body from a glb (creatures.json kaykit): its meshes per pivot, with their local transforms.</summary>
         public bool Kk; public readonly List<(int piv, Mesh mesh, Transform3D xf)> KkMeshes = new();
+        /// <summary>Shared by every body of the species (MatCache keys name it by this serial).</summary>
+        public readonly int Serial = ++_bpSerial; public StandardMaterial3D? EyeMat, GlowMat;
     }
+    static int _bpSerial;
     const int MSkin = 0, MEye = 1, MSheet = 2, MGlow = 3, MHorn = 4;   // MHorn = skin, but left out of the height (antlers, horns)
 
     /// <summary>Layered parameters: the species, then what it is "like", then "defaults".</summary>
@@ -195,7 +203,7 @@ public partial class CreatureModel : Node3D
 
     // ------------------------------------------------------------------ instance
     Blueprint _bp = null!; Node3D[] _n = Array.Empty<Node3D>(); Vector3[] _rest = Array.Empty<Vector3>(); Vector3[] _restPos = Array.Empty<Vector3>();
-    StandardMaterial3D? _glowMat, _eyeMat; bool _emissive; Color _tint = Colors.White;
+    bool _emissive; Color _tint = Colors.White;
     float _t, _ph, _amt, _flap, _air, _fold = 1, _graze, _grazeT, _earT, _jaw, _neck, _glow, _seed;
 
     void Init(float height, Color tint, bool emissive)
@@ -208,6 +216,10 @@ public partial class CreatureModel : Node3D
             var pv = bp.Pivs[i]; var nd = new Node3D { Name = pv.Name, Position = pv.Pos, Rotation = pv.Rot };
             (pv.Parent >= 0 ? _n[pv.Parent] : this).AddChild(nd); _n[i] = nd; _rest[i] = pv.Rot; _restPos[i] = pv.Pos;
         }
+        // shared materials (MatCache): the eyes and the breath glow per species, the coat per species, tint and glow; an emissive coat
+        // glows in its tint (was ApplyGlow on per-body copies)
+        string coat = "|" + MatCache.Hex(tint) + (emissive ? "|e" : "");
+        void Glowing(StandardMaterial3D m) { if (emissive) { m.EmissionEnabled = true; m.Emission = new Color(tint.R, tint.G, tint.B) * .6f; m.EmissionEnergyMultiplier = .6f; } }
         StandardMaterial3D? skin = null, sheet = null;
         foreach (var (piv, mat, mesh) in bp.Meshes)
         {
@@ -215,21 +227,22 @@ public partial class CreatureModel : Node3D
             switch (mat)
             {
                 case MEye:
-                    _eyeMat ??= new StandardMaterial3D { AlbedoColor = bp.Eye, Roughness = .15f, EmissionEnabled = bp.EyeGlow > 0, Emission = bp.Eye, EmissionEnergyMultiplier = bp.EyeGlow };
-                    mt = _eyeMat; break;
+                    mt = bp.EyeMat ??= new StandardMaterial3D { AlbedoColor = bp.Eye, Roughness = .15f, EmissionEnabled = bp.EyeGlow > 0, Emission = bp.Eye, EmissionEnergyMultiplier = bp.EyeGlow };
+                    break;
                 case MSheet:
-                    if (sheet == null) { sheet = new StandardMaterial3D { VertexColorUseAsAlbedo = true, AlbedoColor = tint, Roughness = .85f, CullMode = BaseMaterial3D.CullModeEnum.Disabled }; Mats.Add(sheet); }
+                    sheet ??= MatCache.Get("cm" + bp.Serial + "|sheet" + coat, () => { var m = new StandardMaterial3D { VertexColorUseAsAlbedo = true, AlbedoColor = tint, Roughness = .85f, CullMode = BaseMaterial3D.CullModeEnum.Disabled }; Glowing(m); return m; });
                     mt = sheet; break;
                 case MGlow:
-                    _glowMat ??= new StandardMaterial3D { AlbedoColor = bp.Glow.Darkened(.55f), Roughness = .5f, EmissionEnabled = true, Emission = bp.Glow, EmissionEnergyMultiplier = .25f };
-                    mt = _glowMat; break;
+                    mt = bp.GlowMat ??= new StandardMaterial3D { AlbedoColor = bp.Glow.Darkened(.55f), Roughness = .5f, EmissionEnabled = true, Emission = bp.Glow, EmissionEnergyMultiplier = .25f };
+                    break;
                 default:
-                    if (skin == null) { skin = new StandardMaterial3D { VertexColorUseAsAlbedo = true, AlbedoColor = tint, Roughness = .88f }; Mats.Add(skin); }
+                    skin ??= MatCache.Get("cm" + bp.Serial + "|skin" + coat, () => { var m = new StandardMaterial3D { VertexColorUseAsAlbedo = true, AlbedoColor = tint, Roughness = .88f }; Glowing(m); return m; });
                     mt = skin; break;
             }
-            _n[piv].AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = mt });
+            var mi = new MeshInstance3D { Mesh = mesh, MaterialOverride = mt }; _n[piv].AddChild(mi);
+            if (mat == MGlow) _glowSlots.Add((mi, -1)); else if (mat != MEye) Slots.Add((mi, -1, (BaseMaterial3D)mt));
         }
-        StandardMaterial3D? toy = null;   // the chibi body: one per-instance copy of its palette-atlas material (tint, flash, fades)
+        StandardMaterial3D? toy = null;   // the chibi body: its palette-atlas material, shared per (atlas, tint, glow)
         foreach (var (piv, mesh, xf) in bp.KkMeshes)
         {
             var mi = new MeshInstance3D { Mesh = mesh, Transform = xf };
@@ -238,32 +251,43 @@ public partial class CreatureModel : Node3D
                 var src = mesh.SurfaceGetMaterial(s); string nm = src?.ResourceName ?? "";
                 Material mt;
                 if (nm.StartsWith("KK_Eye"))
-                    mt = _eyeMat ??= new StandardMaterial3D { AlbedoColor = bp.EyeGlow > 0 ? bp.Eye : new Color(.05f, .045f, .06f), Roughness = .12f, EmissionEnabled = bp.EyeGlow > 0, Emission = bp.Eye, EmissionEnergyMultiplier = bp.EyeGlow };
+                    mt = bp.EyeMat ??= new StandardMaterial3D { AlbedoColor = bp.EyeGlow > 0 ? bp.Eye : new Color(.05f, .045f, .06f), Roughness = .12f, EmissionEnabled = bp.EyeGlow > 0, Emission = bp.Eye, EmissionEnergyMultiplier = bp.EyeGlow };
                 else if (nm.StartsWith("KK_Glow"))
-                    mt = _glowMat ??= new StandardMaterial3D { AlbedoColor = bp.Glow.Darkened(.55f), Roughness = .5f, EmissionEnabled = true, Emission = bp.Glow, EmissionEnergyMultiplier = .25f };
+                {
+                    mt = bp.GlowMat ??= new StandardMaterial3D { AlbedoColor = bp.Glow.Darkened(.55f), Roughness = .5f, EmissionEnabled = true, Emission = bp.Glow, EmissionEnergyMultiplier = .25f };
+                    _glowSlots.Add((mi, s));
+                }
                 else
                 {
                     if (toy == null)
                     {
-                        toy = src is StandardMaterial3D sm ? (StandardMaterial3D)sm.Duplicate() : new StandardMaterial3D();
-                        toy.AlbedoColor = tint; toy.Roughness = .7f; toy.CullMode = BaseMaterial3D.CullModeEnum.Disabled; Mats.Add(toy);
-                        toy.TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps;   // the blocky pixel atlas stays crisp
+                        static void Toy(StandardMaterial3D t, Color tint) { t.AlbedoColor = tint; t.Roughness = .7f; t.CullMode = BaseMaterial3D.CullModeEnum.Disabled; t.TextureFilter = BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps; }   // the blocky pixel atlas stays crisp
+                        toy = src is StandardMaterial3D sm
+                            ? MatCache.Variant(sm, "cmtoy" + coat, t => { Toy(t, tint); Glowing(t); })
+                            : MatCache.Get("cm" + bp.Serial + "|toy" + coat, () => { var t = new StandardMaterial3D(); Toy(t, tint); Glowing(t); return t; });
                     }
-                    mt = toy;
+                    mt = toy; Slots.Add((mi, s, toy));
                 }
                 mi.SetSurfaceOverrideMaterial(s, mt);
             }
             _n[piv].AddChild(mi);
         }
-        ApplyGlow(0);
     }
+    /// <summary>The breath glow's meshes (they take a shared brighter variant while it burns).</summary>
+    readonly List<(MeshInstance3D mi, int s)> _glowSlots = new();
+    int _glowStep, _flashOn;
+    static void SetMat(GeometryInstance3D g, int s, Material m)
+    {
+        if (!IsInstanceValid(g)) return;
+        if (s < 0) { if (g.MaterialOverride != m) g.MaterialOverride = m; }
+        else if (g is MeshInstance3D mi && mi.GetSurfaceOverrideMaterial(s) != m) mi.SetSurfaceOverrideMaterial(s, m);
+    }
+    /// <summary>The hit flash lights the coat white (when no owner paints it, see Managed): a shared variant swapped in, only on a change.</summary>
     void ApplyGlow(float flash)
     {
-        foreach (var m in Mats)
-        {
-            bool on = _emissive || flash > 0; if (m.EmissionEnabled != on) m.EmissionEnabled = on;
-            if (on) { m.Emission = flash > 0 ? Colors.White : new Color(_tint.R, _tint.G, _tint.B) * .6f; m.EmissionEnergyMultiplier = flash > 0 ? .9f : .6f; }
-        }
+        int on = flash > 0 ? 1 : 0; if (Managed || on == _flashOn) return; _flashOn = on;
+        foreach (var (g, s, m) in Slots)
+            SetMat(g, s, on == 1 ? MatCache.Variant(m, "cmflash", d => { d.EmissionEnabled = true; d.Emission = Colors.White; d.EmissionEnergyMultiplier = .9f; }) : m);
     }
 
     public override void _Process(double delta)
@@ -277,7 +301,17 @@ public partial class CreatureModel : Node3D
     {
         var bp = _bp; if (_n.Length == 0) return;
         ApplyGlow(Flash ? 1 : 0);
-        if (_glowMat != null) { _glow = Mathf.MoveToward(_glow, Breath ? 1 : 0, dt * (Breath ? 1.4f : 2.5f)); _glowMat.EmissionEnergyMultiplier = .25f + _glow * (4.2f + .8f * Mathf.Sin(_t * 23f)); }
+        if (_glowSlots.Count > 0 && bp.GlowMat is { } gm)
+        {   // the breath glow: shared variants in quarter steps of energy, swapped only when the step changes
+            _glow = Mathf.MoveToward(_glow, Breath ? 1 : 0, dt * (Breath ? 1.4f : 2.5f));
+            int step = _glow <= .001f ? 0 : Mathf.Max(1, Mathf.RoundToInt(_glow * (4.2f + .8f * Mathf.Sin(_t * 23f)) / .25f));
+            if (step != _glowStep)
+            {
+                _glowStep = step; float en = .25f + step * .25f;
+                var m = step == 0 ? gm : MatCache.Variant(gm, "breath" + step, d => d.EmissionEnergyMultiplier = en);
+                foreach (var (gmi, s) in _glowSlots) SetMat(gmi, s, m);
+            }
+        }
         if (Dead) { foreach (var w in bp.Wings) { Rot(w.Sh, new Vector3(0, w.Side * -.9f, w.Side * -.25f), dt, 4); Rot(w.El, new Vector3(0, w.Side * -1.2f, 0), dt, 4); } return; }
         _t += dt;
         float sp = Speed / Mathf.Max(.05f, K), run = Mathf.Clamp(sp / Mathf.Max(.25f, bp.Leg * 2.4f), 0, 1);

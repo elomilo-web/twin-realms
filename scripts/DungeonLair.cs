@@ -149,7 +149,9 @@ void fragment() {
         {
             var p = Spot(30f); p.Y = .04f; if (Open(p, 15f)) continue; made++; float pr = 6f + R() * 20f;
             deco.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = pr, BottomRadius = pr, Height = .08f, RadialSegments = 32 }, MaterialOverride = slime, Position = p, Scale = new Vector3(1, 1, .6f + R() * .6f) });
-            var pm = new ParticleProcessMaterial { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere, EmissionSphereRadius = pr * .8f, Direction = Vector3.Up, Spread = 10, InitialVelocityMin = .4f, InitialVelocityMax = 1.2f, Gravity = Vector3.Zero, ScaleMin = .6f, ScaleMax = 2.2f };
+            // (a particle process material is a material too: shared per metre of radius instead of one per pool)
+            float er = Mathf.Max(1f, Mathf.Round(pr * .8f));
+            var pm = MatCache.Get("lair.bubblePm|" + er, () => new ParticleProcessMaterial { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere, EmissionSphereRadius = er, Direction = Vector3.Up, Spread = 10, InitialVelocityMin = .4f, InitialVelocityMax = 1.2f, Gravity = Vector3.Zero, ScaleMin = .6f, ScaleMax = 2.2f });
             Root.AddChild(new GpuParticles3D { Position = p, Amount = 30, Lifetime = 2f, ProcessMaterial = pm, VisibilityAabb = new Aabb(new Vector3(-pr, -1, -pr), new Vector3(pr * 2, 6, pr * 2)), DrawPass1 = new SphereMesh { Radius = .14f, Height = .28f, RadialSegments = 6, Rings = 3, Material = bubble } });
             if (lights < 60 && made % 2 == 0) { lights++; Root.AddChild(new OmniLight3D { Position = p + Vector3.Up * 2f, LightColor = new Color(.45f, 1f, .3f), OmniRange = pr * 3f, LightEnergy = 1f, ShadowEnabled = false }); }
         }

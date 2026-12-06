@@ -104,16 +104,18 @@ public partial class Avatar : Node3D
         for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
         {
             if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D b || b.AlbedoTexture == null || !(b.ResourceName ?? "").StartsWith("TR_Skin")) continue;
-            var d = (StandardMaterial3D)b.Duplicate();
-            if (tex != null) d.AlbedoTexture = tex;   // A-34: data/avatar.json skinTexture (same UV map: the MakeHuman default)
-            // the race colour MULTIPLIES the baked skin texture (never replaces it); no lightening, which read pale and pink
-            d.AlbedoColor = new Color(skin.R, skin.G, skin.B, 1f);
-            // less scatter and a rougher surface than the json values: strong SSS + low roughness read as wax
-            d.SubsurfScatterEnabled = true; d.SubsurfScatterStrength = Mathf.Min(JsonUtil.F(Cfg, "skinScatter", .35f) * .7f, .28f); d.SubsurfScatterSkinMode = true;
-            d.Roughness = Mathf.Clamp(JsonUtil.F(Cfg, "skinRoughness", .55f) + .08f, .6f, .72f);
-            d.MetallicSpecular = .35f;   // skin F0 is low (~0.028): a softer sheen than the 0.5 default
-            d.RimEnabled = true; d.Rim = .22f; d.RimTint = .55f;   // faint skin-tinted rim so the face is not flat against the light
-            mi.SetSurfaceOverrideMaterial(s, d); any = true;
+            var sm = MatCache.Variant(b, "skin|" + MatCache.Hex(skin) + "|" + (tex?.GetInstanceId() ?? 0), d =>   // shared per (body, skin colour, texture)
+            {
+                if (tex != null) d.AlbedoTexture = tex;   // A-34: data/avatar.json skinTexture (same UV map: the MakeHuman default)
+                // the race colour MULTIPLIES the baked skin texture (never replaces it); no lightening, which read pale and pink
+                d.AlbedoColor = new Color(skin.R, skin.G, skin.B, 1f);
+                // less scatter and a rougher surface than the json values: strong SSS + low roughness read as wax
+                d.SubsurfScatterEnabled = true; d.SubsurfScatterStrength = Mathf.Min(JsonUtil.F(Cfg, "skinScatter", .35f) * .7f, .28f); d.SubsurfScatterSkinMode = true;
+                d.Roughness = Mathf.Clamp(JsonUtil.F(Cfg, "skinRoughness", .55f) + .08f, .6f, .72f);
+                d.MetallicSpecular = .35f;   // skin F0 is low (~0.028): a softer sheen than the 0.5 default
+                d.RimEnabled = true; d.Rim = .22f; d.RimTint = .55f;   // faint skin-tinted rim so the face is not flat against the light
+            });
+            mi.SetSurfaceOverrideMaterial(s, sm); any = true;
         }
         return any;
     }
@@ -126,13 +128,15 @@ public partial class Avatar : Node3D
         for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
         {
             if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D b || !(b.ResourceName ?? "").StartsWith("TR_Hair")) continue;
-            var d = (StandardMaterial3D)b.Duplicate();
-            if (tint != null) d.AlbedoColor = tint.Value.Lightened(.1f);
-            d.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; d.AlphaScissorThreshold = .42f;
-            d.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
-            d.CullMode = BaseMaterial3D.CullModeEnum.Disabled; d.Roughness = JsonUtil.F(Cfg, "hairRoughness", .7f);
-            d.SpecularMode = BaseMaterial3D.SpecularModeEnum.SchlickGgx;
-            mi.SetSurfaceOverrideMaterial(s, d); mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.On; any = true;
+            var hm = MatCache.Variant(b, "hair|" + (tint is { } ht ? MatCache.Hex(ht) : "-"), d =>   // shared per (hair, colour)
+            {
+                if (tint != null) d.AlbedoColor = tint.Value.Lightened(.1f);
+                d.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; d.AlphaScissorThreshold = .42f;
+                d.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
+                d.CullMode = BaseMaterial3D.CullModeEnum.Disabled; d.Roughness = JsonUtil.F(Cfg, "hairRoughness", .7f);
+                d.SpecularMode = BaseMaterial3D.SpecularModeEnum.SchlickGgx;
+            });
+            mi.SetSurfaceOverrideMaterial(s, hm); mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.On; any = true;
         }
         // F-04: the CharRim overlay has no alpha test, so on strand cards it drew every WHOLE card additively: at grazing angles
         // (the camera turning round the hero) the hair washed out grey-white. Cards keep only their own alpha-cut material.
@@ -147,6 +151,16 @@ public partial class Avatar : Node3D
         {
             if (mi.GetActiveMaterial(s) is not BaseMaterial3D b) continue;
             var src = GothicMats.For(b.ResourceName);   // realistic shared material for G_* names (tools/blender_gothic)
+            bool noVc = mi.Mesh is ArrayMesh am0 && (am0.SurfaceGetFormat(s) & Mesh.ArrayFormat.FormatColor) == 0;
+            // shared (MatCache): one result per source material and every input below, for every avatar wearing it (was a copy per surface per avatar)
+            string key = "avt|" + b.GetInstanceId() + "|" + (mul is { } mk ? MatCache.Hex(mk) : "-") + "|" + (set is { } sk ? MatCache.Hex(sk) : "-") + "|" + glow.ToString("0.###")
+                         + "|" + (flat ? 1 : 0) + "|" + grow.ToString("0.#####") + "|" + (int)kind + "|" + (vertexColor ? 1 : 0) + "|" + (src != null && mi.Skin != null ? 1 : 0) + "|" + (noVc ? 1 : 0);
+            mi.SetSurfaceOverrideMaterial(s, MatCache.Get(key, () => TintMake(mi, s, b, src, mul, set, glow, flat, grow, kind, vertexColor)));
+        }
+    }
+    static Material TintMake(MeshInstance3D mi, int s, BaseMaterial3D b, BaseMaterial3D? src, Color? mul, Color? set, float glow, bool flat, float grow, Genshin.Kind kind, bool vertexColor)
+    {
+        {
             var d = (BaseMaterial3D)(src ?? b).Duplicate();
             if (src != null && mi.Skin != null)
             {   // worn (skinned) gear: triplanar would slide over animated cloth, so use the body UVs (garments are lifted off the body)
@@ -167,7 +181,7 @@ public partial class Avatar : Node3D
             if (glow > 0) { d.EmissionEnabled = true; d.Emission = set ?? d.AlbedoColor; d.EmissionEnergyMultiplier = glow; }
             if (src == null) d.NormalEnabled = false;   // the toon look does not use normal maps (the gothic materials keep theirs)
             if (grow > 0) { d.Grow = true; d.GrowAmount = grow; }
-            Toon.Apply(d); mi.SetSurfaceOverrideMaterial(s, Genshin.From(d, kind));   // characters get the Genshin-style shader (Genshin.cs)
+            Toon.Apply(d); return Genshin.From(d, kind);   // characters get the Genshin-style shader (Genshin.cs)
         }
     }
 
@@ -391,7 +405,7 @@ public partial class Avatar : Node3D
         var hold = Cfg.GetProperty("hold").GetProperty("cape");
         var h = Holder("spine_03", V(hold, "pos", new Vector3(0, .12f, -.14f)), V(hold, "rot", Vector3.Zero), "cape");
         Cape = new Node3D { Name = "Cape" }; h.AddChild(Cape);
-        var mat = new StandardMaterial3D { AlbedoColor = c, CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = .9f };
+        var mat = MatCache.Get("av.cape|" + MatCache.Hex(c), () => new StandardMaterial3D { AlbedoColor = c, CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = .9f });
         Cape.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(.44f, .95f, .02f) }, MaterialOverride = mat, Position = new Vector3(0, -.47f, 0) });
     }
 
@@ -410,14 +424,15 @@ public partial class Avatar : Node3D
         string wingPath = S(Cfg, "wingModel", "res://assets/models/kit/armor/wing_angel.glb");
         if (ResourceLoader.Exists(wingPath) && ResourceLoader.Exists("res://assets/textures/gothic/feather.png"))
         {
-            var fm = new StandardMaterial3D
+            string wk = MatCache.Hex(feather) + "|" + MatCache.Hex(edge) + "|" + glow.ToString("0.###");   // shared per (feather, edge, glow)
+            var fm = MatCache.Get("av.feather|" + wk, () => new StandardMaterial3D
             {
                 AlbedoTexture = GD.Load<Texture2D>("res://assets/textures/gothic/feather.png"), AlbedoColor = feather, Roughness = .6f,
                 Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor, AlphaScissorThreshold = .4f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                 AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage, BacklightEnabled = true, Backlight = feather * .35f,
                 EmissionEnabled = glow > 0, Emission = feather, EmissionEnergyMultiplier = glow * .4f, VertexColorUseAsAlbedo = true,
-            };
-            var am = new StandardMaterial3D { AlbedoColor = edge, Metallic = .7f, Roughness = .35f, VertexColorUseAsAlbedo = true };
+            });
+            var am = MatCache.Get("av.featherEdge|" + MatCache.Hex(edge), () => new StandardMaterial3D { AlbedoColor = edge, Metallic = .7f, Roughness = .35f, VertexColorUseAsAlbedo = true });
             foreach (float s in new[] { 1f, -1f })
             {
                 if (s > 0 && !left || s < 0 && !right) continue;
@@ -439,8 +454,9 @@ public partial class Avatar : Node3D
             FlapWings(0, false);
             return;
         }
-        var mat = new StandardMaterial3D { AlbedoColor = feather, Metallic = .55f, Roughness = .35f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, EmissionEnabled = glow > 0, Emission = feather, EmissionEnergyMultiplier = glow };
-        var tip = new StandardMaterial3D { AlbedoColor = edge, Metallic = .8f, Roughness = .25f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, EmissionEnabled = true, Emission = edge, EmissionEnergyMultiplier = glow + .3f };
+        string bk = MatCache.Hex(feather) + "|" + MatCache.Hex(edge) + "|" + glow.ToString("0.###");   // shared per (feather, edge, glow)
+        var mat = MatCache.Get("av.wing|" + bk, () => new StandardMaterial3D { AlbedoColor = feather, Metallic = .55f, Roughness = .35f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, EmissionEnabled = glow > 0, Emission = feather, EmissionEnergyMultiplier = glow });
+        var tip = MatCache.Get("av.wingTip|" + bk, () => new StandardMaterial3D { AlbedoColor = edge, Metallic = .8f, Roughness = .25f, CullMode = BaseMaterial3D.CullModeEnum.Disabled, EmissionEnabled = true, Emission = edge, EmissionEnergyMultiplier = glow + .3f });
         foreach (float s in new[] { 1f, -1f })
         {
             if (s > 0 && !left || s < 0 && !right) continue;
@@ -508,12 +524,13 @@ public partial class Avatar : Node3D
     // frame, model space (+Y up, +Z = the face): skull top +0.148, eyes +0.035, half width 0.084, face 0.11 in front, back 0.09 behind.
     // Ears and tusks: slot "race"; fox ears and horns: "racetop" (hidden under helmets and hoods with the hair); tails and wings: "racebody".
     static StandardMaterial3D RMat(Color c, float rough = .7f, float alpha = 1f, float glow = 0f)
-    {
-        var m = new StandardMaterial3D { AlbedoColor = c with { A = alpha }, Roughness = rough };
-        if (alpha < 1f) { m.Transparency = BaseMaterial3D.TransparencyEnum.Alpha; m.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }
-        if (glow > 0f) { m.EmissionEnabled = true; m.Emission = c; m.EmissionEnergyMultiplier = glow; }
-        return m;
-    }
+        => MatCache.Get("av.race|" + MatCache.Hex(c) + "|" + rough.ToString("0.###") + "|" + alpha.ToString("0.###") + "|" + glow.ToString("0.###"), () =>   // shared (MatCache)
+        {
+            var m = new StandardMaterial3D { AlbedoColor = c with { A = alpha }, Roughness = rough };
+            if (alpha < 1f) { m.Transparency = BaseMaterial3D.TransparencyEnum.Alpha; m.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }
+            if (glow > 0f) { m.EmissionEnabled = true; m.Emission = c; m.EmissionEnergyMultiplier = glow; }
+            return m;
+        });
     static Mesh Cone(float len, float r0, float r1, int seg = 8) => new CylinderMesh { Height = len, BottomRadius = r0, TopRadius = r1, RadialSegments = seg, Rings = 1 };
     static readonly SphereMesh UnitBall = new() { Radius = .5f, Height = 1f, RadialSegments = 14, Rings = 7 };
     /// <summary>A mesh (built along +Y, centred) laid from <paramref name="at"/> along <paramref name="dir"/> for len metres; scale = (wide, along, thin) on its own axes, thin = thinAxis.</summary>
@@ -720,14 +737,16 @@ public partial class Avatar : Node3D
         var src = GothicMats.For(g) ?? GothicMats.For("G_Metal_Iron");
         if (src == null || mi.Mesh == null) return;
         float k = JsonUtil.F(Cfg, "clothUvScale", 6f) * .5f;   // plates: broader texture than the cloth weave
-        for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+        // one shared result per metal (MatCache): it was a copy per surface per worn piece
+        var mm = MatCache.Get("av.metal|" + src.GetInstanceId() + "|" + k.ToString("0.###"), () =>
         {
             var d = (BaseMaterial3D)src.Duplicate();
             d.Uv1Triplanar = false; d.Uv1Scale = new Vector3(k, k, 1);   // body UVs: triplanar would slide over the animated mesh
             d.VertexColorUseAsAlbedo = false;   // glove/boot shells carry no vertex colours
             d.Grow = true; d.GrowAmount = .006f;
-            Toon.Apply(d); mi.SetSurfaceOverrideMaterial(s, Genshin.From(d, Genshin.Kind.Cloth));
-        }
+            Toon.Apply(d); return Genshin.From(d, Genshin.Kind.Cloth);
+        });
+        for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++) mi.SetSurfaceOverrideMaterial(s, mm);
     }
 
     /// <summary>The off-hand weapon's trail marks when dual wielding (A-12); null otherwise.</summary>
@@ -853,16 +872,18 @@ public partial class Avatar : Node3D
     Node3D Helmet(string kind, Item it)
     {
         var h = Holder("Head", new Vector3(0, .1f, .01f), Vector3.Zero, "head");
-        var steel = new StandardMaterial3D { AlbedoColor = new Color(.75f, .78f, .84f), Metallic = .6f, Roughness = .4f };
-        var gold = new StandardMaterial3D { AlbedoColor = new Color(.9f, .72f, .32f), Metallic = .7f, Roughness = .35f };
-        var leather = new StandardMaterial3D { AlbedoColor = new Color(.42f, .28f, .16f) };
+        var steel = MatCache.Get("av.helm.steel", () => new StandardMaterial3D { AlbedoColor = new Color(.75f, .78f, .84f), Metallic = .6f, Roughness = .4f });   // shared (MatCache)
+        var gold = MatCache.Get("av.helm.gold", () => new StandardMaterial3D { AlbedoColor = new Color(.9f, .72f, .32f), Metallic = .7f, Roughness = .35f });
+        var leather = MatCache.Get("av.helm.leather", () => new StandardMaterial3D { AlbedoColor = new Color(.42f, .28f, .16f) });
+        var slit = MatCache.Get("av.helm.slit", () => new StandardMaterial3D { AlbedoColor = new Color(.05f, .05f, .06f) });
+        var gc = GearFx.ColorOf(it); var gem = MatCache.Get("av.helm.gem|" + MatCache.Hex(gc), () => new StandardMaterial3D { AlbedoColor = gc, EmissionEnabled = true, Emission = gc, EmissionEnergyMultiplier = 1.5f });
         void P(Mesh m, Material mt, Vector3 pos, Vector3? rot = null) => h.AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = mt, Position = pos, Rotation = rot ?? Vector3.Zero });
         switch (kind)
         {
-            case "greathelm": P(new CylinderMesh { TopRadius = .135f, BottomRadius = .14f, Height = .25f, RadialSegments = 14 }, steel, new Vector3(0, .0f, 0)); P(new SphereMesh { Radius = .136f, Height = .14f, IsHemisphere = true, RadialSegments = 14, Rings = 4 }, steel, new Vector3(0, .12f, 0)); P(new BoxMesh { Size = new Vector3(.17f, .018f, .02f) }, new StandardMaterial3D { AlbedoColor = new Color(.05f, .05f, .06f) }, new Vector3(0, .02f, .135f)); break;
+            case "greathelm": P(new CylinderMesh { TopRadius = .135f, BottomRadius = .14f, Height = .25f, RadialSegments = 14 }, steel, new Vector3(0, .0f, 0)); P(new SphereMesh { Radius = .136f, Height = .14f, IsHemisphere = true, RadialSegments = 14, Rings = 4 }, steel, new Vector3(0, .12f, 0)); P(new BoxMesh { Size = new Vector3(.17f, .018f, .02f) }, slit, new Vector3(0, .02f, .135f)); break;
             case "helm": P(new SphereMesh { Radius = .128f, Height = .19f, IsHemisphere = true, RadialSegments = 14, Rings = 5 }, steel, new Vector3(0, .02f, -.005f)); P(new CylinderMesh { TopRadius = .13f, BottomRadius = .13f, Height = .03f, RadialSegments = 14 }, gold, new Vector3(0, .02f, -.005f)); P(new BoxMesh { Size = new Vector3(.022f, .09f, .015f) }, steel, new Vector3(0, -.03f, .128f)); break;
             case "cap": P(new SphereMesh { Radius = .122f, Height = .14f, IsHemisphere = true, RadialSegments = 12, Rings = 4 }, leather, new Vector3(0, .04f, -.01f)); break;
-            default: P(new TorusMesh { InnerRadius = .108f, OuterRadius = .118f, Rings = 18, RingSegments = 4 }, gold, new Vector3(0, .04f, 0), new Vector3(-.12f, 0, 0)); P(new SphereMesh { Radius = .016f, Height = .032f }, new StandardMaterial3D { AlbedoColor = GearFx.ColorOf(it), EmissionEnabled = true, Emission = GearFx.ColorOf(it), EmissionEnergyMultiplier = 1.5f }, new Vector3(0, .055f, .115f)); break;
+            default: P(new TorusMesh { InnerRadius = .108f, OuterRadius = .118f, Rings = 18, RingSegments = 4 }, gold, new Vector3(0, .04f, 0), new Vector3(-.12f, 0, 0)); P(new SphereMesh { Radius = .016f, Height = .032f }, gem, new Vector3(0, .055f, .115f)); break;
         }
         return h;
     }

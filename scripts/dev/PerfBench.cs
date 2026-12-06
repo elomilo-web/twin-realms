@@ -335,7 +335,8 @@ public partial class PerfBench : Node
         Walk(GetTree().Root);
         return $"census: cpu particles {cpuOn} emitting of {cpu} ({cpuAmt} sprites), gpu particles {gpu}, omni lights {omni} (shadowed {omniShadow}, in fog {omniFog}), spot lights {spot}, " +
                $"label3d {labelOn} shown of {label}, animation mixers {mixerOn} running of {mixer}, skeletons {skel}, skeleton modifiers {skelMod}, meshes shown {mesh}, multimeshes {mmi} ({mmInst} instances), " +
-               $"physics bodies {body}, areas {area}, monsters {enemyOn} awake of {enemy}, tweens {GetTree().GetProcessedTweens().Count}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}\n" +
+               $"physics bodies {body}, areas {area}, monsters {enemyOn} awake of {enemy}, tweens {GetTree().GetProcessedTweens().Count}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}, " +
+               $"unique materials live {MatCache.LiveCount(GetTree().Root)} (shared cache {MatCache.Count}, made {MatCache.Made})\n" +
                $"triangles within reach {tris.Values.Sum() / 1e6:0.00} M (before frustum, occlusion and shadow passes), the biggest sources: " +
                string.Join(", ", tris.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{kv.Key} {kv.Value / 1000:0}k"));
     }

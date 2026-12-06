@@ -76,16 +76,8 @@ public partial class Player
     {
         if (_formBody == null || !IsInstanceValid(_formBody) || (f.Tint == "" && !f.Glow)) return;
         Color tint = f.Tint != "" && Color.HtmlIsValid(f.Tint) ? Color.FromHtml(f.Tint) : Colors.White;
-        foreach (var n in _formBody.FindChildren("*", "MeshInstance3D", true, false))
-        {
-            if (n is not MeshInstance3D mi || mi.Mesh == null) continue;
-            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-            {
-                if (mi.GetSurfaceOverrideMaterial(s) is not BaseMaterial3D m) continue;
-                if (f.Tint != "") m.AlbedoColor *= tint;
-                if (f.Glow) { m.EmissionEnabled = true; m.Emission = f.Col.Darkened(.15f); m.EmissionEnergyMultiplier = .9f; }
-            }
-        }
+        // the body's materials are shared with every monster of its kind (MatCache): shared tinted variants are swapped in instead
+        _formBody.FormRecolour(f.Tint != "" ? tint : null, f.Glow ? f.Col.Darkened(.15f) : null);
     }
 
     /// <summary>The flash, ring, sparks and sound of changing shape (both ways).</summary>
