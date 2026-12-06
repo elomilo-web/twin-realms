@@ -305,6 +305,7 @@ public partial class Player : CharacterBody3D, IDamageable
 
     void Die()
     {
+        Hp = Mathf.Max(0, Hp);   // the killing blow can overshoot: the bar and numbers never show negative health (autoplay: -2)
         Flag.Event("DIED"); CancelChannel(); CancelCast(); Dead = true; Durability.Death(Game.D);   // A-13: a death wears everything worn a little
         Statuses.Clear(); Flying = false;   // death cleanses: nothing burns or slows the hero after respawning
         FormRevert(true);   // A-16: death ends an animal or spirit form (PlayerForm.cs)
