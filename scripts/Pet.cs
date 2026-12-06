@@ -57,7 +57,8 @@ public partial class Pet : CharacterBody3D, IDamageable
         _hurtT += dt; _guardT -= dt; _buffT -= dt; if (_buffT <= 0) _buffMul = 1;
         foreach (var k in new List<string>(_cd.Keys)) _cd[k] -= dt;
         if (_hurtT > PetDb.World("regenDelay", 5)) Hp = Mathf.Min(MaxHp, Hp + MaxHp * PetDb.World("regen", .03f) * (1 + PetTree.Mod(S, "regenP") / 100f) * dt);
-        // a blow in flight lands
+        // a blow in flight lands (unless its target was freed meanwhile)
+        if (_pending is { } pk && (!IsInstanceValid(pk.e) || pk.e.IsQueuedForDeletion())) _pending = null;
         if (_pending is { } pd) { var pv = pd; pv.t -= dt; _pending = pv; if (pv.t <= 0) { _pending = null; Land(pv.e, pv.sk); } }
 
         var hero = p.GlobalPosition; var me = GlobalPosition; float dHero = new Vector2(hero.X - me.X, hero.Z - me.Z).Length();
@@ -68,6 +69,8 @@ public partial class Pet : CharacterBody3D, IDamageable
         if (_think <= 0) { _think = .25f; Think(p); }
 
         Vector3 goal = me; float speed = 0; bool face = false; Vector3 faceTo = me;
+        // the foe freed between thinks (quitting to the title, a zone change, a pooled body): forget it (round 19: crash on save/quit)
+        if (_foe != null && (!IsInstanceValid(_foe) || _foe.IsQueuedForDeletion() || _foe.Dead)) _foe = null;
         if (_foe != null)
         {
             var sk = BestSkill(_foe, out float range);
