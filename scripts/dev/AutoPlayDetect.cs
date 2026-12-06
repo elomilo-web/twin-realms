@@ -256,6 +256,8 @@ public partial class AutoPlay
             if (_stuckT == 0) _stuckAnchor = pos;
             _stuckT += dt;
             if (pos.DistanceTo(_stuckAnchor) > .35f) { _stuckT = 0; }
+            // held by a fight is not stuck: a fight on, or a hunting monster within 3 m (bodies, swings, staggers; round 14: a bandit camp)
+            else if (_stuckT >= 3f && (FightOn ? "a fight is on" : MoveExcuse(3f)) is { } why) { Timeline($"held 3 s without moving, not counted as stuck ({why})"); _stuckT = 0; }
             else if (_stuckT >= 3f) { Issue("medium", "hero_stuck", $"a move key held 3 s and the hero did not move (at {Fmt(pos)}{(p.Swimming ? ", swimming" : "")}{(p.IsOnFloor() ? "" : ", not on the floor")})", shotOk: true); _stuckT = 0; }
         }
         else _stuckT = 0;
@@ -307,12 +309,12 @@ public partial class AutoPlay
     }
 
     // ---------------------------------------------------------------- monsters
-    sealed class MobTrack { public Vector3 Pos; public double MovedAt, HuntSince = -1, BestAt; public float Best = 1e9f; public List<float>? Pose; public Vector3 PosePos; public bool Told, ToldFar, ToldCorpse, ToldSlide; public int Slides; }
+    sealed class MobTrack { public Vector3 Pos; public double MovedAt, HuntSince = -1, BestAt; public float Best = 1e9f; public List<float>? Pose, FrozePose; public double FrozeAt; public Vector3 PosePos; public bool Told, ToldFar, ToldCorpse, ToldSlide; public int Slides; }
     readonly Dictionary<ulong, MobTrack> _mobs = new(); bool _poseTurn; Vector3 _mobMe; bool _mobMeSet;
     public int MobsSeen, MobsHunted;
     void MonsterChecks(float dt)
     {
-        var me = P.GlobalPosition; _poseTurn = !_poseTurn; var seen = new HashSet<ulong>();
+        var me = P.GlobalPosition; _poseTurn = !_poseTurn; var seen = new HashSet<ulong>(); int crowd = -1;
         // the hero's own pace since the last look: a hero running off (or teleported by a short-cut) is not a monster that cannot arrive
         float heroStep = _mobMeSet ? Flat(me - _mobMe) : 0f, heroSpd = heroStep / Mathf.Max(.016f, dt); _mobMe = me; _mobMeSet = true;
         bool heroJumped = heroStep > 8f;
@@ -320,7 +322,7 @@ public partial class AutoPlay
         // judged; every clock starts over once it runs again
         if (GetTree().Paused)
         {
-            foreach (var t in _mobs.Values) { t.MovedAt = Now; t.BestAt = Now; t.Pose = null; t.Slides = 0; if (t.HuntSince >= 0) t.HuntSince = Now; }
+            foreach (var t in _mobs.Values) { t.MovedAt = Now; t.BestAt = Now; t.Pose = null; t.FrozePose = null; t.Slides = 0; if (t.HuntSince >= 0) t.HuntSince = Now; }
             return;
         }
         foreach (var e in Enemy.All.Where(x => IsInstanceValid(x) && x.Visible && x.Active && x.GlobalPosition.DistanceSquaredTo(me) < 45f * 45f).OrderBy(x => x.GlobalPosition.DistanceSquaredTo(me)).Take(14))
@@ -345,12 +347,19 @@ public partial class AutoPlay
                 // not a failure to arrive: the hero teleported or is outrunning it (faster than ~3/4 of its speed), or a ranged kind is
                 // holding its range (archers and casters keep back on purpose: EnemyAi keep / range)
                 float range = e.Def.Range > 0 ? e.Def.Range : 20f;
-                if (heroJumped || heroSpd > e.Def.Spd * .75f || (e.Def.Ranged != null && dist <= range + 2f)) { m.Best = dist; m.BestAt = Now; }
+                // nor one queued behind a crowd: three or more others already round the hero (a big Giant Spider behind skeletons and
+                // hounds in a dungeon corridor, round 14)
+                if (crowd < 0) crowd = Enemy.All.Count(x => IsInstanceValid(x) && !x.Dead && x.Active && x.Hunting && Flat(x.GlobalPosition - me) < 4f);
+                if (heroJumped || heroSpd > e.Def.Spd * .75f || (e.Def.Ranged != null && dist <= range + 2f) || (crowd >= 3 && dist < 12f)) { m.Best = dist; m.BestAt = Now; }
                 // frozen: hunting, away from the hero, has not moved for 5 s and its pose is still (a pose the level of detail holds,
                 // out of the picture, does not count: EnemyLod.cs PoseHeld)
                 if (dist > 4.5f && Now - m.MovedAt > 5 && !m.Told && !e.Def.Boss && !e.PoseHeld)
                 {
-                    var pose = e.PoseSample(); bool still = m.Pose != null && PoseDiff(m.Pose, pose) < 1e-4f; m.Pose = pose; m.PosePos = pos;
+                    // still over 1.5 s, not between two samples a quarter second apart: the held last frames of an attack clip (a Wraith
+                    // between its shots, round 14) are a moment, not a freeze
+                    var pose = e.PoseSample(); bool still = false;
+                    if (m.FrozePose == null || PoseDiff(m.FrozePose, pose) >= 1e-4f) { m.FrozePose = pose; m.FrozeAt = Now; }
+                    else still = Now - m.FrozeAt >= 1.5;
                     if (still) { m.Told = true; Issue("medium", "monster_frozen", $"{nm} is hunting the hero {dist:0} m away but has not moved or animated for {Now - m.MovedAt:0} s ({e.LodDebug}, clip '{e.GaitClip}')", shotOk: true); }
                 }
                 // never arrives: hunting 14 s, still far, no closer for 10 s (stuck on a wall, a slope, water)

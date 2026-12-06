@@ -120,10 +120,53 @@ public static class InteractFocus
                 if (view.LengthSquared() > 1e-4f) a = Mathf.Min(a, Mathf.RadToDeg(view.AngleTo(flat)));
                 if (a > lim) continue;
             }
-            if (_los && Blocked(p, head, npc, .7f)) continue;
+            // line of sight: within 1.6 m no wall fits between two bodies (a block is 1 m, plus both bodies' radii), and a door frame,
+            // a counter edge or a sign there blocked the rays to a guard the hero faced at 1.5 m (autoplay round 14); up to 2.2 m a hit
+            // in the far half of the way still counts as her
+            if (_los && fd > 1.6f && Blocked(p, head, npc, Mathf.Max(.7f, fd * .5f))) continue;
             if (d < bd) { bd = d; best = npc; }
         }
         return best;
+    }
+
+    /// <summary>For the autoplay report when Interact misses a thing: the hero's and camera's yaw, the flat angles to it, what the
+    /// crosshair ray hit, and every candidate in range with its angles, line of sight and whether it would pass.</summary>
+    public static string Explain(Player p, Node3D target)
+    {
+        Cfg();
+        var hero = p.GlobalPosition; var head = hero + new Vector3(0, 1.35f, 0); var face = p.Facing();
+        Vector3 camFrom = head, dir = face; bool fp = true;
+        if (p.Rig != null && GodotObject.IsInstanceValid(p.Rig))
+        {
+            var cam = p.Rig.Camera; var vp = cam.GetViewport();
+            if (vp != null) { var mid = BlockAim.Reticle(vp); camFrom = cam.ProjectRayOrigin(mid); dir = cam.ProjectRayNormal(mid).Normalized(); fp = p.Rig.FirstPerson; }
+        }
+        static float Yaw(Vector3 v) => Mathf.RadToDeg(Mathf.Atan2(v.X, v.Z));
+        var sb = new System.Text.StringBuilder();
+        var tf = new Vector3(target.GlobalPosition.X - hero.X, 0, target.GlobalPosition.Z - hero.Z);
+        sb.Append($"hero yaw {Yaw(face):0}, camera yaw {Yaw(dir):0} (pitch {Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(dir.Y, -1, 1))):0}), to it {Yaw(tf):0} at {tf.Length():0.0} m flat; ");
+        // the crosshair ray
+        var q = PhysicsRayQueryParameters3D.Create(camFrom, camFrom + dir * (camFrom.DistanceTo(hero) + _range + 1f));
+        q.Exclude = new Godot.Collections.Array<Rid> { p.GetRid() }; q.CollideWithAreas = true;
+        var hit = p.GetWorld3D().DirectSpaceState.IntersectRay(q);
+        if (hit.Count == 0) sb.Append("crosshair: nothing; ");
+        else { var hn = hit["collider"].As<GodotObject>() as Node; var hp = (Vector3)hit["position"]; sb.Append($"crosshair: {hn?.GetType().Name} '{hn?.Name}' under '{hn?.GetParent()?.Name}' {hp.DistanceTo(hero):0.0} m from the hero; "); }
+        sb.Append("candidates:");
+        int n = 0;
+        foreach (var node in p.GetTree().GetNodesInGroup("interact"))
+        {
+            if (node is not Node3D n3 || node is not IInteractable it) continue;
+            var at = n3.GlobalPosition; float d = at.DistanceTo(hero); if (d >= _range + 1f) continue;
+            var flat = new Vector3(at.X - hero.X, 0, at.Z - hero.Z); float fd = flat.Length();
+            float faceAng = fd < .05f ? 0f : Mathf.RadToDeg(face.AngleTo(flat));
+            var vflat = new Vector3(dir.X, 0, dir.Z); float viewFlat = fd < .05f || vflat.LengthSquared() < 1e-4f ? 0f : Mathf.RadToDeg(vflat.AngleTo(flat));
+            float viewAng = ViewAngle(camFrom, dir, at, hero, fd);
+            bool blocked = _los && Blocked(p, head, n3, n3 is Npc ? .7f : .35f);
+            sb.Append($" [{n3.Name}{(n3 == target ? "*" : "")} {d:0.0} m, face {faceAng:0}, view {viewAng:0} (flat {viewFlat:0}), {(blocked ? "blocked" : "seen")}{(n3.IsVisibleInTree() ? "" : ", hidden")}{(it.CanInteract ? "" : ", cannot")}{(d >= _range ? ", out of range" : "")}]");
+            if (++n >= 8) break;
+        }
+        sb.Append($"; picked: {Current?.Name ?? "nothing"}{(ByCrosshair ? " (crosshair)" : "")}; first person {fp}");
+        return sb.ToString();
     }
     static float _npcFace = 35f;
 

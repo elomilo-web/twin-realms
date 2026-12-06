@@ -32,6 +32,8 @@ public partial class AutoPlay
     }
 
     /// <summary>Fights one foe until it dies, the hero dies, or the time is up. style: "mix" (everything), "melee" (no skills), "skills".</summary>
+    /// <summary>A fight is on (Fight running): the hero_stuck detector holds off (bodies, swings and staggers hold the hero by design).</summary>
+    public bool FightOn;
     public async Task<bool> Fight(Enemy e, float timeout = 40f, string style = "mix")
     {
         if (!IsInstanceValid(e)) return true;
@@ -46,6 +48,7 @@ public partial class AutoPlay
             return true;
         }
         Timeline($"fight {name} (level {e.Level}, {e.Hp:0}/{e.MaxHp:0} hp) style {style}");
+        FightOn = true;
         try
         {
             while (t < timeout)
@@ -66,7 +69,10 @@ public partial class AutoPlay
                 {
                     Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
                     Timeline($"fight {name}: {bodyAhead.Def.N} stands in the way; striking it");
-                    TurnToward(bodyAhead.GlobalPosition, 1f); t += await LightChain(3); approachStuck = 0; stuckStage = 0; continue;
+                    TurnToward(bodyAhead.GlobalPosition, 1f); t += await LightChain(3); approachStuck = 0; stuckStage = 0;
+                    lastHit = t;   // swings at a blocker are not 'attacks on the target without damage' (round 14: a slime in the way)
+                    lastHit = t;   // swings at a blocker are not attacks on the foe without damage
+                    continue;
                 }
                 if (d > reach && bodyAhead == null)
                 {
@@ -108,6 +114,9 @@ public partial class AutoPlay
                     continue;
                 }
                 Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
+                // in reach: face the foe fully before the swing (the .6 turn above left a goblin beside or below the hero swung past, round 14)
+                if (IsInstanceValid(e)) { TurnToward(e.GlobalPosition, 1f); await Frame(); if (IsInstanceValid(e)) TurnToward(e.GlobalPosition, 1f); }
+                if (!IsInstanceValid(e) || e.Dead) break;
                 if (RangedHero && d < 4f) { Hold(Inputs.Back, true); await Wait(.35f); Hold(Inputs.Back, false); t += .35f; }
                 double r = Rng.NextDouble(); float spent;
                 if (style == "skills" || (style == "mix" && r < .22)) spent = await UseSomeSkill(e);
@@ -127,7 +136,7 @@ public partial class AutoPlay
                 }
             }
         }
-        finally { ReleaseAll(); if (locked && Targeting.Current != null) Targeting.Clear(); }
+        finally { FightOn = false; ReleaseAll(); if (locked && Targeting.Current != null) Targeting.Clear(); }
         bool dead = !IsInstanceValid(e) || e.Dead || e.Hp <= 0;
         if (dead) Kills++;
         Timeline($"fight {name}: {(dead ? "killed" : "not killed")} in {t:0} s, hero hp {myHp0:0} -> {(HasHero ? P.Hp : 0):0}, kills {kills0} -> {Game.D.Kills}");

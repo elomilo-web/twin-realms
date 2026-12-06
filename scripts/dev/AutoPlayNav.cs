@@ -91,6 +91,17 @@ public partial class AutoPlay
                 goal = goalF(); var to = goal - P.GlobalPosition; float d = Dist(to);   // (3D when the goal is over 2 m above or below)
                 if (d < arrive) return true;
                 if (Ui.AnyOpen && Ui.InGame) { Ui.I!.Close(); }
+                // a monster hunting the hero right beside the way (a bandit camp's crowd, round 14: held 3 s among their bodies): cleared
+                // first, as a player would, then the walk goes on (not inside a fight: Fight walks with MoveTo itself)
+                if (!FightOn && Left > 15f && NearestFoe(3.5f, x => x.Hunting && x.Hp > 0 && !x.Dead) is { } biter)
+                {
+                    Hold(Inputs.Forward, false); Hold(Inputs.Sprint, false);
+                    Timeline($"walking to {(label == "" ? "a goal" : label)}: {biter.Def.N} attacks on the way; fighting it");
+                    double f0 = Now; await Fight(biter, Mathf.Min(20f, Left - 10f), "mix"); t += (float)(Now - f0);
+                    last = P.GlobalPosition; gBest = Dist(goalF() - P.GlobalPosition); gT = 0; wpIdx = -1; way = null; wayAgain = 0;
+                    if (!HasHero || P.Dead) return false;
+                    continue;
+                }
                 if (wantWay && d > 3f && (way == null && wayAgain <= 0 || way != null && Flat(goal - wayGoal) > 3f))
                 {
                     if (d < dMark - 2f) { dMark = d; replans = 0; }
@@ -373,7 +384,7 @@ public partial class AutoPlay
         for (int hop = 0; hop < 2 && IsInstanceValid(thing); hop++)
         {
             if (got || Flat(thing.GlobalPosition - P.GlobalPosition) <= 4f) break;
-            var tp = thing.GlobalPosition; var to = ClearSpot(tp, 2f);
+            var tp = thing.GlobalPosition; var to = StandSpot(thing) ?? ClearSpot(tp, 2f);   // a free standing spot within 2 m (round 14: landed, then 4.6 m away)
             await Hop(to, "could not walk to " + label);
             if (!IsInstanceValid(thing)) return false;
             var np = thing.GlobalPosition;
@@ -381,40 +392,80 @@ public partial class AutoPlay
             if (!thing.IsVisibleInTree()) { Timeline($"{label}: hidden (asleep or indoors by its schedule): not used"); return false; }
             if (Flat(np - tp) < 4f) break;
         }
-        if (IsInstanceValid(thing) && Dist(thing.GlobalPosition - P.GlobalPosition) > arrive + .4f)   // (a short-cut lands a little off: the last steps on foot)
+        // the last steps on foot only when the short-cut landed out of reach: walking round a node from 2 m away took the hero 4.6 m off
+        // (round 14); in reach, the steps below turn to it
+        if (IsInstanceValid(thing) && Dist(thing.GlobalPosition - P.GlobalPosition) > Mathf.Max(arrive + .4f, 2.6f))
             await MoveTo(() => IsInstanceValid(thing) ? thing.GlobalPosition : P.GlobalPosition, arrive, 8f, shortcut: false, label: label, report: false);
-        if (!IsInstanceValid(thing)) return false;
+        // every await below may free the thing (a pad that unloads the dungeon when stepped on, a node gathered by a pet): it is checked
+        // after each one (round 14: ObjectDisposedException on the exit pad ended the dungeon phase)
+        if (!IsInstanceValid(thing) || (done != null && done())) return done == null || done();
+        var standAt = P.GlobalPosition;
         for (int k = 0; k < 4; k++)
         {
-            if (!IsInstanceValid(thing)) return false;
+            if (!IsInstanceValid(thing)) return done == null || done();
             // the reticle's ray onto the thing's own middle (its mesh bounds), a few passes as the camera settles: aiming over a low node
             // let the ray land on a berry bush behind it (round 2, shot 0123)
             var aim = AimPoint(thing);
             for (int i = 0; i < 8; i++) { TurnToward(aim, .5f); await Wait(.03f); }
             for (int i = 0; i < 3; i++) { LookAtPoint(aim); await Wait(.08f); }
+            if (!IsInstanceValid(thing)) return done == null || done();
             var foc = InteractFocus.Current;
-            bool mine = foc != null && (foc == thing || thing.IsAncestorOf(foc) || foc.IsAncestorOf(thing));
+            bool mine = foc != null && IsInstanceValid(foc) && (foc == thing || thing.IsAncestorOf(foc) || foc.IsAncestorOf(thing));
             if (mine)
             {
+                string prompt = (thing as IInteractable)?.Prompt ?? "";
                 await TapA(Inputs.Use);
                 bool ok = done == null || await Until(done, 3f);
                 SetPitch(-.25f);
-                if (!ok) Issue("medium", "interact_no_effect", $"Interact on {label} ({(thing as IInteractable)?.Prompt}) did nothing visible within 3 s", shotOk: true);
+                if (!ok) Issue("medium", "interact_no_effect", $"Interact on {label} ({prompt}) did nothing visible within 3 s", shotOk: true);
                 return ok;
             }
-            // not picked: a step closer (or around it) and try again
+            // not picked: a step closer (or around it) and try again; never walked out of reach (back to where it began if so)
             await StepToward(thing.GlobalPosition, k % 2 == 0 ? .5f : .3f, k >= 2);
+            if (!IsInstanceValid(thing)) return done == null || done();
+            if (Dist(thing.GlobalPosition - P.GlobalPosition) > 3f && Dist(thing.GlobalPosition - standAt) <= 3f) await Hop(standAt + Vector3.Up * .2f, $"back in reach of {label}");
         }
         SetPitch(-.25f);
+        if (!IsInstanceValid(thing)) return done == null || done();
         float far = Dist(thing.GlobalPosition - P.GlobalPosition);
         if (far > 3.4f)   // (InteractFocus range, data default 3.4 m)
         {   // out of Interact's reach: not a focus miss, and not used from where a player could not use it
             Issue("medium", "interact_out_of_reach", $"could not get within reach of {label} ({far:0.0} m away after walking and a short-cut)", shotOk: true);
             return false;
         }
-        Issue("medium", "interact_focus_miss", $"standing at {label} ({Flat(thing.GlobalPosition - P.GlobalPosition):0.0} m), facing it, Interact never picked it (focus: {(InteractFocus.Current?.Name ?? "nothing")}); used it directly", shotOk: true);
+        Issue("medium", "interact_focus_miss", $"standing at {label} ({Flat(thing.GlobalPosition - P.GlobalPosition):0.0} m), facing it, Interact never picked it (focus: {(InteractFocus.Current?.Name ?? "nothing")}); used it directly. {InteractFocus.Explain(P, thing)}", shotOk: true);
         if (thing is IInteractable it && it.CanInteract) { it.Interact(); return done == null || await Until(done, 3f); }
         return false;
+    }
+
+    /// <summary>A free spot to stand within 2 m of a thing (rings of 0.9 / 1.3 / 1.8 m, 12 headings): floor under it near the thing's
+    /// height, room for the hero's body, and a clear line to the thing. Null when there is none.</summary>
+    Vector3? StandSpot(Node3D thing)
+    {
+        var space = P.GetWorld3D().DirectSpaceState; var at = thing.GlobalPosition;
+        var ex = new Godot.Collections.Array<Rid> { P.GetRid() };
+        var body = new CapsuleShape3D { Radius = .35f, Height = 1.6f };
+        int start = Rng.Next(12);
+        foreach (float r in new[] { 1.3f, .9f, 1.8f })
+            for (int i = 0; i < 12; i++)
+            {
+                float a = (start + i) * Mathf.Tau / 12f; var xz = at + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
+                var dq = PhysicsRayQueryParameters3D.Create(xz + Vector3.Up * 2.5f, xz + Vector3.Down * 3f, 1, ex);
+                var g = space.IntersectRay(dq); if (g.Count == 0) continue;
+                var floor = (Vector3)g["position"]; if (Mathf.Abs(floor.Y - at.Y) > 1.6f) continue;
+                if (!Dungeon.Active && Lands.WaterAt(floor.X, floor.Z) > floor.Y + .3f) continue;
+                var sq = new PhysicsShapeQueryParameters3D { Shape = body, Transform = new Transform3D(Basis.Identity, floor + Vector3.Up * 1.05f), Exclude = ex };
+                if (space.IntersectShape(sq, 1).Count > 0) continue;
+                var lq = PhysicsRayQueryParameters3D.Create(floor + Vector3.Up * 1.3f, at + Vector3.Up * .5f, 1, ex);
+                var lh = space.IntersectRay(lq);
+                if (lh.Count > 0)
+                {
+                    bool own = false; for (Node? n = lh["collider"].As<GodotObject>() as Node; n != null && !own; n = n.GetParent()) own = n == thing;
+                    if (!own && ((Vector3)lh["position"]).DistanceTo(at + Vector3.Up * .5f) > .5f) continue;
+                }
+                return floor + Vector3.Up * .15f;
+            }
+        return null;
     }
     /// <summary>The middle of a thing's visible meshes (world space), else its origin plus 0.4 m.</summary>
     static Vector3 AimPoint(Node3D thing)

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -281,6 +281,20 @@ public partial class AutoPlay
         finally { Game.D.HpPot += pots; }
     }
 
+    /// <summary>One step of a phase whose nodes may be freed under it (a pad that unloads the dungeon, a floor that is rebuilt): a freed
+    /// node ends the step, not the phase (round 14: ObjectDisposedException 'Pad' ended the dungeon phase). 'after' says whether the step
+    /// got there anyway.</summary>
+    async Task<bool> Guarded(string what, Func<Task<bool>> step, Func<bool>? after = null)
+    {
+        try { return await step(); }
+        catch (ObjectDisposedException ex) { Timeline($"{what}: a node was freed under the step ({ex.ObjectName}); step ended"); return after?.Invoke() ?? false; }
+    }
+    async Task Guarded(string what, Func<Task> step)
+    {
+        try { await step(); }
+        catch (ObjectDisposedException ex) { Timeline($"{what}: a node was freed under the step ({ex.ObjectName}); step ended"); }
+    }
+
     // ================================================================ dungeon: by its door, through the floor to the boss, down, out
     async Task PhaseDungeon()
     {
@@ -291,21 +305,21 @@ public partial class AutoPlay
         if (!await UseThing(door, "the dungeon door " + door.Title, () => Dungeon.Active, arrive: 2.2f, timeout: 60f)) { Issue("high", "dungeon_enter_failed", $"Interact on the door of {door.Title} did not enter the dungeon", shotOk: true); return; }
         Quiet(60); await Landed("dungeon entry");
         Timeline($"in dungeon {Dungeon.Key} depth {Dungeon.Depth} after {Now - t0:0.0} s"); await Shot("dungeon_in");
-        await ClearFloor(Left * .55f);
+        await Guarded("clearing the floor", () => ClearFloor(Left * .55f));
         // down: the descend pad (after the boss) to the next floor
-        var down = GetTree().GetNodesInGroup("interact").OfType<Pad>().Where(p => p.Down && IsInstanceValid(p)).FirstOrDefault();
+        var down = GetTree().GetNodesInGroup("interact").OfType<Pad>().Where(p => IsInstanceValid(p) && p.Down).FirstOrDefault();
         if (down != null && Left > 40)
         {
             int depth0 = Dungeon.Depth;
-            if (await UseThing(down, "the descend pad", () => Dungeon.Depth > depth0, timeout: 60f)) { Quiet(60); await Landed("descend pad"); await Shot("dungeon_depth" + Dungeon.Depth); Did($"descended to depth {Dungeon.Depth}"); await ClearFloor(Math.Min(40f, Left - 30f), bossToo: false); }
+            if (await Guarded("the descend pad", () => UseThing(down, "the descend pad", () => Dungeon.Depth > depth0, timeout: 60f), () => Dungeon.Depth > depth0)) { Quiet(60); await Landed("descend pad"); await Shot("dungeon_depth" + Dungeon.Depth); Did($"descended to depth {Dungeon.Depth}"); await ClearFloor(Math.Min(40f, Left - 30f), bossToo: false); }
             else Issue("medium", "descend_failed", "Interact on the descend pad did not go down", shotOk: true);
         }
         else if (Dungeon.Active) Timeline("no descend pad (the boss still lives)");
         // out by the exit pad
-        var exit = GetTree().GetNodesInGroup("interact").OfType<Pad>().Where(p => !p.Down && IsInstanceValid(p)).OrderBy(p => p.GlobalPosition.DistanceSquaredTo(P.GlobalPosition)).FirstOrDefault();
+        var exit = GetTree().GetNodesInGroup("interact").OfType<Pad>().Where(p => IsInstanceValid(p) && !p.Down).OrderBy(p => p.GlobalPosition.DistanceSquaredTo(P.GlobalPosition)).FirstOrDefault();
         if (exit != null && Dungeon.Active && Left > 15)
         {
-            if (await UseThing(exit, "the exit pad", () => !Dungeon.Active, timeout: Math.Max(10f, Left - 10f))) { await Landed("exit pad"); Did("left by the exit pad"); }
+            if (await Guarded("the exit pad", () => UseThing(exit, "the exit pad", () => !Dungeon.Active, timeout: Math.Max(10f, Left - 10f)), () => !Dungeon.Active)) { await Landed("exit pad"); Did("left by the exit pad"); }
         }
         if (Dungeon.Active) { Timeline("leaving the dungeon by code (time)"); Dungeon.Leave(false); await Landed("dungeon leave"); }
     }

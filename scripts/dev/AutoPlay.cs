@@ -231,12 +231,18 @@ public partial class AutoPlay : Node
     {
         try
         {
+            // (latest is written only when a run ends; while a run goes on it still holds the run before. A file in it held open by a
+            // viewer made the whole-folder delete throw and left latest stale (round 14): now each old file is removed on its own,
+            // one that cannot be is skipped, and every new file is written over whatever is there)
             string root = ProjectSettings.GlobalizePath("res://") + "bot_out/autoplay/", latest = root + "latest/";
-            if (System.IO.Directory.Exists(latest)) System.IO.Directory.Delete(latest, true);
             System.IO.Directory.CreateDirectory(latest + "shots");
-            foreach (var f in System.IO.Directory.GetFiles(Dir)) System.IO.File.Copy(f, latest + System.IO.Path.GetFileName(f), true);
-            foreach (var f in System.IO.Directory.GetFiles(Dir + "shots")) System.IO.File.Copy(f, latest + "shots/" + System.IO.Path.GetFileName(f), true);
-            System.IO.File.WriteAllText(root + "latest.txt", RunName + "\n");
+            int stuck = 0;
+            foreach (var f in System.IO.Directory.GetFiles(latest, "*", System.IO.SearchOption.AllDirectories)) { try { System.IO.File.Delete(f); } catch { stuck++; } }
+            int failed = 0;
+            foreach (var f in System.IO.Directory.GetFiles(Dir)) { try { System.IO.File.Copy(f, latest + System.IO.Path.GetFileName(f), true); } catch { failed++; } }
+            foreach (var f in System.IO.Directory.GetFiles(Dir + "shots")) { try { System.IO.File.Copy(f, latest + "shots/" + System.IO.Path.GetFileName(f), true); } catch { failed++; } }
+            System.IO.File.WriteAllText(root + "latest.txt", RunName + (failed > 0 || stuck > 0 ? $"\n(latest is partial: {failed} files could not be copied, {stuck} old files were held open; the full run is in {RunName}/)" : "") + "\n");
+            if (failed > 0 || stuck > 0) GD.PrintErr($"[AUTOPLAY] latest: {failed} copies failed, {stuck} old files held open");
         }
         catch (Exception e) { GD.PrintErr("[AUTOPLAY] copying to latest failed: " + e.Message); }
     }

@@ -126,13 +126,13 @@ public partial class AutoPlay
 
     // ================================================================ move
     /// <summary>Why a held move key may rightly not move the hero now (a swing, a stagger, a stun, a hunting monster within 6 m), else null.</summary>
-    string? MoveExcuse()
+    string? MoveExcuse(float foeR = 6f)
     {
         if (!HasHero) return "no hero";
         if (P.Staggered) return "staggered";
         if (P.Busy) return "attacking or casting";
         if (P.Statuses.Stunned) return "stunned";
-        var near = NearestFoe(6f, e => e.Hunting);
+        var near = NearestFoe(foeR, e => e.Hunting);
         return near != null ? $"{near.Def.N} hunting {Flat(near.GlobalPosition - P.GlobalPosition):0.0} m away" : null;
     }
 

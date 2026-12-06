@@ -133,6 +133,9 @@ public partial class Player
     {
         if (!UsableBlockAimed()) return false;
         if (best is not Npc || Aim() is not { } t) return true;
+        // a person within 2.2 m (flat) that the focus picked always keeps Interact: a guard standing in a doorway put the door block a
+        // hair nearer than her middle (autoplay round 14, Guard Elsie Marrow at 1.5 m)
+        if (new Vector2(best.GlobalPosition.X - GlobalPosition.X, best.GlobalPosition.Z - GlobalPosition.Z).Length() <= 2.2f) return false;
         float blockD = (Blocks.Centre(t.b) - (GlobalPosition + Vector3.Up)).Length(), npcD = (best.GlobalPosition + Vector3.Up - (GlobalPosition + Vector3.Up)).Length();
         return blockD < npcD - .3f;
     }
