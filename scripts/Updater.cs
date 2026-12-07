@@ -135,7 +135,7 @@ public partial class Ui
         if (logo != null) top.AddChild(new TextureRect { Texture = logo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect, CustomMinimumSize = new Vector2(380, 110) });
         else
         {
-            var t = Lbl("TWIN REALMS", 48, new Color(.78f, .62f, .30f), top); t.AddThemeConstantOverride("outline_size", 8); t.AddThemeColorOverride("font_outline_color", new Color(.08f, .04f, .02f));
+            var t = Lbl("TWIN REALMS", 48, new Color(.96f, .96f, .95f), top); t.AddThemeConstantOverride("outline_size", 8); t.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, .8f));
             t.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 6 });
         }
         top.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
@@ -164,7 +164,7 @@ public partial class Ui
         _lnStatus.MaxLinesVisible = 2; _lnStatus.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _lnStatus.MouseFilter = Control.MouseFilterEnum.Stop;   // a long error grew the bottom card off a short window; the full text is its tooltip (the login card says it too)
         _lnBar = new ProgressBar { MinValue = 0, MaxValue = 100, CustomMinimumSize = new Vector2(0, 20), ShowPercentage = true }; sv.AddChild(_lnBar);
         _lnBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(.03f, .02f, .02f, .9f), new Color(.45f, .36f, .18f), 1, 2, 2));
-        _lnBar.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(.72f, .52f, .16f), new Color(.9f, .72f, .3f), 0, 2, 2));
+        _lnBar.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(.92f, .93f, .95f), new Color(1f, 1f, 1f), 0, 2, 2));
         _lnBar.AddThemeColorOverride("font_color", Colors.White); _lnBar.AddThemeFontSizeOverride("font_size", 14);
         _lnRetry = Btn("Try again", StartCheck); _lnRetry.Visible = false; bh.AddChild(_lnRetry);
         _lnOffline = Btn("PLAY OFFLINE", PlayOffline); _lnOffline.CustomMinimumSize = new Vector2(190, 60); _lnOffline.TooltipText = "Your heroes on this computer, and Multiplayer (host or join friends)."; bh.AddChild(_lnOffline);

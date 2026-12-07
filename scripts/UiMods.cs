@@ -18,7 +18,7 @@ public partial class Ui
     public void OpenMods()
     {
         SkillRunes.Load(); var d = Game.D;
-        var v = Frame("mods", "Skill Runes", new Vector2(1120, 640), OpenMods); HideInfo();
+        var v = Frame("mods", "Skill Runes", new Vector2(912, 688), OpenMods); HideInfo();   // 2026-12-07 mockup (was 1120 x 640; the Skills button left)
         var list = SkillRunes.All.Where(r => r.Attack == (_runeKind == "attack")).ToList();
         if (_modSel == "" || SkillRunes.Get(_modSel) is not { } cur || cur.Attack != (_runeKind == "attack"))
             _modSel = list.FirstOrDefault(r => SkillRunes.Have(r.Id) > 0)?.Id ?? list.FirstOrDefault()?.Id ?? "";
@@ -33,12 +33,12 @@ public partial class Ui
             if (_runeKind == id) { b.AddThemeColorOverride("font_color", UiTheme.Highlight); b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonHover, UiTheme.Highlight, 1, 10, 4, 0)); }
             top.AddChild(b);
         }
-        top.AddChild(Btn($"Skills ({Inputs.KeyOf(Inputs.SkillsUi)})", OpenSkills, true));
+
         top.AddChild(Btn($"Basic attacks ({Inputs.KeyOf(Inputs.AttacksUi)})", () => OpenAttacks(null), true));
         var hint = Lbl("Carve runes at a Rune Table. Taking a rune out of a slot puts it back in your pack.", 13, Dim, top); hint.VerticalAlignment = VerticalAlignment.Center; hint.CustomMinimumSize = new Vector2(0, UiTheme.CtlH);
 
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 14); v.AddChild(cols);
-        var sc = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(620, 300), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; cols.AddChild(sc);
+        var sc = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(480, 300), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; cols.AddChild(sc);
         var lv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; lv.AddThemeConstantOverride("separation", 4); sc.AddChild(lv);
         foreach (var fam in list.GroupBy(r => r.FamilyName))
         {
@@ -56,7 +56,7 @@ public partial class Ui
 
         // ---- right: the selected rune
         var sel = SkillRunes.Get(_modSel);
-        var right = new PanelContainer { CustomMinimumSize = new Vector2(320, 0) }; right.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(.05f, .045f, .04f, .9f), (sel?.Col ?? UiTheme.AccentSoft) with { A = .7f }, 1, 14, 10, 0)); cols.AddChild(right);
+        var right = new PanelContainer { CustomMinimumSize = new Vector2(372, 0) }; right.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0f, 0f, 0f, .45f), (sel?.Col ?? UiTheme.AccentSoft) with { A = .7f }, 1, 14, 10, 0)); cols.AddChild(right);
         var rv = new VBoxContainer(); rv.AddThemeConstantOverride("separation", 6); right.AddChild(rv);
         if (sel == null) { Row(rv, "No runes.", Dim, 14); return; }
         var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 10); rv.AddChild(head);

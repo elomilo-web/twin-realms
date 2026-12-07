@@ -19,7 +19,7 @@ public partial class Ui
         var d = Game.D;
         if (wt != null) _atkWt = wt; if (_atkWt == "" || !Attacks.HasStyle(_atkWt)) _atkWt = Attacks.HasStyle(d.WType()) ? d.WType() : "sword";
         string w = _atkWt; var b = Attacks.Build(w); var wd = Weapons.Get(w);
-        var v = Frame("attacks", "Basic Attacks", new Vector2(1100, 660), () => OpenAttacks(null));
+        var v = Frame("attacks", "Basic Attacks", new Vector2(936, 560), () => OpenAttacks(null));   // 2026-12-07 mockup (was 1100 x 660)
         var top = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; v.AddChild(top); top.AddThemeConstantOverride("separation", 20);
         Lbl($"Skill points: {d.RankPts}", 18, d.RankPts > 0 ? Gold : Dim, top);
         var tip = Lbl($"The equipped weapon's attack runs on {Inputs.KeyOf(Inputs.Attack)}: taps walk the chain left to right, holding keeps it going. {Inputs.KeyOf(Inputs.Heavy)} is the heavy attack.", 14, Dim, top); tip.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; tip.AutowrapMode = TextServer.AutowrapMode.WordSmart; tip.CustomMinimumSize = new Vector2(200, 0);

@@ -11,7 +11,7 @@ namespace TwinRealms;
 /// even on a small cell).</summary>
 public partial class RecipeSlot : Control
 {
-    public string Icon = ""; public Color Frame = new(.55f, .46f, .3f); public Color? Cube; public int Tier; public int Badge; public bool Dimmed;
+    public string Icon = ""; public Color Frame = new(.5f, .52f, .56f); public Color? Cube; public int Tier; public int Badge; public bool Dimmed;
     public string Preview = "", Caption = ""; public bool ForceCaption;
     public override void _Draw()
     {
@@ -152,7 +152,7 @@ public partial class Ui
     {
         // the picture, and the name on the cell itself (the smith's, repair and forge windows show only "have / need" under it)
         var m = GatherDb.Mat(id);
-        if (id.StartsWith("blk_") && Blocks.Exists(id[4..])) return new RecipeSlot { Cube = Blocks.Tint(Blocks.Def(Blocks.Id(id[4..]))), Frame = new Color(.55f, .46f, .3f), Preview = "mat:" + id, Caption = m.Name, ForceCaption = true, TooltipText = m.Name, CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Pass };
+        if (id.StartsWith("blk_") && Blocks.Exists(id[4..])) return new RecipeSlot { Cube = Blocks.Tint(Blocks.Def(Blocks.Id(id[4..]))), Frame = new Color(.5f, .52f, .56f), Preview = "mat:" + id, Caption = m.Name, ForceCaption = true, TooltipText = m.Name, CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Pass };
         return new RecipeSlot { Icon = m.Name, Frame = m.Col, Preview = "mat:" + id, Caption = m.Name, ForceCaption = true, TooltipText = m.Name, CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Pass };
     }
 

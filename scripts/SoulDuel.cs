@@ -455,7 +455,7 @@ public partial class SoulDuel : CanvasLayer
     Control _root = null!; PanelContainer _bottom = null!; Label _msg = null!; Card _mine = null!, _theirs = null!; VBoxContainer _menuBox = null!;
     string _menu = ""; bool _forfeitAsk;
     class Card { public Label Name = null!, Hp = null!, Focus = null!, St = null!, Team = null!; public ProgressBar Bar = null!; }
-    static readonly Color Parch = new(.89f, .83f, .70f), Gold = new(.85f, .68f, .32f), DimC = new(.6f, .58f, .52f);
+    static readonly Color Parch = new(.9f, .9f, .88f), Gold = new(1f, 1f, 1f), DimC = new(.6f, .62f, .64f);
 
     void BuildUi()
     {

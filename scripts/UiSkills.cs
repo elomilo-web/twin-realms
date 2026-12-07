@@ -62,12 +62,11 @@ public partial class Ui
     {
         var d = Game.D; Skills.GrantStarting(d);
         if (_selSkill == "" || Skills.Get(_selSkill) == null) { _selSkill = d.Bar.Length > 0 && !string.IsNullOrEmpty(d.Bar[0]) ? d.Bar[0] : "fire"; _openSocket = -1; }
-        var v = Frame("skills", "Skills", new Vector2(1080, 590), OpenSkills); HideInfo();   // F-41: was 1100 x 640
+        var v = Frame("skills", "Skills", new Vector2(920, 592), OpenSkills); HideInfo();   // 2026-12-07 mockup (F-41 had 1080 x 590)
 
-        // ---- top bar: points, filters, search, the other skill menus
+        // ---- top bar: filters, then the other skill menus right after them, then search (2026-12-07 mockup: the points chip is gone,
+        // Macros and the other menus follow the filters)
         var top = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; v.AddChild(top); top.AddThemeConstantOverride("h_separation", 6); top.AddThemeConstantOverride("v_separation", 4);
-        Chip(top, $"Skill points  {d.RankPts}", d.RankPts > 0);
-        top.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
         var filters = new[] { ("all", "All"), ("mine", "My paths"), ("spell", "Spells"), ("attack", "Weapon skills"), ("learned", "Learned"), ("learn", "Can learn") };
         PadTabs(filters.Select(f => ((Action)(() => { _skillFilter = f.Item1; OpenSkills(); }), _skillFilter == f.Item1)));   // LB / RB step through the filters
         foreach (var (id, label) in filters)
@@ -76,9 +75,11 @@ public partial class Ui
             if (_skillFilter == id) { b.AddThemeColorOverride("font_color", UiTheme.Highlight); b.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.ButtonHover, UiTheme.Highlight, 1, 10, 4, 0)); }
             top.AddChild(b);
         }
-        var search = new LineEdit { Text = _skillSearch, PlaceholderText = "Search skills...", CustomMinimumSize = new Vector2(150, UiTheme.CtlH) }; top.AddChild(search);
+        top.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
         top.AddChild(Btn($"Macros ({Inputs.KeyOf(Inputs.Macro1)} / {Inputs.KeyOf(Inputs.Macro2)})", OpenMacros, true));
+        top.AddChild(Btn($"Skill tree ({Inputs.KeyOf(Inputs.Tree)})", OpenTree, true));
         top.AddChild(Btn($"Skill runes ({Inputs.KeyOf(Inputs.ModsUi)})", OpenMods, true));
+        var search = new LineEdit { Text = _skillSearch, PlaceholderText = "Search skills...", CustomMinimumSize = new Vector2(150, UiTheme.CtlH) }; top.AddChild(search);
         { var sh = Lbl("Spellcraft: at a Skill Crafting Table", UiTheme.Tiny, Dim, top); sh.VerticalAlignment = VerticalAlignment.Center; sh.CustomMinimumSize = new Vector2(0, UiTheme.CtlH); sh.MouseFilter = Control.MouseFilterEnum.Stop; sh.TooltipText = "Spells and skills of your own are crafted only at a Skill Crafting Table: one stands at Dorrin's forge in Oakhaven, or craft one at a crafting table and place it in build mode."; }
         top.AddChild(Btn($"Basic attacks ({Inputs.KeyOf(Inputs.AttacksUi)})", () => OpenAttacks(null), true));
 
@@ -222,7 +223,7 @@ public partial class Ui
         if (!learned)
         {
             var pathWhy = ClassSkills.LockWhy(d, sk.Id);
-            var lb = Btn(d.Level < sk.Req ? $"Unlocks at level {sk.Req}" : pathWhy ?? $"Learn  ({sk.Cost} pt)", () => Do(Skills.Unlock(sk.Id), "Learned " + sk.Name)); lb.Disabled = d.Level < sk.Req || pathWhy != null || d.RankPts < sk.Cost; lb.CustomMinimumSize = new Vector2(130, 30); act.AddChild(lb);
+            var lb = Btn(d.Level < sk.Req ? $"Unlocks at level {sk.Req}" : pathWhy ?? $"Learn  ({sk.Cost} of your {d.RankPts} pt)",() => Do(Skills.Unlock(sk.Id), "Learned " + sk.Name)); lb.Disabled = d.Level < sk.Req || pathWhy != null || d.RankPts < sk.Cost; lb.CustomMinimumSize = new Vector2(130, 30); act.AddChild(lb);
             if (pathWhy != null) { lb.TooltipText = "Take nodes of this path in the skill tree (" + Inputs.KeyOf(Inputs.Tree) + "). Skills you already know are always kept."; act.AddChild(Btn($"Skill tree ({Inputs.KeyOf(Inputs.Tree)})", OpenTree, true)); }
         }
         else

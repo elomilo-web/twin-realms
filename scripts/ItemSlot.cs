@@ -109,7 +109,7 @@ public partial class ItemSlot : Control
             {
                 var p = new Vector2(r.Size.X - 6, sy + i * sstep); var g = GemDb.At(Item, i);
                 DrawCircle(p, 3.2f, new Color(0, 0, 0, .85f));
-                if (g != "") DrawCircle(p, 2.4f, GemDb.Col(g)); else DrawArc(p, 2.4f, 0, Mathf.Tau, 10, new Color(.75f, .65f, .45f, .8f), 1f, true);
+                if (g != "") DrawCircle(p, 2.4f, GemDb.Col(g)); else DrawArc(p, 2.4f, 0, Mathf.Tau, 10, new Color(.8f, .82f, .85f, .8f), 1f, true);
             }
         }
         else if (Gem != "")
@@ -121,10 +121,10 @@ public partial class ItemSlot : Control
         }
         else if (Socket)
         {
-            Inset(r, new Color(.55f, .46f, .3f), 0, false);
+            Inset(r, new Color(.5f, .52f, .56f), 0, false);
             var c = r.GetCenter(); float rr = Mathf.Min(r.Size.X, r.Size.Y) * .28f;
-            DrawCircle(c, rr, new Color(0, 0, 0, .75f)); DrawArc(c, rr, 0, Mathf.Tau, 24, new Color(.75f, .62f, .38f, .8f), 2f, true);
-            DrawArc(c, rr * .6f, 0, Mathf.Tau, 18, new Color(.75f, .62f, .38f, .3f), 1f, true);
+            DrawCircle(c, rr, new Color(0, 0, 0, .75f)); DrawArc(c, rr, 0, Mathf.Tau, 24, new Color(.82f, .84f, .88f, .8f), 2f, true);
+            DrawArc(c, rr * .6f, 0, Mathf.Tau, 18, new Color(.82f, .84f, .88f, .3f), 1f, true);
         }
         else if (IconId != "")
         {
@@ -134,7 +134,7 @@ public partial class ItemSlot : Control
         }
         else
         {
-            Inset(r, new Color(.55f, .46f, .3f), 0, false);
+            Inset(r, new Color(.5f, .52f, .56f), 0, false);
             if (Empty != "")
             {
                 Icons.Draw(this, Icons.ForItem(Empty, "sword"), Wide ? new Vector2(r.Size.Y * .5f + 4, r.Size.Y * .5f) : body.GetCenter(), Mathf.Min(body.Size.X, body.Size.Y) * .6f, .18f);

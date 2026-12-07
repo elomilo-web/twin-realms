@@ -231,14 +231,14 @@ public partial class Ui
             if (grp != null && grp.Contains("   ")) Lbl(grp, 12, UiTheme.Highlight, list);   // (a group with words after its name: its line; the chip says the name)
             bool ok = r.Blocked == null && CanPay(r.Cost), on = r == cur;
             var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
-            pc.AddThemeStyleboxOverride("panel", UiTheme.Box(ok ? new Color(.2f, .16f, .1f, .92f) : new Color(.07f, .06f, .06f, .85f), on ? UiTheme.Highlight : ok ? new Color(.55f, .46f, .3f, .8f) : new Color(.3f, .26f, .22f, .6f), on ? 2 : 1, 6, 4));
+            pc.AddThemeStyleboxOverride("panel", UiTheme.Box(ok ? new Color(1f, 1f, 1f, .08f) : new Color(0f, 0f, 0f, .45f), on ? UiTheme.Highlight : ok ? new Color(1f, 1f, 1f, .35f) : new Color(.3f, .26f, .22f, .6f), on ? 2 : 1, 6, 4));
             Tag(pc, r.Title + " " + r.Sub + " " + string.Join(" ", r.Cost.Keys.Select(k => GatherDb.Mat(k).Name)), ok);
             list.AddChild(pc);
             var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8); pc.AddChild(h);
             h.AddChild(new RecipeSlot { Icon = r.Icon, Preview = r.Preview, Cube = r.Cube, Frame = r.Col, Tier = r.Tier, Badge = r.Out, Dimmed = !ok, CustomMinimumSize = new Vector2(38, 38), MouseFilter = Control.MouseFilterEnum.Ignore });
             var tv = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; tv.AddThemeConstantOverride("separation", 0); h.AddChild(tv);
             var nl = Lbl(r.Title + (r.Shape != null ? "   (shaped)" : ""), 14, ok ? r.Col.Lightened(.2f) : Dim, tv); nl.ClipText = true; nl.CustomMinimumSize = new Vector2(100, 0); nl.MouseFilter = Control.MouseFilterEnum.Ignore;
-            var sum = Lbl(r.Cost.Count == 0 ? "no ingredients" : string.Join(", ", r.Cost.Select(kv => $"{kv.Value} {GatherDb.Mat(kv.Key).Name}")), 11, ok ? new Color(.82f, .74f, .55f) : new Color(.5f, .48f, .46f), tv); sum.ClipText = true; sum.CustomMinimumSize = new Vector2(100, 0); sum.MouseFilter = Control.MouseFilterEnum.Ignore;
+            var sum = Lbl(r.Cost.Count == 0 ? "no ingredients" : string.Join(", ", r.Cost.Select(kv => $"{kv.Value} {GatherDb.Mat(kv.Key).Name}")), 11, ok ? new Color(.85f, .86f, .88f) : new Color(.5f, .48f, .46f), tv); sum.ClipText = true; sum.CustomMinimumSize = new Vector2(100, 0); sum.MouseFilter = Control.MouseFilterEnum.Ignore;
             pc.GuiInput += e => { if (e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left) { Sfx.Play("click"); Fill(r); Re(); } };
         }
     }

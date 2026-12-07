@@ -338,7 +338,7 @@ public partial class FishingUi : Control
             {
                 float W = 460, H = 30; var o = mid - new Vector2(W / 2, 0);
                 DrawRect(new Rect2(o - new Vector2(14, 44), new Vector2(W + 28, H + 86)), new Color(.06f, .07f, .1f, .82f));
-                DrawRect(new Rect2(o - new Vector2(14, 44), new Vector2(W + 28, H + 86)), new Color(.75f, .62f, .38f, .9f), false, 2);
+                DrawRect(new Rect2(o - new Vector2(14, 44), new Vector2(W + 28, H + 86)), new Color(1f, 1f, 1f, .5f), false, 1.5f);
                 Text(F.Hooked?.Kind == "fish" ? "Something pulls hard..." : "Something heavy...", o + new Vector2(W / 2, -18), 18, new Color(.95f, .9f, .8f));
                 DrawRect(new Rect2(o, new Vector2(W, H)), new Color(.12f, .25f, .35f));
                 DrawRect(new Rect2(o + new Vector2(F.Zone * W, 0), new Vector2(F.ZoneW * W, H)), new Color(.35f, .85f, .45f, .75f));
@@ -354,7 +354,7 @@ public partial class FishingUi : Control
             case Fishing.St.Show when F.LastCatch != "" && F.ShowLeft > .9f:
             {
                 var c = new Vector2(sz.X / 2, sz.Y * .3f); var box = new Rect2(c - new Vector2(220, 46), new Vector2(440, 92));
-                DrawRect(box, new Color(.06f, .07f, .1f, .85f)); DrawRect(box, new Color(.75f, .62f, .38f, .9f), false, 2);
+                DrawRect(box, new Color(.02f, .02f, .03f, .8f)); DrawRect(box, new Color(1f, 1f, 1f, .5f), false, 1.5f);
                 Text("Caught!", c + new Vector2(30, -12), 22, new Color(1f, .85f, .4f));
                 Text(F.LastCatch, c + new Vector2(30, 20), 18, Colors.White);
                 Icons.Draw(this, F.LastIcon, c + new Vector2(-170, 0), 58);

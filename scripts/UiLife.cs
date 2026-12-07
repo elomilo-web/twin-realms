@@ -19,8 +19,7 @@ public partial class Ui
     {
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 4); parent.AddChild(row);
         Tabs(row, cur, ("char", "Attributes", OpenCharacterPanel), ("life", "Life skills", OpenLifeSkills), ("totals", "All bonuses", OpenTotals));
-        row.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
-        var d = Game.D; Chip(row, $"Attribute points  {d.AttrPts}", d.AttrPts > 0); Chip(row, $"Skill points  {d.RankPts}", d.RankPts > 0); Chip(row, $"Tree points  {d.SkillPts}", d.SkillPts > 0);
+        // (2026-12-07 mockup: no point chips here; Attribute points sits by the ATTRIBUTES heading of the Attributes tab)
         return row;
     }
 

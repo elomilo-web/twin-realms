@@ -373,7 +373,7 @@ public partial class Ui
         var dice = Btn("Random name", () => { }, true); dice.FocusMode = Control.FocusModeEnum.All; dice.TooltipText = "A random fantasy name"; dice.CustomMinimumSize = new Vector2(0, 34); nameRow.AddChild(dice);
         var why = Lbl("", 13, new Color(1f, .7f, .5f), foot); why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         var go = Btn("Begin the journey", CrBegin); go.FocusMode = Control.FocusModeEnum.All; go.CustomMinimumSize = new Vector2(0, 46); go.AddThemeFontSizeOverride("font_size", 20); foot.AddChild(go);
-        var gn = UiTheme.Box(new Color(.62f, .48f, .20f, .95f), Gold, 1, 12, 6, 6); var gh = UiTheme.Box(new Color(.80f, .64f, .28f, 1f), new Color(1f, .9f, .6f), 1, 12, 6, 10);
+        var gn = UiTheme.Box(new Color(1f, 1f, 1f, .16f), Gold, 1, 12, 6, 6); var gh = UiTheme.Box(new Color(1f, 1f, 1f, .3f), Colors.White, 1, 12, 6, 12);
         var gd = UiTheme.Box(new Color(.25f, .22f, .18f, .9f), Line with { A = .5f }, 1, 12, 6, 0);
         go.AddThemeStyleboxOverride("normal", gn); go.AddThemeStyleboxOverride("hover", gh); go.AddThemeStyleboxOverride("pressed", gn); go.AddThemeStyleboxOverride("focus", gh); go.AddThemeStyleboxOverride("disabled", gd);
         foreach (var cn in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" }) go.AddThemeColorOverride(cn, new Color(.08f, .05f, .02f));
@@ -433,6 +433,8 @@ public partial class CreatorPreview : Control
     PlayerStats? _want; bool _dirty, _drag, _kay; float _wait, _headY = 1.6f, _scale = 1f, _crown = 1.8f; int _headBone = -1;
     public float Yaw, Zoom, ZoomTo;
     public Func<InputEvent, bool>? Keys;
+    /// <summary>See-through background (set before it enters the tree): the title screen shows the selected hero over its dusk backdrop.</summary>
+    public bool Clear;
     static float P(string k, float d) => Creator.Num("preview", k, d);
 
     public override void _Ready()
@@ -450,6 +452,7 @@ public partial class CreatorPreview : Control
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Creator.Col("preview", "ambient", "8a8fa0"), AmbientLightEnergy = P("ambientEnergy", .55f),
             TonemapMode = Godot.Environment.ToneMapper.Filmic,
         };
+        if (Clear) { _vp.TransparentBg = true; env.BackgroundMode = Godot.Environment.BGMode.ClearColor; }
         _vp.AddChild(new WorldEnvironment { Environment = env });
         // the camera stands at -Z looking +Z (the hero faces -Z): key light from the camera's side and above, a cool fill, a rim from behind
         _vp.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-38, 150, 0), LightColor = Creator.Col("preview", "key", "fff0dc"), LightEnergy = P("keyEnergy", 1.35f), ShadowEnabled = true });

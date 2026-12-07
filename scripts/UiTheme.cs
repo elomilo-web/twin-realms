@@ -3,7 +3,7 @@ using D = TwinRealms.UiTheme.Depth;
 
 namespace TwinRealms;
 
-/// <summary>Menu colours and sizes for the sci-fi "system window" look. Loaded from data/ui_theme.json.</summary>
+/// <summary>Menu colours and sizes (since 2026-12-07 the see-through black and white Skyrim look). Loaded from data/ui_theme.json.</summary>
 public static class UiTheme
 {
     public static Color Panel = new("071a33dd"), PanelHeader = new("0c2b52ee"), Button = new("0b2a4ccc"), ButtonHover = new("1a5a8ccc"), ButtonPressed = new("5fe1ff");
@@ -219,7 +219,7 @@ public partial class TechBackdrop : Control
     {
         DrawRect(new Rect2(Vector2.Zero, Size), UiTheme.Backdrop);
         // depth: a soft vignette darkening the screen edges, so the open window reads as standing in front of the world
-        if (D.On && D.Vignette > 0) DrawTextureRect(Vig(), new Rect2(Vector2.Zero, Size), false, new Color(D.VignetteColor, D.Vignette));
+        if (D.Vignette > 0) DrawTextureRect(Vig(), new Rect2(Vector2.Zero, Size), false, new Color(D.VignetteColor, D.Vignette));
         for (float x = 0; x < Size.X; x += 48) DrawLine(new Vector2(x, 0), new Vector2(x, Size.Y), UiTheme.Grid, 1f);
         for (float y = 0; y < Size.Y; y += 48) DrawLine(new Vector2(0, y), new Vector2(Size.X, y), UiTheme.Grid, 1f);
     }
@@ -269,18 +269,37 @@ public partial class TechPanel : PanelContainer
     }
     public override void _Draw()
     {
-        if (D.On) DrawDepth(Size);
-        var a = UiTheme.Accent; var s = Size; float L = Mathf.Min(26f, s.X * .1f), w = 2.5f;
-        // corner brackets
+        if (D.On) { DrawDepth(Size); DrawTech(Size); return; }
+        // 2026-12-07 Skyrim look (data/ui_theme.json _skyrim): a faint header band, thin white rules that glow in the middle and fade out
+        // at both ends along the top, under the header and along the bottom, small diamonds at their centres, a diamond by the title
+        var s = Size; var a = UiTheme.Accent;
+        DrawRect(new Rect2(1, 1, s.X - 2, HeaderY - 1), UiTheme.PanelHeader);
+        FadeLine(1, s.X, .7f, 1.5f); FadeLine(HeaderY, s.X, .4f, 1f); FadeLine(s.Y - 1, s.X, .7f, 1.5f);
+        Diamond(new Vector2(s.X / 2, 1), 4, a with { A = .85f }); Diamond(new Vector2(s.X / 2, s.Y - 1), 4, a with { A = .85f });
+        Diamond(new Vector2(10, HeaderY / 2 + 2), 4, a with { A = .9f });
+    }
+    /// <summary>A horizontal rule across the panel, brightest in the middle and fading to nothing at both ends, with a soft glow under it.</summary>
+    void FadeLine(float y, float w, float peak, float width)
+    {
+        var a = UiTheme.Accent; const int seg = 32;
+        for (int i = 0; i < seg; i++)
+        {
+            float t0 = i / (float)seg, t1 = (i + 1) / (float)seg, k = Mathf.Pow(Mathf.Sin(Mathf.Pi * (t0 + t1) / 2), .7f);
+            var p0 = new Vector2(w * t0, y); var p1 = new Vector2(w * t1, y);
+            DrawLine(p0, p1, a with { A = peak * k * .18f }, width + 4);   // glow
+            DrawLine(p0, p1, a with { A = peak * k }, width);
+        }
+    }
+    void Diamond(Vector2 c, float r, Color col) => DrawColoredPolygon(new[] { c + new Vector2(0, -r), c + new Vector2(r, 0), c + new Vector2(0, r), c + new Vector2(-r, 0) }, col);
+    /// <summary>The old toy / sci-fi decoration (depth on): corner brackets, header rule fading right, diamond, tick marks.</summary>
+    void DrawTech(Vector2 s)
+    {
+        var a = UiTheme.Accent; float L = Mathf.Min(26f, s.X * .1f), w = 2.5f;
         void Corner(Vector2 p, Vector2 dx, Vector2 dy) { DrawLine(p, p + dx * L, a, w); DrawLine(p, p + dy * L, a, w); }
         Corner(new Vector2(0, 0), Vector2.Right, Vector2.Down); Corner(new Vector2(s.X, 0), Vector2.Left, Vector2.Down);
         Corner(new Vector2(0, s.Y), Vector2.Right, Vector2.Up); Corner(new Vector2(s.X, s.Y), Vector2.Left, Vector2.Up);
-        // header band and rule: solid on the left, fading out to the right
-        if (!D.On) DrawRect(new Rect2(1, 1, s.X - 2, HeaderY - 1), UiTheme.PanelHeader with { A = UiTheme.PanelHeader.A * 0.55f });   // (with depth on: DrawDepth's rounded band)
         int seg = 24; for (int i = 0; i < seg; i++) { float t0 = i / (float)seg, t1 = (i + 1) / (float)seg; DrawLine(new Vector2(18 + (s.X - 36) * t0, HeaderY), new Vector2(18 + (s.X - 36) * t1, HeaderY), a with { A = 0.9f * (1 - t0) + 0.08f }, 1.5f); }
-        // diamond marker left of the title
-        var c = new Vector2(10, HeaderY / 2 + 2); DrawColoredPolygon(new[] { c + new Vector2(0, -5), c + new Vector2(4, 0), c + new Vector2(0, 5), c + new Vector2(-4, 0) }, a);
-        // tick marks along the bottom edge
+        Diamond(new Vector2(10, HeaderY / 2 + 2), 5, a);
         for (int i = 0; i < 6; i++) DrawLine(new Vector2(s.X - 30 - i * 7, s.Y - 7), new Vector2(s.X - 30 - i * 7, s.Y - 3), a with { A = 0.6f }, 1f);
     }
 }

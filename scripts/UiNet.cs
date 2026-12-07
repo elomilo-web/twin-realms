@@ -22,7 +22,7 @@ public partial class Ui
 
     public void OpenMultiplayer()
     {
-        var v = Frame("multiplayer", "Multiplayer", new Vector2(980, 640), OpenMultiplayer);
+        var v = Frame("multiplayer", "Multiplayer", new Vector2(980, 548), OpenMultiplayer);   // 2026-12-07 mockup (was 980 x 640)
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 520) }; v.AddChild(scroll);
         var body = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 8); scroll.AddChild(body);
         if (!Net.Active) OfflinePage(body); else LobbyPage(body);
@@ -82,7 +82,7 @@ public partial class Ui
     }
 
     static readonly List<string> _recentAddrs = new();
-    static readonly Color Parchment = new(.86f, .80f, .66f), ErrRed = new(.82f, .38f, .32f), Amber = new(.85f, .66f, .3f);
+    static readonly Color Parchment = new(.88f, .88f, .86f), ErrRed = new(.82f, .38f, .32f), Amber = new(1f, 1f, 1f);   // (2026-12-07 Skyrim look)
 
     void LobbyPage(VBoxContainer v)
     {
@@ -153,7 +153,7 @@ public partial class Ui
     /// <summary>A yes/no request (party invite, duel challenge). It never pauses the game.</summary>
     public void Ask(string text, string yes, string no, Action<bool> answer)
     {
-        var v = Frame("ask", "Request", new Vector2(560, 250), () => { });
+        var v = Frame("ask", "Request", new Vector2(560, 168), () => { });
         Row(v, text, Parchment, 17).CustomMinimumSize = new Vector2(500, 0);
         var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 12); v.AddChild(h);
         var y = Btn(yes, () => { Close(); answer(true); }); y.CustomMinimumSize = new Vector2(200, 42); h.AddChild(y);

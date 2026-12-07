@@ -104,14 +104,14 @@ public partial class TreeView : Control, IPadFocus
             var m = TreeDb.Nodes[a]; bool on = alloc.Contains(n.Id) && alloc.Contains(a); var p0 = ToScreen(n); var p1 = ToScreen(m);
             if (!view.HasPoint(p0 + Position) && !view.HasPoint(p1 + Position)) continue;
             bool pl = (onPath.Contains(n.Id) || alloc.Contains(n.Id)) && (onPath.Contains(a) || alloc.Contains(a)) && (onPath.Contains(n.Id) || onPath.Contains(a));
-            DrawLine(p0, p1, on ? new Color(.78f, .6f, .27f) : pl ? pathCol : new Color(.2f, .2f, .22f), on ? 3f : pl ? 2.6f : 1.4f);
+            DrawLine(p0, p1, on ? new Color(.95f, .96f, 1f) : pl ? pathCol : new Color(.2f, .2f, .22f), on ? 3f : pl ? 2.6f : 1.4f);
         }
         foreach (var n in _vis)
         {
             var p = ToScreen(n); if (p.X < -40 || p.Y < -40 || p.X > Size.X + 40 || p.Y > Size.Y + 40) continue;
             bool on = alloc.Contains(n.Id); bool can = TreeDb.CanAlloc(n, set, d.SkillPts, _start); float r = Rad(n);
             int cost = can ? TreeDb.CostOf(n, set, _start) : 0; if (cost > 1) can = false;   // 2026-12-06: only linked (1-point) nodes pulse gold; unlinked ones get a quiet ring in their price colour below
-            var gold = new Color(.8f, .62f, .26f); bool hov = _hover == n.Id; bool isStart = Big(n); bool dim = shut != null && shut.Contains(n.Arm);
+            var gold = new Color(.95f, .96f, 1f); /* taken nodes: white since the 2026-12-07 Skyrim look */ bool hov = _hover == n.Id; bool isStart = Big(n); bool dim = shut != null && shut.Contains(n.Arm);
             float pulse = .65f + .35f * Mathf.Sin((float)Time.GetTicksMsec() / 1000f * 2.1f), k = r + 4;
             if (on) { DrawCircle(p, r + 8, gold with { A = .10f }); DrawCircle(p, r + 5, gold with { A = .16f }); }
             var ring = on ? gold.Lightened(hov ? .35f : 0f) : can ? (gold with { A = hov ? 1f : pulse }) : isStart ? n.Col.Darkened(dim ? .75f : .5f) : new Color(.22f, .22f, .25f).Darkened(dim ? .35f : 0f).Lightened(hov ? .5f : 0f);

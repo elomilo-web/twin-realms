@@ -124,7 +124,7 @@ public partial class HudCanvas : Control
     public override void _Process(double delta) { QueueRedraw(); float tgt = Player.Instance is { Dead: true, Downed: false } ? 1f : 0f; _deathFade = Mathf.MoveToward(_deathFade, tgt, (float)delta / (tgt > 0 ? 2.2f : .8f)); }
 
     // ---- compass (Skyrim style): reused buffers, nothing allocated per frame
-    static readonly Color Parch = new Color("e8dcc0"), Blood = new Color(.62f, .07f, .07f);
+    static readonly Color Parch = new Color("e8e8e6"), Blood = new Color(.62f, .07f, .07f);
     static readonly string[] CardN = { "N", "E", "S", "W" }, InterN = { "NE", "SE", "SW", "NW" };
     readonly Vector2[] _dia = new Vector2[4]; readonly List<Enemy> _hunt = new(); float _huntT;
     string _tStr = "", _pStr = "", _gStr = ""; float _infoT; int _lastGold = -1;
@@ -570,7 +570,7 @@ public partial class HudCanvas : Control
         DrawRect(new Rect2(at + new Vector2(0, s + 1), new Vector2(s * Mathf.Clamp(t / 10f, 0, 1), 2)), c);
     }
 
-    static readonly Color BuffFrame = new("c9a24a"), DebuffFrame = new("7a1a1a");   // (Parch is declared above, L48)
+    static readonly Color BuffFrame = new("e8e8e8"), DebuffFrame = new("7a1a1a");   // (Parch is declared above, L48)
     readonly System.Collections.Generic.Dictionary<string, float> _maxT = new();   // longest time seen per buff/status id, for the sweep
     float Span(string id, float t, float def) { if (!_maxT.TryGetValue(id, out var m) || t > m) { m = Mathf.Max(t, def); _maxT[id] = m; } return Mathf.Max(.1f, m); }
 

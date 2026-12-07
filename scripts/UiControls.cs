@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 using System.Collections.Generic;
 
 namespace TwinRealms;
@@ -37,9 +37,9 @@ public partial class Ui
             b.CustomMinimumSize = new Vector2(124, UiTheme.CtlH); b.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             Color font = waiting ? GoldC : clash ? new Color(1f, .7f, .65f) : Game.Set.Binds.ContainsKey(a) ? new Color(.75f, 1f, .8f) : Parch;
             StyleBoxFlat Cap(Color bg, Color bd) => new() { BgColor = bg, BorderColor = bd, BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 3, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3, ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 3, ContentMarginBottom = 3 };
-            var norm = waiting ? Cap(new Color(.20f, .15f, .06f), GoldC) : clash ? Cap(new Color(.28f, .06f, .06f), new Color(.65f, .18f, .16f)) : Cap(new Color(.10f, .09f, .08f), UiTheme.AccentSoft);
+            var norm = waiting ? Cap(new Color(1f, 1f, 1f, .16f), GoldC) : clash ? Cap(new Color(.28f, .06f, .06f), new Color(.65f, .18f, .16f)) : Cap(new Color(0f, 0f, 0f, .4f), UiTheme.AccentSoft);
             b.AddThemeStyleboxOverride("normal", norm); b.AddThemeStyleboxOverride("pressed", norm);
-            b.AddThemeStyleboxOverride("hover", Cap(waiting ? new Color(.24f, .18f, .07f) : clash ? new Color(.34f, .08f, .08f) : new Color(.16f, .14f, .10f), waiting || !clash ? GoldC : new Color(.8f, .25f, .2f)));
+            b.AddThemeStyleboxOverride("hover", Cap(waiting ? new Color(1f, 1f, 1f, .22f) : clash ? new Color(.34f, .08f, .08f) : new Color(1f, 1f, 1f, .12f), waiting || !clash ? GoldC : new Color(.8f, .25f, .2f)));
             foreach (var cn in new[] { "font_color", "font_hover_color", "font_pressed_color" }) b.AddThemeColorOverride(cn, font);
             b.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 1 });
             cell.AddChild(b);

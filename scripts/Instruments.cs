@@ -471,7 +471,7 @@ public partial class InstrumentStrip : Control
         void Text(string s, Vector2 mid, int size, Color c) { var w = font.GetStringSize(s, HorizontalAlignment.Left, -1, size).X; DrawString(font, mid + new Vector2(-w / 2 + 1, 1), s, HorizontalAlignment.Left, -1, size, new Color(0, 0, 0, .8f)); DrawString(font, mid - new Vector2(w / 2, 0), s, HorizontalAlignment.Left, -1, size, c); }
         bool shift = Input.IsKeyPressed(Key.Shift);
         DrawRect(new Rect2(o - new Vector2(12, 30), new Vector2(total + 24, H + 62)), new Color(.06f, .05f, .04f, .72f));
-        DrawRect(new Rect2(o - new Vector2(12, 30), new Vector2(total + 24, H + 62)), new Color(.75f, .62f, .38f, .85f), false, 1.5f);
+        DrawRect(new Rect2(o - new Vector2(12, 30), new Vector2(total + 24, H + 62)), new Color(1f, 1f, 1f, .5f), false, 1.5f);
         Text($"{d.Name}{(shift ? "   (upper octave)" : "")}", o + new Vector2(total / 2, -10), 16, new Color(.95f, .86f, .62f));
         for (int i = 0; i < n; i++)
         {
@@ -479,7 +479,7 @@ public partial class InstrumentStrip : Control
             bool hi = lit > 0 && i < Host.LitHigh.Length && Host.LitHigh[i];
             var baseC = new Color(.16f, .13f, .1f, .9f); var glow = hi ? new Color(.55f, .85f, 1f) : new Color(1f, .8f, .35f);
             DrawRect(r, baseC.Lerp(glow, lit * .85f));
-            DrawRect(r, lit > 0 ? glow : new Color(.6f, .5f, .32f, .9f), false, lit > 0 ? 2.5f : 1f);
+            DrawRect(r, lit > 0 ? glow : new Color(.7f, .72f, .75f, .9f), false, lit > 0 ? 2.5f : 1f);
             Text(InstrumentDb.NoteKeys[i], r.Position + new Vector2(W / 2, 17), 14, new Color(.8f, .76f, .66f));
             Text(d.NoteName(i, shift || hi) + (shift || hi ? "'" : ""), r.Position + new Vector2(W / 2, 41), 18, lit > 0 ? new Color(.1f, .08f, .05f) : Colors.White);
         }

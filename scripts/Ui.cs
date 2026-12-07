@@ -51,7 +51,7 @@ public partial class Ui : CanvasLayer
     {
         I = this; Layer = 20; ProcessMode = ProcessModeEnum.Always;
         _notes = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; _notes.Position = new Vector2(22, 120); _notes.CustomMinimumSize = new Vector2(420, 0); _notes.AddThemeConstantOverride("separation", 3); AddChild(_notes);
-        _banner = Lbl("", 52, UiTheme.Title); _banner.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.1f, 0.2f)); _banner.AddThemeConstantOverride("outline_size", 10); _banner.HorizontalAlignment = HorizontalAlignment.Center; _banner.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); _banner.OffsetTop = 130; _banner.OffsetLeft = -400; _banner.OffsetRight = 400; _banner.Modulate = new Color(1, 1, 1, 0);
+        _banner = Lbl("", 52, UiTheme.Title); _banner.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, .85f)); _banner.AddThemeConstantOverride("outline_size", 10); _banner.HorizontalAlignment = HorizontalAlignment.Center; _banner.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); _banner.OffsetTop = 130; _banner.OffsetLeft = -400; _banner.OffsetRight = 400; _banner.Modulate = new Color(1, 1, 1, 0);
         _bannerSub = Lbl("", 20, UiTheme.Accent); _bannerSub.HorizontalAlignment = HorizontalAlignment.Center; _bannerSub.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); _bannerSub.OffsetTop = 200; _bannerSub.OffsetLeft = -400; _bannerSub.OffsetRight = 400; _bannerSub.Modulate = new Color(1, 1, 1, 0);
         _flash = new ColorRect { Color = new Color(1, 1, 1, 0), MouseFilter = Control.MouseFilterEnum.Ignore }; _flash.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); AddChild(_flash);
         Game.Changed += OnChanged; Net.OnlineChanged += OnOnlineChanged;
@@ -125,11 +125,11 @@ public partial class Ui : CanvasLayer
     void ShowBanner(string t, string s)
     {
         string spaced = string.Join(" ", t.ToUpper().Select(ch => ch == ' ' ? "  " : ch.ToString()));
-        _banner.Text = spaced; _bannerSub.Text = s.ToUpper(); _banner.AddThemeColorOverride("font_color", UiTheme.Accent.Lerp(new Color(.85f, .68f, .3f), .5f)); _bannerSub.AddThemeColorOverride("font_color", Parch);
+        _banner.Text = spaced; _bannerSub.Text = s.ToUpper(); _banner.AddThemeColorOverride("font_color", UiTheme.Title); _bannerSub.AddThemeColorOverride("font_color", Parch);
         if (_bannerRules == null)
         {
             _bannerRules = new Control[2];
-            for (int i = 0; i < 2; i++) { var r = new ColorRect { Color = new Color(.8f, .62f, .26f, .8f), MouseFilter = Control.MouseFilterEnum.Ignore }; r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); AddChild(r); _bannerRules[i] = r; }
+            for (int i = 0; i < 2; i++) { var r = new ColorRect { Color = new Color(1f, 1f, 1f, .7f), MouseFilter = Control.MouseFilterEnum.Ignore }; r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop); AddChild(r); _bannerRules[i] = r; }
         }
         // Settings > Interface "Notes and banners": sizes and gaps times bk, from the same top line
         float bk = UiScale.Hud("notes"); int bf = Mathf.RoundToInt(52 * bk);
@@ -244,10 +244,10 @@ public partial class Ui : CanvasLayer
         var dim = new ColorRect { Color = Colors.White, Material = new ShaderMaterial { Shader = sh }, MouseFilter = Control.MouseFilterEnum.Ignore }; dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); root.AddChild(dim);
         const float W = 360;
         var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, AnchorBottom = 1, OffsetRight = W };
-        pc.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(.04f, .035f, .03f, .78f), BorderColor = UiTheme.AccentSoft, BorderWidthRight = 1, ContentMarginLeft = 34, ContentMarginRight = 26, ContentMarginTop = 28, ContentMarginBottom = 26 });
+        pc.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0f, 0f, 0f, .72f), BorderColor = UiTheme.AccentSoft, BorderWidthRight = 1, ContentMarginLeft = 34, ContentMarginRight = 26, ContentMarginTop = 28, ContentMarginBottom = 26 });
         root.AddChild(pc);
         // soft right-edge fade
-        var gr = new Gradient { Colors = new[] { new Color(.04f, .035f, .03f, .5f), new Color(.04f, .035f, .03f, 0f) } };
+        var gr = new Gradient { Colors = new[] { new Color(0f, 0f, 0f, .5f), new Color(0f, 0f, 0f, 0f) } };
         var fade = new TextureRect { Texture = new GradientTexture2D { Gradient = gr, FillFrom = new Vector2(0, 0), FillTo = new Vector2(1, 0), Width = 64, Height = 4 }, StretchMode = TextureRect.StretchModeEnum.Scale, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = Control.MouseFilterEnum.Ignore, AnchorBottom = 1, OffsetLeft = W, OffsetRight = W + 64 };
         root.AddChild(fade);
         var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 2); pc.AddChild(v);
@@ -293,8 +293,8 @@ public partial class Ui : CanvasLayer
         else if (cine)
         {
             // cinematic dialogue: dark parchment box bottom-centre, world visible above
-            ps.BgColor = new Color(.04f, .035f, .03f, .82f);
-            Vector2 CineSize() { var s = MenuArea(root); return new Vector2(Mathf.Min(900, s.X - 48), Mathf.Min(220, s.Y - 48)); }
+            ps.BgColor = new Color(0f, 0f, 0f, .74f);
+            Vector2 CineSize() { var s = MenuArea(root); return new Vector2(Mathf.Min(904, s.X - 48), Mathf.Min(200, s.Y - 48)); }
             void Place() { var cs = CineSize(); pc.CustomMinimumSize = cs; pc.AnchorLeft = .5f; pc.AnchorRight = .5f; pc.AnchorTop = 1; pc.AnchorBottom = 1; pc.OffsetLeft = -cs.X / 2; pc.OffsetRight = cs.X / 2; pc.OffsetTop = -cs.Y - 36; pc.OffsetBottom = -36; pc.GrowVertical = Control.GrowDirection.Begin; }
             Place(); root.AddChild(pc);
             Action onSz = Place; GetViewport().SizeChanged += onSz; root.TreeExiting += () => GetViewport().SizeChanged -= onSz;
@@ -313,14 +313,15 @@ public partial class Ui : CanvasLayer
         var hb = new HBoxContainer(); v.AddChild(hb);
         if (slim) hb.AddChild(new Control { CustomMinimumSize = new Vector2(6, 0), MouseFilter = Control.MouseFilterEnum.Ignore });   // room for the panel's diamond marker, which the wider padding used to give
         var t = Lbl(title.ToUpper(), slim ? UiTheme.TitleSize : 24, UiTheme.Title, hb); t.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        t.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.12f, 0.25f)); t.AddThemeConstantOverride("outline_size", 6);
+        t.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, .85f)); t.AddThemeConstantOverride("outline_size", 6);
         if (left)
         {
-            t.AddThemeFontSizeOverride("font_size", 44); t.AddThemeColorOverride("font_color", new Color(.78f, .62f, .30f)); t.AddThemeColorOverride("font_outline_color", new Color(.08f, .04f, .02f));
+            t.AddThemeFontSizeOverride("font_size", 44); t.AddThemeColorOverride("font_color", new Color(.96f, .96f, .95f)); t.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, .8f));
             t.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 6 });
         }
         if (create) t.AddThemeFontSizeOverride("font_size", 26);
         if (cine) { t.AddThemeFontSizeOverride("font_size", 20); t.AddThemeColorOverride("font_color", Gold); t.AddThemeColorOverride("font_outline_color", new Color(.08f, .04f, .02f)); t.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 3 }); }
+        _titleRow = hb; _titleLabel = t;   // windows can add to their title row (TitleExtra)
         if (name != "title") { var cb = Btn("X", Close, slim); cb.CustomMinimumSize = slim ? new Vector2(UiTheme.CloseW, UiTheme.CloseH) : new Vector2(38, 34); cb.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; hb.AddChild(cb); }
         // decoration overlay sized to the panel; the header rule sits just under the title row
         pc.Resized += () => { pc.HeaderY = padY + hb.Size.Y + (slim ? gap / 2f : 5); pc.PivotOffset = pc.Size / 2; pc.QueueRedraw(); };
@@ -343,6 +344,24 @@ public partial class Ui : CanvasLayer
         var body = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", gap); sc.AddChild(body);
         return body;
+    }
+    HBoxContainer? _titleRow; Label? _titleLabel;
+    /// <summary>Puts a control into the open window's title row, between the title and the X (mockup 2026-12-07: gold and hero info
+    /// sit in the header of the Pack and Character windows). The title then takes only its own width; a spacer before the X keeps it right.</summary>
+    T TitleExtra<T>(T c, bool right = false) where T : Control
+    {
+        if (_titleRow == null || !GodotObject.IsInstanceValid(_titleRow)) return c;
+        if (_titleLabel != null && GodotObject.IsInstanceValid(_titleLabel) && _titleLabel.SizeFlagsHorizontal == Control.SizeFlags.ExpandFill)
+        {
+            _titleLabel.SizeFlagsHorizontal = Control.SizeFlags.Fill;
+            var sp = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore, Name = "TitleSpace" };
+            _titleRow.AddChild(sp); _titleRow.MoveChild(sp, _titleLabel.GetIndex() + 1);
+        }
+        _titleRow.AddChild(c);
+        var space = _titleRow.GetNodeOrNull("TitleSpace"); int x = _titleRow.GetChildCount() - 1;   // the X is the last child before this one
+        if (right) _titleRow.MoveChild(c, x - 1);
+        else if (space != null) _titleRow.MoveChild(c, space.GetIndex());
+        c.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; return c;
     }
     // leaving the menus turns Disassemble back off; a window opened again later starts at the top
     public void Close() { Sfx.UiClosed(); _back.Clear(); _confirmQuit = false; _confirmUnstuck = false; _scrapMode = false; CloseNoUnpause(); _keptScroll = null; if (InGame) { GetTree().Paused = false; Input.MouseMode = Input.MouseModeEnum.Captured; } }
@@ -575,7 +594,7 @@ public partial class Ui : CanvasLayer
         }
     }
 
-    static readonly Color Muted = new(.72f, .34f, .30f), Parch = new(.89f, .83f, .70f);
+    static readonly Color Muted = new(.72f, .34f, .30f), Parch = new(.90f, .90f, .88f);   // (2026-12-07 Skyrim look: was parchment .89 .83 .70)
     /// <summary>Framed list row / card with a hover highlight. Returns the box to fill.</summary>
     PanelContainer CardBox(Node parent, bool selected = false)
     {
@@ -610,60 +629,71 @@ public partial class Ui : CanvasLayer
         // Fixed-size window: every zone has a fixed footprint and the grids scroll, so item / material counts never resize or shift it.
         // F-41: one window for the pack: Items | Materials | Gems | Filter (the pickup filter used to be its own window); the help line is a tooltip.
         var d = Game.D; BuilderBox.SweepTools(d, false);   // 2026-12-06: tools are never shown in the pack: they live in the Builder's Box
-        var v = Frame("pack", "Pack", new Vector2(PackW, PackH), OpenPack);
-        const int Cell = 56, Gap = 6; const float GridW = 7 * Cell + 6 * Gap, GridH = 4 * Cell + 3 * Gap, CentreW = GridW + 12;
-        // ---- slim header line: gold, potions, how-to (tooltip), pack count
-        var top = new HBoxContainer(); v.AddChild(top); top.AddThemeConstantOverride("separation", 16);
-        Lbl($"{d.Gold} G", 15, Gold, top); Lbl($"Health potions {d.HpPot} (H)", 13, new Color("ff8f86"), top); Lbl($"Mana potions {d.MpPot} (G)", 13, new Color("8fb8ff"), top);
-        var how = Lbl(_scrapMode ? "Disassemble ON" : "[?] How to", 13, _scrapMode ? new Color(1, .7f, .45f) : Dim, top); how.MouseFilter = Control.MouseFilterEnum.Stop; how.MouseDefaultCursorShape = Control.CursorShape.Help;
+        // 2026-12-07 (the owner's menu mockup, .devloop/ui_mockup.json): the hero's name, class and level as the title, gold and the how-to
+        // in the header; a tall paper doll on the left; Items / Materials / Gems as a column of tabs; Filter, Sort, Disassemble and Scrap
+        // commons in a toolbar over a bigger 7 x 4 grid, with the pack count at its right. (Potions, the stat lines, Hold to place and
+        // Crafting left the window.)
+        var v = Frame("pack", $"{d.Name}   {Classes.Get(d.Class).Name}  ·  Level {d.Level}", new Vector2(PackW, PackH), OpenPack);
+        const int Cell = 84, Gap = 6; const float GridW = 7 * Cell + 6 * Gap, GridH = 4 * Cell + 3 * Gap;
+        TitleExtra(Lbl($"{d.Gold} G", 16, Gold));
+        var how = TitleExtra(Lbl(_scrapMode ? "Disassemble ON" : "[?] How to", 13, _scrapMode ? new Color(1, .7f, .45f) : Dim), true); how.MouseFilter = Control.MouseFilterEnum.Stop; how.MouseDefaultCursorShape = Control.CursorShape.Help;
         how.TooltipText = "Click an item: equip it (with Disassemble on: scrap it)\nRight-click: drop it on the ground\nHover: compare with what you wear\nClick a worn slot: take it off\nGems: drag a gem onto a socket or a worn item (or click a gem, then a socket); click a filled socket to take the gem out\nMaterials: click cooked food to eat it";
-        var cap = Lbl($"Pack {d.Inv.Count}/28", 13, d.Inv.Count >= 26 ? new Color(1, .6f, .5f) : Dim, top); cap.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; cap.HorizontalAlignment = HorizontalAlignment.Right;
-        var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 16); v.AddChild(cols);
-        // ---- left: equipment slots around a silhouette, compact stats
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(DollW, 0) }; left.AddThemeConstantOverride("separation", 4); cols.AddChild(left);
-        var doll = new PaperDoll { CustomMinimumSize = new Vector2(DollW, DollH) }; left.AddChild(doll);
+        var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 12); v.AddChild(cols);
+        // ---- left: the paper doll, the whole height of the window
+        var doll = new PaperDoll { CustomMinimumSize = new Vector2(DollW, DollH), SizeFlagsVertical = Control.SizeFlags.ShrinkBegin }; cols.AddChild(doll);
         // slot centres on the 320 x 344 reference layout, scaled to the doll's size
         var dollPos = new Dictionary<string, Vector2> { ["head"] = new(160, 28), ["armor"] = new(160, 136), ["hands"] = new(50, 206), ["feet"] = new(160, 314), ["weapon"] = new(270, 178), ["shield"] = new(50, 134), ["trinket"] = new(270, 106), ["cape"] = new(50, 62) };
-        const float Ds = 52;
+        const float Ds = 60;
         foreach (var slot in PlayerStats.Slots)
         {
             var it = d.Eq.GetValueOrDefault(slot); string sl = slot;
-            var c0 = dollPos.GetValueOrDefault(slot, new Vector2(Ds / 2, Ds / 2)) * new Vector2(DollW / PaperDoll.RefW, DollH / PaperDoll.RefH);
+            var c0 = PaperDoll.Place(dollPos.GetValueOrDefault(slot, new Vector2(Ds / 2, Ds / 2)), new Vector2(DollW, DollH));   // one scale both ways, centred: the figure keeps its shape
             var pos = new Vector2(Mathf.Clamp(c0.X - Ds / 2, 0, DollW - Ds), Mathf.Clamp(c0.Y - Ds / 2, 0, DollH - Ds));
             var cell = new ItemSlot { Item = it, Empty = slot, CustomMinimumSize = new Vector2(Ds, Ds), Size = new Vector2(Ds, Ds), Position = pos, TooltipText = it == null ? Cap(slot) : "" }; doll.AddChild(cell);
             cell.Hover += on => ShowTip(on ? it : null, cell, null);
             if (it != null) cell.DropGem = key => SocketGem(it, -1, key);   // drop a gem on worn gear: its first empty socket (F-10)
             cell.Clicked += right => { if (it == null) return; if (_packTab == 2 && _gemSel != "" && !right) { SocketGem(it, -1, _gemSel); return; } if (d.Inv.Count >= 28) { Note("Pack is full", new Color(1, .5f, .5f)); return; } d.Eq[sl] = null; d.Inv.Add(it); Sfx.Play("click"); Game.Notify(); OpenPack(); };
         }
-        var stats = new GridContainer { Columns = 2 }; stats.AddThemeConstantOverride("h_separation", 16); stats.AddThemeConstantOverride("v_separation", 0); left.AddChild(stats);
-        foreach (var (k, val) in new[] { ("Damage", $"{d.WpnDmg():0}"), ("Defense", $"{d.Defense()}"), ("Crit", $"{d.CritChance() * 100:0}%"), ("Spell power", $"x{d.SpellPow():0.00}"), ("Health", $"{d.MaxHp()}"), ("Mana", $"{d.MaxMp()}") })
-        { var row = new HBoxContainer { CustomMinimumSize = new Vector2((DollW - 16) / 2, 0) }; stats.AddChild(row); var a = Lbl(k, 13, GoldC, row); a.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; Lbl(val, 13, Colors.White, row); }
-        // ---- centre: Items | Materials tabs over one fixed-size scrolling grid, toolbar under it
-        var right = new VBoxContainer { CustomMinimumSize = new Vector2(CentreW, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; right.AddThemeConstantOverride("separation", 6); cols.AddChild(right);
+        // ---- middle: the tab column
         int kinds = 0; foreach (var kv in d.Mats) if (kv.Value > 0) kinds++;
-        var tabs = new HBoxContainer(); tabs.AddThemeConstantOverride("separation", 4); right.AddChild(tabs);
-        tabs.AddChild(GoldTab("Items", () => { if (_packTab == 0) return; _packTab = 0; OpenPack(); }, _packTab == 0));
-        tabs.AddChild(GoldTab($"Materials ({kinds})", () => { if (_packTab == 1) return; _packTab = 1; OpenPack(); }, _packTab == 1));
-        tabs.AddChild(GoldTab($"Gems ({GemDb.Total(d)})", () => { if (_packTab == 2) return; _packTab = 2; OpenPack(); }, _packTab == 2));
-        string filt = d.PickRar > 0 || d.PickSkip.Count > 0 ? $"Pickup filter: {Items.RarityName(d.PickRar)} and better" + (d.PickSkip.Count > 0 ? $", skipping {string.Join(", ", d.PickSkip)}" : "") + (d.PickScrap ? " (the rest is scrapped)" : " (the rest stays on the ground)") : "Pickup filter: everything is picked up";
-        var ftab = GoldTab(d.PickRar > 0 || d.PickSkip.Count > 0 ? "Filter (on)" : "Filter", () => { if (_packTab == 3) return; _packTab = 3; OpenPack(); }, _packTab == 3); ftab.TooltipText = filt; tabs.AddChild(ftab);
+        var tabs = new VBoxContainer { CustomMinimumSize = new Vector2(PackTabW, 0) }; tabs.AddThemeConstantOverride("separation", 4); cols.AddChild(tabs);
+        tabs.AddChild(new Control { CustomMinimumSize = new Vector2(0, UiTheme.CtlH + 6), MouseFilter = Control.MouseFilterEnum.Ignore });   // level with the grid's top, under the toolbar
+        foreach (var (label, k) in new[] { ("Items", 0), ($"Materials ({kinds})", 1), ($"Gems ({GemDb.Total(d)})", 2) })
+        { int kk = k; var tb = GoldTab(label, () => { if (_packTab == kk) return; _packTab = kk; OpenPack(); }, _packTab == kk); tb.Alignment = HorizontalAlignment.Left; tb.CustomMinimumSize = new Vector2(PackTabW, UiTheme.CtlH + 4); tabs.AddChild(tb); }
         PadTabs(new (Action, bool)[] { (() => { _packTab = 0; OpenPack(); }, _packTab == 0), (() => { _packTab = 1; OpenPack(); }, _packTab == 1), (() => { _packTab = 2; OpenPack(); }, _packTab == 2), (() => { _packTab = 3; OpenPack(); }, _packTab == 3) });
         int tab = _packTab;
-        var sc = new ScrollContainer { CustomMinimumSize = new Vector2(CentreW, GridH + 2), SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; right.AddChild(sc);
+        // ---- right: toolbar, then the grid
+        var right = new VBoxContainer { CustomMinimumSize = new Vector2(GridW, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; right.AddThemeConstantOverride("separation", 6); cols.AddChild(right);
+        var hdr = new HBoxContainer { CustomMinimumSize = new Vector2(0, UiTheme.CtlH) }; hdr.AddThemeConstantOverride("separation", 4); right.AddChild(hdr);
+        string filt = d.PickRar > 0 || d.PickSkip.Count > 0 ? $"Pickup filter: {Items.RarityName(d.PickRar)} and better" + (d.PickSkip.Count > 0 ? $", skipping {string.Join(", ", d.PickSkip)}" : "") + (d.PickScrap ? " (the rest is scrapped)" : " (the rest stays on the ground)") : "Pickup filter: everything is picked up";
+        var ftab = GoldTab(d.PickRar > 0 || d.PickSkip.Count > 0 ? "Filter (on)" : "Filter", () => { _packTab = _packTab == 3 ? 0 : 3; OpenPack(); }, _packTab == 3); ftab.TooltipText = filt; hdr.AddChild(ftab);
+        hdr.AddChild(GoldTab("Sort", () => { d.Inv.Sort((a, b) => b.Rar != a.Rar ? b.Rar.CompareTo(a.Rar) : string.Compare(a.Slot, b.Slot, StringComparison.Ordinal)); Sfx.Play("click"); OpenPack(); }));
+        hdr.AddChild(GoldTab("Disassemble", () => { _scrapMode = !_scrapMode; if (_scrapMode) _holdMode = false; OpenPack(); }, _scrapMode));
+        hdr.AddChild(GoldTab("Scrap commons", () =>
+        {
+            int n = 0; var parts = new Dictionary<string, int>();
+            foreach (var it in d.Inv.FindAll(x => x.Rar == 0 && x.Set == null && !x.Unique && x.Tool == null)) { GemDb.ReturnAll(d, it); foreach (var (id, c) in LootTables.Scraps(it)) { d.Mats[id] = d.Mats.GetValueOrDefault(id) + c; parts[id] = parts.GetValueOrDefault(id) + c; } d.Inv.Remove(it); n++; }
+            if (n > 0) { Note($"Scrapped {n} common items: " + string.Join(", ", parts.Select(kv => $"+{kv.Value} {GatherDb.Mat(kv.Key).Name}")), Dim); Sfx.Play("hit"); }
+            Game.Notify(); OpenPack();
+        }));
+        if (tab == 2) hdr.AddChild(GoldTab("Fuse gems", () => OpenCraft("gems")));   // fusing lives with the gems
+        hdr.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        var cap = Lbl($"Pack {d.Inv.Count}/28", 13, d.Inv.Count >= 26 ? new Color(1, .6f, .5f) : Dim, hdr); cap.VerticalAlignment = VerticalAlignment.Center;
+        var sc = new ScrollContainer { CustomMinimumSize = new Vector2(GridW + 10, GridH + 2), SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; right.AddChild(sc);
         var grid = new GridContainer { Columns = 7 }; grid.AddThemeConstantOverride("h_separation", Gap); grid.AddThemeConstantOverride("v_separation", Gap); sc.AddChild(grid);
         // keep the scroll position across the rebuild that follows every click
         int want = _packScroll[tab]; var vbar = sc.GetVScrollBar();
         void Restore() { if (GodotObject.IsInstanceValid(sc) && want > 0) sc.ScrollVertical = want; }
         vbar.Changed += Restore; vbar.ValueChanged += val => { _packScroll[tab] = (int)val; if (Mathf.Abs((float)val - want) > 1 && vbar.MaxValue - vbar.Page >= want) want = -1; };
         Callable.From(Restore).CallDeferred();
-        if (tab == 2) { grid.Columns = 1; GemsPane(grid, Cell, Gap, GridW); }   // UiGems.cs
+        if (tab == 2) { grid.Columns = 1; GemsPane(grid, 56, Gap, GridW); }   // UiGems.cs
         else if (tab == 3) { grid.Columns = 1; PickFilterPane(grid, GridW); }   // UiCraft.cs
         else if (tab == 1)
         {
             foreach (var kv in d.Mats) if (kv.Value > 0)
             {
                 var m = GatherDb.Mat(kv.Key); var cell = new ItemSlot { IconId = m.Name, Count = kv.Value, Tint = m.Col, CustomMinimumSize = new Vector2(Cell, Cell), TooltipText = $"{m.Name} x{kv.Value}  ({m.Value}g each)" }; grid.AddChild(cell);
-                if (PackHoldCell(cell, kv.Key)) continue;   // furniture and station blocks (or anything, with Hold to place on): click holds it to set down (ItemPlace.cs)
+                if (PackHoldCell(cell, kv.Key)) continue;   // furniture and station blocks: click holds it to set down (ItemPlace.cs)
                 if (SkillRunes.IsRune(kv.Key)) RunePackCell(cell, kv.Key);   // Skill / Attack Runes: what they do; click opens where they go (UiMods.cs)
                 if (Inscriptions.Parse(kv.Key, out var insId, out int insLv)) cell.TooltipText += $"\n{Inscriptions.EffectText(insId, insLv)}\n{(Inscriptions.Get(insId)?.Trigger == true ? "Trigger rune" : "Inscription rune")}: inscribe it on {string.Join(", ", Inscriptions.Get(insId)!.On.Select(o => o == "armor" ? "armour" : o + "s"))} at a Rune Table.";   // what an inscription or trigger rune does (Inscriptions.cs, TriggerRunes.cs)
                 if (Cooking.ByFood(kv.Key) is { } food)
@@ -691,21 +721,9 @@ public partial class Ui : CanvasLayer
                 else Equip(k);
             };
         }
-        var hdr = new HBoxContainer(); hdr.AddThemeConstantOverride("separation", 4); right.AddChild(hdr);
-        hdr.AddChild(GoldTab("Sort", () => { d.Inv.Sort((a, b) => b.Rar != a.Rar ? b.Rar.CompareTo(a.Rar) : string.Compare(a.Slot, b.Slot, StringComparison.Ordinal)); Sfx.Play("click"); OpenPack(); }));
-        hdr.AddChild(GoldTab("Disassemble", () => { _scrapMode = !_scrapMode; if (_scrapMode) _holdMode = false; OpenPack(); }, _scrapMode));
-        hdr.AddChild(PackHoldTab());   // hold an item to set it down on the ground (ItemPlace.cs)
-        hdr.AddChild(GoldTab("Scrap commons", () =>
-        {
-            int n = 0; var parts = new Dictionary<string, int>();
-            foreach (var it in d.Inv.FindAll(x => x.Rar == 0 && x.Set == null && !x.Unique && x.Tool == null)) { GemDb.ReturnAll(d, it); foreach (var (id, c) in LootTables.Scraps(it)) { d.Mats[id] = d.Mats.GetValueOrDefault(id) + c; parts[id] = parts.GetValueOrDefault(id) + c; } d.Inv.Remove(it); n++; }
-            if (n > 0) { Note($"Scrapped {n} common items: " + string.Join(", ", parts.Select(kv => $"+{kv.Value} {GatherDb.Mat(kv.Key).Name}")), Dim); Sfx.Play("hit"); }
-            Game.Notify(); OpenPack();
-        }));
-        hdr.AddChild(tab == 2 ? GoldTab("Fuse gems", () => OpenCraft("gems")) : GoldTab("Crafting", () => OpenCraft("gear")));
-        // (F-41: the pickup filter summary is the Filter tab's tooltip and the help line is the "[?] How to" tooltip in the header line)
+
     }
-    const float PackW = 708, PackH = 416, DollW = 260, DollH = 260;   // F-41: was 820 x 560 with a 300 px doll
+    const float PackW = 1120, PackH = 640, DollW = 320, DollH = 500, PackTabW = 110;   // 2026-12-07 mockup: the full main-menu size with a tall doll (F-41 had 708 x 416, a 260 px doll)
     static int _packTab;                         // 0 = Items, 1 = Materials, 2 = Gems, 3 = Filter; kept across the reopen after every click
     static readonly int[] _packScroll = new int[4];
     static bool _scrapMode;
@@ -724,11 +742,13 @@ public partial class Ui : CanvasLayer
     {
         /// <summary>Reference layout the silhouette is authored in; drawing scales to the real Size.</summary>
         public const float RefW = 320, RefH = 344;
+        /// <summary>A point of the reference layout on a doll of this size: one scale for both axes (the smaller), centred.</summary>
+        public static Vector2 Place(Vector2 p, Vector2 size) { float k = Mathf.Min(size.X / RefW, size.Y / RefH); return new Vector2((size.X - RefW * k) / 2, (size.Y - RefH * k) / 2) + p * k; }
         public override void _Draw()
         {
-            var iron = new Color(.16f, .16f, .18f, .85f); var edge = new Color(.72f, .6f, .3f, .28f);
-            float sx = Size.X / RefW, sy = Size.Y / RefH, cx = Size.X / 2;
-            Vector2 P(float dx, float y) => new(cx + dx * sx, y * sy);   // dx: offset from the centre line, y: reference height
+            var iron = new Color(.1f, .1f, .11f, .7f); var edge = new Color(1f, 1f, 1f, .3f);
+            float sx = Mathf.Min(Size.X / RefW, Size.Y / RefH), sy = sx, cx = Size.X / 2, oy = (Size.Y - RefH * sy) / 2;   // one scale both ways, centred
+            Vector2 P(float dx, float y) => new(cx + dx * sx, oy + y * sy);   // dx: offset from the centre line, y: reference height
             void Shape(params Vector2[] p) { DrawColoredPolygon(p, iron); var l = new Vector2[p.Length + 1]; p.CopyTo(l, 0); l[^1] = p[0]; DrawPolyline(l, edge, 1.5f, true); }
             float r = 17 * Mathf.Min(sx, sy);
             DrawCircle(P(0, 80), r, iron); DrawArc(P(0, 80), r, 0, Mathf.Tau, 32, edge, 1.5f, true);
@@ -763,7 +783,7 @@ public partial class Ui : CanvasLayer
 
     // ---------------------------------------------------------------- character
     public void OpenCharacter() => OpenCharacterPanel();
-    const float CharW = 1440, CharH = 580;   // (2026-12-06: wider for the attribute preview column and taller for the regen rows, UiAttrs.cs)   // F-41: the Character window's three tabs share one size (was 1120 x 620, and All bonuses a 620 x 600 window of its own)
+    const float CharW = 1060, CharH = 636;   // 2026-12-07 mockup (was 1440 x 580)   // (2026-12-06: wider for the attribute preview column and taller for the regen rows, UiAttrs.cs)   // F-41: the Character window's three tabs share one size (was 1120 x 620, and All bonuses a 620 x 600 window of its own)
     /// <summary>What one attribute point gives, measured: the derived stats before and after ten extra points, divided by ten.</summary>
     static string PerPoint(Action<int> add)
     {
@@ -782,40 +802,41 @@ public partial class Ui : CanvasLayer
     {
         // F-41: one Character window, three tabs (Attributes | Life skills | All bonuses), all the same size; the point chips sit in
         // the tab row, Reset sits by the attributes and the shortcuts under the hero's summary, so the old second strip is gone.
+        // 2026-12-07 (the owner's menu mockup): who you are moved into the header (name, race and class, level with its XP bar, the worn
+        // title, kills and valor, the class guide); the body is three columns: attributes (with the unspent points and Reset), the attribute
+        // preview, and the derived stats in two narrow columns. Gold and the Skills / Skill tree / Skill runes shortcuts left the window.
         var d = Game.D; var TS = Game.TS; var v = Frame("char", "Character", new Vector2(CharW, CharH), OpenCharacterPanel); HideInfo();
         var gold = UiTheme.Highlight;
-        CharTabs(v, "char");   // tabs + point chips (UiLife.cs)
-
-        var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 16); v.AddChild(cols);
-        // ---- left: who you are
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(200, 0) }; left.AddThemeConstantOverride("separation", 3); cols.AddChild(left);
-        Lbl(d.Name, 22, UiTheme.Title, left);
-        Lbl($"{Races.Get(d.Race).Name} {Classes.Get(d.Class).Name}", 13, Dim, left);
-        ClassGuideButton(left);   // A-17: "How a <class> plays" (UiClassGuide.cs)
+        // ---- header: who you are
+        var who = new VBoxContainer(); who.AddThemeConstantOverride("separation", -3); TitleExtra(who);
+        Lbl(d.Name, 18, UiTheme.Title, who); Lbl($"{Races.Get(d.Race).Name} {Classes.Get(d.Class).Name}", 12, Dim, who);
+        TitleExtra(new Control { CustomMinimumSize = new Vector2(18, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+        var lvb = new VBoxContainer { CustomMinimumSize = new Vector2(150, 0) }; lvb.AddThemeConstantOverride("separation", 1); TitleExtra(lvb);
+        var lvr = new HBoxContainer(); lvr.AddThemeConstantOverride("separation", 8); lvb.AddChild(lvr);
+        Lbl($"Level {d.Level}", 16, gold, lvr); Lbl($"XP {d.Xp} / {d.XpNeed()}", 11, Dim, lvr).VerticalAlignment = VerticalAlignment.Center;
+        var xpBar = new ProgressBar { MinValue = 0, MaxValue = Math.Max(1, d.XpNeed()), Value = Math.Min(d.Xp, d.XpNeed()), ShowPercentage = false, CustomMinimumSize = new Vector2(0, 4), MouseFilter = Control.MouseFilterEnum.Ignore };
+        xpBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = gold, ShadowColor = new Color(1, 1, 1, .35f), ShadowSize = 3 }); xpBar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(1, 1, 1, .12f) });
+        lvb.AddChild(xpBar);
         if (d.Titles.Count > 0)
         {
-            // earned titles: wear one (it shows by your name and gives its bonus)
-            var tb = new OptionButton { TooltipText = "Your title shows beside your name and gives its bonus" }; tb.AddItem("No title"); int sel = 0, idx = 1;
+            // earned titles: wear one (it shows by your name and gives its bonus); the worn title's passive is the tooltip
+            var tb = new OptionButton { CustomMinimumSize = new Vector2(190, UiTheme.CtlH) }; tb.AddItem("No title"); int sel = 0, idx = 1;
             foreach (var t in Titles.All) if (d.Titles.Contains(t.Id)) { tb.AddItem(t.Name + Titles.Summary(t)); tb.SetItemMetadata(idx, t.Id); if (d.Title == t.Id) sel = idx; idx++; }
-            tb.Select(sel); tb.ItemSelected += i => { Titles.Wear(i == 0 ? "" : tb.GetItemMetadata((int)i).AsString()); Sfx.Play("click"); };
-            left.AddChild(tb);
-            if (Titles.Get(d.Title) is { PassiveText: not "" } wt) { var pl = new Label { Text = wt.PassiveName + ": " + wt.PassiveText, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(200, 0) }; pl.AddThemeFontSizeOverride("font_size", 12); pl.AddThemeColorOverride("font_color", new Color(1f, .9f, .6f)); left.AddChild(pl); }   // the worn title's passive, in words
+            tb.Select(sel); tb.ItemSelected += i => { Titles.Wear(i == 0 ? "" : tb.GetItemMetadata((int)i).AsString()); Sfx.Play("click"); OpenCharacterPanel(); };
+            tb.TooltipText = "Your title shows beside your name and gives its bonus" + (Titles.Get(d.Title) is { PassiveText: not "" } wt ? $"\n{wt.PassiveName}: {wt.PassiveText}" : "");
+            TitleExtra(new Control { CustomMinimumSize = new Vector2(12, 0), MouseFilter = Control.MouseFilterEnum.Ignore }); TitleExtra(tb);
         }
-        Lbl($"Level {d.Level}", 24, gold, left);
-        var xpBar = new ProgressBar { MinValue = 0, MaxValue = Math.Max(1, d.XpNeed()), Value = Math.Min(d.Xp, d.XpNeed()), ShowPercentage = false, CustomMinimumSize = new Vector2(0, 5), MouseFilter = Control.MouseFilterEnum.Ignore };
-        xpBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = gold }); xpBar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(0, 0, 0, .55f) });
-        left.AddChild(xpBar); Lbl($"XP {d.Xp} / {d.XpNeed()}", 12, Dim, left);
-        Lbl($"Gold   {d.Gold}", 15, gold, left); Lbl($"Valor   {d.Valor}", 15, UiTheme.Text, left); Lbl($"Kills   {d.Kills}", 13, Dim, left);
-        // shortcuts to the other build windows, in the space under the summary
-        left.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
-        foreach (var (label, open) in new (string, Action)[] { ($"Skills ({Inputs.KeyOf(Inputs.SkillsUi)})", OpenSkills), ($"Skill tree ({Inputs.KeyOf(Inputs.Tree)})", OpenTree), ($"Skill runes ({Inputs.KeyOf(Inputs.ModsUi)})", OpenMods) })
-        { var sb = Btn(label, open, true); sb.CustomMinimumSize = new Vector2(0, UiTheme.CtlH); left.AddChild(sb); }
+        var kv2 = new VBoxContainer(); kv2.AddThemeConstantOverride("separation", -2); TitleExtra(kv2, true);
+        Lbl($"Kills   {d.Kills}", 12, Dim, kv2); Lbl($"Valor   {d.Valor}", 12, UiTheme.Text, kv2);
+        var guide = new HBoxContainer(); ClassGuideButton(guide); if (guide.GetChildCount() > 0) { TitleExtra(guide, true); } else guide.QueueFree();   // A-17: "How a <class> plays" (UiClassGuide.cs)
+        CharTabs(v, "char");   // Attributes | Life skills | All bonuses (UiLife.cs)
 
-        // ---- right: derived stats (built first so the attribute previews can reach their delta labels)
+        var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 16); v.AddChild(cols);
+        // ---- derived stats on the right (built first so the attribute previews can reach their delta labels)
         float[] Snap() => new[] { d.MaxHp(), d.MaxMp(), d.MaxSt(), d.WpnDmg(), d.SpellPow(), d.Defense(), d.CritChance() * 100, d.AtkSpeed() };
         var deltas = new Dictionary<int, Label>();
         var fmts = new Dictionary<int, string> { [0] = "0", [1] = "0", [2] = "0", [3] = "0.#", [4] = "0.00", [5] = "0", [6] = "0.#", [7] = "0.00" };
-        var mid = new VBoxContainer { CustomMinimumSize = new Vector2(350, 0) }; mid.AddThemeConstantOverride("separation", UiTheme.Gap); cols.AddChild(mid);
+        var mid = new VBoxContainer { CustomMinimumSize = new Vector2(330, 0) }; mid.AddThemeConstantOverride("separation", UiTheme.Gap); cols.AddChild(mid);
         var right = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; right.AddThemeConstantOverride("separation", 16); cols.AddChild(right);
         string P(float x) => $"{x:0.#}%";
         void Section(Control parent, string title, (string n, string v, Color? c, int di)[] rows)
@@ -832,7 +853,8 @@ public partial class Ui : CanvasLayer
             }
         }
         var rc1 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rc1.AddThemeConstantOverride("separation", UiTheme.Gap); right.AddChild(rc1);
-        var rc2 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rc2.AddThemeConstantOverride("separation", UiTheme.Gap); right.AddChild(rc2); right.AddChild(AttrPreviewColumn());   // 2026-12-06: what one more point in the hovered / selected attribute changes (UiAttrs.cs)
+        var rc2 = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rc2.AddThemeConstantOverride("separation", UiTheme.Gap); right.AddChild(rc2);
+        var prev = AttrPreviewColumn(); cols.AddChild(prev); cols.MoveChild(prev, right.GetIndex());   // 2026-12-06: what one more point in the hovered / selected attribute changes (UiAttrs.cs); between the attributes and the stats since the 2026-12-07 mockup
         Section(rc1, "Offense", new (string, string, Color?, int)[] { ("Weapon hit", CombatHitRange(d), null, 3), ("Weapon DPS", $"{DamageMath.Dps(d, d.Weapon):0}", null, -1), ("Spell power", $"x{d.SpellPow():0.00}", null, 4), ("Crit chance", P(d.CritChance() * 100), null, 6),
             ("Crit damage", $"x{d.CritMult():0.0}", null, -1), ("Attack speed", $"x{d.AtkSpeed():0.00}", null, 7), ("Cast speed", "+" + P(TS["castSpd"]), null, -1),
             ("Cooldowns", "-" + P(TS["cdr"]), null, -1), ("Skill damage", "+" + P(TS["skillP"]), null, -1), ("All damage", "+" + P(TS["allP"]), null, -1) });
@@ -845,7 +867,8 @@ public partial class Ui : CanvasLayer
         Section(rc2, "Resistances", res.ToArray());
 
         // ---- middle: attributes as large rows
-        var ah = new HBoxContainer(); mid.AddChild(ah); Lbl("ATTRIBUTES", 13, gold, ah).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var ah = new HBoxContainer(); ah.AddThemeConstantOverride("separation", 10); mid.AddChild(ah); Lbl("ATTRIBUTES", 13, gold, ah).VerticalAlignment = VerticalAlignment.Center;
+        Chip(ah, $"Attribute points  {d.AttrPts}", d.AttrPts > 0); ah.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
         var reset = Btn("Reset", () =>
         {
             // every spent attribute point comes back: Strength, Dexterity, Vitality and Magic return to what the race and class start with
@@ -944,7 +967,8 @@ public partial class Ui : CanvasLayer
     public void OpenTree()
     {
         TreeDb.Load(); if (_panelName != "tree") TreeView.HasSaved = false;   // a fresh open centres on your start; rebuilds after taking a node keep the view
-        var v = Frame("tree", "Skill Tree", new Vector2(1120, 640), OpenTree); HideInfo(); var d = Game.D;
+        var v = Frame("tree", "Skill Tree", new Vector2(1136, 668), OpenTree);   // 2026-12-07 mockup (was 1120 x 640)
+ HideInfo(); var d = Game.D;
         var hb = new HBoxContainer(); v.AddChild(hb); hb.AddThemeConstantOverride("separation", 8);
         Chip(hb, $"Tree points  {d.SkillPts}", d.SkillPts > 0);
         var price = Lbl("Linked 1  /  unlinked 2  /  unlinked end 4", 12, UiTheme.Dim, hb); price.TooltipText = "Any node can be taken. A node touching your tree costs 1 point; one that does not costs 2, or 4 for an end node (keystone, Mastery, or a dead end). Shift+click takes the linked path instead. A refund gives back what you paid."; price.MouseFilter = Control.MouseFilterEnum.Stop;
@@ -980,15 +1004,15 @@ public partial class Ui : CanvasLayer
             Info(at, n.Name == "" ? "Passive" : n.Name, n.Type == "key" ? new Color(1f, .85f, .5f) : Colors.White, lines, 270);
         };
         // ---- right: what your tree gives you now
-        var side = new PanelContainer { CustomMinimumSize = new Vector2(250, 0) }; side.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(.05f, .045f, .04f, .85f), UiTheme.AccentSoft, 1, 10, 8, 0)); cols.AddChild(side);
+        var side = new PanelContainer { CustomMinimumSize = new Vector2(170, 0) }; side.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0f, 0f, 0f, .45f), UiTheme.AccentSoft, 1, 10, 8, 0)); cols.AddChild(side);   // narrower since the 2026-12-07 mockup (was 250)
         var sv = new VBoxContainer(); sv.AddThemeConstantOverride("separation", 4); side.AddChild(sv);
         Header($"Your bonuses  -  {d.Tree.Count} nodes", sv);
         var ss = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; sv.AddChild(ss);
         var sl = new VBoxContainer(); ss.AddChild(sl);
         var keys = new List<string>(); foreach (var k in TreeDb.Known) if (Mathf.Abs(Game.TS[k]) > .001f) keys.Add(k); keys.Sort();
         if (keys.Count == 0) Row(sl, "Nothing yet. Take nodes next to your start.", Dim, 14);
-        foreach (var k in keys) { var l = Row(sl, TreeDb.StatText(k, Game.TS[k]), Parch, 14); l.CustomMinimumSize = new Vector2(220, 0); }
-        Row(sv, "Click: take a node or the path to it. Right click: refund. Drag: move. Wheel: zoom.", Dim, 14).CustomMinimumSize = new Vector2(220, 0);
+        foreach (var k in keys) { var l = Row(sl, TreeDb.StatText(k, Game.TS[k]), Parch, 13); l.CustomMinimumSize = new Vector2(146, 0); }
+        tv.TooltipText = "Click: take a node or the path to it. Right click: refund. Drag: move. Wheel: zoom.";   // (the help line under the list is the view's tooltip since the 2026-12-07 mockup)
     }
     /// <summary>All bonuses you currently get (tree + race + class + buffs), one line each.</summary>
     static string TreeTotals()
@@ -1008,7 +1032,7 @@ public partial class Ui : CanvasLayer
         var v = Frame("map", "Map", new Vector2(side + 40, side + 110), OpenMap); var d = Game.D;
         Row(v, Dungeon.Active ? "This floor as far as you have explored it. Scroll to zoom, drag to pan." : "Click a discovered place to fast travel. Scroll to zoom, drag to pan.", Dim, 15);
         var frame = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
-        frame.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(.03f, .028f, .025f), BorderColor = new Color(.62f, .52f, .32f), BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 3, ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = 4, ContentMarginBottom = 4, ShadowColor = new Color(0, 0, 0, .5f), ShadowSize = 6 }); v.AddChild(frame);
+        frame.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(.03f, .028f, .025f), BorderColor = new Color(1f, 1f, 1f, .35f), BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 3, ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = 4, ContentMarginBottom = 4, ShadowColor = new Color(0, 0, 0, .5f), ShadowSize = 6 }); v.AddChild(frame);
         var mv = new MapView { CustomMinimumSize = new Vector2(side - 14, side - 14), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter }; frame.AddChild(mv);
         if (!Dungeon.Active) { var lg = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; lg.AddThemeConstantOverride("separation", 10); v.AddChild(lg); Lbl("*", 18, Gold, lg); Lbl("Discovered place - click to travel", 14, Parch, lg); }
         mv.Travel = poi => { if (Dungeon.Active || Arenas.Active) { Note("You cannot travel from here", new Color(1, .6f, .5f)); return; }
@@ -1084,7 +1108,7 @@ public partial class Ui : CanvasLayer
         else
         {
             var po = Btn("Play Online", ShowOnline); po.Disabled = !Updater.OnlineOk; if (!Updater.OnlineOk) po.TooltipText = Updater.OnlineWhy; top.AddChild(po);   // locked until the launch check matched the server (Updater.cs)
-            top.AddChild(Btn("Multiplayer", OpenMultiplayer));
+            top.AddChild(Btn("Co-op", OpenMultiplayer));   // (named Multiplayer before the 2026-12-07 mockup)
         }
         top.AddChild(Btn("Settings", OpenSettings));
         top.AddChild(Btn("Quit game", () => GetTree().Quit()));
@@ -1101,6 +1125,12 @@ public partial class Ui : CanvasLayer
         {
             Lbl("CHOOSE YOUR HERO", 18, UiTheme.Accent, v);
             Row(v, "Three heroes share this save. Click a hero to select it (Multiplayer brings the selected hero), Play to enter the world, or create a hero in an empty slot.", Dim, 14);
+        }
+        // 2026-12-07 (the owner's mockup): the hero of the selected slot stands to the right of the list, on a turntable over the dusk backdrop
+        if (Game.Peek(Game.Slot) is { } shown && _panel != null)
+        {
+            var hero = new CreatorPreview { Clear = true, AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 700, OffsetRight = -40, OffsetTop = 40, OffsetBottom = -40, ZoomTo = 0 };
+            _panel.AddChild(hero); hero.Request(shown, true);
         }
         var cardScroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; v.AddChild(cardScroll);
         var cards = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; cards.AddThemeConstantOverride("separation", 10); cardScroll.AddChild(cards);

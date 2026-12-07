@@ -24,7 +24,7 @@ public partial class LoadScreen : CanvasLayer
     /// <summary>Wanted up (not yet lifting).</summary>
     public static bool Covering => I != null && IsInstanceValid(I) && I._want;
 
-    static readonly Color Gold = new(.85f, .69f, .36f), GoldDim = new(.62f, .5f, .28f), Parch = new(.86f, .81f, .69f), Muted = new(.62f, .58f, .5f), Iron = new(.16f, .15f, .14f, .85f);
+    static readonly Color Gold = new(1f, 1f, 1f), GoldDim = new(.7f, .72f, .75f), Parch = new(.88f, .88f, .86f), Muted = new(.6f, .62f, .64f), Iron = new(.08f, .08f, .09f, .85f);   // (2026-12-07 Skyrim look: white and grey, was gold and parchment)
     const float FadeIn = .25f, FadeOut = .4f, TipEvery = 7f;
 
     Control _root = null!;

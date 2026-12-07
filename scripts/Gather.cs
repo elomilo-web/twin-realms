@@ -277,7 +277,7 @@ public partial class Gatherable : Node3D, IInteractable
     float _uiA = -1; string _uiKey = "";
     static Shader? _ringSh;
     static readonly StringName PProg = "progress", PAlpha = "alpha";
-    static readonly Color Parch = new(.93f, .87f, .7f), Gold = new(.85f, .68f, .25f);
+    static readonly Color Parch = new(.92f, .92f, .9f), Gold = new(1f, 1f, 1f);
     const float ShowDist = 6f;
 
     void BuildUi()

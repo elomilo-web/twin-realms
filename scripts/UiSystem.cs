@@ -17,7 +17,7 @@ public partial class Ui
     {
         var d = Game.D; var p = Player.Instance; string K(string a) => Inputs.KeyOf(a);
         var v = FrameSlim("pause", OpenPause);
-        var parch = new Color(.86f, .80f, .66f); var gold = new Color(.78f, .62f, .30f);
+        var parch = new Color(.88f, .88f, .86f); var gold = new Color(1f, 1f, 1f);   // (2026-12-07 Skyrim look: white, was parchment and gold)
 
         // ---- top: small game title and a thin rule
         var tt = Lbl("TWIN REALMS", 15, gold, v); tt.AddThemeFontOverride("font", new FontVariation { BaseFont = ThemeDB.FallbackFont, SpacingGlyph = 4 });
@@ -34,7 +34,7 @@ public partial class Ui
             b.AddThemeFontSizeOverride("font_size", 18);
             b.AddThemeColorOverride("font_color", parch); b.AddThemeColorOverride("font_hover_color", gold); b.AddThemeColorOverride("font_pressed_color", UiTheme.Highlight); b.AddThemeColorOverride("font_disabled_color", new Color(.45f, .42f, .36f));
             StyleBoxFlat Sb(Color mark, Color bg) => new() { BgColor = bg, BorderColor = mark, BorderWidthLeft = 2, ContentMarginLeft = 16, ContentMarginRight = 8, ContentMarginTop = 1, ContentMarginBottom = 1 };
-            var none = Sb(Colors.Transparent, Colors.Transparent); var hov = Sb(gold, new Color(gold, .10f));
+            var none = Sb(Colors.Transparent, Colors.Transparent); var hov = Sb(gold, new Color(gold, .10f)); hov.ShadowColor = new Color(1f, 1f, 1f, .16f); hov.ShadowSize = 8;   // a soft white glow round the lit entry (2026-12-07 Skyrim look)
             b.AddThemeStyleboxOverride("normal", none); b.AddThemeStyleboxOverride("disabled", none); b.AddThemeStyleboxOverride("focus", none);
             b.AddThemeStyleboxOverride("hover", hov); b.AddThemeStyleboxOverride("pressed", hov);
             ev.AddChild(b); b.FocusEntered += () => esc.EnsureControlVisible(b); return b;   // keyboard / pad focus scrolls the entry into view
@@ -45,7 +45,7 @@ public partial class Ui
         if (_savedAt != "") Note13("   Saved at " + _savedAt);
         Big("Multiplayer" + (Net.Active ? $"  ({Net.I!.Players.Count} online)" : ""), OpenMultiplayer);
         if (Net.Active) Big("Friends", OpenFriends);   // A-32 (Friends.cs); only in a shared world, so the offline menu keeps its height
-        foreach (var (label, key, open) in new (string, string, Action)[] { ("Character", "", OpenCharacterPanel), ("Pack", K(Inputs.Pack), OpenPack), ("Journal", K(Inputs.Journal), OpenJournal),
+        foreach (var (label, key, open) in new (string, string, Action)[] { ("Character", "", OpenCharacterPanel), ("Pack", K(Inputs.Pack), OpenPack), ("Crafting", "", OpenCraftNav), ("Journal", K(Inputs.Journal), OpenJournal),
                                                                              ("Map", K(Inputs.Map), OpenMap), ("Skill tree", K(Inputs.Tree), OpenTree), ("Skills", K(Inputs.SkillsUi), OpenSkills),
                                                                              ("Attacks", K(Inputs.AttacksUi), () => OpenAttacks(null)), ("Skill runes", K(Inputs.ModsUi), OpenMods), ("Pets", K(Inputs.PetsUi), () => OpenPets(null)), ("Soul Duels", "", OpenSoulTeam) })
             Big(key == "" ? label : $"{label}  [{key}]", open);
@@ -235,7 +235,7 @@ public partial class Ui
         sl.ValueChanged += x => { set((float)x); vl.Text = Pct((float)x); if (live) { Game.SaveSettings(); HudCanvas.Poke(); } if (!drag) Commit(); };
     }
 
-    static readonly Color GoldC = new(.78f, .62f, .30f);   // (Parch is shared, declared in Ui.cs)
+    static readonly Color GoldC = new(1f, 1f, 1f);   // values and lit tabs: white since the 2026-12-07 Skyrim look (was gold .78 .62 .30)   // (Parch is shared, declared in Ui.cs)
     /// <summary>F-41: the Settings pages (Audio, Display, Game, Controls, Controller) share one window size (was 940 x 600 with a 170 px tab column).</summary>
     const float SetW = 780, SetH = 580;
     const string OptHintIdle = "Point at a setting (or select it with the controller) to read what it does.";

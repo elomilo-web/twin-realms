@@ -107,7 +107,7 @@ public partial class Ui
         var cols = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; cols.AddThemeConstantOverride("separation", 12); v.AddChild(cols);
 
         // ---- left: the skills in their sections, two to a row
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(560, 0) }; cols.AddChild(left);
+        var left = new VBoxContainer { CustomMinimumSize = new Vector2(520, 0) }; cols.AddChild(left);
         var sc = Scroll(left, 360); sc.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled; var list = Inner(sc); list.AddThemeConstantOverride("separation", 4);
         foreach (var (grp, title) in LifeSkills.Groups)
         {
@@ -127,7 +127,7 @@ public partial class Ui
     void LifeListRow(Node parent, PlayerStats d, string id)
     {
         var def = LifeSkills.Defs[id]; int lv = LifeSkills.Level(d, id), gem = LifeSkills.GemLevels(id); var (into, need) = LifeSkills.Into(d, id); bool sel = id == _lifeSel;
-        var b = new Button { Flat = false, FocusMode = Control.FocusModeEnum.All, CustomMinimumSize = new Vector2(270, 40), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, TooltipText = $"{def.Name}: {def.Desc}" };
+        var b = new Button { Flat = false, FocusMode = Control.FocusModeEnum.All, CustomMinimumSize = new Vector2(250, 40), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, TooltipText = $"{def.Name}: {def.Desc}" };
         StyleBoxFlat Sb(float a, Color border, int bw) => new() { BgColor = new Color(.05f, .045f, .04f, a), BorderColor = border, BorderWidthLeft = bw, BorderWidthRight = bw, BorderWidthTop = bw, BorderWidthBottom = bw, ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 3, ContentMarginBottom = 3, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 };
         var norm = Sb(.7f, sel ? Gold : Line with { A = .4f }, sel ? 2 : 1); var hov = Sb(.9f, Gold, sel ? 2 : 1);
         b.AddThemeStyleboxOverride("normal", norm); b.AddThemeStyleboxOverride("pressed", norm); b.AddThemeStyleboxOverride("hover", hov); b.AddThemeStyleboxOverride("focus", hov);

@@ -191,7 +191,7 @@ public partial class Ui
     }
     Button Opt(Node parent, string text, bool on, Action a)
     {
-        var b = Btn(text, a, true); b.AddThemeColorOverride("font_color", on ? Gold : Parch); if (on) b.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color(.18f, .14f, .08f), BorderColor = Gold, BorderWidthBottom = 2, ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4 });
+        var b = Btn(text, a, true); b.AddThemeColorOverride("font_color", on ? Gold : Parch); if (on) b.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color(1f, 1f, 1f, .12f), BorderColor = Gold, BorderWidthBottom = 2, ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4 });
         parent.AddChild(b); return b;
     }
     static string SkillLine(PetSkillDef s) => s.Kind switch
@@ -293,7 +293,7 @@ public partial class PetBadge : Control
     {
         var c = Size / 2; float r = Mathf.Min(Size.X, Size.Y) / 2 - 1;
         DrawCircle(c, r, new Color(.06f, .05f, .045f)); DrawCircle(c, r - 3, Col.Darkened(.45f));
-        DrawArc(c, r - 1, 0, Mathf.Tau, 24, Out ? new Color(.9f, .75f, .35f) : Col, Out ? 2.5f : 1.5f, true);
+        DrawArc(c, r - 1, 0, Mathf.Tau, 24, Out ? new Color(1f, 1f, 1f) : Col, Out ? 2.5f : 1.5f, true);
         var f = ThemeDB.FallbackFont; int fs = (int)(r * 1.1f); var sz = f.GetStringSize(Letter, HorizontalAlignment.Left, -1, fs);
         DrawString(f, c + new Vector2(-sz.X / 2, sz.Y * .32f), Letter, HorizontalAlignment.Left, -1, fs, new Color(.95f, .9f, .8f));
     }

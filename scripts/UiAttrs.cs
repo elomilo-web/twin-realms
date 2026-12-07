@@ -111,7 +111,7 @@ public partial class Ui
     /// <summary>The Character window's right-hand preview column (filled by ShowAttrPreview).</summary>
     Control AttrPreviewColumn()
     {
-        var col = new VBoxContainer { CustomMinimumSize = new Vector2(280, 0) }; col.AddThemeConstantOverride("separation", 1);
+        var col = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0) }; col.AddThemeConstantOverride("separation", 1);
         Lbl("ATTRIBUTE PREVIEW", 13, UiTheme.Highlight, col); col.AddChild(new HSeparator());
         _attrPrevBox = new VBoxContainer(); _attrPrevBox.AddThemeConstantOverride("separation", 0); col.AddChild(_attrPrevBox);
         ShowAttrPreview(_attrSel != "" ? _attrSel : _attrLast, _attrSel != "" ? 1 : _attrLastN);   // the last preview stays up (also after spending reopens the window)
@@ -134,7 +134,7 @@ public partial class Ui
         foreach (var c in box.GetChildren()) { box.RemoveChild(c); c.QueueFree(); }
         var d = Game.D; var (name, desc, col) = AttrInfo(id); int cur = d.AttrOf(id);
         Lbl($"{name}  {cur} -> {cur + n}  (+{n})" + (_attrSel == id ? "  selected" : ""), 15, col.Lightened(.3f), box);
-        var dl = Lbl(desc, 11, Dim, box); dl.AutowrapMode = TextServer.AutowrapMode.WordSmart; dl.CustomMinimumSize = new Vector2(270, 0);
+        var dl = Lbl(desc, 11, Dim, box); dl.AutowrapMode = TextServer.AutowrapMode.WordSmart; dl.CustomMinimumSize = new Vector2(240, 0);
         var rows = AttrDelta(d, id, n);
         if (rows.Count == 0) { Lbl("No change to your stats", 12, Dim, box); return; }
         var g = new GridContainer { Columns = 2 }; g.AddThemeConstantOverride("h_separation", 8); g.AddThemeConstantOverride("v_separation", 0); box.AddChild(g);

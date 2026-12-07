@@ -11,7 +11,7 @@ public partial class Ui
     {
         InGame = false; Input.MouseMode = Input.MouseModeEnum.Visible; OnlineCfg.Load();
         if (!Updater.OnlineOk) { ShowTitle(); return; }   // only after the launch check confirmed this game matches the server
-        var v = Frame("title", "PLAY ONLINE", new Vector2(700, 520), ShowOnline);
+        var v = Frame("title", "PLAY ONLINE", new Vector2(704, 316), ShowOnline);
         Row(v, "Log in to the Twin Realms server to play in one shared world with everyone online. Your heroes are saved on the server, so you can play them from any computer.", new Color(.86f, .80f, .66f), 15).CustomMinimumSize = new Vector2(640, 0);
         bool busy = Net.OnlineState == "connecting";
         LineEdit Field(string label, string text, string hint, System.Action<string> set, bool secret = false)
