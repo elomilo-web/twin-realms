@@ -164,7 +164,50 @@ def _split_wear(meshes):
     return out
 
 
-def build(vrm, name):
+def _bare_skin(body, name):
+    """Paints over the dark built-in covering on the chest and hips of the skin picture with the surrounding skin tone (a plain
+    doll body, nothing drawn in), so outfits that show the midriff or legs sit on clean skin. The picture is saved to tools/vrm/tex/."""
+    import numpy as np
+    mat = body.material_slots[0].material
+    img = next((n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
+    if img is None: return
+    W, H = img.size; px = np.empty(W * H * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(H, W, 4)
+    lum = px[:, :, :3].mean(axis=2); skin_l = float(np.median(lum[px[:, :, 3] > 0.5]))
+    uvl = body.data.uv_layers.active.data; mw = body.matrix_world; boxes = []
+    for zlo, zhi, xr in ((1.03, 1.30, 0.16), (0.72, 0.95, 0.21)):
+        us = []; vs = []
+        for p in body.data.polygons:
+            c = mw @ p.center
+            if zlo < c.z < zhi and abs(c.x) < xr:
+                for li in p.loop_indices: u, v = uvl[li].uv; us.append(u % 1.0); vs.append(v % 1.0)
+        if us: boxes.append((min(us), max(us), min(vs), max(vs)))
+    changed = 0
+    for u0, u1, v0, v1 in boxes:
+        m = 24; x0 = max(0, int(u0 * W) - m); x1 = min(W, int(u1 * W) + m); y0 = max(0, int(v0 * H) - m); y1 = min(H, int(v1 * H) + m)
+        crop = px[y0:y1, x0:x1, :3].copy(); mask = lum[y0:y1, x0:x1] < skin_l * 0.62
+        for _ in range(5): mask = mask | np.roll(mask, 1, 0) | np.roll(mask, -1, 0) | np.roll(mask, 1, 1) | np.roll(mask, -1, 1)
+        mask[0, :] = mask[-1, :] = False; mask[:, 0] = mask[:, -1] = False
+        known = ~mask
+        for _ in range(4000):
+            if known.all(): break
+            acc = np.zeros_like(crop); cnt = np.zeros(mask.shape, np.float32)
+            for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+                k = np.roll(known, sh, ax); acc += np.roll(crop, sh, ax) * k[:, :, None]; cnt += k
+            new = (~known) & (cnt > 0); crop[new] = acc[new] / cnt[new][:, None]; known |= new
+        for _ in range(40):   # soften the fill so no streaks are left
+            blur = (np.roll(crop, 1, 0) + np.roll(crop, -1, 0) + np.roll(crop, 1, 1) + np.roll(crop, -1, 1)) / 4
+            crop[mask] = blur[mask]
+        px[y0:y1, x0:x1, :3] = crop; changed += int(mask.sum())
+    # a new picture (the imported one is packed in the file and would be exported unchanged)
+    new = bpy.data.images.new(name + "_skin", W, H, alpha=True); new.pixels.foreach_set(px.ravel())
+    d = os.path.join(REPO, "tools", "vrm", "tex"); os.makedirs(d, exist_ok=True)
+    new.filepath_raw = os.path.join(d, name + "_skin.png"); new.file_format = "PNG"; new.save()
+    for n in mat.node_tree.nodes:
+        if n.type == "TEX_IMAGE" and n.image == img: n.image = new
+    print("  bare skin: repainted", changed, "pixels of", img.name)
+
+
+def build(vrm, name, bare=False):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
     tr_objs = _import(BODY); tr = next(o for o in tr_objs if o.type == "ARMATURE")
     for o in tr_objs:
@@ -184,6 +227,7 @@ def build(vrm, name):
         low = o.name.lower(); part = "Head" if "face" in low else "Locks" if "hair" in low else "Body"
         o.name = "VR_" + part; o.data.name = "VR_" + part
     meshes = _split_wear(meshes)
+    if bare: _bare_skin(next(o for o in meshes if o.name == "VR_Body"), name)
     for o in v_objs:
         try:
             if o not in meshes: bpy.data.objects.remove(o, do_unlink=True)
@@ -201,5 +245,5 @@ def build(vrm, name):
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    if len(args) >= 2: build(args[0], args[1])
-    else: print("usage: blender --background --factory-startup --python tools/vrm/vrm_hero.py -- <file.vrm> <Name>")
+    if len(args) >= 2: build(args[0], args[1], "bare" in args[2:])
+    else: print("usage: blender --background --factory-startup --python tools/vrm/vrm_hero.py -- <file.vrm> <Name> [bare]")

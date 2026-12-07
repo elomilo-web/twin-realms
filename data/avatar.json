@@ -51,6 +51,8 @@
 	"plain": ["sarina"],
 	"vrmSpring": { "hair": [1.0, 0.4, 0.25], "bust": [4.0, 0.5, 0.0], "skirt": [1.5, 0.4, 0.1] },
 	"_vrmOutfitsHelp": "Outfits for VRM heroes (AvatarVrm.DressVrm; built by tools/vrm/outfit_*.py on the hero's own body). First entry that fits wins: model = the hero model key, slot = the equipment slot looked at, match = words looked for in the worn item's name ('' = any item in that slot), file = the outfit .glb, hide = the hero's own clothing parts (VR_Wear_<part>) hidden while it is worn. Nothing worn in the slot = her own clothes.",
+	"_vrmBaseHelp": "vrmBase = per hero model, the base layer she always wears (chest wrap and shorts, tools/vrm/outfit_tatters.py): the VRM body itself is exported unclothed, with the built-in covering painted to skin tone (vrm_hero.py 'bare').",
+	"vrmBase": { "sarina": "res://assets/models/char/gear/vrm/VR_Sarina_Base.glb" },
 	"vrmOutfits": [
 	  { "model": "sarina", "slot": "armor", "match": [""], "file": "res://assets/models/char/gear/vrm/VR_Sarina_Tatters.glb", "hide": ["Tops", "Onepiece", "Shoes"] }
 	],

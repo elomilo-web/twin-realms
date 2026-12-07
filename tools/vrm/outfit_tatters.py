@@ -182,13 +182,10 @@ def build(name, preview=""):
     bpy.ops.import_scene.gltf(filepath=os.path.join(CHAR, "VR_" + name + ".glb"))
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     skin = bpy.data.objects["VR_Body"]; wear = [o for o in bpy.data.objects if o.name.startswith("VR_Wear")]
-    dress = max((o for o in wear if "Shoes" not in o.name), key=lambda o: len(o.data.vertices))
     bpy.context.view_layer.update()
-    SK = Body([skin]); DR = Body([dress]); ALL = Body([skin, dress])
-    # weight source: the dressed body in one mesh
-    for o in bpy.data.objects: o.select_set(o in (skin, dress))
-    bpy.context.view_layer.objects.active = skin; bpy.ops.object.duplicate()
-    bpy.ops.object.join(); wsrc = bpy.context.view_layer.objects.active; wsrc.name = "WSRC"
+    SK = Body([skin]); ALL = SK
+    # weight source: a copy of the body
+    wsrc = skin.copy(); wsrc.data = skin.data.copy(); wsrc.name = "WSRC"; bpy.context.scene.collection.objects.link(wsrc)
 
     # materials
     t_coat = make_tex("tw_coat", (0.60, 0.58, 0.55), weave=0.05, stain=0.22, seed=3)
@@ -214,28 +211,18 @@ def build(name, preview=""):
     except StopIteration: pass
     M_SKIN = cloth_mat("TW_Skin", rgb=col, two_sided=False)
     t_band2 = make_tex("tw_bandage2", (0.72, 0.68, 0.62), weave=0.05, stain=0.16, seed=13); M_BAND2 = cloth_mat("TW_Bandage2", t_band2)
-    parts = []
+    parts = []; base = []
 
-    # 1. the bare midriff: the dress waist pulled in to the body, skin coloured
-    belly = shell(dress, lambda c: 1.035 < c.z < 1.19 and abs(c.x) < 0.15, "P_Skin", -0.0045, [M_SKIN], cuts=1)
-    lowp = SK.profile(1.036, -0.2, 0.2, dz=0.012)   # the top edge of her own skin: the patch narrows onto it (the dress flares out there)
-    if lowp:
-        for v in belly.data.vertices:
-            w = ss(1.13, 1.045, v.co.z) ** 1.5
-            if w > 0:
-                th = math.atan2(v.co.x - lowp[0].x, v.co.y - lowp[0].y); v.co = v.co.lerp(at(lowp, th, 0.0005, v.co.z), w)
-    parts.append(belly)
-
-    # 2. chest wrap: a cloth base from the dress bodice and two layers of crossing bandage strips
-    top = lambda c: 1.150 < c.z < 1.297 and abs(c.x) < 0.128
-    parts.append(shell(dress, top, "P_Wrap0", 0.0005, [M_BAND], cuts=1))
-    b1 = shell(dress, top, "P_Wrap1", 0.004, [M_BAND2], cuts=2); keep(b1, lambda c: (c.z + 0.22 * c.x) / 0.034 % 1.0 < 0.66); parts.append(b1)
-    b2 = shell(dress, top, "P_Wrap2", 0.008, [M_BAND], cuts=2); keep(b2, lambda c: (c.z - 0.30 * c.x) / 0.052 % 1.0 < 0.42); parts.append(b2)
+    # 2. chest wrap: a cloth base over the bust and two layers of crossing bandage strips
+    top = lambda c: 1.135 < c.z < 1.285 and abs(c.x) < 0.125
+    base.append(shell(skin, top, "P_Wrap0", 0.003, [M_BAND], cuts=1))
+    b1 = shell(skin, top, "P_Wrap1", 0.006, [M_BAND2], cuts=2); keep(b1, lambda c: (c.z + 0.22 * c.x) / 0.034 % 1.0 < 0.66); base.append(b1)
+    b2 = shell(skin, top, "P_Wrap2", 0.009, [M_BAND], cuts=2); keep(b2, lambda c: (c.z - 0.30 * c.x) / 0.052 % 1.0 < 0.42); base.append(b2)
 
     # 3. wrapped shorts over the hips, with a rolled waistband
-    parts.append(shell(skin, lambda c: 0.775 < c.z < 0.915 and abs(c.x) < 0.2, "P_Shorts", 0.003, [M_LINE], cuts=1))
+    base.append(shell(skin, lambda c: 0.775 < c.z < 0.915 and abs(c.x) < 0.2, "P_Shorts", 0.003, [M_LINE], cuts=1))
     s2 = shell(skin, lambda c: 0.80 < c.z < 0.915 and abs(c.x) < 0.2, "P_Shorts2", 0.006, [M_COAT], cuts=2)
-    keep(s2, lambda c: c.z > 0.838 + 0.022 * tri(c.x * 31 + 0.2) + 0.012 * tri(c.x * 73)); parts.append(s2)
+    keep(s2, lambda c: c.z > 0.838 + 0.022 * tri(c.x * 31 + 0.2) + 0.012 * tri(c.x * 73)); base.append(s2)
 
     bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap")   # everything swept: slots 0 rope, 1 ribbon, 2 leather, 3 brass, 4 bandage
     def loop(prof, z, extra, n=64, zf=None, th0=-PI, th1=PI):
@@ -243,7 +230,9 @@ def build(name, preview=""):
         return [at(prof, t, extra, (z + zf(t)) if zf else z) for t in ths], [Vector((math.sin(t), math.cos(t), 0)) for t in ths]
     # waistband of the shorts
     pr = SK.profile(0.905, -0.2, 0.2)
-    if pr: p, o = loop(pr, 0.908, 0.006, zf=lambda t: 0.004 * math.sin(3 * t)); sweep(bm, uv, p, o, 0.007, 0.005, seg=6, closed=True, mat=4)
+    if pr:
+        bmb = bmesh.new(); uvb = bmb.loops.layers.uv.new("UVMap"); p, o = loop(pr, 0.908, 0.006, zf=lambda t: 0.004 * math.sin(3 * t))
+        sweep(bmb, uvb, p, o, 0.007, 0.005, seg=6, closed=True, mat=0); wb = new_obj("P_Band", bmb, [M_BAND]); weights_from(wb, wsrc, rig); base.append(wb)
 
     # 4. choker with a brass ring
     pr = SK.profile(1.335, -0.07, 0.07)
@@ -327,6 +316,12 @@ def build(name, preview=""):
         k = hsh(j // 2, 7)
         return (k < 0.16 and i > NR - 3 - int(hsh(j // 2, 8) * 9)) or (hsh(i // 2, j // 2, 3) < 0.012 and i > NR * 0.45)
     coat = grid("P_Coat", P, [M_COAT, M_LINE], uvs=9.0, holes=tears); solidify(coat, 0.0045, 1); weights_from(coat, wsrc, rig); parts.append(coat)
+    pg = coat.vertex_groups.get("pelvis") or coat.vertex_groups.new(name="pelvis")   # the tails hang from the hips, only half following each leg
+    for v in coat.data.vertices:
+        k = ss(0.98, 0.80, v.co.z) * 0.5
+        if k > 0:
+            for g in v.groups: g.weight *= (1 - k)
+            pg.add([v.index], k, "ADD")
 
     # 9. wide sleeves, drooping under the arm, ragged at the cuff
     arm = SK.profile(1.266, -0.6, 0.6); ay = 0.023; az = 1.266
@@ -365,21 +360,22 @@ def build(name, preview=""):
     mant = grid("P_Mantle", Pm, [M_COAT, M_LINE], uvs=6.0, holes=lambda i, j: hsh(j // 2, 41) < 0.14 and i > NRM - 2 - int(hsh(j // 2, 42) * 3))
     solidify(mant, 0.005, 1); weights_from(mant, wsrc, rig); parts.append(mant)
 
-    # one mesh, bound to the skeleton
-    for o in parts: bind(o, rig)
-    parts.append(trims)
-    for o in bpy.data.objects: o.select_set(o in parts)
-    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join()
-    out = bpy.context.view_layer.objects.active; out.name = "VR_Tatters_Outfit"; out.data.name = "VR_Tatters_Outfit"
+    # two meshes bound to the skeleton: the base layer she always wears, and the outfit worn as armor
+    for o in parts + base: bind(o, rig)
+    parts.append(trims); outs = []
+    for grp, nm in ((base, "Base"), (parts, "Tatters")):
+        for o in bpy.data.objects: o.select_set(o in grp)
+        bpy.context.view_layer.objects.active = grp[0]; bpy.ops.object.join()
+        ob = bpy.context.view_layer.objects.active; ob.name = "VR_%s_Outfit" % nm; ob.data.name = ob.name; outs.append((ob, nm))
     bpy.data.objects.remove(wsrc, do_unlink=True)
-    tris = sum(len(p.vertices) - 2 for p in out.data.polygons)
     if preview: shots(preview, wear)
-    for o in bpy.data.objects: o.select_set(o == rig or o == out)
-    bpy.context.view_layer.objects.active = rig
-    d = os.path.join(CHAR, "gear", "vrm"); os.makedirs(d, exist_ok=True); path = os.path.join(d, "VR_%s_Tatters.glb" % name)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_animations=False, export_skins=True,
-                              export_apply=False, export_yup=True, export_image_format="AUTO", use_active_scene=True)
-    print("wrote", path, "| triangles", tris, "| skin colour", [round(c, 3) for c in col])
+    d = os.path.join(CHAR, "gear", "vrm"); os.makedirs(d, exist_ok=True)
+    for ob, nm in outs:
+        for o in bpy.data.objects: o.select_set(o == rig or o == ob)
+        bpy.context.view_layer.objects.active = rig; path = os.path.join(d, "VR_%s_%s.glb" % (name, nm))
+        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_animations=False, export_skins=True,
+                                  export_apply=False, export_yup=True, export_image_format="AUTO", use_active_scene=True)
+        print("wrote", path, "| triangles", sum(len(p.vertices) - 2 for p in ob.data.polygons))
 
 
 def shots(folder, wear):

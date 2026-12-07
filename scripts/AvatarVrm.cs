@@ -29,10 +29,10 @@ public partial class Avatar
                 if (mi.Mesh.SurfaceGetMaterial(s) is BaseMaterial3D src) mi.SetSurfaceOverrideMaterial(s, VrmMaterial(src));
         }
         VrmSprings();
-        _vrmOutfit.Clear(); _vrmOutfitFile = "";
+        _vrmOutfit.Clear(); _vrmOutfitFile = ""; _vrmBase.Clear();
     }
 
-    readonly List<MeshInstance3D> _vrmOutfit = new();
+    readonly List<MeshInstance3D> _vrmOutfit = new(), _vrmBase = new();
     string _vrmOutfitFile = "";
 
     /// <summary>
@@ -42,6 +42,10 @@ public partial class Avatar
     /// </summary>
     void DressVrm(System.Func<string, Item?> eq)
     {
+        // the base layer (kaykit.vrmBase { model: file }): the wrap and shorts she always wears, under any outfit
+        if (_vrmBase.Count == 0 && KayCfg is { } kb && kb.TryGetProperty("vrmBase", out var vb) && vb.ValueKind == JsonValueKind.Object
+            && S(vb, KayModel) is { Length: > 0 } bf && ResourceLoader.Exists(bf))
+            foreach (var t in PartsOf(bf)) _vrmBase.Add(AddPartTpl(t));
         string file = ""; var hide = new List<string>();
         if (KayCfg is { } k && k.TryGetProperty("vrmOutfits", out var os) && os.ValueKind == JsonValueKind.Array)
             foreach (var o in os.EnumerateArray())
