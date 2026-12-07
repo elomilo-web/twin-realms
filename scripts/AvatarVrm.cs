@@ -29,6 +29,43 @@ public partial class Avatar
                 if (mi.Mesh.SurfaceGetMaterial(s) is BaseMaterial3D src) mi.SetSurfaceOverrideMaterial(s, VrmMaterial(src));
         }
         VrmSprings();
+        _vrmOutfit.Clear(); _vrmOutfitFile = "";
+    }
+
+    readonly List<MeshInstance3D> _vrmOutfit = new();
+    string _vrmOutfitFile = "";
+
+    /// <summary>
+    /// Outfits of a VRM hero (kaykit.vrmOutfits, built by tools/vrm/outfit_*.py): the first entry for this model whose slot holds an
+    /// item with one of its match words in the name ('' = any item) puts its meshes on the skeleton and hides the hero's own
+    /// clothing parts listed in hide (VR_Wear_<part>). No matching item = her own clothes again.
+    /// </summary>
+    void DressVrm(System.Func<string, Item?> eq)
+    {
+        string file = ""; var hide = new List<string>();
+        if (KayCfg is { } k && k.TryGetProperty("vrmOutfits", out var os) && os.ValueKind == JsonValueKind.Array)
+            foreach (var o in os.EnumerateArray())
+            {
+                if (S(o, "model") is { Length: > 0 } m && m != KayModel) continue;
+                var it = eq(S(o, "slot", "armor"));
+                if (it == null) continue;
+                bool hit = false;
+                foreach (var w in L(o, "match")) if (w == "" || it.Name.Contains(w, System.StringComparison.OrdinalIgnoreCase)) { hit = true; break; }
+                if (!hit || !ResourceLoader.Exists(S(o, "file"))) continue;
+                file = S(o, "file"); hide.AddRange(L(o, "hide")); break;
+            }
+        if (file != _vrmOutfitFile || !_vrmOutfit.TrueForAll(mi => IsInstanceValid(mi) && mi.GetParent() == _sk))
+        {
+            foreach (var mi in _vrmOutfit) if (IsInstanceValid(mi)) mi.QueueFree();
+            _vrmOutfit.Clear(); _vrmOutfitFile = file;
+            if (file != "") foreach (var t in PartsOf(file)) _vrmOutfit.Add(AddPartTpl(t));
+        }
+        foreach (var c in _sk.GetChildren())
+        {
+            if (c is not MeshInstance3D mi) continue;
+            string nm = mi.Name.ToString();
+            if (nm.StartsWith("VR_Wear")) mi.Visible = !hide.Contains(nm[(nm.LastIndexOf('_') + 1)..]);
+        }
     }
 
     /// <summary>One shared copy per source material: alpha cut-out (sorts and shadows like a solid), eye highlights stay blended on top.</summary>

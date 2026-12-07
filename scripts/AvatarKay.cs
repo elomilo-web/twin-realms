@@ -306,6 +306,7 @@ public partial class Avatar
     void DressKay(Func<string, Item?> eq)
     {
         bool helm = eq("head") != null;
+        if (KayPlain(KayModel)) DressVrm(eq);   // a VRM hero: an outfit in place of her own clothes (AvatarVrm.cs)
         bool hideHair = _kc && DressKayGear(eq);
         foreach (var mi in _kkHelm) if (IsInstanceValid(mi)) mi.Visible = helm;
         // horns and fox ears rise from the crown of the head: under a hat, hood or helmet they pierced its sides (autoplay 2026-12-06: horns

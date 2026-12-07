@@ -50,6 +50,10 @@
 	"hero": "sarina",
 	"plain": ["sarina"],
 	"vrmSpring": { "hair": [1.0, 0.4, 0.25], "bust": [4.0, 0.5, 0.0], "skirt": [1.5, 0.4, 0.1] },
+	"_vrmOutfitsHelp": "Outfits for VRM heroes (AvatarVrm.DressVrm; built by tools/vrm/outfit_*.py on the hero's own body). First entry that fits wins: model = the hero model key, slot = the equipment slot looked at, match = words looked for in the worn item's name ('' = any item in that slot), file = the outfit .glb, hide = the hero's own clothing parts (VR_Wear_<part>) hidden while it is worn. Nothing worn in the slot = her own clothes.",
+	"vrmOutfits": [
+	  { "model": "sarina", "slot": "armor", "match": [""], "file": "res://assets/models/char/gear/vrm/VR_Sarina_Tatters.glb", "hide": ["Tops", "Onepiece", "Shoes"] }
+	],
 	"_raceHelp": "Chibi class heroes (2026-12-05, tools/kaykit/kk_heroes.py): one model per class (kc_<class>, KC_<Class>.glb) built in Blender in the KayKit toy style on the same refitted skeleton. Their materials KC_Skin / KC_Hair / KC_Eyes take the race colours (glow races light the eyes), <Char>_Hair shows for male and <Char>_HairF for female heroes, a <Char>_Helmet hides the hair while worn (hats and hoods do not). raceParts = the race kit: Race_Ears_<ears or human>, Race_Horns_<kind>, Race_Tail_<kind>, Race_Wings_<kind>, Race_Tusks, Race_Beard, Race_Extra_<race id> are moved onto the hero's skeleton from data/races.json look. _kkByClass = the KayKit Adventurers mapping before.",
 	"raceParts": "res://assets/models/char/KC_RaceParts.glb",
 

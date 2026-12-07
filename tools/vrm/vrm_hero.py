@@ -131,6 +131,39 @@ def _materials(meshes):
             print("  material", m.name, "->", base.name if base else None, "alpha" if cut else "opaque")
 
 
+def _split_wear(meshes):
+    """The body mesh by material: the skin stays VR_Body, the hair base becomes VR_Back_Locks, every clothing material becomes its
+    own VR_Wear_<Part> (Tops, Shoes, ...), so an outfit can hide what the character wears (AvatarVrm.cs). Fully see-through
+    clothing layers are dropped."""
+    import re
+    body = next((o for o in meshes if o.name == "VR_Body"), None)
+    if body is None or len(body.material_slots) < 2: return meshes
+    before = set(bpy.data.objects)
+    for o in bpy.data.objects: o.select_set(o == body)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.separate(type="MATERIAL"); bpy.ops.object.mode_set(mode="OBJECT")
+    parts = [body] + [o for o in bpy.data.objects if o not in before]
+    out = [o for o in meshes if o is not body]; used = {}
+    for o in parts:
+        idx = {p.material_index for p in o.data.polygons}; mat = o.material_slots[min(idx)].material if idx else None
+        # only the used material stays in the slots
+        for i in reversed(range(len(o.material_slots))):
+            if i not in idx: o.active_material_index = i; bpy.context.view_layer.objects.active = o; bpy.ops.object.material_slot_remove()
+        mn = mat.name if mat else ""
+        img = next((n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if mat else None
+        if "CLOTH" in mn and img is not None:
+            px = img.pixels[3::4]; step = max(1, len(px) // 4000)
+            if max(px[::step]) < 0.05: bpy.data.objects.remove(o, do_unlink=True); continue   # an empty layer
+        if "SKIN" in mn: nm = "VR_Body"
+        elif "HAIR" in mn: nm = "VR_Back_Locks"
+        else:
+            m = re.match(r"N\d+_\d+_\d+_([A-Za-z]+)", mn); part = m.group(1) if m else "Cloth"
+            used[part] = used.get(part, 0) + 1; nm = "VR_Wear%s_%s" % ("" if used[part] == 1 else used[part], part)
+        o.name = nm; o.data.name = nm; out.append(o)
+    return out
+
+
 def build(vrm, name):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
     tr_objs = _import(BODY); tr = next(o for o in tr_objs if o.type == "ARMATURE")
@@ -150,8 +183,11 @@ def build(vrm, name):
     for o in meshes:
         low = o.name.lower(); part = "Head" if "face" in low else "Locks" if "hair" in low else "Body"
         o.name = "VR_" + part; o.data.name = "VR_" + part
+    meshes = _split_wear(meshes)
     for o in v_objs:
-        if o not in meshes: bpy.data.objects.remove(o, do_unlink=True)
+        try:
+            if o not in meshes: bpy.data.objects.remove(o, do_unlink=True)
+        except ReferenceError: pass
     bpy.context.view_layer.update()
     for o in bpy.data.objects: o.select_set(o == tr or o in meshes)
     bpy.context.view_layer.objects.active = tr
