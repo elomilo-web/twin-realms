@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -70,7 +70,7 @@ public partial class AutoPlay
             _lastCam = cp; _lastHero = hp; _have = true;
             Csv.Append(Label).Append(',').Append(Bot.Now.ToString("0.000")).Append(',').Append(hp.X.ToString("0.000")).Append(',').Append(hp.Y.ToString("0.000")).Append(',').Append(hp.Z.ToString("0.000"))
                .Append(',').Append(P.IsOnFloor() ? 1 : 0).Append(',').Append(P.StepLift.ToString("0.000")).Append(',').Append(cp.X.ToString("0.000")).Append(',').Append(cp.Y.ToString("0.000")).Append(',').Append(cp.Z.ToString("0.000"))
-               .Append(',').Append(cam.Position.Z.ToString("0.000")).Append(',').Append(rel.ToString("0.000")).Append(',').Append(inside).Append(',').Append(_pen.ToString("0.000")).Append('\n');
+               .Append(',').Append(cam.Position.Z.ToString("0.000")).Append(',').Append(rel.ToString("0.000")).Append(',').Append(inside).Append(',').Append(_pen.ToString("0.000")).Append(',').Append((P.Rig?.ViewY ?? 0f).ToString("0.000")).Append(',').Append(P.Rig?.DebugCam ?? "").Append('\n');
         }
         float _pen;
         public override void _PhysicsProcess(double delta)
@@ -122,6 +122,9 @@ public partial class AutoPlay
         void Put(int x, int y, int z, byte id) => w.Change(bx + x, gy + y, bz + z, id, 0, false);
         // level: floor at gy (stone under, dirt top), clear 7 above; x -3..21, z -4..8
         for (int x = -3; x <= 21; x++) for (int z = -4; z <= 8; z++) { for (int y = -3; y < 0; y++) Put(x, y, z, stone); Put(x, 0, z, dirt); for (int y = 1; y <= 7; y++) Put(x, y, z, 0); }
+        // lane C (z -11..-7): a hill, eight one-block steps with treads of two (the owner: "walking up hills is causing the camera to bounce")
+        for (int x = -3; x <= 21; x++) for (int z = -12; z <= -5; z++) { for (int y = -3; y < 0; y++) Put(x, y, z, stone); Put(x, 0, z, dirt); for (int y = 1; y <= 13; y++) Put(x, y, z, 0); }
+        for (int x = 0; x <= 21; x++) { int hh = Math.Min(8, x / 2); for (int z = -11; z <= -7; z++) for (int y = 1; y <= hh; y++) Put(x, y, z, y == hh ? dirt : stone); }
         // lane A (z -2..2): whole-block stairs up 3 and down 3
         int[] hA = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 2, 2, 1, 1, 0, 0, 0, 0, 0 };
         for (int x = 0; x < hA.Length; x++) for (int z = -2; z <= 2; z++) for (int y = 1; y <= hA[x]; y++) Put(x, y, z, stone);
@@ -136,7 +139,7 @@ public partial class AutoPlay
         Vector3 C(float x, float y, float z) => new(bx + x + .5f, gy + 1 + y, bz + z + .5f);
         _probe ??= new StepProbe { Bot = this, Name = "StepProbe", ProcessPriority = 2000, ProcessPhysicsPriority = 2000 };
         if (_probe.GetParent() == null) AddChild(_probe);
-        var csv = new StringBuilder("run,t,hx,hy,hz,floor,stepLift,cx,cy,cz,armZ,camJump,nearInBlock,bodyInBlock\n");
+        var csv = new StringBuilder("run,t,hx,hy,hz,floor,stepLift,cx,cy,cz,armZ,camJump,nearInBlock,bodyInBlock,viewY,lift,dip,camLen,lead\n");
         var summary = new List<string>();
         await Shot("steps_course");
 
@@ -168,6 +171,9 @@ public partial class AutoPlay
             if (got > 2.5f) Issue("medium", "steps_not_crossed", $"{label}: ended {got:0.0} m short of the goal at {Fmt(P.GlobalPosition)}", shotOk: true);
         }
 
+        await Run("hill_up", C(-2, 0, -9), C(20, 8, -9), secs: 12f);
+        await Run("hill_sprint", C(-2, 0, -9), C(20, 8, -9), sprint: true, secs: 9f);
+        await Run("hill_down", C(20, 8, -9), C(-2, 0, -9), secs: 12f);
         await Run("stairs_walk", C(-1, 0, 0), C(18, 0, 0), secs: 12f);
         await Run("stairs_back", C(16, 0, 0), C(-1, 0, 0), secs: 12f);
         await Run("stairs_sprint", C(-1, 0, 0), C(16, 0, 0), sprint: true, secs: 8f);

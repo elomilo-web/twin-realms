@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 
 namespace TwinRealms;
 
@@ -36,7 +36,7 @@ public partial class CameraRig : Node3D
     // 2026-12-06 (the owner: "moving up blocks still creates a clipping of the camera effect, it needs smoothness on the camera"): the
     // look point's height has its own critically damped follow (camera.stepSmooth on the ground, camera.airSmooth in a jump or fall),
     // and for a moment after a block step the arm's collision eases in instead of snapping (camera.stepInTime)
-    float _hy, _hyV, _fpY, _fpYV, _stepHold; bool _hySet, _fpYSet;
+    float _hy, _hyV, _fpY, _fpYV, _stepHold, _hPrev, _stepGap, _stepDh, _sinceStep = 9f; bool _hySet, _fpYSet;
     /// <summary>A critically damped follow (no overshoot) reaching the goal in about <paramref name="smooth"/> s; allocation-free.</summary>
     static float Damp(float cur, float goal, ref float vel, float smooth, float dt)
     {
@@ -169,7 +169,7 @@ public partial class CameraRig : Node3D
         float near = SightClear(space, start + back * .6f, chest) ? .6f : 0f;
         _camLen = near; _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, near); _sightHold = .3f;
     }
-    float _sightHold, _pullT;
+    float _sightHold, _pullT, _leadKeep = 1f;
 
     /// <summary>
     /// 2026-12-06 (bot step course: walking down whole-block stairs, the steps behind the hero cut the arm from 4.5 m to 1.1 m in one frame;
@@ -210,6 +210,11 @@ public partial class CameraRig : Node3D
             float ReachP(Vector3 o, float p) { var bk = yb * new Vector3(0, -Mathf.Sin(p), Mathf.Cos(p)); var r = space.CastMotion(ShapeQ(Sphere(.25f), o, bk * want)); return (r.Length > 0 ? r[0] : 1f) * want - m; }
             float Dip(Vector3 o)
             {
+                // only under a roof, and only from a start in open air: on an open hill the point ahead sits in the next step, the arm
+                // from there reads short and the camera dropped 0.6 m in three frames (bot hill course, 2026-12-06)
+                if (InsideSolid(o, .2f)) return 0f;
+                var roof = space.IntersectRay(PhysicsRayQueryParameters3D.Create(o, o + Vector3.Up * 1.6f, 1u));
+                if (roof.Count == 0) return 0f;
                 float r0 = ReachP(o, basePitch); if (r0 >= need) return 0f;
                 // the first dip that frees the arm; else the one with the most room, when it gives clearly more (a roof over the hero and
                 // steps behind: under the roof the arm still gains most of its length)
@@ -238,6 +243,8 @@ public partial class CameraRig : Node3D
     }
     float _autoLift, _autoPitch;
     /// <summary>Why the camera last jumped in (debug, read by the autoplay step course): the hit lengths and what the arm touched.</summary>
+    public float ViewY => _hy;
+    public string DebugCam => $"{_autoLift:0.000},{_autoPitch:0.000},{_camLen:0.000},{_lead.Length():0.000}";   // (the smoothed view height: the bot step course reads it)
     public string SnapWhy = "";
     string HitNames()
     {
@@ -450,14 +457,44 @@ public partial class CameraRig : Node3D
             // step behind cut the arm at its start; bot step course 2026-12-06)
             var head = tp + new Vector3(0, (Target is Player vhp ? vhp.ViewH : 1.6f) + _sneakY + stepY, 0);   // (ViewH: a creature form's or a mount's height, Shapeshift.cs)
             // the height on its own spring (block steps up and down glide; a teleport or respawn snaps)
-            if (!_hySet || Mathf.Abs(head.Y - _hy) > 3f) { _hy = head.Y; _hyV = 0; _hySet = true; }
-            _hy = Damp(_hy, head.Y, ref _hyV, StepSmooth(dt), dt); head.Y = _hy;
+            if (!_hySet || Mathf.Abs(head.Y - _hy) > 3f) { _hy = head.Y; _hyV = 0; _hySet = true; _hPrev = head.Y - stepY; _stepGap = 0; _stepDh = 0; _sinceStep = 9f; }
+            // 2026-12-06 (the owner: "walking up hills is causing the camera to bounce"; bot hill course: the view's climb speed pulsed
+            // 0.5 -> 6.7 m/s with every block, three times a second): on a run of block steps the view follows the hill's even slope, a
+            // line through the middle of the steps, so a step no longer kicks it. Learned from the time between the last two steps; it
+            // meets the hero's real height at every step (no lag, no drift) and lets go when the steps stop (camera.hillRamp 0 = off)
+            float sm = StepSmooth(dt), goalY = head.Y, bodyY = head.Y - stepY; float jump = bodyY - _hPrev; _hPrev = bodyY; _sinceStep += dt;   // (steps read from the body: the drawn model is already eased)
+            if (Mathf.Abs(jump) > .4f && Mathf.Abs(jump) < 2.5f && sm > Tune.F("camera.airSmooth", .03f))
+            {
+                bool same = _stepDh != 0 && Mathf.Sign(jump) == Mathf.Sign(_stepDh) && _sinceStep < Tune.F("camera.hillGap", .9f);
+                _stepGap = same ? (_stepGap > 0 ? Mathf.Lerp(_stepGap, _sinceStep, .5f) : _sinceStep) : 0f; _stepDh = jump; _sinceStep = 0f;
+            }
+            if (_stepGap > .05f && _sinceStep < _stepGap * 1.4f && Tune.F("camera.hillRamp", 1f) > 0f)
+            {
+                // a line through the step corners (it ends at the hero's real height when the steps stop: no overshoot at the top), a
+                // longer spring on the hill (camera.hillSmooth) to iron out what is left, and a lead of exactly the spring's lag
+                // (climb rate x smoothing time; the rate comes from the step interval, so it is steady)
+                float fr = _sinceStep / _stepGap, fade = Mathf.Clamp(1f - (fr - 1f) / .4f, 0f, 1f);
+                sm = Mathf.Max(sm, Tune.F("camera.hillSmooth", .3f));
+                goalY = bodyY - _stepDh + _stepDh * Mathf.Min(1f, fr) + _stepDh / _stepGap * sm * fade;
+            }
+            else if (_stepGap > 0f && _sinceStep >= _stepGap * 1.4f) _stepGap = 0f;
+            _hy = Damp(_hy, goalY, ref _hyV, sm, dt); head.Y = _hy;
             // under a low eave or ceiling the head point itself can sit inside it, and every cast that starts there (the clear check
             // below, FitShoulder, the arm) passes out through it: the camera ended up in a roof (autoplay round 14 camera_in_geometry,
             // Oakhaven). Start from the chest then: the hero's body fits there.
             if (InsideSolid(head, .2f)) head = tp + new Vector3(0, 1.1f * Player.HeroScale, 0);
             float lookUp = Target is Player { Form: null, Mounted: false } ? Tune.F("camera.lookUp", .3f) : 0f;
-            var goal = head + _lead + _frame + Vector3.Up * (lookUp + _autoLift);   // (AutoRaise: lifted over a low step that cut the arm)
+            // the look-ahead runs into a rise ahead (the next steps of a hill): trimmed smoothly, measured half again as far ahead so it
+            // starts giving way before it reaches the face, instead of the hard clip below holding the camera still for a few frames and
+            // letting it surge on after each step (bot hill course 2026-12-06: the camera stopped, then jumped 0.5 m, at every step)
+            var lift0 = head + Vector3.Up * (lookUp + _autoLift); var off = _lead + _frame; float keep = 1f;
+            if (off.LengthSquared() > .01f && GetWorld3D()?.DirectSpaceState is { } lsp)
+            {
+                var lr = lsp.CastMotion(ShapeQ(Sphere(.32f), lift0, off * 1.5f));
+                keep = Mathf.Clamp((lr.Length > 0 ? lr[0] : 1f) * 1.5f - .15f, 0f, 1f);
+            }
+            float kt = keep < _leadKeep ? .06f : .35f; _leadKeep = Mathf.Lerp(_leadKeep, keep, 1f - Mathf.Exp(-(float)delta / kt));
+            var goal = lift0 + off * _leadKeep;   // (AutoRaise: lifted over a low step that cut the arm)
             GlobalPosition = GlobalPosition.Lerp(goal, 1f - Mathf.Exp(-14f * (float)delta));
             // the look point is pulled off the hero (look-ahead, lock framing toward the foe, the lag): never past a wall from the hero's
             // head, or the whole arm starts on the far side of it and the camera looks at the wall (autoplay camera_view_blocked, 2026-12-06)
