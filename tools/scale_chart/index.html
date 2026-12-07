@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Twin Realms - World Scale Chart</title>
+<style>
+:root{--ui:#15161a;--ui2:#1d1f24;--ui3:#272a31;--line:#363a44;--tx:#e8e8e6;--dim:#9ea3aa;--acc:#ffffff;--sel:#4fb3ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--ui);color:var(--tx);font:13px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:230px 1fr 310px;height:100%}
+#top{grid-column:1/4;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;background:var(--ui2);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:1px;margin-right:10px}
+.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.tb{background:var(--ui3);border:1px solid var(--line);border-radius:4px;padding:4px 9px;cursor:pointer;white-space:nowrap}
+.tb:hover{border-color:#fff;box-shadow:0 0 8px #ffffff30} .tb.on{background:#3a4152;border-color:#fff}
+.tb.warn{border-color:#8a4a40}
+#status{margin-left:auto;color:var(--dim);font-size:12px}
+#side{background:var(--ui2);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#side input{margin:8px;padding:5px 8px;background:var(--ui);border:1px solid var(--line);border-radius:4px}
+#ilist{overflow:auto;flex:1;padding:0 6px 12px}
+.grp{color:#fff;opacity:.6;font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:10px 4px 3px}
+.it{padding:3px 6px;border-radius:4px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.it:hover{background:var(--ui3)} .it.on{background:#2d3442;outline:1px solid #fff}
+.it .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .sz{color:var(--dim);font-size:11px}
+.badge{font-size:10px;padding:0 5px;border-radius:8px;background:#5d4a1c;color:#ffe2a0}
+.badge.new{background:#1f5a2c;color:#b8ffc8} .badge.ed{background:#1f4565;color:#bfe3ff}
+#view{position:relative;overflow:hidden;background:#101114;cursor:grab}
+#view.panning{cursor:grabbing}
+#svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#insp{background:var(--ui2);border-left:1px solid var(--line);overflow:auto;padding:10px 12px 40px}
+#insp h3{margin:4px 0 8px;font-size:14px}
+#insp label{display:block;color:var(--dim);font-size:11px;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.5px}
+#insp input,#insp select,#insp textarea{width:100%;background:var(--ui);border:1px solid var(--line);border-radius:4px;padding:4px 6px}
+#insp textarea{resize:vertical;min-height:54px}
+#insp textarea.note{background:#2b2a14;border-color:#6b5e22;min-height:90px}
+#insp .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#insp .g2{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#insp .row{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+#insp .hint{color:var(--dim);font-size:12px;margin:6px 0}
+#insp .game{color:#8fc3ff;font-size:12px;margin-top:4px}
+#insp .addgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:4px}
+#insp .addgrid .tb{padding:3px 4px;font-size:12px;text-align:left}
+#help{position:absolute;left:12px;bottom:10px;color:var(--dim);font-size:12px;background:#15161ad0;border:1px solid var(--line);border-radius:6px;padding:6px 10px;pointer-events:none}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50}
+#modal .box{background:var(--ui2);border:1px solid var(--line);border-radius:8px;width:min(860px,92vw);max-height:86vh;display:flex;flex-direction:column}
+#modal .hd{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+#modal .hd b{flex:1}
+#modal pre{margin:0;padding:12px;overflow:auto;white-space:pre-wrap;font:12.5px/1.45 Consolas,monospace}
+svg text{font-family:"Segoe UI",system-ui,sans-serif;user-select:none}
+.item{cursor:move}
+.item:hover .shape{filter:drop-shadow(0 0 6px #ffffff55)}
+.item.sel .shape{filter:drop-shadow(0 0 8px #4fb3ffaa)}
+.item.ghost{opacity:.35}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="brand">TWIN REALMS · WORLD SCALE CHART</span>
+    <select class="tb" id="bAdd" title="Add a silhouette"><option value="">+ Add...</option></select>
+    <button class="tb" id="bNote" title="A free note on the chart">+ Note</button>
+    <span class="sep"></span>
+    <button class="tb" id="bUndo" title="Ctrl+Z">Undo</button><button class="tb" id="bRedo" title="Ctrl+Y">Redo</button>
+    <span class="sep"></span>
+    <button class="tb" id="bZo">−</button><button class="tb" id="bZi">+</button><button class="tb" id="bFit">Fit all</button>
+    <button class="tb on" id="bGrid" title="1 m block grid">Block grid</button>
+    <button class="tb" id="bGame" title="Show the in-game size as a faint outline behind each item you resized">Game sizes</button>
+    <select class="tb" id="bSnap" title="Snap when moving and sizing"><option value="0.05">Snap 5 cm</option><option value="0.1" selected>Snap 10 cm</option><option value="0.25">Snap ¼ block</option><option value="0.5">Snap ½ block</option><option value="1">Snap 1 block</option><option value="0">No snap</option></select>
+    <span class="sep"></span>
+    <button class="tb" id="bChanges">Changes list</button>
+    <button class="tb" id="bSave" title="Ctrl+S. Save as .devloop/scale_chart.json in the repo">Save file</button>
+    <button class="tb" id="bOpen">Open file</button>
+    <button class="tb warn" id="bReset">Reset</button>
+    <span id="status"></span>
+  </div>
+  <div id="side"><input id="search" placeholder="Find..."><div id="ilist"></div></div>
+  <div id="view"><svg id="svg"></svg>
+    <div id="help">Drag empty space: pan · Wheel: zoom · Drag an item: move · Handles: resize (corner keeps the shape) · Shift: no snap · Del: delete · Ctrl+D: duplicate · Arrows: nudge</div>
+  </div>
+  <div id="insp"></div>
+</div>
+<div id="modal"><div class="box"><div class="hd"><b>Changes</b><button class="tb" id="mCopy">Copy text</button><button class="tb" id="mClose">Close</button></div><pre id="mBody"></pre></div></div>
+<input type="file" id="fileIn" accept=".json" style="display:none">
+<script>
+"use strict";
+// ======================================================================================================
+// Silhouettes, drawn in a 100 x 100 box (y down) that is stretched to the item's width x height in metres.
+// ======================================================================================================
+const S = {
+  block: '<rect x="0" y="0" width="100" height="100"/><path d="M0 0H100V100H0Z M0 0L100 100M100 0L0 100" class="ln"/>',
+  slab: '<rect x="0" y="0" width="100" height="100"/><path d="M0 0H100V100H0Z" class="ln"/>',
+  stairs: '<path d="M0 100V66H33V33H66V0H100V100Z"/>',
+  door: '<rect x="0" y="0" width="100" height="100"/><path d="M14 6H86V47H14Z M14 53H86V94H14Z" class="ln"/><circle cx="80" cy="52" r="4" class="dark"/>',
+  window: '<path d="M0 0H100V100H0Z M12 12V88H88V12Z" fill-rule="evenodd"/><path d="M50 12V88M12 50H88" class="ln"/>',
+  wall: '<rect x="0" y="0" width="100" height="100"/><path d="M0 25H100M0 50H100M0 75H100M30 0V25M70 25V50M30 50V75M70 75V100" class="ln"/>',
+  house: '<path d="M8 100V42L50 4L92 42V100Z"/><path d="M40 100V66H60V100" class="dark"/><path d="M18 52H32V64H18Z M68 52H82V64H68Z" class="ln"/>',
+  fence: '<path d="M4 8H18V100H4Z M82 8H96V100H82Z M0 28H100V40H0Z M0 64H100V76H0Z"/>',
+  ladder: '<path d="M8 0H20V100H8Z M80 0H92V100H80Z M8 10H92V16H8Z M8 30H92V36H8Z M8 50H92V56H8Z M8 70H92V76H8Z M8 90H92V96H8Z"/>',
+  torch: '<path d="M40 30H60V100H40Z"/><path d="M50 0C70 12 72 26 50 32C28 26 30 12 50 0Z" class="glow"/>',
+  lamppost: '<path d="M44 12H56V100H44Z M30 92H70V100H30Z"/><path d="M28 0H72L64 16H36Z" class="glow"/>',
+  chest: '<rect x="0" y="22" width="100" height="78"/><path d="M0 22Q50 -14 100 22Z"/><path d="M0 40H100" class="ln"/><rect x="44" y="34" width="12" height="14" class="dark"/>',
+  table: '<path d="M0 0H100V14H0Z M6 14H18V100H6Z M82 14H94V100H82Z"/>',
+  bed: '<path d="M0 0H14V100H0Z M14 50H100V86H14Z M90 86H100V100H90Z M14 86H24V100H14Z"/><path d="M16 40H40V50H16Z" class="ln"/>',
+  workbench: '<path d="M0 0H100V22H0Z M6 22H20V100H6Z M80 22H94V100H80Z M20 60H80V70H20Z"/><path d="M60 -14H72V0H60Z M20 -8H44V0H20Z" class="dark"/>',
+  boat: '<path d="M0 30H100L84 100H16Z"/><path d="M48 -60H52V30H48Z M52 -56L90 20H52Z" class="dark"/>',
+  chibi: '<circle cx="50" cy="22" r="22"/><path d="M30 44H70L74 78H26Z M28 78H47V100H28Z M53 78H72V100H53Z M14 46H30L26 74H14Z M70 46H86V74H74Z"/><circle cx="42" cy="24" r="3" class="dark"/><circle cx="58" cy="24" r="3" class="dark"/>',
+  human: '<circle cx="50" cy="8" r="8"/><path d="M34 18H66L70 56H30Z M31 56H48V100H33Z M52 56H69L67 100H52Z M20 20H32L28 54H18Z M68 20H80L82 54H72Z"/>',
+  ref: '<circle cx="50" cy="8" r="8"/><path d="M34 18H66L70 56H30Z M31 56H48V100H33Z M52 56H69L67 100H52Z M20 20H32L28 54H18Z M68 20H80L82 54H72Z"/>',
+  bulky: '<circle cx="50" cy="12" r="11"/><path d="M12 24H88L80 62H20Z M22 62H46V100H22Z M54 62H78V100H54Z M0 26H14L10 66H0Z M86 26H100V66H90Z"/>',
+  golem: '<rect x="34" y="0" width="32" height="22"/><path d="M6 24H94V64H6Z M14 64H44V100H14Z M56 64H86V100H56Z"/><rect x="40" y="8" width="20" height="5" class="glow"/>',
+  quad: '<path d="M12 30Q50 18 84 30L86 58H12Z M14 58H24V100H14Z M30 58H40V100H30Z M64 58H74V100H64Z M76 58H86V100H76Z M80 32L90 0H100V20L92 40Z M12 32L0 46L4 50L14 42Z"/>',
+  small_quad: '<path d="M8 36Q50 22 80 36L82 70H8Z M12 70H22V100H12Z M66 70H76V100H66Z M74 40L84 4L100 10V36L88 50Z"/>',
+  slime: '<path d="M0 100Q0 14 50 6Q100 14 100 100Z"/><circle cx="36" cy="54" r="6" class="dark"/><circle cx="64" cy="54" r="6" class="dark"/>',
+  spider: '<ellipse cx="50" cy="50" rx="26" ry="22"/><path d="M28 46L4 20L0 100M30 58L12 100M72 46L96 20L100 100M70 58L88 100" class="leg"/>',
+  winged: '<path d="M30 50Q50 36 74 48L80 74H30Z M34 74H44V100H34Z M64 74H74V100H64Z M76 50L94 30L100 36L84 58Z M48 46L10 0L22 40L0 44Z M56 46L70 0L74 42Z M30 60L0 76L30 70Z"/>',
+  ghost: '<path d="M10 100V40Q10 0 50 0Q90 0 90 40V100L76 86L62 100L50 86L38 100L24 86Z"/><circle cx="38" cy="36" r="6" class="dark"/><circle cx="62" cy="36" r="6" class="dark"/>',
+  pine: '<path d="M44 82H56V100H44Z" class="trunk"/><path d="M50 0L74 30H62L84 56H66L96 84H4L34 56H16L38 30H26Z"/>',
+  oak: '<path d="M42 56H58V100H42Z" class="trunk"/><circle cx="50" cy="32" r="30"/><circle cx="24" cy="46" r="20"/><circle cx="76" cy="46" r="20"/><circle cx="50" cy="12" r="12"/>',
+  bush: '<path d="M2 100Q0 50 26 44Q30 6 56 12Q86 10 88 44Q100 60 98 100Z"/>',
+  rock: '<path d="M0 100L10 40L40 6L78 18L100 62V100Z"/>',
+  box: '<rect x="0" y="0" width="100" height="100"/>',
+};
+const SHAPES = [['block', 'Block'], ['slab', 'Half block'], ['stairs', 'Stairs'], ['door', 'Door'], ['window', 'Window'], ['wall', 'Wall'], ['house', 'House'], ['fence', 'Fence'], ['ladder', 'Ladder'],
+  ['torch', 'Torch'], ['lamppost', 'Lamp post'], ['chest', 'Chest'], ['table', 'Table'], ['bed', 'Bed'], ['workbench', 'Work bench'], ['boat', 'Boat'],
+  ['chibi', 'Chibi hero'], ['human', 'Person'], ['ref', 'Real person (outline)'], ['bulky', 'Big humanoid'], ['golem', 'Golem'], ['quad', 'Four legs (horse, deer)'], ['small_quad', 'Small animal'],
+  ['slime', 'Slime'], ['spider', 'Spider'], ['winged', 'Winged beast'], ['ghost', 'Ghost'], ['pine', 'Pine tree'], ['oak', 'Round tree'], ['bush', 'Bush'], ['rock', 'Rock'], ['box', 'Box']];
+const CATS = {build: ['Blocks and building', '#b8aa94'], hero: ['Heroes and people', '#9cc8ff'], mount: ['Mounts and pets', '#e6c49a'], monster: ['Monsters', '#e88070'], nature: ['Nature', '#7cc874'], ref: ['Reference', '#ffffff'], other: ['Other', '#cfcfcf']};
+
+// ======================================================================================================
+// What the game uses now (2026-12-07). game = the in-game size [w, h] in metres; est = a placeholder guess, not read from the game.
+// ======================================================================================================
+function defaults() {
+  let x = 0; const items = [];
+  const A = (cat, name, shape, w, h, o = {}) => { const it = {id: 'g' + items.length, cat, name, shape, x: +x.toFixed(2), y: o.y || 0, w, h, game: [w, h], est: !!o.est, src: o.src || '', note: '', keep: o.keep ?? (shape !== 'block' && shape !== 'wall' && shape !== 'fence'), flip: false}; items.push(it); x += Math.max(w, .6) + (o.gap ?? .8); return it; };
+  // blocks and building
+  A('build', 'Block', 'block', 1, 1, {src: 'data/blocks.json size 1.0', keep: true});
+  A('build', 'Half block (slab)', 'slab', 1, .5, {src: 'blocks.json slabs'});
+  A('build', 'Stairs', 'stairs', 1, 1, {src: 'blocks.json stairs'});
+  A('build', 'Door (2 blocks)', 'door', 1, 2, {src: 'Structures.cs door: 2 blocks tall, 1 wide'});
+  A('build', 'Window (glass)', 'window', 1, 1, {src: 'blocks.json glass'});
+  A('build', 'Fence', 'fence', 1, 1, {src: 'blocks.json fence'});
+  A('build', 'Ladder', 'ladder', 1, 3, {src: 'a ladder of 3 blocks', est: true});
+  A('build', 'Wall (3 high)', 'wall', 3, 3, {est: true, src: 'a typical one-storey wall'});
+  A('build', 'Torch', 'torch', .25, .7, {est: true});
+  A('build', 'Lamp post', 'lamppost', .5, 3, {est: true});
+  A('build', 'Chest', 'chest', 1, 1, {src: 'a block'});
+  A('build', 'Crafting table', 'workbench', 1, 1, {src: 'a block'});
+  A('build', 'Bed', 'bed', 2, .7, {est: true});
+  A('build', 'House (village)', 'house', 6, 6, {est: true, gap: 1.6});
+  // heroes and people
+  A('hero', 'Hero (human)', 'chibi', .7, 1.3, {src: 'avatar.json height 1.8 x tuning game.scale.hero 0.72'});
+  A('hero', 'Hero (tallest race: Oni x1.12)', 'chibi', .76, 1.45, {src: '1.8 x 0.72 x races.json oni 1.12 (before the creator height slider)'});
+  A('hero', 'Hero (smallest race: Halfling x0.76)', 'chibi', .58, .99, {src: '1.8 x 0.72 x 0.76'});
+  A('hero', 'Hero body capsule', 'box', .5, 1.3, {src: 'Player.cs HeroH 1.8 x 0.72 (the collision body)'});
+  A('hero', 'Villager / NPC', 'chibi', .7, 1.3, {src: 'tuning game.scale.npc 0.72'});
+  A('ref', 'Real person 1.8 m (reference)', 'ref', .5, 1.8, {src: 'not in the game: a real-world yardstick', gap: 1.4});
+  // mounts and pets
+  A('mount', 'Horse', 'quad', 2.2, 1.7, {est: true});
+  A('mount', 'Corgi', 'small_quad', .8, .56, {src: 'Corgi.cs capsule 0.56 tall'});
+  A('mount', 'Pet (small)', 'small_quad', .7, 1, {src: 'Pet.cs capsule 1 m'});
+  // monsters (data/enemies.json h = body height)
+  A('monster', 'Giant rat', 'small_quad', .9, .7, {src: 'enemies.json giantRat h 0.7'});
+  A('monster', 'Slime', 'slime', 1, .9, {src: 'slime h 0.9'});
+  A('monster', 'Giant spider', 'spider', 1.6, 1, {src: 'giantSpider h 1.0'});
+  A('monster', 'Hobgoblin', 'human', .8, 1.5, {src: 'hobgoblin h 1.5'});
+  A('monster', 'Ghost', 'ghost', .9, 1.6, {src: 'ghost h 1.6'});
+  A('monster', 'Orc warrior', 'bulky', 1.2, 2, {src: 'orcWarrior h 2.0'});
+  A('monster', 'Yeti', 'bulky', 1.6, 2.5, {src: 'yeti h 2.5'});
+  A('monster', 'Oni', 'bulky', 1.6, 2.7, {src: 'oni h 2.7'});
+  A('monster', 'Earth golem', 'golem', 1.8, 2.6, {src: 'earthGolem h 2.6'});
+  A('monster', 'Wyvern', 'winged', 4, 3, {src: 'wyvern h 3.0'});
+  A('monster', 'Raid boss (x3.2)', 'winged', 6, 5.5, {est: true, src: 'raid bosses: enemies.json scale 3.1-3.5', gap: 1.6});
+  // nature
+  A('nature', 'Pine tree', 'pine', 3, 7, {est: true, src: 'World.cs pine trunk 2.6 m + crown'});
+  A('nature', 'Oak tree', 'oak', 5, 7.5, {est: true, src: 'World.cs oak trunk 3.2 m + crown'});
+  A('nature', 'Bush', 'bush', 1.2, 1, {src: 'flora.json bush size 0.6-1.3'});
+  A('nature', 'Rock (small)', 'rock', .4, .3, {src: 'flora.json stone 0.12-0.35'});
+  A('nature', 'Deer', 'quad', 1.5, 1.9, {src: 'enemies.json deer h 1.9'});
+  A('nature', 'Rabbit', 'small_quad', .4, .32, {src: 'rabbit h 0.32'});
+  const notes = [{id: 'n0', x: 0, y: 9.5, w: 7, text: 'Each square is one block (1 m). Resize anything to the size you want; the blue "in game" line in the panel keeps the current size. Add notes, then Save file as .devloop/scale_chart.json.'}];
+  return {version: 1, items, notes};
+}
+
+// ======================================================================================================
+// state
+// ======================================================================================================
+const KEY = 'twinrealms.scalechart.v1';
+const BASE = defaults(); const baseMap = new Map(BASE.items.map(i => [i.id, i]));
+let D = load() || clone(BASE), sel = null, undo = [], redo = [], dirty = false, fileHandle = null, showGrid = true, showGame = false;
+let view = {x: 80, y: 0, z: 60};   // z = screen px per metre; y = screen y of the ground line
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function load() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch { return null; } }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {} }
+const snapshot = () => JSON.stringify(D);
+function commit(b) { if (b === snapshot()) { render(); return; } undo.push(b); if (undo.length > 150) undo.shift(); redo = []; dirty = true; persist(); render(); }
+function change(fn) { const b = snapshot(); fn(); commit(b); }
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const m2 = v => (Math.round(v * 100) / 100).toFixed(2);
+const snapV = () => +$('bSnap').value;
+const sn = (v, free) => { const s = snapV(); return free || !s ? Math.round(v * 100) / 100 : Math.round(v / s) * s; };
+const byId = id => D.items.find(i => i.id === id);
+
+// ======================================================================================================
+// render (SVG: 1 m = 100 world units, y up)
+// ======================================================================================================
+const svg = $('svg'), viewEl = $('view');
+function render() { draw(); renderList(); renderInsp(); $('status').textContent = (dirty ? 'unsaved changes · ' : '') + (fileHandle ? 'file: ' + fileHandle.name : 'autosaved in this browser'); }
+function draw() {
+  const r = viewEl.getBoundingClientRect(); if (!view.y) view.y = r.height - 90;
+  const k = view.z / 100, z = view.z;
+  const X = m => view.x + m * z, Y = m => view.y - m * z;   // metres -> screen
+  const mx0 = Math.floor((0 - view.x) / z) - 1, mx1 = Math.ceil((r.width - view.x) / z) + 1, my0 = Math.floor((view.y - r.height) / z) - 1, my1 = Math.ceil(view.y / z) + 1;
+  let h = '';
+  // sky / ground
+  h += `<rect x="0" y="${Y(0)}" width="${r.width}" height="${Math.max(0, r.height - Y(0))}" fill="#1c1813"/>`;
+  if (showGrid && z >= 6) {
+    let g = '';
+    for (let m = mx0; m <= mx1; m++) g += `M${X(m)} ${Y(my1)}V${Y(Math.min(my0, -6))}`;
+    for (let m = Math.min(my0, -6); m <= my1; m++) g += `M${X(mx0)} ${Y(m)}H${X(mx1)}`;
+    h += `<path d="${g}" stroke="#ffffff" stroke-opacity="${z > 30 ? .07 : .04}" stroke-width="1"/>`;
+    let g5 = ''; for (let m = Math.ceil(mx0 / 5) * 5; m <= mx1; m += 5) g5 += `M${X(m)} ${Y(my1)}V${Y(-6)}`; for (let m = Math.ceil(my0 / 5) * 5; m <= my1; m += 5) g5 += `M${X(mx0)} ${Y(m)}H${X(mx1)}`;
+    h += `<path d="${g5}" stroke="#ffffff" stroke-opacity=".14" stroke-width="1"/>`;
+  }
+  h += `<line x1="0" x2="${r.width}" y1="${Y(0)}" y2="${Y(0)}" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>`;
+  // selected item: its height across the chart
+  const s = sel && sel.k === 'item' ? byId(sel.id) : null;
+  if (s) { const ty = Y(s.y + s.h); h += `<line x1="0" x2="${r.width}" y1="${ty}" y2="${ty}" stroke="#4fb3ff" stroke-dasharray="6 5" stroke-opacity=".7"/><text x="${r.width - 8}" y="${ty - 5}" text-anchor="end" fill="#4fb3ff" font-size="12">${m2(s.y + s.h)} m  ·  ${(+(s.y + s.h).toFixed(2))} blocks</text>`; }
+  // items
+  for (const it of D.items) {
+    const col = CATS[it.cat]?.[1] || '#ccc', isSel = s === it, w = it.w * z, hh = it.h * z, x = X(it.x), y = Y(it.y + it.h);
+    const g = it.game && showGame && (Math.abs(it.game[0] - it.w) > .001 || Math.abs(it.game[1] - it.h) > .001) ? `<rect x="${x}" y="${Y(it.y + it.game[1])}" width="${it.game[0] * z}" height="${it.game[1] * z}" fill="none" stroke="#8fc3ff" stroke-dasharray="4 3" stroke-opacity=".8"/>` : '';
+    const outline = it.shape === 'ref';
+    h += `${g}<g class="item${isSel ? ' sel' : ''}" data-id="${it.id}"><svg class="shape" x="${x}" y="${y}" width="${Math.max(1, w)}" height="${Math.max(1, hh)}" viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible">` +
+      `<g transform="${it.flip ? 'translate(100 0) scale(-1 1)' : ''}" fill="${outline ? 'none' : col}" stroke="${outline ? col : 'none'}" stroke-width="${outline ? 1.5 : 0}" vector-effect="non-scaling-stroke" ${outline ? 'stroke-dasharray="5 4"' : ''}>${S[it.shape] || S.box}</g></svg>` +
+      `<rect x="${x}" y="${y}" width="${Math.max(6, w)}" height="${Math.max(6, hh)}" fill="transparent"/>`;
+    if (z >= 14) h += `<text x="${x + w / 2}" y="${Y(it.y) + 15 + (it.y > 0 ? 0 : 0)}" text-anchor="middle" fill="#fff" fill-opacity=".85" font-size="${Math.min(13, Math.max(9, z / 5))}">${esc(it.name)}${it.note ? ' ✎' : ''}</text>` +
+      `<text x="${x + w / 2}" y="${Y(it.y) + 29}" text-anchor="middle" fill="${it.est ? '#e0c070' : '#9ea3aa'}" font-size="${Math.min(11, Math.max(8, z / 6))}">${it.est ? '~' : ''}${m2(it.h)} m${it.w !== 1 || it.h !== 1 ? ' × ' + m2(it.w) : ''}</text>`;
+    h += '</g>';
+  }
+  // handles on the selected item
+  if (s) { const x0 = X(s.x), x1 = X(s.x + s.w), y0 = Y(s.y + s.h), y1 = Y(s.y), hs = 9;
+    h += `<rect x="${x0 - 1}" y="${y0 - 1}" width="${x1 - x0 + 2}" height="${y1 - y0 + 2}" fill="none" stroke="#4fb3ff" stroke-width="1.5"/>` +
+      `<rect data-h="top" x="${(x0 + x1) / 2 - hs / 2}" y="${y0 - hs / 2}" width="${hs}" height="${hs}" fill="#4fb3ff" style="cursor:ns-resize"/>` +
+      `<rect data-h="right" x="${x1 - hs / 2}" y="${(y0 + y1) / 2 - hs / 2}" width="${hs}" height="${hs}" fill="#4fb3ff" style="cursor:ew-resize"/>` +
+      `<rect data-h="corner" x="${x1 - hs / 2}" y="${y0 - hs / 2}" width="${hs + 2}" height="${hs + 2}" fill="#fff" stroke="#4fb3ff" style="cursor:nesw-resize"/>`; }
+  // notes
+  for (const n of D.notes) { const isSel = sel && sel.k === 'note' && sel.id === n.id; const lines = wrap(n.text, Math.max(10, Math.floor(n.w * z / 7.2)));
+    h += `<g class="item${isSel ? ' sel' : ''}" data-note="${n.id}"><rect x="${X(n.x)}" y="${Y(n.y)}" width="${n.w * z}" height="${lines.length * 17 + 14}" rx="3" fill="#ffe680" fill-opacity=".92" stroke="${isSel ? '#4fb3ff' : 'none'}" stroke-width="2"/>` +
+      lines.map((l, i) => `<text x="${X(n.x) + 8}" y="${Y(n.y) + 20 + i * 17}" fill="#332a00" font-size="13">${esc(l)}</text>`).join('') + '</g>'; }
+  // rulers (screen space)
+  let rl = `<rect x="0" y="0" width="34" height="${r.height}" fill="#15161add"/>`; const step = z >= 40 ? 1 : z >= 15 ? 2 : z >= 6 ? 5 : 10;
+  for (let m = Math.ceil(Math.min(0, my0) / step) * step; m <= my1; m += step) { const yy = Y(m); if (yy < 0 || yy > r.height) continue; rl += `<line x1="26" x2="34" y1="${yy}" y2="${yy}" stroke="#fff" stroke-opacity=".5"/><text x="23" y="${yy + 4}" text-anchor="end" fill="#9ea3aa" font-size="11">${m}</text>`; }
+  rl += `<text x="6" y="14" fill="#fff" font-size="11" fill-opacity=".7">m</text>`;
+  if (z >= 25) for (let m = 0; m <= my1; m++) { const yy = Y(m + .5); if (yy > 0 && yy < r.height) rl += `<line x1="30" x2="34" y1="${yy}" y2="${yy}" stroke="#fff" stroke-opacity=".25"/>`; }
+  svg.innerHTML = h + rl;
+}
+function wrap(t, n) { const out = []; for (const para of String(t).split('\n')) { let line = ''; for (const w of para.split(' ')) { if ((line + ' ' + w).trim().length > n) { if (line) out.push(line); line = w; } else line = (line + ' ' + w).trim(); } out.push(line); } return out; }
+
+// ---------------------------------------------------------------- side list
+$('search').oninput = renderList;
+function changed(it) { return it.game && (Math.abs(it.game[0] - it.w) > .001 || Math.abs(it.game[1] - it.h) > .001); }
+function renderList() {
+  const q = $('search').value.trim().toLowerCase(); let html = '';
+  for (const [c, [cn]] of Object.entries(CATS)) {
+    const list = D.items.filter(i => i.cat === c && (!q || i.name.toLowerCase().includes(q))); if (!list.length) continue;
+    html += `<div class="grp">${esc(cn)}</div>`;
+    for (const i of list) html += `<div class="it${sel && sel.id === i.id ? ' on' : ''}" data-go="${i.id}"><span class="nm">${esc(i.name)}</span><span class="sz">${m2(i.h)} m</span>` +
+      (!baseMap.has(i.id) ? '<span class="badge new">new</span>' : changed(i) ? '<span class="badge ed">resized</span>' : '') + (i.note ? '<span class="badge">note</span>' : '') + '</div>';
+  }
+  $('ilist').innerHTML = html;
+}
+$('ilist').onclick = ev => { const d = ev.target.closest('[data-go]'); if (!d) return; const it = byId(d.dataset.go); sel = {k: 'item', id: it.id}; focus(it); render(); };
+function focus(it) { const r = viewEl.getBoundingClientRect(); view.z = Math.min(160, Math.max(12, (r.height - 200) / Math.max(it.h + it.y, 1.2), 0)); view.x = r.width / 2 - (it.x + it.w / 2) * view.z; view.y = r.height - 110; }
+
+// ---------------------------------------------------------------- inspector
+function renderInsp() {
+  const I = $('insp');
+  if (!sel) { I.innerHTML = `<h3>World scale chart</h3><div class="hint">A side view of the world. Each grid square is one block: 1 m. Everything stands on the ground line.</div>
+    <div class="hint"><b>How to use</b><br>1. Drag the handles to the size you want (the blue dashed line shows the height across the chart, so you can compare things side by side).<br>2. Add anything missing from <b>+ Add</b>, and notes on anything.<br>3. <b>Save file</b> as <code>.devloop/scale_chart.json</code> in the twin-realms folder and tell Claude to scale the world to it.</div>
+    <div class="hint">Sizes marked <span style="color:#e0c070">~</span> are placeholders, not read from the game. The rest come from the game's data (the source is shown when you select one). <b>Game sizes</b> shows the current size as a dashed outline behind anything you resized.</div>`; return; }
+  if (sel.k === 'note') { const n = D.notes.find(n => n.id === sel.id); if (!n) { sel = null; return renderInsp(); }
+    I.innerHTML = `<h3>Note</h3><label>Text</label><textarea id="iText" class="note">${esc(n.text)}</textarea><div class="g2"><div><label>Width (m)</label><input id="iW" type="number" step="0.5" value="${n.w}"></div></div><div class="row"><button class="tb warn" id="iDel">Delete</button></div>`;
+    bind('iText', v => n.text = v); bind('iW', v => n.w = Math.max(1, +v || 4)); $('iDel').onclick = () => change(() => { D.notes = D.notes.filter(x => x !== n); sel = null; }); return; }
+  const it = byId(sel.id); if (!it) { sel = null; return renderInsp(); }
+  const b = baseMap.get(it.id);
+  I.innerHTML = `<h3>${esc(it.name)}</h3>
+    <label>Name</label><input id="iName" value="${esc(it.name)}">
+    <div class="g2"><div><label>Silhouette</label><select id="iShape">${SHAPES.map(([a, n]) => `<option value="${a}"${a === it.shape ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+      <div><label>Group</label><select id="iCat">${Object.entries(CATS).map(([a, [n]]) => `<option value="${a}"${a === it.cat ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div>
+    <div class="g3"><div><label>Height (m)</label><input id="iH" type="number" step="0.05" value="${m2(it.h)}"></div><div><label>Width (m)</label><input id="iW" type="number" step="0.05" value="${m2(it.w)}"></div><div><label>Off ground</label><input id="iY" type="number" step="0.05" value="${m2(it.y)}"></div></div>
+    <div class="hint">= ${(+it.h.toFixed(2))} blocks tall, ${(+it.w.toFixed(2))} wide${it.cat === 'hero' || it.cat === 'monster' ? `  ·  ${(it.h / 1.3).toFixed(2)}× the hero` : ''}</div>
+    ${it.game ? `<div class="game">In game now: ${m2(it.game[1])} m tall × ${m2(it.game[0])} wide${it.est ? ' (placeholder guess)' : ''}${changed(it) ? `  →  <b>${(it.h / it.game[1] * 100).toFixed(0)}%</b>` : ''}</div>` : '<div class="game">New: not in the game yet</div>'}
+    ${it.src ? `<div class="hint">From: ${esc(it.src)}</div>` : ''}
+    <div class="g2"><div><label>Corner handle</label><select id="iKeep"><option value="1"${it.keep ? ' selected' : ''}>Keeps the shape</option><option value="0"${!it.keep ? ' selected' : ''}>Free</option></select></div><div><label>Facing</label><select id="iFlip"><option value="0">Right</option><option value="1"${it.flip ? ' selected' : ''}>Left</option></select></div></div>
+    <label>Note for Claude</label><textarea id="iNote" class="note" placeholder="e.g. doors should clear the tallest hero by half a block; trees about 3x the hero...">${esc(it.note)}</textarea>
+    <div class="row"><button class="tb" id="iDup">Duplicate</button>${it.game ? '<button class="tb" id="iGame">Back to game size</button>' : ''}<button class="tb" id="iScale">Scale by %...</button><button class="tb warn" id="iDel">Delete</button></div>
+    <label>Add</label><div class="addgrid">${SHAPES.map(([a, n]) => `<button class="tb" data-add="${a}">${esc(n)}</button>`).join('')}</div>`;
+  bind('iName', v => it.name = v); bind('iShape', v => it.shape = v); bind('iCat', v => it.cat = v); bind('iNote', v => it.note = v);
+  bind('iH', v => it.h = Math.max(.02, +v || it.h)); bind('iW', v => it.w = Math.max(.02, +v || it.w)); bind('iY', v => it.y = Math.max(0, +v || 0));
+  bind('iKeep', v => it.keep = v === '1'); bind('iFlip', v => it.flip = v === '1');
+  $('iDup').onclick = dup; $('iDel').onclick = del;
+  if ($('iGame')) $('iGame').onclick = () => change(() => { it.w = it.game[0]; it.h = it.game[1]; });
+  $('iScale').onclick = () => { const p = prompt('Scale this item by what percent? (e.g. 120 = 20% bigger)', '100'); if (!p || !(+p > 0)) return; change(() => { it.w = +(it.w * p / 100).toFixed(3); it.h = +(it.h * p / 100).toFixed(3); }); };
+  I.querySelectorAll('[data-add]').forEach(x => x.onclick = () => add(x.dataset.add));
+}
+function bind(id, set) {
+  const el = $(id); if (!el) return; let before = null;
+  el.addEventListener('focus', () => before = snapshot());
+  const fin = () => { set(el.value); if (before && before !== snapshot()) { undo.push(before); redo = []; dirty = true; } before = snapshot(); persist(); setTimeout(() => { const a = document.activeElement?.id; render(); if (a) $(a)?.focus(); }, 0); };
+  if (el.tagName === 'SELECT') el.addEventListener('change', () => { before = before || snapshot(); fin(); });
+  else { el.addEventListener('input', () => { set(el.value); persist(); draw(); renderList(); }); el.addEventListener('change', fin); }
+}
+
+// ---------------------------------------------------------------- add / duplicate / delete
+const SIZE = {block: [1, 1], slab: [1, .5], stairs: [1, 1], door: [1, 2], window: [1, 1], wall: [3, 3], house: [6, 6], fence: [1, 1], ladder: [1, 3], torch: [.25, .7], lamppost: [.5, 3], chest: [1, 1], table: [1.2, .8], bed: [2, .7], workbench: [1, 1], boat: [3, 1.2],
+  chibi: [.7, 1.3], human: [.6, 1.7], ref: [.5, 1.8], bulky: [1.2, 2], golem: [1.8, 2.6], quad: [2, 1.6], small_quad: [.8, .6], slime: [1, .9], spider: [1.6, 1], winged: [4, 3], ghost: [.9, 1.6], pine: [3, 7], oak: [5, 7.5], bush: [1.2, 1], rock: [.6, .45], box: [1, 1]};
+const CATOF = {chibi: 'hero', human: 'hero', ref: 'ref', bulky: 'monster', golem: 'monster', slime: 'monster', spider: 'monster', winged: 'monster', ghost: 'monster', quad: 'mount', small_quad: 'mount', pine: 'nature', oak: 'nature', bush: 'nature', rock: 'nature', box: 'other'};
+function freeX() { const r = viewEl.getBoundingClientRect(); return sn((r.width / 2 - view.x) / view.z); }
+function add(shape) { const [w, h] = SIZE[shape] || [1, 1]; const nm = (SHAPES.find(s => s[0] === shape) || [0, shape])[1];
+  change(() => { const it = {id: 'n' + Math.random().toString(36).slice(2, 8), cat: CATOF[shape] || 'build', name: 'New ' + nm.toLowerCase(), shape, x: freeX(), y: 0, w, h, game: null, est: false, src: '', note: '', keep: shape !== 'block', flip: false}; D.items.push(it); sel = {k: 'item', id: it.id}; }); }
+function dup() { const it = byId(sel?.id); if (!it) return; change(() => { const c = clone(it); c.id = 'n' + Math.random().toString(36).slice(2, 8); c.x = sn(it.x + it.w + .5); c.game = null; c.src = it.src ? 'copy of ' + it.name : ''; c.name += ' (copy)'; D.items.push(c); sel = {k: 'item', id: c.id}; }); }
+function del() { if (!sel) return; if (sel.k === 'note') return change(() => { D.notes = D.notes.filter(n => n.id !== sel.id); sel = null; }); const it = byId(sel.id); if (!it) return; if (baseMap.has(it.id) && !confirm(`Delete "${it.name}"? (It is in the game; the changes list will say you removed it.)`)) return; change(() => { D.items = D.items.filter(i => i !== it); sel = null; }); }
+
+// ======================================================================================================
+// mouse and keys
+// ======================================================================================================
+let drag = null;
+viewEl.addEventListener('wheel', ev => { ev.preventDefault(); const r = viewEl.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const z = Math.min(400, Math.max(3, view.z * Math.exp(-ev.deltaY * .0015))); view.x = mx - (mx - view.x) * z / view.z; view.y = my - (my - view.y) * z / view.z; view.z = z; draw(); }, {passive: false});
+svg.addEventListener('mousedown', ev => {
+  if (ev.button !== 0 && ev.button !== 1) return;
+  const hd = ev.target.closest('[data-h]'), gi = ev.target.closest('[data-id]'), gn = ev.target.closest('[data-note]');
+  if (ev.button === 1 || (!hd && !gi && !gn)) { drag = {mode: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y}; viewEl.classList.add('panning'); if (ev.button === 0 && sel) { sel = null; render(); } return; }
+  ev.preventDefault();
+  if (hd) { const it = byId(sel.id); drag = {mode: hd.dataset.h, o: it, sx: ev.clientX, sy: ev.clientY, w: it.w, h: it.h, x: it.x, y: it.y, before: snapshot()}; return; }
+  if (gn) { const n = D.notes.find(x => x.id === gn.dataset.note); sel = {k: 'note', id: n.id}; render(); drag = {mode: 'move', o: n, note: true, sx: ev.clientX, sy: ev.clientY, x: n.x, y: n.y, before: snapshot()}; return; }
+  const it = byId(gi.dataset.id); if (!(sel && sel.id === it.id)) { sel = {k: 'item', id: it.id}; render(); }
+  drag = {mode: 'move', o: it, sx: ev.clientX, sy: ev.clientY, x: it.x, y: it.y, before: snapshot()};
+});
+window.addEventListener('mousemove', ev => {
+  if (!drag) return;
+  if (drag.mode === 'pan') { view.x = drag.vx + ev.clientX - drag.sx; view.y = drag.vy + ev.clientY - drag.sy; draw(); return; }
+  const dx = (ev.clientX - drag.sx) / view.z, dy = -(ev.clientY - drag.sy) / view.z, free = ev.shiftKey, o = drag.o; drag.moved = true;
+  if (drag.mode === 'move') { o.x = sn(drag.x + dx, free); o.y = drag.note ? sn(drag.y + dy, true) : Math.max(0, sn(drag.y + dy, free)); if (!drag.note && Math.abs(o.y) < .08 && !free) o.y = 0; }
+  else if (drag.mode === 'top') o.h = Math.max(.02, sn(drag.h + dy, free));
+  else if (drag.mode === 'right') o.w = Math.max(.02, sn(drag.w + dx, free));
+  else if (drag.mode === 'corner') { if (o.keep) { const k = Math.max(.02, sn(drag.h + dy, free)) / drag.h; o.h = +(drag.h * k).toFixed(3); o.w = +(drag.w * k).toFixed(3); } else { o.h = Math.max(.02, sn(drag.h + dy, free)); o.w = Math.max(.02, sn(drag.w + dx, free)); } }
+  draw();
+});
+window.addEventListener('mouseup', () => { if (!drag) return; viewEl.classList.remove('panning'); if (drag.mode !== 'pan' && drag.moved) commit(drag.before); else if (drag.mode !== 'pan') render(); drag = null; });
+window.addEventListener('resize', draw);
+window.addEventListener('keydown', ev => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName), ctrl = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
+  if (ctrl && k === 's') { ev.preventDefault(); save(); return; }
+  if (typing) return;
+  if (ctrl && k === 'z') { ev.preventDefault(); doUndo(); return; }
+  if (ctrl && (k === 'y' || (ev.shiftKey && k === 'z'))) { ev.preventDefault(); doRedo(); return; }
+  if (ctrl && k === 'd') { ev.preventDefault(); dup(); return; }
+  if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); del(); return; }
+  if (ev.key === 'Escape') { sel = null; render(); return; }
+  const a = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[ev.key];
+  if (a && sel) { ev.preventDefault(); const o = sel.k === 'note' ? D.notes.find(n => n.id === sel.id) : byId(sel.id); const st = ev.shiftKey ? 1 : (snapV() || .05);
+    change(() => { if (ev.altKey && sel.k === 'item') { o.w = Math.max(.02, +(o.w + a[0] * st).toFixed(3)); o.h = Math.max(.02, +(o.h + a[1] * st).toFixed(3)); } else { o.x = +(o.x + a[0] * st).toFixed(3); o.y = sel.k === 'note' ? +(o.y + a[1] * st).toFixed(3) : Math.max(0, +(o.y + a[1] * st).toFixed(3)); } }); }
+});
+function doUndo() { if (!undo.length) return; redo.push(snapshot()); D = JSON.parse(undo.pop()); persist(); render(); }
+function doRedo() { if (!redo.length) return; undo.push(snapshot()); D = JSON.parse(redo.pop()); persist(); render(); }
+
+// ---------------------------------------------------------------- toolbar
+$('bAdd').innerHTML += SHAPES.map(([a, n]) => `<option value="${a}">${esc(n)}</option>`).join('');
+$('bAdd').onchange = () => { const v = $('bAdd').value; $('bAdd').value = ''; if (v) add(v); };
+$('bNote').onclick = () => { const r = viewEl.getBoundingClientRect(); change(() => { const n = {id: 'n' + Math.random().toString(36).slice(2, 8), x: freeX(), y: +((view.y - r.height / 3) / view.z).toFixed(2), w: 5, text: 'Note...'}; D.notes.push(n); sel = {k: 'note', id: n.id}; }); };
+$('bUndo').onclick = doUndo; $('bRedo').onclick = doRedo;
+const zoomBy = f => { const r = viewEl.getBoundingClientRect(), mx = r.width / 2, my = r.height / 2, z = Math.min(400, Math.max(3, view.z * f)); view.x = mx - (mx - view.x) * z / view.z; view.y = my - (my - view.y) * z / view.z; view.z = z; draw(); };
+$('bZi').onclick = () => zoomBy(1.25); $('bZo').onclick = () => zoomBy(.8); $('bFit').onclick = fit;
+function fit() { const r = viewEl.getBoundingClientRect(); const x0 = Math.min(...D.items.map(i => i.x), ...D.notes.map(n => n.x)), x1 = Math.max(...D.items.map(i => i.x + i.w), ...D.notes.map(n => n.x + n.w)), y1 = Math.max(...D.items.map(i => i.y + i.h), ...D.notes.map(n => n.y + 1));
+  view.z = Math.min((r.width - 100) / (x1 - x0), (r.height - 140) / y1); view.x = 60 - x0 * view.z; view.y = r.height - 70; draw(); }
+$('bGrid').onclick = () => { showGrid = !showGrid; $('bGrid').classList.toggle('on', showGrid); draw(); };
+$('bGame').onclick = () => { showGame = !showGame; $('bGame').classList.toggle('on', showGame); draw(); };
+$('bReset').onclick = () => { if (confirm('Throw away every change and note and start again from the game\'s sizes?')) change(() => { D = clone(BASE); sel = null; }); };
+
+// ---------------------------------------------------------------- files and the changes list
+function changeList() {
+  const out = [];
+  for (const it of D.items) {
+    const b = baseMap.get(it.id), parts = [];
+    if (!b) parts.push(`NEW ${it.shape} ${m2(it.w)} x ${m2(it.h)} m` + (it.y ? `, ${m2(it.y)} m off the ground` : ''));
+    else {
+      if (changed(it)) parts.push(`size ${m2(b.game[0])} x ${m2(b.game[1])} m -> ${m2(it.w)} x ${m2(it.h)} m (height x${(it.h / b.game[1]).toFixed(3)}, width x${(it.w / b.game[0]).toFixed(3)})${b.est ? ' [the old size was a placeholder guess]' : ''}`);
+      if (b.name !== it.name) parts.push(`renamed from "${b.name}"`); if (b.shape !== it.shape) parts.push(`shape ${b.shape} -> ${it.shape}`); if ((b.y || 0) !== (it.y || 0)) parts.push(`off the ground ${m2(it.y)} m`);
+    }
+    if (it.note) parts.push('NOTE: ' + it.note);
+    if (parts.length) out.push(`${it.name}${b?.src ? '  (' + b.src + ')' : ''}\n    - ` + parts.join('\n    - '));
+  }
+  for (const b of BASE.items) if (!byId(b.id)) out.push(`${b.name}: REMOVED from the chart`);
+  for (const n of D.notes) if (n.text.trim() && n.text !== 'Note...' && n.id !== 'n0') out.push('NOTE: ' + n.text);
+  return out;
+}
+function exportObj() { return {app: 'twin-realms-scale-chart', saved: new Date().toISOString(), units: 'metres; 1 block = 1 m', howToUse: 'Claude: read "changes" (what the user resized, added or noted), then "items" for every size: w x h in metres, game = the size in the game when the chart was made, est = that game size was a placeholder guess.', changes: changeList(), ...D}; }
+async function save() {
+  const text = JSON.stringify(exportObj(), null, 1);
+  try { if (window.showSaveFilePicker) { if (!fileHandle) fileHandle = await showSaveFilePicker({suggestedName: 'scale_chart.json', types: [{description: 'Scale chart', accept: {'application/json': ['.json']}}]});
+    const w = await fileHandle.createWritable(); await w.write(text); await w.close(); dirty = false; render(); flash('Saved to ' + fileHandle.name); return; } }
+  catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = 'scale_chart.json'; a.click(); dirty = false; render(); flash('Downloaded scale_chart.json: move it to twin-realms/.devloop/');
+}
+$('bSave').onclick = save;
+$('bOpen').onclick = async () => { try { if (window.showOpenFilePicker) { const [h] = await showOpenFilePicker({types: [{description: 'Scale chart', accept: {'application/json': ['.json']}}]}); openText(await (await h.getFile()).text()); fileHandle = h; render(); return; } } catch (e) { if (e.name === 'AbortError') return; } $('fileIn').click(); };
+$('fileIn').onchange = async () => { const f = $('fileIn').files[0]; if (f) openText(await f.text()); $('fileIn').value = ''; };
+function openText(t) { try { const o = JSON.parse(t); if (!o.items) throw 0; change(() => { D = {version: 1, items: o.items, notes: o.notes || []}; sel = null; }); fit(); } catch { alert('That file is not a scale chart.'); } }
+function flash(m) { const s = $('status'); s.textContent = m; s.style.color = '#9fe09f'; setTimeout(() => { s.style.color = ''; render(); }, 2500); }
+const changesText = () => { const l = changeList(); return l.length ? l.join('\n\n') : 'No changes or notes yet.'; };
+$('bChanges').onclick = () => { $('mBody').textContent = changesText(); $('modal').style.display = 'flex'; };
+$('mClose').onclick = () => $('modal').style.display = 'none'; $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.display = 'none'; };
+$('mCopy').onclick = () => navigator.clipboard.writeText(changesText()).then(() => flash('Copied'));
+
+render(); fit();
+</script>
+</body>
+</html>
