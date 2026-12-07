@@ -57,6 +57,7 @@ public partial class Avatar
         if (KayRole.StartsWith("npc:")) { section = "npcs"; keys.AddRange(KayRole[4..].Split(',')); }
         else if (KayRole == "" && ap.Class == "") section = "npcs";   // a body with no class and no role (arena crowd, dev stand-ins): a commoner
         else if (KayRole.StartsWith("foe:")) { section = "enemies"; keys.Add(KayRole[4..]); }
+        else if (KayHero is { Length: > 0 } hero) return (hero, null);   // kaykit.hero: one model for every hero (the VRM anime hero, AvatarVrm.cs)
         else { if (ap.Female && k.TryGetProperty("byClassFemale", out var bf) && bf.TryGetProperty(ap.Class, out var fv)) return KayValue(fv, hash); keys.Add(ap.Class); }
         keys.Add("default");
         // World Lab: kaykit.npcTint { NPC id / role: "rrggbb" } colours a villager without changing its model entry
@@ -120,7 +121,7 @@ public partial class Avatar
             if (nm.StartsWith("Race_")) part = "Race";
             if (KList("hideWithHelm", part)) { _kkHelm.Add(mi); _kkHead.Add(mi); mi.Visible = false; if (part == "Helmet") _kkFullHelm = true; }
             else if (KList("capeParts", part)) _kkCape.Add(mi);
-            else if (part == "Head" || part == "Mask" || part == "Race") _kkHead.Add(mi);
+            else if (part == "Head" || part == "Mask" || part == "Race" || part == "Locks") _kkHead.Add(mi);   // Locks = a VRM hero's hair
             else if (part == "Hair" || part == "HairF") { _kkHead.Add(mi); _kkHair.Add(mi); mi.Visible = (part == "HairF") == ap.Female; }
             if (kc) KayRecolour(mi, ap);   // leaves its own copies as surface overrides
             if (mul is { } m)
@@ -132,6 +133,7 @@ public partial class Avatar
                 }
         }
         TMark("colours");
+        if (KayPlain(model)) VrmSetup();   // a VRM hero: cut-out materials, swinging hair / chest / skirt (AvatarVrm.cs)
         if (kc) KcHair(ap);   // the creator's hair style: which hair part shows, plus its toy pieces (AvatarHead.cs)
         TMark("hair");
         foreach (var mi in _kkCape) CapeRig(mi);   // the cape swings on its own bone and stays clear of the legs (AvatarCape.cs)
@@ -229,6 +231,7 @@ public partial class Avatar
     void KayShape(Appearance ap)
     {
         var (cH, cT, cL) = KayChibi(); var (cA, cHa, cF) = ChibiLimbs(); float cS = ChibiShoulders();
+        if (KayPlain(KayModel)) { cH = cT = cL = cA = cHa = cF = cS = 1f; }   // kaykit.plain: the model's own proportions (VRM heroes)
         _kkScale = KF("height", 1.7f) / ChibiTop(_sk, KayTop(KayModel, Body), cH, cT, cL);
         Body.Scale = new Vector3(ap.Bulk, ap.Height, ap.Bulk) * _kkScale;   // race height and the creator's height / build sliders still apply
         // the race's head size and the creator's head size / head shape / leg length ride on the chibi proportions (they make the hero a

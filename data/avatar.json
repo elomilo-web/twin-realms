@@ -43,8 +43,13 @@
 	  "kc_elementalist": "res://assets/models/char/KC_Elementalist.glb",
 	  "kc_boxer": "res://assets/models/char/KC_Boxer.glb",
 	  "kc_angel": "res://assets/models/char/KC_Angel.glb",
-	  "kc_demon": "res://assets/models/char/KC_Demon.glb"
+	  "kc_demon": "res://assets/models/char/KC_Demon.glb",
+	  "sarina": "res://assets/models/char/VR_Sarina.glb"
 	},
+	"_heroHelp": "Anime VRM heroes (2026-12-07, scripts/AvatarVrm.cs, tools/vrm/vrm_hero.py turns a VRoid .vrm into VR_<Name>.glb on the game's skeleton). hero = the model key every hero is drawn as; \"\" = by class as before (byClass, the chibi heroes). plain = model keys drawn with their own proportions (no chibi head / torso / legs / arms). vrmSpring = [stiffness, drag, gravity] for the swinging hair, chest and skirt bones. Chibi gear pieces (kc_gear) do not show on a VRM hero; held weapons and shields do.",
+	"hero": "sarina",
+	"plain": ["sarina"],
+	"vrmSpring": { "hair": [1.0, 0.4, 0.25], "bust": [4.0, 0.5, 0.0], "skirt": [1.5, 0.4, 0.1] },
 	"_raceHelp": "Chibi class heroes (2026-12-05, tools/kaykit/kk_heroes.py): one model per class (kc_<class>, KC_<Class>.glb) built in Blender in the KayKit toy style on the same refitted skeleton. Their materials KC_Skin / KC_Hair / KC_Eyes take the race colours (glow races light the eyes), <Char>_Hair shows for male and <Char>_HairF for female heroes, a <Char>_Helmet hides the hair while worn (hats and hoods do not). raceParts = the race kit: Race_Ears_<ears or human>, Race_Horns_<kind>, Race_Tail_<kind>, Race_Wings_<kind>, Race_Tusks, Race_Beard, Race_Extra_<race id> are moved onto the hero's skeleton from data/races.json look. _kkByClass = the KayKit Adventurers mapping before.",
 	"raceParts": "res://assets/models/char/KC_RaceParts.glb",
 
