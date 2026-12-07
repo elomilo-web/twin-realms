@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Twin Realms - Menu Mockup</title>
+<style>
+:root{
+  --panel:#4e3220; --hdr:#6c4426; --btn:#623e24; --btnh:#84562e; --btnp:#f5b938;
+  --acc:#f5b938; --accs:#f5b93866; --title:#fff2cc; --text:#fbf3e2; --dim:#d8c4a0; --hi:#ffcc4a;
+  --ui:#1b1712; --ui2:#26201a; --ui3:#332a21; --line:#4a3d2f; --uitext:#efe4d0; --uidim:#a89a84; --sel:#4fb3ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--ui);color:var(--uitext);font:13px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:240px 1fr 320px;height:100%}
+#top{grid-column:1/4;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;background:var(--ui2);border-bottom:1px solid var(--line)}
+#top .brand{font-weight:700;color:var(--acc);margin-right:10px;letter-spacing:.5px}
+#top .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.tb{background:var(--ui3);border:1px solid var(--line);border-radius:5px;padding:4px 9px;cursor:pointer;white-space:nowrap}
+.tb:hover{border-color:var(--acc)} .tb.on{background:#5a4320;border-color:var(--acc)}
+.tb.warn{border-color:#a5503c}
+#status{margin-left:auto;color:var(--uidim);font-size:12px}
+#side{background:var(--ui2);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#side input{margin:8px;padding:5px 8px;background:var(--ui);border:1px solid var(--line);border-radius:5px}
+#wlist{overflow:auto;flex:1;padding:0 6px 12px}
+.grp{color:var(--acc);font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:10px 4px 3px}
+.wi{padding:3px 6px;border-radius:4px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.wi:hover{background:var(--ui3)} .wi.on{background:#3b3020;outline:1px solid var(--acc)}
+.wi .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:10px;padding:0 5px;border-radius:8px;background:#5d4a1c;color:#ffe2a0}
+.badge.new{background:#1f5a2c;color:#b8ffc8} .badge.rm{background:#6a2620;color:#ffc4bc} .badge.ed{background:#1f4565;color:#bfe3ff}
+#view{position:relative;overflow:hidden;background:#15120e;background-image:radial-gradient(#2b241c 1px,transparent 1px);background-size:24px 24px;cursor:grab}
+#view.panning{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#insp{background:var(--ui2);border-left:1px solid var(--line);overflow:auto;padding:10px 12px 40px}
+#insp h3{margin:4px 0 8px;color:var(--acc);font-size:14px}
+#insp label{display:block;color:var(--uidim);font-size:11px;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.5px}
+#insp input,#insp select,#insp textarea{width:100%;background:var(--ui);border:1px solid var(--line);border-radius:4px;padding:4px 6px}
+#insp textarea{resize:vertical;min-height:54px}
+#insp textarea.note{background:#2e2a12;border-color:#6b5e22;min-height:90px}
+#insp .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#insp .g2{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#insp .row{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+#insp .hint{color:var(--uidim);font-size:12px;margin:6px 0}
+#insp .orig{color:#8fc3ff;font-size:11px;margin-top:2px;white-space:pre-wrap}
+#insp .addgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;margin-top:4px}
+#insp .addgrid .tb{padding:3px 4px;font-size:12px;text-align:center}
+
+/* ---------- windows (game look, data/ui_theme.json) ---------- */
+.win{position:absolute;background:linear-gradient(#5a3a25f2,#4e3220f0 40%);border:1px solid var(--accs);border-radius:8px;
+  box-shadow:0 8px 18px #1e100688, inset 0 1px 0 #ffffff22, inset 0 -4px 0 #00000055;color:var(--text);font-family:"Segoe UI",system-ui,sans-serif}
+.win.k-screen{background:linear-gradient(160deg,#20324a,#2d4a3a 55%,#3d3222);border-color:#000;border-radius:2px}
+.win.k-hud{background:linear-gradient(#7fb7e6 0%,#bfe0f0 45%,#6aa450 46%,#4d7d3a 100%);border-color:#000;border-radius:2px}
+.win.k-slim{background:linear-gradient(90deg,#3a3a38,#55534c);border-color:#000;border-radius:2px}
+.win.st-remove{opacity:.45;outline:3px dashed #d0503c;outline-offset:3px}
+.win.st-new{outline:3px solid #3fae5a;outline-offset:3px}
+.win.st-change{outline:3px solid #3f8fd0;outline-offset:3px}
+.win.sel{outline:3px solid var(--sel);outline-offset:3px}
+.wtag{position:absolute;left:0;bottom:100%;margin-bottom:6px;font:600 15px "Segoe UI";color:#e9dcc4;background:#2b241c;border:1px solid var(--line);
+  border-radius:5px;padding:3px 10px;white-space:nowrap;cursor:move;user-select:none}
+.wtag small{color:var(--uidim);font-weight:400;margin-left:8px}
+.wtag .nb{color:#ffe07a;margin-left:6px}
+.wres{position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;background:var(--sel);border-radius:3px;cursor:nwse-resize;display:none}
+.win.sel .wres{display:block}
+
+.el{position:absolute;display:flex;align-items:center;user-select:none;cursor:default;font-size:14px}
+.el .tx{white-space:pre-wrap;overflow:hidden;width:100%;max-height:100%}
+.el.sel{outline:2px solid var(--sel);outline-offset:1px;z-index:5}
+.el .eres{position:absolute;right:-6px;bottom:-6px;width:11px;height:11px;background:var(--sel);border-radius:2px;cursor:nwse-resize;display:none}
+.el.sel .eres{display:block}
+.el .pin{position:absolute;right:-6px;top:-8px;background:#ffd84a;color:#3b2a00;font-size:10px;font-weight:700;border-radius:8px;padding:0 4px;z-index:6;box-shadow:0 1px 3px #0008}
+.el .go{position:absolute;left:2px;bottom:-1px;font-size:9px;color:#9fd2ff;background:#0f2638cc;padding:0 3px;border-radius:3px;white-space:nowrap;pointer-events:none;display:none}
+body.showlinks .el .go{display:block}
+.el.st-remove{opacity:.4;background-image:repeating-linear-gradient(45deg,#d0503c55 0 6px,transparent 6px 12px)!important}
+.el.st-new{box-shadow:0 0 0 2px #3fae5a}
+.el.st-change{box-shadow:0 0 0 2px #3f8fd0}
+.el[contenteditable=true],.el .tx[contenteditable=true]{cursor:text;user-select:text;outline:2px solid #ffd84a}
+
+.t-button,.t-primary,.t-close,.t-menuitem{justify-content:center;text-align:center;background:linear-gradient(#ffffff26,#ffffff00 50%),var(--btn);border:1px solid var(--accs);border-radius:7px;box-shadow:inset 0 -3px 0 #2a170c;color:var(--text);padding:0 8px}
+.t-button:hover,.t-primary:hover{background:linear-gradient(#ffffff30,#ffffff00 50%),var(--btnh);border-color:var(--acc)}
+.t-primary{background:linear-gradient(#ffffff40,#ffffff00 60%),#c98d22;color:#2a1606;font-weight:700;border-color:var(--acc)}
+.t-close{font-weight:700;padding:0}
+.t-menuitem{justify-content:flex-start;text-align:left;background:none;border:none;box-shadow:none;border-left:2px solid transparent;font-size:18px;color:#dbcca8;border-radius:0;padding-left:16px}
+.t-menuitem:hover{border-left-color:#c79e4c;background:#c79e4c1a;color:#c79e4c}
+.t-tab{justify-content:center;color:var(--acc);border-bottom:2px solid #f5b93859;padding:0 6px}
+.t-tab.on{border-bottom-color:var(--acc);color:#ffe08a}
+.t-navtab{justify-content:center;font-size:13px;color:var(--dim);background:#623e24b3;border:1px solid #f5b9384d;border-radius:6px;white-space:nowrap}
+.t-navtab.on{color:var(--hi);background:var(--btnh);border-color:var(--hi)}
+.t-title{font-size:20px;font-weight:700;color:var(--title);letter-spacing:1px;text-shadow:0 2px 0 #0a1e3c}
+.t-bigtitle{font-size:44px;color:#c79e4c;letter-spacing:6px;text-shadow:0 3px 0 #140804}
+.t-label{color:var(--text)}
+.t-gold{color:var(--hi);font-weight:600}
+.t-dim{color:var(--dim);font-size:12.5px}
+.t-header{color:var(--hi);font-size:12.5px;font-weight:700;letter-spacing:1px;border-bottom:1px solid var(--accs);text-transform:uppercase}
+.t-chip{justify-content:center;font-size:12px;border-radius:12px;background:#00000040;border:1px solid #f5b93855;color:var(--dim);padding:0 8px;white-space:nowrap}
+.t-chip.on{color:#2a1606;background:var(--hi);border-color:var(--hi);font-weight:700}
+.t-input,.t-dropdown{background:#01060de0;border:1px solid var(--accs);border-radius:5px;color:#a99f8e;padding:0 10px;box-shadow:inset 0 2px 3px #000a}
+.t-dropdown .tx::after{content:"  \25BE";color:var(--acc)}
+.t-panel{background:#0806048c;border:1px solid var(--accs);border-radius:6px;box-shadow:inset 0 2px 6px #0008;align-items:flex-start;padding:6px 8px;color:var(--dim);font-size:12px}
+.t-panel.dark{background:#0d0b09d0}
+.t-card{background:#00000038;border:1px solid var(--accs);border-bottom-width:2px;border-radius:7px;align-items:flex-start;padding:8px 12px;font-size:13px}
+.t-card.on{background:var(--btnh);border:2px solid var(--hi)}
+.t-card .tx::first-line{color:var(--hi);font-weight:700}
+.t-list{background:#00000030;border:1px solid #f5b93833;border-radius:6px;align-items:flex-start;padding:4px 8px;font-size:13px;
+  background-image:repeating-linear-gradient(#00000000 0 27px,#f5b93822 27px 28px)}
+.t-list .tx{line-height:28px}
+.t-image{justify-content:center;text-align:center;color:#ffffffcc;font-size:13px;border:2px dashed #ffffff55;border-radius:6px;padding:10px;
+  background:linear-gradient(to top right,transparent calc(50% - 1px),#ffffff22,transparent calc(50% + 1px)),linear-gradient(to top left,transparent calc(50% - 1px),#ffffff22,transparent calc(50% + 1px)),#0000004d}
+.t-divider{border-top:1px solid var(--accs);height:1px!important}
+.t-bar{background:#000000a0;border:1px solid #00000080;border-radius:4px;padding:0;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 1px #000}
+.t-bar .fill{position:absolute;left:0;top:0;bottom:0;width:72%;border-radius:3px}
+.t-bar .tx{position:relative;text-align:center}
+.t-slot{justify-content:center;text-align:center;background:#00000055;border:1px solid #f5b93844;border-radius:7px;box-shadow:inset 0 2px 4px #000a;font-size:11px;color:var(--dim)}
+.t-grid{align-items:flex-start;padding:0}
+.t-grid .cells{position:absolute;inset:0;display:grid;gap:6px;grid-auto-rows:var(--c);grid-template-columns:repeat(auto-fill,var(--c));overflow:hidden}
+.t-grid .cells i{background:#00000055;border:1px solid #f5b93844;border-radius:7px;box-shadow:inset 0 2px 4px #000a}
+.t-grid .tx{position:relative;font-size:11px;color:var(--dim);padding:2px 6px;background:#000a;width:auto;border-radius:0 0 5px 0}
+.t-slider,.t-choice,.t-toggle{gap:10px;font-size:13.5px}
+.t-slider .lb,.t-choice .lb,.t-toggle .lb{flex:0 0 38%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.t-slider .trk{flex:1;height:6px;border-radius:3px;background:#000a;border:1px solid var(--accs);position:relative}
+.t-slider .trk b{position:absolute;left:0;top:0;bottom:0;width:65%;background:var(--accs)}
+.t-slider .trk i{position:absolute;left:65%;top:-6px;width:14px;height:16px;margin-left:-7px;border-radius:4px;background:var(--acc)}
+.t-slider .vl{flex:0 0 56px;text-align:right;color:var(--hi)}
+.t-choice .seg{flex:1;display:flex;gap:3px}
+.t-choice .seg span{flex:1;text-align:center;border:1px solid var(--accs);border-radius:5px;padding:3px 2px;font-size:12px;background:var(--btn);white-space:nowrap;overflow:hidden}
+.t-choice .seg span.on{background:var(--btnp);color:#2a1606;font-weight:700}
+.t-toggle .sw{width:40px;height:20px;border-radius:10px;background:var(--btnp);position:relative}
+.t-toggle .sw::after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.t-icon{justify-content:center;border-radius:50%;background:#00000066;border:2px solid var(--accs);font-size:11px;color:var(--dim);text-align:center}
+.k-hud .t-label,.k-hud .t-gold,.k-hud .t-dim{text-shadow:0 0 3px #000,0 1px 2px #000}
+.k-screen .t-label,.k-screen .t-dim{text-shadow:0 1px 2px #000}
+
+/* ---------- sticky notes ---------- */
+.sticky{position:absolute;background:#ffe680;color:#3b3000;border-radius:3px;box-shadow:0 4px 10px #0009;padding:22px 10px 10px;font:14px/1.35 "Segoe UI";white-space:pre-wrap;overflow:auto}
+.sticky.c-pink{background:#ffb3c7} .sticky.c-blue{background:#a9dbff} .sticky.c-green{background:#b6f0a8}
+.sticky .bar{position:absolute;left:0;right:0;top:0;height:18px;background:#0000001a;cursor:move;font-size:10px;padding:2px 6px;color:#0008}
+.sticky.sel{outline:3px solid var(--sel)}
+.sticky .eres{position:absolute;right:-6px;bottom:-6px;width:11px;height:11px;background:var(--sel);border-radius:2px;cursor:nwse-resize;display:none}
+.sticky.sel .eres{display:block}
+.sticky.heading{background:none;box-shadow:none;color:var(--acc);font:700 60px "Segoe UI";padding:22px 0 0;overflow:visible;white-space:nowrap}
+.sticky.heading .bar{background:none}
+
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50}
+#modal .box{background:var(--ui2);border:1px solid var(--line);border-radius:8px;width:min(900px,92vw);max-height:86vh;display:flex;flex-direction:column}
+#modal .hd{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+#modal .hd b{flex:1;color:var(--acc)}
+#modal pre{margin:0;padding:12px;overflow:auto;white-space:pre-wrap;font:12.5px/1.45 Consolas,monospace;color:#e8dcc6}
+#help{position:absolute;left:12px;bottom:10px;color:var(--uidim);font-size:12px;background:#1b1712d0;border:1px solid var(--line);border-radius:6px;padding:6px 10px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="brand">TWIN REALMS · MENU MOCKUP</span>
+    <button class="tb" id="bNewWin" title="A new empty window in the middle of the view">+ Window</button>
+    <select class="tb" id="bAddEl" title="Add an element to the selected window"><option value="">+ Element...</option></select>
+    <button class="tb" id="bSticky" title="A sticky note on the canvas">+ Sticky note</button>
+    <span class="sep"></span>
+    <button class="tb" id="bUndo" title="Ctrl+Z">Undo</button>
+    <button class="tb" id="bRedo" title="Ctrl+Y">Redo</button>
+    <span class="sep"></span>
+    <button class="tb" id="bZo">−</button><button class="tb" id="bZi">+</button>
+    <button class="tb" id="bFit" title="Show everything">Fit all</button>
+    <button class="tb" id="bSnap" title="Snap to an 8 px grid">Snap</button>
+    <button class="tb" id="bLinks" title="Show which window each button opens">Links</button>
+    <span class="sep"></span>
+    <button class="tb" id="bChanges" title="Everything changed, added, removed or noted, as a list">Changes list</button>
+    <button class="tb" id="bSave" title="Ctrl+S. Save as .devloop/ui_mockup.json in the repo so Claude can read it">Save file</button>
+    <button class="tb" id="bOpen">Open file</button>
+    <button class="tb warn" id="bReset" title="Throw away every edit and start from the game's menus again">Reset</button>
+    <span id="status"></span>
+  </div>
+  <div id="side"><input id="search" placeholder="Find a window..."><div id="wlist"></div></div>
+  <div id="view"><div id="world"></div>
+    <div id="help">Drag empty space: pan · Wheel: zoom · Drag a window's name tag or background: move · Double-click text: edit · Del: remove · Ctrl+D: duplicate · Ctrl+C / V: copy / paste · Arrows: nudge</div>
+  </div>
+  <div id="insp"></div>
+</div>
+<div id="modal"><div class="box"><div class="hd"><b id="mTitle">Changes</b><button class="tb" id="mCopy">Copy text</button><button class="tb" id="mClose">Close</button></div><pre id="mBody"></pre></div></div>
+<input type="file" id="fileIn" accept=".json" style="display:none">
+
+<script>
+"use strict";
+// =====================================================================================================
+// The game's menus as of 2026-12-07 (scripts/Ui*.cs and the station / building / multiplayer windows).
+// Each window keeps its panel id and the source line that builds it, so edits map back to the code.
+// =====================================================================================================
+const ELTYPES = [
+  ['button','Button'],['primary','Big button'],['tab','Tab'],['navtab','Menu-bar tab'],['menuitem','Menu entry (pause)'],['close','Close X'],
+  ['title','Window title'],['bigtitle','Big title'],['label','Text'],['gold','Gold text'],['dim','Small dim text'],['header','Section header'],
+  ['chip','Chip / counter'],['input','Text box'],['dropdown','Dropdown'],['slider','Slider (Label|Value)'],['choice','Choice (Label: A|*B|C)'],['toggle','On/off switch'],
+  ['bar','Bar (Label)'],['slot','Item slot'],['grid','Slot grid'],['list','Scroll list'],['card','Card'],['image','Picture / 3D view'],['panel','Box / area'],
+  ['icon','Round icon'],['divider','Divider line']];
+const NAV = [['pack','Pack','I'],['char','Character',''],['skills','Skills','K'],['attacks','Attacks','L'],['tree','Skill tree','T'],['mods','Runes','O'],['pets','Pets','P'],['craft','Crafting',''],['journal','Journal','J'],['map','Map','M']];
+const RACES = 'Beastkin,Drakeling,Dwarf,Elf,Fae,Halfling,Human,Lumen,Oni,Orc,Shadowkin,Tidekin,Undying'.split(',');
+const CLASSES = 'Angel,Assassin,Bard,Berserker,Boxer,Chronomancer,Cleric,Demon,Druid,Elementalist,Lancer,Mage,Monk,Necromancer,Ninja,Paladin,Rogue,Samurai,Shaman,Spellblade,Summoner,Technomancer,Vampire,Warden,Warlock,Warrior,Werewolf'.split(',');
+const BENCH = [['forge','Forge','craft_bench'],['weapon','Design weapon','forgedesign'],['armor','Design armour','armordesign'],['reforge','Reforge','reforge'],['upgrade','Upgrade','smith'],['repair','Repair','repair'],['salvage','Salvage','salvage'],['tools','Tools','toolforge']];
+const SETTABS = [['audio','Audio','settings_audio'],['display','Display','settings_display'],['ui','Interface','settings_ui'],['game','Game','settings_game'],['controls','Controls','controls'],['pad','Controller','pad']];
+
+function buildDefault(){
+  const wins = [], notes = []; let cur = null;
+  const E = (type, text, x, y, w, h, extra) => { const e = {id: cur.id + '.' + cur.elements.length, type, text, x: Math.round(x), y: Math.round(y), w: Math.max(4, Math.round(w)), h: Math.max(1, Math.round(h)), note: '', opens: '', action: '', tip: '', status: '', active: false, ...(extra || {})}; cur.elements.push(e); return e; };
+  const autoW = (type, t) => { const n = t.length; switch (type) { case 'button': case 'primary': case 'tab': return Math.max(44, n * 7.6 + 26); case 'chip': return n * 6.8 + 22; case 'input': case 'dropdown': return 200; case 'close': return 38; case 'navtab': return n * 7.4 + 20; case 'slot': case 'icon': return 44; case 'dim': return n * 6.6 + 6; default: return n * 7.6 + 8; } };
+  const CODES = {b: 'button', B: 'primary', t: 'tab', T: 'tab*', n: 'navtab', N: 'navtab*', l: 'label', g: 'gold', d: 'dim', h: 'header', c: 'chip', C: 'chip*', x: 'close', i: 'input', o: 'dropdown', s: 'slot', I: 'icon'};
+  function reg(x, y, w) {
+    return { x, y, w, cy: y, gap: 8,
+      row(items, h = 30) {
+        const parsed = items.map(s => {
+          if (s === '~') return {spacer: true};
+          const m = /^(\w):([\s\S]*?)(?:@(\*|\d+))?(?:>([\w.]+))?$/.exec(s); let t = CODES[m[1]], active = false; if (t.endsWith('*')) { t = t.slice(0, -1); active = true; }
+          return {type: t, text: m[2], active, opens: m[4] || '', w: m[3] === '*' ? -1 : m[3] ? +m[3] : autoW(t, m[2])};
+        });
+        const g = 6, fixed = parsed.reduce((a, p) => a + (p.spacer || p.w < 0 ? 0 : p.w), 0) + g * (parsed.length - 1);
+        const flex = parsed.filter(p => p.spacer || p.w < 0).length, each = flex ? Math.max(20, (this.w - fixed) / flex) : 0;
+        let x = this.x; for (const p of parsed) { const w = p.spacer || p.w < 0 ? each : p.w; if (!p.spacer) E(p.type, p.text, x, this.cy, w, h, {active: p.active, opens: p.opens}); x += w + g; }
+        this.cy += h + this.gap; return this;
+      },
+      add(type, text, h, extra) { const e = E(type, text, this.x, this.cy, this.w, h, extra); this.cy += h + this.gap; return e; },
+      fill(type, text, extra, bottom = 20) { const h = Math.max(30, cur.h - bottom - this.cy); return this.add(type, text, h, extra); },
+      skip(h) { this.cy += h; return this; },
+      cols(ws) { const out = []; const g = 14; const fixed = ws.reduce((a, b) => a + b, 0) + g * (ws.length - 1); const rest = ws.filter(v => v === 0).length; let x = this.x;
+        for (const v of ws) { const w = v === 0 ? (this.w - fixed) / rest : v; const r = reg(x, this.cy, w); out.push(r); x += w + g; }
+        out.done = () => { this.cy = Math.max(...out.map(r => r.cy)); return this; }; return out; },
+      card(text, h, buttons, extra) { const y0 = this.cy; this.add('card', text, h, extra); if (buttons) { const s = reg(this.x + 14, y0 + h - 44, this.w - 28); s.row(buttons, 32); } return this; },
+    };
+  }
+  // a window: title row + X (kind 'window'), the menu bar for main menus; returns the body region
+  function win(id, title, w, h, group, src, o = {}) {
+    cur = {id, title, group, src, kind: o.kind || 'window', x: 0, y: 0, w, h, note: o.note || '', how: o.how || '', status: '', elements: []}; wins.push(cur);
+    if (cur.kind === 'window') { E('title', title.toUpperCase(), 22, 12, w - 90, 32); E('close', 'X', w - 60, 14, 38, 28, {action: 'Close (Esc)'}); }
+    const r = reg(22, cur.kind === 'window' ? 54 : 20, w - 44);
+    if (o.nav) { const tw = (w - 44 - 27) / 10; r.row(NAV.map(n => (n[0] === o.nav ? 'N:' : 'n:') + n[1] + (n[2] ? '  ' + n[2] : '') + '@' + Math.floor(tw) + '>' + (n[0] === 'char' ? 'char' : n[0])), 28); }
+    return r;
+  }
+  const tabs = (r, list, on, h = 28) => r.row(list.map(([id, n, to]) => (id === on ? 'T:' : 't:') + n + '>' + (to || id)), h);
+  let r, c;
+
+  // ================================================================ START
+  r = win('title', 'Title screen', 1280, 720, 'Start', 'Ui.cs:1075 ShowTitle', {kind: 'screen', how: 'Game start, Quit to title'});
+  E('image', '3D backdrop: the selected hero on the title stage', 690, 24, 566, 672); E('panel', '', 40, 24, 620, 672);
+  r = reg(64, 44, 572); r.add('bigtitle', 'TWIN REALMS', 58);
+  r.add('dim', 'Two worlds. One hero. Press R to cross between Light and Shadow.', 20);
+  r.row(['b:Play Online>online', 'b:Multiplayer>multiplayer', 'b:Settings>settings_audio', 'b:Quit game']);
+  r.add('dim', 'Version 0.x', 18); r.add('gold', 'CHOOSE YOUR HERO', 24);
+  r.add('dim', 'Three heroes share this save. Click a hero to select it (Multiplayer brings the selected hero), Play to enter the world, or create a hero in an empty slot.', 36);
+  r.card('SLOT 1   - selected\nAria\nLevel 12 Human Warrior\nGold 1240  Kills 310  Floor 4  Wave 7  Played 6h 12m', 150, ['b:Play@*', 'b:Delete'], {active: true});
+  r.card('SLOT 2\nBram\nLevel 3 Dwarf Cleric\nGold 85  Kills 22  Floor 0  Wave 0  Played 0h 40m', 150, ['b:Play@*', 'b:Delete']);
+  r.card('SLOT 3\nEmpty', 70, ['~', 'b:Create a hero>create']);
+
+  r = win('create', 'NEW HERO - SLOT 3', 1280, 720, 'Start', 'UiCreate.cs:164 ShowCreate', {kind: 'screen', how: 'Title screen > Create a hero'});
+  E('image', 'Live hero preview (drag to turn, wheel to zoom)', 520, 24, 736, 672); E('panel', '', 40, 24, 460, 672);
+  r = reg(60, 40, 420); r.row(['l:NEW HERO - SLOT 3@*', 'b:Back>title'], 32);
+  tabs(r, [['origin', 'Origin'], ['body', 'Body'], ['face', 'Face'], ['hair', 'Hair'], ['marks', 'Marks']].map(([a, b]) => [a, b, 'create']), 'origin');
+  r.row(['i:Hero@*', 'b:Random name'], 32);
+  r.add('header', 'RACE', 20); r.add('list', RACES.join('   '), 64);
+  r.add('header', 'CLASS', 20); r.add('list', CLASSES.join('   '), 120);
+  r.add('header', 'BODY TYPE', 20); r.add('choice', 'Body: *Male|Female', 30);
+  r.add('header', 'RACE BONUSES  /  CLASS BONUSES', 20); r.add('panel', 'What the race and class give (stats, starting weapon, voice sample)', 110);
+  r.fill('primary', 'Begin the journey', {action: 'Starts the game with this hero'}, 40);
+
+  r = win('online', 'PLAY ONLINE', 700, 520, 'Start', 'UiOnline.cs:14 ShowOnline', {how: 'Title screen > Play Online'});
+  r.add('dim', 'Log in to play your server heroes in the shared world.', 20);
+  r.add('header', 'EMAIL', 20); r.add('input', 'you@example.com', 34); r.add('header', 'PASSWORD', 20); r.add('input', '••••••••', 34);
+  r.row(['B:Log in@160', 'b:Create account', '~', 'b:Back>title'], 36);
+  r.add('dim', 'Status line (connecting..., wrong password, ...)', 20);
+
+  r = win('loading', 'Load screen', 1280, 720, 'Start', 'LoadScreen.cs:17', {kind: 'screen', how: 'Entering the world, fast travel, dungeons'});
+  E('bigtitle', 'OAKHAVEN', 340, 250, 600, 70); E('gold', 'fast travel', 340, 330, 600, 26); E('bar', 'Raising the land', 340, 380, 600, 14, {color: '#f5b938'});
+  E('dim', 'Tip: hints about the game appear here', 340, 410, 600, 22);
+
+  // ================================================================ IN THE WORLD
+  r = win('hud', 'HUD (in the world)', 1280, 720, 'In the world', 'Hud.cs:39 HudCanvas', {kind: 'hud', how: 'Always on while playing. Each piece is sized in Settings > Interface'});
+  E('gold', 'Aria   Lv 12', 20, 16, 260, 22); E('bar', 'Health 420 / 420', 20, 42, 260, 16, {color: '#d94b3a'}); E('bar', 'Mana 180 / 220', 20, 62, 260, 14, {color: '#3f7bd9'});
+  E('bar', 'Stamina', 20, 80, 260, 12, {color: '#4caf50'}); E('bar', 'Food', 20, 96, 260, 10, {color: '#e09a3a'}); E('bar', '', 20, 110, 260, 4, {color: '#f5b938'});
+  E('chip', 'regen', 20, 120, 54, 20); E('chip', 'haste', 78, 120, 54, 20);
+  E('dim', 'Notes: loot and events (+3 Iron Ore, Quest updated...)', 20, 150, 340, 60);
+  E('panel', 'N  ·  ·  NE  ·  ·  E  ·  ·  SE  ·  ·  S', 440, 12, 400, 24); E('label', '12:30   Oakhaven   1,240 G', 440, 38, 400, 20);
+  E('label', 'Forest Wolf   Lv 11', 490, 64, 300, 20); E('bar', 'Target health', 490, 86, 300, 12, {color: '#d94b3a'});
+  E('card', 'QUESTS\nThe Lost Lantern\n[ ] Find the lantern (0/1)\nSpeak to Mara.', 1000, 16, 260, 110);
+  E('label', '+', 630, 350, 20, 20);
+  E('list', 'Chat (shared world)\n[Bram] hi!\n', 20, 470, 380, 120);
+  for (let i = 0; i < 8; i++) E('slot', String(i + 1), 20 + i * 50, 610, 44, 44);
+  E('slot', 'H', 430, 610, 44, 44); E('slot', 'G', 480, 610, 44, 44); E('slot', 'Soul\nCube', 530, 610, 44, 44);
+  E('dim', 'Skill names and cooldowns under the slots', 20, 660, 420, 18);
+  E('bar', 'BOSS NAME', 440, 680, 400, 16, {color: '#a02a2a'});
+  E('image', 'Minimap (with your pet)', 1080, 520, 180, 180); E('dim', 'FPS 60', 1200, 700, 70, 18);
+
+  r = win('pause', 'Pause menu (Esc)', 1280, 720, 'In the world', 'UiSystem.cs:16 OpenPause', {kind: 'slim', how: 'Esc in the world'});
+  E('image', 'The live world, dimmed and grey', 400, 24, 856, 672); E('panel', '', 0, 0, 360, 720, {});
+  r = reg(34, 28, 300); r.add('gold', 'T W I N   R E A L M S', 22); r.add('divider', '', 1); r.gap = 0;
+  for (const [t, to] of [['Resume', ''], ['Save game', ''], ['Multiplayer', 'multiplayer'], ['Character', 'char'], ['Pack  [I]', 'pack'], ['Journal  [J]', 'journal'], ['Map  [M]', 'map'], ['Skill tree  [T]', 'tree'], ['Skills  [K]', 'skills'], ['Attacks  [L]', 'attacks'], ['Skill runes  [O]', 'mods'], ['Pets  [P]', 'pets'], ['Soul Duels', 'soulteam'], ['Settings', 'settings_audio'], ['Unstuck', ''], ['Quit to title', 'title']])
+    r.add('menuitem', t, 27, {opens: to});
+  r.gap = 6; r.skip(10); r.add('divider', '', 1);
+  r.add('dim', 'Gold 1240    Valor 85\nKills 310    Played 6h\nDeepest floor 4    Best wave 7', 54);
+  r.add('label', 'Aria', 28); r.add('dim', 'Level 12 Human Warrior', 18); r.add('gold', 'Oakhaven', 18); r.add('dim', 'Esc resumes', 18);
+
+  r = win('dialog', 'Mara the Innkeeper', 900, 240, 'In the world', 'Ui.cs:428 (talk) also 489 / 501 / 517 / 525', {how: 'Talk to an NPC (E). Sits at the bottom centre over the world. Town Guard, quest and shop talks use the same box'});
+  r.add('label', 'Welcome, traveller. The road was quiet? Not for long, I fear...', 56);
+  r.row(['b:Ask about work', 'b:Show me your wares>shop', 'b:Rest (10 g)', '~', 'b:Goodbye'], 32);
+
+  // ================================================================ MAIN MENUS (menu bar)
+  const M = (id, title, src, how) => win(id, title, id === 'char' || id === 'life' || id === 'totals' ? 1440 : 1120, id === 'char' || id === 'life' || id === 'totals' ? 580 : 640, 'Main menus (menu bar)', src, {nav: id === 'life' || id === 'totals' ? 'char' : id, how});
+
+  r = M('pack', 'Pack', 'Ui.cs:608 OpenPack', 'I key, menu bar');
+  r.row(['g:1240 G', 'l:Health potions 4 (H)', 'l:Mana potions 2 (G)', 'd:[?] How to', '~', 'd:Pack 12/28']);
+  c = r.cols([260, 0]);
+  c[0].add('image', 'Paper doll: head, cape, shield, armour, hands, weapon, trinket, feet slots around a silhouette', 260);
+  c[0].add('dim', 'Damage 48    Defense 32\nCrit 8%       Spell power x1.10\nHealth 420   Mana 220', 52);
+  c[1].row(['T:Items', 't:Materials (14)', 't:Gems (3)', 't:Filter']);
+  c[1].add('grid', '7 x 4 items (hover: compare, right-click: drop)', 300, {cell: 56});
+  c[1].row(['t:Sort', 't:Disassemble', 't:Hold to place', 't:Scrap commons', 't:Crafting>craft']);
+  c.done();
+
+  r = M('char', 'Character', 'Ui.cs:781 OpenCharacterPanel', 'Menu bar, pause menu');
+  r.row(['T:Attributes>char', 't:Life skills>life', 't:All bonuses>totals', '~', 'C:Attribute points  3', 'c:Skill points  0', 'c:Tree points  1']);
+  c = r.cols([200, 350, 0, 260]);
+  c[0].add('title', 'Aria', 30); c[0].add('dim', 'Human Warrior', 18); c[0].add('button', 'How a Warrior plays', 30, {opens: 'classguide'}); c[0].add('dropdown', 'No title', 30);
+  c[0].add('gold', 'Level 12', 30); c[0].add('bar', '', 5, {color: '#ffcc4a'}); c[0].add('dim', 'XP 1200 / 3000', 18); c[0].add('gold', 'Gold   1240', 20); c[0].add('label', 'Valor   85', 20); c[0].add('dim', 'Kills   310', 18);
+  c[0].skip(16); c[0].add('button', 'Skills (K)', 30, {opens: 'skills'}); c[0].add('button', 'Skill tree (T)', 30, {opens: 'tree'}); c[0].add('button', 'Skill runes (O)', 30, {opens: 'mods'});
+  c[1].row(['h:ATTRIBUTES@*', 'b:Reset@70'], 26);
+  for (const [n, d] of [['Strength', 'Melee damage and heavy weapons'], ['Dexterity', 'Bows, attack speed and crits'], ['Vitality', 'Health, stamina, armor and health regen'], ['Magic', 'Mana and spell power']]) c[1].add('card', n + '   [+1] [+5]          14\n' + d, 56);
+  c[1].add('panel', 'Wisdom · Agility · Luck · Endurance (compact grid)', 80);
+  const c2 = reg(c[2].x, c[2].y, c[2].w); const cc = c2.cols([0, 0]);
+  cc[0].add('header', 'OFFENSE', 20); cc[0].add('list', 'Weapon hit\nWeapon DPS\nSpell power\nCrit chance\nCrit damage\nAttack speed\nCast speed\nCooldowns\nSkill damage\nAll damage', 250);
+  cc[0].add('header', 'OTHER', 20); cc[0].add('list', 'Armor pen\nMagic pen\nStatus time\nMove speed\nXP bonus', 120);
+  cc[1].add('header', 'DEFENSE', 20); cc[1].add('list', 'Health\nMana\nStamina\nArmor\nMagic resist\nEvade\nTenacity\nBlock\nLife leech', 240);
+  cc[1].add('header', 'RESISTANCES', 20); cc[1].add('list', 'Fire\nFrost\nLightning\nPoison\nShadow\nHoly', 140);
+  c[3].add('panel', 'Attribute preview: what one more point in the hovered attribute changes', 430);
+  c.done();
+
+  r = M('life', 'Character', 'UiLifePanel.cs:98 OpenLifeSkills', 'Character > Life skills');
+  r.row(['t:Attributes>char', 'T:Life skills>life', 't:All bonuses>totals', '~', 'C:Attribute points  3', 'c:Skill points  0', 'c:Tree points  1']);
+  c = r.cols([520, 0]);
+  c[0].add('list', 'GATHERING\n  Mining   Lv 8  ▬▬▬▭▭\n  Woodcutting   Lv 5\n  Herbalism   Lv 3\nCRAFTING\n  Smithing   Lv 6\n  Cooking   Lv 4\nADVENTURE\n  Lockpicking   Lv 2\nACTIONS\n  Swimming   Lv 1', 440);
+  c[1].add('title', 'Mining   Lv 8', 30); c[1].add('bar', 'XP 340 / 800', 14, {color: '#ffcc4a'});
+  c[1].add('header', 'HOW TO TRAIN', 20); c[1].add('dim', 'Break ore blocks with a pickaxe.', 20);
+  c[1].add('header', 'GIVES NOW', 20); c[1].add('dim', '+8% mining speed, +4% double ore', 20);
+  c[1].add('header', 'NEXT MILESTONE (LV 10)', 20); c[1].add('dim', 'Vein sense: ore glows through stone', 20);
+  c[1].add('header', 'ALL MILESTONES', 20); c[1].add('list', 'Lv 10 ...\nLv 20 ...\nLv 30 ...', 100);
+  c.done();
+
+  r = M('totals', 'Character', 'UiShop.cs:131 OpenTotals', 'Character > All bonuses');
+  r.row(['t:Attributes>char', 't:Life skills>life', 'T:All bonuses>totals', '~', 'C:Attribute points  3', 'c:Skill points  0', 'c:Tree points  1']);
+  r.fill('list', 'Every bonus you get now (tree + race + class + gear + buffs), one line each\n+12% crit damage\n+5% move speed\n...');
+
+  r = M('skills', 'Skills', 'UiSkills.cs:65 OpenSkills', 'K key, menu bar');
+  r.row(['T:My paths', 't:Spells', 't:Weapon skills', '~', 'c:Skill points  0', 'b:Macros>macros', 'b:Skill tree (T)>tree']);
+  c = r.cols([420, 0]);
+  c[0].row(['t:Learned', 't:Can learn']); c[0].add('list', 'Skill rows: icon, name, rank, cost\nCleave   rank 3\nWar Cry   rank 1\nShield Bash   rank 2', 330);
+  c[0].row(['h:HOTBAR  [?]@*'], 22); c[0].row(['s:1', 's:2', 's:3', 's:4', 's:5', 's:6', 's:7', 's:8']);
+  c[1].add('title', 'Cleave', 30); c[1].add('dim', 'melee · strike', 18);
+  c[1].add('list', 'Damage 120% of your hit\nScales with Strength\nStamina 12\nCooldown 6 s\nArea 3 m', 150);
+  c[1].row(['b:Learn / Rank up', 'b:Put on hotbar']);
+  c[1].add('header', 'RUNE SLOTS', 20); c[1].row(['s:', 's:', 's:', 'b:Take the rune out']);
+  c.done();
+
+  r = M('attacks', 'Basic Attacks', 'UiAttacks.cs:22 OpenAttacks', 'L key, menu bar');
+  c = r.cols([260, 0, 300]);
+  c[0].add('header', 'WEAPONS', 20); c[0].add('list', 'Sword\nAxe\nBow\nStaff\nDagger\nSpear\nFists', 420);
+  c[1].row(['h:SWING STEPS@*'], 22); c[1].add('list', 'Step 1  Slash   < > Remove\nStep 2  Slash   < > Remove\nStep 3  Thrust   < > Remove', 200);
+  c[1].row(['b:Add']); c[1].row(['h:RUNE SLOTS  1/3@*'], 22); c[1].row(['s:', 's:', 's:', 'b:Take out']);
+  c[2].add('header', 'ATTACK RUNES', 20); c[2].add('list', 'Rune rows\n[Place] [Take out]', 340); c[2].add('button', 'Carve', 30, {opens: 'runetable'});
+  c.done();
+
+  r = M('tree', 'Skill Tree', 'Ui.cs:944 OpenTree', 'T key, menu bar');
+  r.row(['C:Tree points  1', 'd:Linked 1  /  unlinked 2  /  unlinked end 4', 'i:Find a bonus: crit, fire, mana...@*', 'g:3 found', 'b:-', 'b:+', 'b:My start', 'b:Whole tree']);
+  r.row(['T:Base tree  (24 points)', 't:Advanced'], 26);
+  c = r.cols([0, 250]);
+  c[0].fill('image', 'Passive tree view: click to take a node or the path, right-click refund, drag to move, wheel to zoom');
+  c[1].add('header', 'YOUR BONUSES  -  24 NODES', 22); c[1].add('list', '+10% max health\n+6% crit chance\n...', 330);
+  c[1].add('dim', 'Click: take a node or the path to it. Right click: refund. Drag: move. Wheel: zoom.', 40);
+  c.done();
+
+  r = M('mods', 'Skill Runes', 'UiMods.cs:21 OpenMods', 'O key, menu bar');
+  r.row(['d:Runes change how a skill works. Put them in a skill\'s rune slots.@*', 'b:Skills (K)>skills']);
+  c = r.cols([0, 0]);
+  c[0].add('header', 'YOUR RUNES', 20); c[0].add('grid', 'Runes you carry', 380, {cell: 56});
+  c[1].add('header', 'WHAT IT DOES', 20); c[1].add('panel', 'Rune details and which skills take it', 300); c[1].add('button', 'Carve one at a Rune Table', 30, {opens: 'runetable'});
+  c.done();
+
+  r = M('pets', 'Bound Souls', 'UiPets.cs:20 OpenPets', 'P key, menu bar');
+  r.row(['c:Soul Cubes 3', 'b:Soul Duels>soulteam', '~', 'b:Trade: Bram>pettrade']);
+  c = r.cols([300, 0]);
+  c[0].add('header', 'COMPANION', 20); c[0].add('list', 'Wolf   Lv 6   (active)\nOwl   Lv 3\nSlime   Lv 2', 240);
+  c[0].add('header', 'KNOWN FORMS (4)', 20); c[0].add('list', 'Forms you have bound before', 120);
+  c[1].row(['i:Wolf@*', 'b:Rename', 'b:Save']);
+  c[1].row(['T:Skills', 't:Gear', 't:Orders', 't:Tree>pettree']);
+  c[1].row(['b:Set active', 'b:Summon', 'b:Ride', 'b:Transform', 'b:To Soul Box', 'b:Release', 'b:Revive (potion)']);
+  c[1].row(['h:EQUIPPED (2/4)@*'], 22); c[1].add('list', 'Bite   [Unequip]\nHowl   [Unequip]', 90);
+  c[1].row(['h:LEARNED@*'], 22); c[1].add('list', 'Pounce   [Equip]', 60);
+  c[1].row(['h:TO LEARN@*'], 22); c[1].add('list', 'Lv 8  Frenzy', 50);
+  c.done();
+
+  r = M('craft', 'Crafting', 'UiStations.cs:31 OpenCraft (hand crafting)', 'Menu bar, Pack > Crafting');
+  r.row(['T:Hand crafting', 't:Pack>pack', '~', 'd:categories for items, not long lists']);
+  c = r.cols([220, 0, 300]);
+  c[0].add('list', 'Gear\nTools\nBlocks\nPotions\nRunes\nGems\nFurniture', 420);
+  c[1].row(['h:2 x 2 GRID@*', 'b:Clear the grid'], 26); c[1].row(['s:', 's:']); c[1].row(['s:', 's:']);
+  c[1].add('dim', 'Only craftable  [x]', 20); c[1].add('list', 'Recipe cards: picture, name, cost, [Craft]', 240);
+  c[2].add('header', 'YOUR MATERIALS', 20); c[2].add('grid', '', 400, {cell: 44});
+  c.done();
+
+  r = M('journal', 'Journal', 'Ui.cs:890 OpenJournal', 'J key, menu bar');
+  r.row(['T:Active (2)', 't:Finished (5)', 't:Failed (0)', '~', 'd:Wave 7  Duel 3  Depth 4  Kills 310  Valor 85']);
+  r.card('THE LOST LANTERN   Oakhaven arc\nMara: My husband\'s lantern went missing...\n[ ] Find the lantern (0/1)\nSpeak to Mara.\nTime left: 4.0 hours', 130);
+  r.card('WOLVES AT THE GATE\n[ ] Kill wolves (3/8)\nReward: 120 gold, 300 xp', 90);
+
+  r = M('map', 'Map', 'Ui.cs:1003 OpenMap', 'M key, menu bar');
+  r.add('dim', 'Click a discovered place to fast travel. Scroll to zoom, drag to pan.', 20);
+  r.fill('image', 'World map (square). Discovered places are stars', {}, 50);
+  E('gold', '*  Discovered place - click to travel', 420, 600, 300, 22);
+
+  // ================================================================ SETTINGS
+  const S = (id, tab, src) => { const r0 = win(id, 'Settings', 900, 620, 'Settings', src, {how: 'Pause > Settings, title screen > Settings'}); tabs(r0, SETTABS, tab); return r0; };
+  r = S('settings_audio', 'audio', 'UiSystem.cs:117 OpenSettings (audio)');
+  r.add('header', 'VOLUMES', 22); for (const n of ['Master volume|80%', 'Music|60%', 'Effects|80%', 'Ambient sound|70%', 'Voice|80%', 'Footsteps|60%']) r.add('slider', n, 30);
+  r.add('header', 'MUSIC', 22); r.add('list', 'Pick the songs (Music | Skip)', 80);
+  E('dim', 'Hint line: what the hovered option does', 22, 572, 856, 34);
+  r = S('settings_display', 'display', 'UiSystem.cs:128 (display)');
+  r.add('header', 'WINDOW', 22); r.add('choice', 'Window: Windowed|*Fullscreen|Exclusive', 30); r.add('choice', 'VSync: Off|*On', 30); r.add('choice', 'Frame limit: *None|30|60|120|144', 30);
+  r.add('header', 'QUALITY', 22); r.add('slider', '3D resolution|100%', 30); r.add('choice', 'Graphics quality: Low|Medium|*High|Ultra|Auto', 30); r.add('choice', 'Anti-aliasing: *Auto|TAA|MSAA 2x|FXAA', 30); r.add('choice', 'Dynamic resolution: *Off|On', 30); r.add('choice', 'Outlines: Off|*On', 30);
+  r.add('header', 'DISTANCE', 22); r.add('slider', 'View distance|1200 m', 30); r.add('slider', 'Grass|70%', 30);
+  r = S('settings_ui', 'ui', 'UiSystem.cs InterfacePage');
+  r.add('header', 'WHOLE INTERFACE', 22); r.add('slider', 'Interface size|100%', 30); r.add('slider', 'Menu size|100%', 30); r.add('slider', 'Text size|100%', 30);
+  r.add('header', 'HUD PIECES', 22); for (const n of ['Player bars', 'Hotbar and skills', 'Minimap and compass', 'Target and boss bar', 'Quest tracker', 'Chat', 'Notes and banners', 'Damage numbers', 'Nameplates', 'Crosshair']) r.add('slider', n + '|100%', 26);
+  r = S('settings_game', 'game', 'UiSystem.cs:148 (game)');
+  r.add('header', 'CAMERA', 22); r.add('slider', 'Mouse sensitivity|x1.00', 28); r.add('choice', 'Invert mouse Y: *Off|On', 28); r.add('slider', 'Field of view|75°', 28); r.add('slider', 'Camera shake|100%', 28); r.add('choice', 'First person: *Off|On', 28); r.add('choice', 'First person while building: Off|*On', 28);
+  r.add('header', 'COMBAT', 22); r.add('choice', 'Auto target: Off|*Hit you|Nearest|Lowest HP', 28); r.add('slider', 'Auto health potion|30%', 28); r.add('slider', 'Auto mana potion|Off', 28); r.add('slider', 'Auto potion delay|3.0 s', 28);
+  r.add('header', 'MULTIPLAYER', 22); r.add('choice', 'Friends\' spell effects: Off|*On', 28); r.add('choice', 'Friends\' damage and healing: Off|*On', 28);
+  r = S('controls', 'controls', 'UiControls.cs:14 OpenControls');
+  r.add('list', 'Action                      Key\nMove forward              W\nAttack                        Left mouse\nBuild mode                  B\n... (click a key to change it)', 420);
+  r.row(['b:Reset to defaults']);
+  r = S('pad', 'pad', 'UiPad.cs:152 OpenPad');
+  r.add('header', 'CONTROLLER', 22); r.add('choice', 'Controller: Off|*On', 28); r.add('header', 'CAMERA', 22); r.add('slider', 'Stick sensitivity|x1.00', 28);
+  r.add('header', 'VIBRATION', 22); r.add('slider', 'Vibration|80%', 28); r.add('header', 'BUTTONS', 22); r.add('list', 'Button map (click to change)', 200); r.row(['b:Reset controller defaults']);
+
+  // ================================================================ SUB-WINDOWS
+  const G = 'Sub-windows';
+  r = win('macros', 'Macros', 1232, 672, G, 'UiMacros.cs:16 OpenMacros', {how: 'Skills > Macros (Esc goes back)'});
+  r.row(['d:Chain skills on one key.@*', 'b:Change keys>controls']);
+  c = r.cols([0, 360]);
+  c[0].row(['h:CHAIN  3/8@*', 'b:Clear chain', 'b:Copy hotbar'], 26); c[0].add('list', '1  Cleave   ◄ ► ✕\n2  War Cry   ◄ ► ✕\n3  Shield Bash   ◄ ► ✕', 400);
+  c[1].add('header', 'LEARNED SKILLS', 20); c[1].add('list', 'Click to add to the chain', 460);
+  c.done();
+  r = win('classguide', 'How a Warrior plays', 760, 520, G, 'UiClassGuide.cs:29', {how: 'Character > How a <class> plays'});
+  r.fill('panel', 'The class guide text: role, how to fight, which attributes, first skills', {}, 70);
+  E('button', 'Back to Character', 22, 466, 170, 30, {opens: 'char'}); E('button', 'Skills (K)', 200, 466, 110, 30, {opens: 'skills'}); E('button', 'Skill tree (T)', 318, 466, 130, 30, {opens: 'tree'});
+  r = win('soulteam', 'Soul Duels', 980, 600, G, 'UiPets.cs:120 OpenSoulTeam', {how: 'Pets > Soul Duels, pause menu'});
+  r.row(['h:YOUR TEAM (2/3)@*'], 22); r.row(['s:Wolf@90', 's:Owl@90', 's:@90']);
+  r.add('list', 'Your pets (click to add)', 300); r.row(['B:Enter the pit', '~', 'b:Back to pets>pets']);
+  r = win('pettree', 'Pet tree', 900, 560, G, 'UiPetTree.cs:8', {how: 'Pets > Tree tab'});
+  r.row(['b:Respec (200g)', '~', 'c:Points 2']); r.fill('image', 'Pet talent branches');
+  r = win('spellcraft', 'Spellcraft', 1180, 680, G, 'UiSpellcraft.cs:111 OpenSpellcraft', {how: 'Skill Crafting Table (in the world)'});
+  r.row(['d:Build a spell from sections@*', 'b:How it works>spellhelp', 'b:Skills (K)>skills']);
+  c = r.cols([0, 360]);
+  for (const s of ['SECTION I  Shape', 'SECTION II  Element', 'SECTION III  Effect']) { c[0].row(['h:' + s + '@*', 'b:x'], 24); c[0].add('list', 'Pick parts (with what you have)', 100); }
+  c[1].add('title', 'New spell', 30); c[1].row(['b:Icon>spellicon', 'b:Clear']); c[1].add('panel', 'Cost, cooldown, damage of the spell as built', 260); c[1].add('primary', 'Craft the spell', 40);
+  c.done();
+  r = win('spelltree', 'Spell tree', 1180, 680, G, 'UiSpellcraft.cs:442', {how: 'Spellcraft > Spell tree'});
+  r.row(['b:<  Back to Spellcraft>spellcraft']); r.fill('image', 'Spell part tree');
+  r = win('spellicon', 'Spell icon', 760, 560, G, 'UiSpellIcon.cs:25', {how: 'Spellcraft > Icon'});
+  r.row(['b:Use automatic', 'b:Back>spellcraft', '~', 'b:Open folder', 'b:Refresh']); r.fill('grid', 'Icons to pick', {cell: 64});
+  r = win('spellhelp', 'How Spellcraft Works', 920, 640, G, 'UiSpellHelp.cs:145', {how: 'Spellcraft > How it works'});
+  r.row(['b:Back to Spellcraft>spellcraft']); r.fill('panel', 'Help text with headings');
+
+  // ================================================================ TOWN AND NPCS
+  const T = 'Town and NPCs';
+  r = win('shop', "Brynn's Wares", 1040, 620, T, 'UiShop.cs:23 OpenShop', {how: 'Talk to a merchant > Show me your wares'});
+  r.row(['T:Buy', 't:Sell', '~', 'g:1240 G']);
+  r.row(['T:Consumables', 't:Gear', 't:Tools', 't:Furniture', 't:Seeds', 't:Instruments', 't:Recipe books', 't:Mounts', 't:Materials', 't:Food'], 26);
+  r.add('dim', 'Only affordable  [x]', 20); r.add('list', 'Health potion  (have 4)      25 g   [Buy]\nMana potion  (have 2)      25 g   [Buy]\nHorse (ride with T)      400 g   [Buy]', 380);
+  r.row(['b:Sell all Common', '~', 'b:Leave']);
+  r = win('smith', 'Gorm the Smith', 1040, 620, T, 'UiSmith.cs:29 OpenSmith', {how: 'Talk to a smith; also the bench Upgrade tab'});
+  c = r.cols([0, 0]);
+  c[0].add('header', 'YOUR GEAR', 20); c[0].add('list', 'Worn and carried gear', 480);
+  c[1].add('header', 'THE ANVIL', 20); c[1].add('card', 'Iron Sword +2\nDamage 30', 70); c[1].row(['b:Hone to +3', 'b:Reroll bonus stats']); c[1].row(['i:New name@*', 'b:Rename']); c[1].row(['l:Glow colour@*', 'b:Default']);
+  c[1].add('header', 'TRADE MATERIALS   10 FOR 1', 20); c[1].row(['b:Trade 10 for 1', 'b:Trade all I can']);
+  c.done();
+  r = win('valor', 'Sera, Valor Quartermaster', 760, 580, T, 'UiShop.cs:92 OpenValor', {how: 'Talk to Sera'});
+  r.row(['T:Pulls', 't:Gear', 't:Gold', '~', 'g:Valor 85']); r.row(['B:One pull', 'b:Ten pulls']); r.add('header', 'YOU RECEIVED', 20); r.add('list', '', 300); r.row(['~', 'b:Leave']);
+  r = win('auction', 'Auction House', 1180, 640, T, 'UiAuction.cs:59 OpenAuction', {how: 'Talk to the auctioneer'});
+  r.row(['T:Browse', 't:Sell', 't:My bids', '~', 'g:1240 G']);
+  r.row(['i:Search@*', 'b:Search', 'b:Clear', 'o:Slot: Any', 'o:Rarity: Any', 'o:Sort: Ending soon']);
+  r.add('list', 'Item   Seller   Time left   Bid   Buyout   [Bid 120 g] [Buy 300 g]', 400); r.row(['b:< Previous', '~', 'd:Page 1 / 3', '~', 'b:Next >']);
+  r = win('tavern', 'The Tavern', 700, 520, T, 'Tavern.cs:281', {how: 'Talk to the tavern keeper'});
+  r.row(['T:Food', 't:Drinks', 't:Request a song', '~', 'g:1240 G']); r.add('dim', 'Only affordable  [x]', 20); r.add('list', 'Stew   12 g\nAle   5 g', 300); r.row(['~', 'b:Back']);
+
+  // ================================================================ STATIONS
+  const ST = 'Crafting stations';
+  const bench = (id, tab, src, body) => { const r0 = win(id, 'Smithing Bench', 1240, 720, ST, src, {how: 'Use a Smithing Bench (tabs switch in place)'}); tabs(r0, BENCH.map(([a, b, to]) => [a, b, to]), tab); body(r0); };
+  bench('craft_bench', 'forge', 'UiStations.cs:31 (bench Forge tab)', r0 => { const k = r0.cols([240, 0, 320]); k[0].add('list', 'Weapons\nArmour\nShields\nTrinkets', 560); k[1].add('list', 'Recipe cards: picture, name, cost, [Forge]', 560); k[2].add('header', 'YOUR MATERIALS', 20); k[2].add('grid', '', 520, {cell: 44}); k.done(); });
+  bench('forgedesign', 'weapon', 'UiForge.cs:192 OpenForgeDesigner', r0 => { const k = r0.cols([0, 320]); k[0].add('image', '3D weapon preview: paint blocks onto the blade grid', 560); k[1].row(['b:Stop reforging (new weapon)']); k[1].row(['b:Paint', 'b:Clear all']); k[1].add('header', 'STAMPS', 20); k[1].add('grid', '', 140, {cell: 44}); k[1].row(['b:Remove all stamps (0)']); k[1].add('header', 'MATERIALS', 20); k[1].add('list', '', 100); k[1].add('header', 'COST', 20); k[1].add('primary', 'Forge', 40); k.done(); });
+  bench('armordesign', 'armor', 'ArmorDesigner.cs:270', r0 => { const k = r0.cols([0, 320]); k[0].add('image', '3D armour preview', 560); k[1].row(['b:Stop reforging (new piece)']); k[1].row(['b:Reset the shape', 'b:Paint', 'b:Clear all']); k[1].add('header', 'STYLE (WHAT YOU WEAR)', 20); k[1].add('list', '', 140); k[1].add('header', 'MATERIALS', 20); k[1].add('list', '', 100); k[1].add('header', 'COST', 20); k[1].add('primary', 'Forge', 40); k.done(); });
+  bench('reforge', 'reforge', 'SmithBench.cs:63 OpenReforge', r0 => { r0.add('list', 'Your weapons and armour   [Reforge]', 560); });
+  bench('repair', 'repair', 'UiSmithRepair.cs:94 OpenRepair', r0 => { r0.row(['b:Repair all (3)', '~', 'b:Leave']); r0.add('list', 'Item   Durability ▬▬▭   [Repair]', 360); r0.add('header', 'SMELT METAL BARS', 20); r0.add('list', 'Iron bar   [1] [All]', 120); });
+  bench('salvage', 'salvage', 'SmithBench.cs:116 OpenSalvage', r0 => { r0.row(['b:Salvage every Common piece (5)']); r0.add('list', 'Pieces to salvage and what they give', 440); r0.row(['h:SAVED DESIGNS@*', 'b:Save design', 'b:Delete'], 26); });
+  bench('toolforge', 'tools', 'Tools.cs:485 OpenToolForge', r0 => { r0.add('list', 'Pickaxe / Axe / Shovel / Hoe by tier   [Forge]', 560); });
+  r = win('smithgame', 'Smithing: Iron Sword', 720, 520, ST, 'SmithMinigame.cs:177', {how: 'Forging an item at the bench'});
+  r.fill('image', 'Hammer timing minigame', {}, 70); E('primary', 'Continue', 280, 460, 160, 36);
+  r = win('forge', 'Forge', 900, 560, ST, 'UiStations.cs:284 OpenForge (smelting)', {how: 'Use a forge / furnace'});
+  r.row(['d:ORE, SCRAPS AND FUEL IN YOUR PACK@*', 'b:Refresh']);
+  c = r.cols([0, 0, 0]); c[0].add('header', 'INPUT', 20); c[0].add('slot', 'ore or scraps', 80); c[0].add('button', 'What smelts', 30);
+  c[1].add('header', 'FUEL', 20); c[1].add('slot', 'the fire is out', 80); c[1].add('button', 'What burns', 30); c[2].add('header', 'OUTPUT', 20); c[2].add('slot', 'click to take', 80); c.done();
+  r.fill('grid', 'Your ore, scraps and fuel', {cell: 48});
+  r = win('cooking_fire', 'Cooking', 960, 600, ST, 'UiLife.cs:33 OpenCooking', {how: 'Use a campfire'});
+  r.row(['T:At the fire', 't:Cooking book>cooking_book', '~', 'd:Only craftable  [x]']); r.add('list', 'Dish   ingredients   [Cook] [Cook x5]\nUnknown dish   [Try it]', 480);
+  r = win('cooking_book', 'Cooking Book', 960, 600, ST, 'UiLife.cs:96', {how: 'Cooking > Cooking book'});
+  r.row(['t:At the fire>cooking_fire', 'T:Cooking book']); r.add('header', 'LEARNED', 20); r.add('list', 'Dish   what it does   [Eat (2)]', 220); r.add('header', 'NOT YET LEARNED', 20); r.add('list', 'An unknown dish: how to learn it', 200);
+  r = win('runetable', 'Rune Table', 1100, 640, ST, 'UiRuneTable.cs:56', {how: 'Use a Rune Table'});
+  r.row(['T:Carve runes', 't:Inscribe runes into gear and tools', '~', 'b:Leave']);
+  c = r.cols([0, 0, 0]); c[0].add('header', 'YOUR GEAR AND TOOLS', 20); c[0].add('list', '', 460); c[1].add('header', 'ON THE TABLE', 20); c[1].add('slot', '', 90); c[1].add('list', 'Inscriptions   [Erase (20 G)]', 200);
+  c[2].add('header', 'YOUR RUNES', 20); c[2].add('list', 'Rune   [Inscribe (40 G)]', 420); c.done();
+  r = win('lockpick', 'Pick the Lock', 640, 560, ST, 'UiLife.cs:131', {how: 'Use a locked chest or door'});
+  r.fill('image', 'Lockpicking minigame: turn the pin, feel for the sweet spot', {}, 70); E('button', 'Leave', 500, 506, 110, 32);
+
+  // ================================================================ BUILDING AND HOME
+  const BH = 'Building and home';
+  r = win('builderbox', "Builder's Box", 1060, 680, BH, 'BuilderBox.cs:192', {how: 'Build mode > Builder\'s Box key'});
+  r.row(['b:Store all', 'b:Take all', '~', 'd:Tools and blocks live here']); c = r.cols([0, 300]); c[0].add('grid', 'Blocks, tools and furniture', 500, {cell: 52});
+  c[1].add('header', 'SELECTED', 20); c[1].add('card', 'Oak Planks x120', 70); c[1].row(['b:Put on build slot 1', 'b:Drop']); c[1].add('header', 'BUILD HOTBAR', 20); c[1].row(['s:1', 's:2', 's:3', 's:4', 's:5']); c.done();
+  r = win('designs', 'Build Library', 980, 600, BH, 'BuildLibrary.cs:380', {how: 'Build Platform > Build Library'});
+  r.add('header', 'SELECTION', 20); r.row(['i:Design name@*', 'b:Save design', 'b:Clear the selection']);
+  r.add('header', 'SAVED DESIGNS (4)', 20); r.add('list', 'Design   size   [Place] [Rename] [Delete]', 330); r.row(['b:Open the designs folder', 'b:Look again']);
+  r = win('platform', 'Build Platform', 720, 460, BH, 'BuildPlatform.cs:314', {how: 'Use a build platform'});
+  r.add('header', 'SAVE BUILD AS BLUEPRINT', 20); r.row(['i:Name@*', 'b:Save blueprint']); r.add('header', 'THE PLATFORM', 20); r.row(['b:Pick up the platform', 'b:Build Library>designs']);
+  r = win('stash', 'Home Storage', 1040, 600, BH, 'Home.cs:80', {how: 'Use your home storage chest'});
+  r.row(['b:Store all', 'b:Sort storage']); c = r.cols([0, 0]); c[0].add('header', 'PACK', 20); c[0].add('grid', '', 440, {cell: 52}); c[1].add('header', 'STORAGE', 20); c[1].add('grid', '', 440, {cell: 52}); c.done();
+  r = win('chest', 'Chest', 1000, 600, BH, 'UiChest.cs:17', {how: 'Open a chest'});
+  r.row(['b:Store all', 'b:Take all']); c = r.cols([0, 0]); c[0].add('header', 'CHEST', 20); c[0].add('grid', '', 440, {cell: 52}); c[1].add('header', 'PACK', 20); c[1].add('grid', '', 440, {cell: 52}); c.done();
+
+  // ================================================================ MULTIPLAYER
+  const MP = 'Multiplayer';
+  r = win('multiplayer', 'Multiplayer', 980, 640, MP, 'UiNet.cs:25 OpenMultiplayer', {how: 'Title screen or pause menu > Multiplayer'});
+  r.row(['b:Back']); r.add('header', 'HOST YOUR WORLD', 20); r.row(['B:Host your world']);
+  r.add('header', 'JOIN A FRIEND', 20); r.row(['i:Join code@*', 'b:Paste', 'B:Join']); r.row(['h:RECENT@*', 'b:Refresh status'], 24); r.add('list', 'Recent hosts and whether they are online', 110);
+  r.row(['h:JOIN CODES (SEND ONE TO YOUR FRIEND)@*', 'b:Copy'], 24); r.add('list', 'Players here   [Challenge to duel] [Party]', 90); r.row(['b:Leave party', 'b:Refresh', 'b:Friends>friends']);
+  r = win('friends', 'Friends', 760, 620, MP, 'Friends.cs:189', {how: 'Pause > Friends (in a shared world)'});
+  r.row(['i:Friend name@*', 'b:Add friend', 'b:Refresh']); r.add('header', 'FRIEND REQUESTS (1)', 20); r.add('list', 'Name   [Accept] [Decline]', 70);
+  r.add('header', 'FRIENDS', 20); r.add('list', 'Name   online   [Whisper]', 160); r.add('header', 'RECENT PLAYERS', 20); r.add('list', '', 70); r.add('header', 'BLOCKED (ALSO /IGNORE)', 20); r.add('list', '', 60);
+  r = win('ask', 'Request', 560, 250, MP, 'UiNet.cs:156', {how: 'Another player asks (duel, party, trade)'});
+  r.add('label', 'Bram wants to trade with you.', 60); r.row(['~', 'B:Accept', 'b:Decline']);
+  r = win('player', 'Bram', 460, 300, MP, 'UiNet.cs:168', {how: 'Click another player'});
+  r.add('dim', 'Level 3 Dwarf Cleric', 20); r.add('button', 'Challenge to a duel', 32); r.add('button', 'Invite to party', 32); r.add('button', 'Trade', 32, {opens: 'trade'}); r.add('button', 'Multiplayer menu', 32, {opens: 'multiplayer'});
+  r = win('partychest', 'Party Chest', 1040, 600, MP, 'UiNet.cs:182', {how: 'Open the party chest'});
+  c = r.cols([0, 0]); c[0].add('header', 'PARTY CHEST', 20); c[0].add('grid', '', 480, {cell: 52}); c[1].add('header', 'PACK', 20); c[1].add('grid', '', 480, {cell: 52}); c.done();
+  r = win('trade', 'Trade with Bram', 1180, 680, MP, 'UiTrade.cs:22', {how: 'Player > Trade (both accept)'});
+  r.row(['~', 'b:Cancel trade']); c = r.cols([0, 0]);
+  c[0].add('header', 'YOUR OFFER', 20); c[0].add('grid', '', 200, {cell: 52}); c[0].row(['i:Gold@120']); c[0].add('header', 'PETS (0/1)', 20); c[0].add('list', '', 60); c[0].add('header', 'PACK', 20); c[0].add('grid', '', 160, {cell: 52});
+  c[1].add('header', "BRAM'S OFFER", 20); c[1].add('grid', '', 200, {cell: 52}); c[1].add('dim', 'Gold 0', 20); c[1].skip(230); c[1].row(['C:Bram: not ready', '~', 'B:Accept']); c.done();
+  r = win('pettrade', 'Bram, Pet Trader', 1120, 620, MP, 'PetTrade.cs:319', {how: 'Pets > Trade, or a pet trader NPC'});
+  c = r.cols([0, 0]); c[0].add('header', 'YOUR PETS', 20); c[0].add('list', '', 440); c[1].add('header', "BRAM'S OFFER", 20); c[1].add('list', '', 380); c[1].row(['~', 'B:Accept']); c.done();
+
+  // ---------------------------------------------------------------- canvas layout: one band per group
+  const order = [...new Set(wins.map(w => w.group))]; let y = 0;
+  for (const g of order) {
+    notes.push({id: 'h_' + g.replace(/\W+/g, '_'), kind: 'heading', text: g, x: 0, y, w: 1400, h: 90, color: ''});
+    y += 150; let x = 0, rowH = 0;
+    for (const w of wins.filter(w => w.group === g)) {
+      if (x > 0 && x + w.w > 6200) { x = 0; y += rowH + 110; rowH = 0; }
+      w.x = x; w.y = y; x += w.w + 90; rowH = Math.max(rowH, w.h);
+    }
+    y += rowH + 220;
+  }
+  return {version: 1, windows: wins, notes};
+}
+
+// =====================================================================================================
+// state, history, persistence
+// =====================================================================================================
+const KEY = 'twinrealms.uimockup.v1';
+const BASE = buildDefault();
+const baseWin = new Map(BASE.windows.map(w => [w.id, w]));
+const baseEl = new Map(); for (const w of BASE.windows) for (const e of w.elements) baseEl.set(e.id, e);
+let S = load() || clone(BASE);
+let sel = null;            // {k:'win'|'el'|'note', w, e}
+let view = {x: 40, y: 80, z: 0.35};
+let snap = true, undo = [], redo = [], fileHandle = null, dirty = false, clip = null;
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function load() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch { return null; } }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+function commit(before) { undo.push(before); if (undo.length > 150) undo.shift(); redo = []; dirty = true; persist(); render(); }
+function snapshot() { return JSON.stringify(S); }
+function change(fn) { const b = snapshot(); fn(); commit(b); }
+const uid = p => p + Math.random().toString(36).slice(2, 8);
+const W = id => S.windows.find(w => w.id === id);
+const sn = v => snap ? Math.round(v / 4) * 4 : Math.round(v);
+
+// =====================================================================================================
+// render
+// =====================================================================================================
+const world = document.getElementById('world'), viewEl = document.getElementById('view');
+function applyView() { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; }
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+
+function elInner(e) {
+  const t = esc(e.text);
+  switch (e.type) {
+    case 'slider': { const [a, b] = String(e.text).split('|'); return `<span class="lb">${esc(a)}</span><span class="trk"><b></b><i></i></span><span class="vl">${esc(b ?? '')}</span>`; }
+    case 'choice': { const i = e.text.indexOf(':'); const lb = i >= 0 ? e.text.slice(0, i) : ''; const opts = (i >= 0 ? e.text.slice(i + 1) : e.text).split('|').map(s => s.trim());
+      return `<span class="lb">${esc(lb)}</span><span class="seg">${opts.map(o => `<span class="${o.startsWith('*') ? 'on' : ''}">${esc(o.replace(/^\*/, ''))}</span>`).join('')}</span>`; }
+    case 'toggle': return `<span class="lb">${t}</span><span class="sw"></span>`;
+    case 'bar': return `<span class="fill" style="background:${esc(e.color || '#f5b938')}"></span><span class="tx">${t}</span>`;
+    case 'grid': return `<span class="cells" style="--c:${e.cell || 56}px">${'<i></i>'.repeat(Math.min(300, Math.ceil((e.w + 6) / ((e.cell || 56) + 6)) * Math.ceil((e.h + 6) / ((e.cell || 56) + 6))))}</span>${e.text ? `<span class="tx">${t}</span>` : ''}`;
+    case 'divider': return '';
+    default: return `<span class="tx">${t}</span>`;
+  }
+}
+function render() {
+  const hl = sel; world.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (const n of S.notes) {
+    const d = document.createElement('div'); d.className = 'sticky' + (n.kind === 'heading' ? ' heading' : '') + (n.color ? ' c-' + n.color : '') + (hl && hl.k === 'note' && hl.n === n.id ? ' sel' : '');
+    Object.assign(d.style, {left: n.x + 'px', top: n.y + 'px', width: n.w + 'px', height: n.kind === 'heading' ? 'auto' : n.h + 'px'}); d.dataset.note = n.id;
+    d.innerHTML = `<div class="bar">${n.kind === 'heading' ? '' : 'note'}</div><span class="tx">${esc(n.text)}</span>${n.kind === 'heading' ? '' : '<div class="eres"></div>'}`;
+    frag.appendChild(d);
+  }
+  for (const w of S.windows) {
+    const d = document.createElement('div'); d.className = `win k-${w.kind} st-${w.status || 'none'}` + (hl && hl.k === 'win' && hl.w === w.id ? ' sel' : ''); d.dataset.win = w.id;
+    Object.assign(d.style, {left: w.x + 'px', top: w.y + 'px', width: w.w + 'px', height: w.h + 'px'});
+    const nNotes = (w.note ? 1 : 0) + w.elements.filter(e => e.note).length;
+    d.innerHTML = `<div class="wtag" data-wtag="1">${esc(w.title)}<small>${esc(w.id)} · ${w.w}×${w.h}</small>${nNotes ? `<span class="nb">✎${nNotes}</span>` : ''}</div><div class="wres"></div>`;
+    for (const e of w.elements) {
+      const x = document.createElement('div'); x.className = `el t-${e.type}` + (e.active ? ' on' : '') + (e.status ? ' st-' + e.status : '') + (hl && hl.k === 'el' && hl.e === e.id ? ' sel' : '');
+      Object.assign(x.style, {left: e.x + 'px', top: e.y + 'px', width: e.w + 'px', height: e.h + 'px'}); if (e.color && e.type !== 'bar') x.style.color = e.color;
+      x.dataset.el = e.id; x.dataset.win = w.id; x.title = (e.tip ? 'Tooltip: ' + e.tip + '\n' : '') + (e.note ? 'NOTE: ' + e.note : '');
+      x.innerHTML = elInner(e) + (e.note ? '<span class="pin">✎</span>' : '') + (e.opens ? `<span class="go">→ ${esc((W(e.opens) || {}).title || e.opens)}</span>` : '') + '<div class="eres"></div>';
+      d.appendChild(x);
+    }
+    frag.appendChild(d);
+  }
+  world.appendChild(frag); applyView(); renderList(); if (!skipInsp) renderInsp();
+  document.getElementById('status').textContent = (dirty ? 'unsaved changes · ' : '') + (fileHandle ? 'file: ' + fileHandle.name : 'autosaved in this browser');
+}
+
+// ---------------------------------------------------------------- side list
+const searchEl = document.getElementById('search'); searchEl.oninput = () => renderList();
+function counts(w) { const b = baseWin.get(w.id); let ed = 0, nw = 0, rm = 0;
+  for (const e of w.elements) { if (e.status === 'remove') rm++; else if (!baseEl.has(e.id)) nw++; else if (elChanged(e)) ed++; }
+  if (b) for (const be of b.elements) if (!w.elements.some(e => e.id === be.id)) rm++;
+  return {ed, nw, rm, notes: (w.note ? 1 : 0) + w.elements.filter(e => e.note).length}; }
+function renderList() {
+  const q = searchEl.value.trim().toLowerCase(), box = document.getElementById('wlist'); let html = '', last = '';
+  for (const w of [...S.windows].sort((a, b) => groupIdx(a.group) - groupIdx(b.group))) {
+    if (q && !(w.title + ' ' + w.id + ' ' + w.group).toLowerCase().includes(q)) continue;
+    if (w.group !== last) { html += `<div class="grp">${esc(w.group)}</div>`; last = w.group; }
+    const c = counts(w), isNew = !baseWin.has(w.id);
+    html += `<div class="wi${sel && sel.w === w.id ? ' on' : ''}" data-go="${esc(w.id)}"><span class="nm">${esc(w.title)}</span>` +
+      (isNew ? '<span class="badge new">new</span>' : '') + (w.status === 'remove' ? '<span class="badge rm">remove</span>' : '') +
+      (c.nw ? `<span class="badge new">+${c.nw}</span>` : '') + (c.ed ? `<span class="badge ed">${c.ed}✎</span>` : '') + (c.rm ? `<span class="badge rm">−${c.rm}</span>` : '') + (c.notes ? `<span class="badge">${c.notes} note</span>` : '') + '</div>';
+  }
+  box.innerHTML = html;
+}
+function groupIdx(g) { const o = [...new Set(BASE.windows.map(w => w.group))]; const i = o.indexOf(g); return i < 0 ? 99 : i; }
+document.getElementById('wlist').onclick = ev => { const d = ev.target.closest('[data-go]'); if (!d) return; const w = W(d.dataset.go); sel = {k: 'win', w: w.id}; focusWin(w); render(); };
+function focusWin(w) { const r = viewEl.getBoundingClientRect(); const z = Math.min(1.2, (r.width - 80) / w.w, (r.height - 120) / (w.h + 40)); view.z = z; view.x = (r.width - w.w * z) / 2 - w.x * z; view.y = (r.height - w.h * z) / 2 - w.y * z + 14; applyView(); }
+
+// ---------------------------------------------------------------- inspector
+const insp = document.getElementById('insp');
+const STATUS = [['', 'As it is'], ['change', 'Change this (see note)'], ['remove', 'Remove'], ['new', 'New']];
+function opt(list, v) { return list.map(([a, b]) => `<option value="${esc(a)}"${a === v ? ' selected' : ''}>${esc(b)}</option>`).join(''); }
+function winOpts(v) { return '<option value="">(nothing)</option>' + S.windows.map(w => `<option value="${esc(w.id)}"${w.id === v ? ' selected' : ''}>${esc(w.title)} (${esc(w.id)})</option>`).join(''); }
+function elChanged(e) { const b = baseEl.get(e.id); if (!b) return false; return ['type', 'text', 'x', 'y', 'w', 'h', 'opens', 'action', 'tip', 'active', 'color', 'cell'].some(k => (b[k] ?? '') !== (e[k] ?? '')); }
+function renderInsp() {
+  if (!sel) { insp.innerHTML = `<h3>Nothing selected</h3><div class="hint">Click a window or an element to edit it. Every window carries its panel id and the code line that builds it, so I can map your changes back.</div>
+    <div class="hint"><b>Workflow</b><br>1. Move, resize, retext, add or remove things.<br>2. Write notes on anything (the yellow box) for what it should do or look like.<br>3. <b>Save file</b> as <code>.devloop/ui_mockup.json</code> in the twin-realms folder.<br>4. Tell Claude "code the menu mockup".</div>
+    <div class="hint">Delete on a game element marks it <b>Remove</b> (striped) instead of erasing it, so the change is kept. Delete again erases it.</div>`; return; }
+  if (sel.k === 'note') { const n = S.notes.find(n => n.id === sel.n); if (!n) { sel = null; return renderInsp(); }
+    insp.innerHTML = `<h3>${n.kind === 'heading' ? 'Group heading' : 'Sticky note'}</h3><label>Text</label><textarea id="iText" class="note">${esc(n.text)}</textarea>
+      ${n.kind === 'heading' ? '' : `<label>Colour</label><select id="iColor">${opt([['', 'Yellow'], ['pink', 'Pink'], ['blue', 'Blue'], ['green', 'Green']], n.color)}</select>`}
+      <div class="row"><button class="tb warn" id="iDel">Delete</button></div>`;
+    bind('iText', v => n.text = v); bind('iColor', v => n.color = v); document.getElementById('iDel').onclick = () => change(() => { S.notes = S.notes.filter(x => x !== n); sel = null; }); return; }
+  const w = W(sel.w); if (!w) { sel = null; return renderInsp(); }
+  const addGrid = `<label>Add to this window</label><div class="addgrid">${ELTYPES.map(([t, n]) => `<button class="tb" data-add="${t}">${esc(n.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>`;
+  if (sel.k === 'win') {
+    const b = baseWin.get(w.id);
+    insp.innerHTML = `<h3>Window</h3>
+      <label>Title</label><input id="iTitle" value="${esc(w.title)}">
+      <label>Panel id</label><input id="iId" value="${esc(w.id)}" ${b ? 'disabled title="ids of game windows stay as they are"' : ''}>
+      <div class="g2"><div><label>Group</label><input id="iGroup" list="groups" value="${esc(w.group)}"></div><div><label>Look</label><select id="iKind">${opt([['window', 'Window'], ['screen', 'Full screen'], ['hud', 'HUD over the world'], ['slim', 'Side column']], w.kind)}</select></div></div>
+      <datalist id="groups">${[...new Set(S.windows.map(x => x.group))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+      <div class="g4"><div><label>X</label><input id="iX" type="number" value="${w.x}"></div><div><label>Y</label><input id="iY" type="number" value="${w.y}"></div><div><label>W</label><input id="iW" type="number" value="${w.w}"></div><div><label>H</label><input id="iH" type="number" value="${w.h}"></div></div>
+      <label>How it opens</label><input id="iHow" value="${esc(w.how || '')}">
+      <label>Code</label><input value="${esc(w.src || (b ? '' : 'new window'))}" disabled>
+      <label>Status</label><select id="iStatus">${opt(STATUS, w.status || '')}</select>
+      <label>Note for Claude</label><textarea id="iNote" class="note" placeholder="What should change here, how it should work...">${esc(w.note)}</textarea>
+      ${b && (b.w !== w.w || b.h !== w.h || b.title !== w.title) ? `<div class="orig">Game: "${esc(b.title)}" ${b.w}×${b.h}</div>` : ''}
+      ${addGrid}
+      <div class="row"><button class="tb" id="iDup">Duplicate window</button><button class="tb warn" id="iDel">${b && w.status !== 'remove' ? 'Mark remove' : 'Delete window'}</button></div>`;
+    bind('iTitle', v => w.title = v); bind('iId', v => { const nv = v.replace(/\W+/g, '_'); if (!nv || W(nv)) return; for (const e of w.elements) e.id = e.id.replace(w.id + '.', nv + '.'); w.id = nv; sel.w = nv; });
+    bind('iGroup', v => w.group = v); bind('iKind', v => w.kind = v); bind('iHow', v => w.how = v); bind('iStatus', v => w.status = v); bind('iNote', v => w.note = v);
+    for (const k of ['X', 'Y', 'W', 'H']) bind('i' + k, v => w[k.toLowerCase()] = +v || 0);
+    document.getElementById('iDup').onclick = () => dupWin(w); document.getElementById('iDel').onclick = () => delSel();
+  } else {
+    const e = w.elements.find(x => x.id === sel.e); if (!e) { sel = {k: 'win', w: w.id}; return renderInsp(); }
+    const b = baseEl.get(e.id);
+    const hint = {slider: 'Text: Label|Value', choice: 'Text: Label: A|*B|C (the * one is picked)', grid: 'Cell size below', bar: 'Colour below is the fill'}[e.type] || '';
+    insp.innerHTML = `<h3>Element <small style="color:var(--uidim);font-weight:400">in ${esc(w.title)}</small></h3>
+      <label>Type</label><select id="iType">${opt(ELTYPES, e.type)}</select>
+      <label>Text</label><textarea id="iText">${esc(e.text)}</textarea>${hint ? `<div class="hint">${hint}</div>` : ''}
+      <div class="g4"><div><label>X</label><input id="iX" type="number" value="${e.x}"></div><div><label>Y</label><input id="iY" type="number" value="${e.y}"></div><div><label>W</label><input id="iW" type="number" value="${e.w}"></div><div><label>H</label><input id="iH" type="number" value="${e.h}"></div></div>
+      <label>Opens window</label><div style="display:flex;gap:4px"><select id="iOpens">${winOpts(e.opens)}</select><button class="tb" id="iGo" title="Jump to it">Go</button></div>
+      <label>What it does</label><input id="iAct" value="${esc(e.action)}" placeholder="e.g. Sorts the pack by rarity">
+      <label>Tooltip</label><input id="iTip" value="${esc(e.tip)}">
+      <div class="g2"><div><label>Lit / selected</label><select id="iActive">${opt([['0', 'No'], ['1', 'Yes']], e.active ? '1' : '0')}</select></div><div><label>${e.type === 'grid' ? 'Cell px' : 'Colour'}</label>${e.type === 'grid' ? `<input id="iCell" type="number" value="${e.cell || 56}">` : `<input id="iColor" value="${esc(e.color || '')}" placeholder="#ffcc4a">`}</div></div>
+      <label>Status</label><select id="iStatus">${opt(STATUS, e.status || '')}</select>
+      <label>Note for Claude</label><textarea id="iNote" class="note" placeholder="What it should do, look like, where it goes...">${esc(e.note)}</textarea>
+      ${b && elChanged(e) ? `<div class="orig">Game: ${esc(b.type)} "${esc(b.text)}" at ${b.x},${b.y} ${b.w}×${b.h}</div>` : ''}${!b ? '<div class="orig">New element</div>' : ''}
+      <div class="row"><button class="tb" id="iDup">Duplicate</button><button class="tb" id="iFront">To front</button><button class="tb" id="iBack">To back</button><button class="tb warn" id="iDel">${b && e.status !== 'remove' ? 'Mark remove' : 'Delete'}</button></div>
+      ${addGrid}`;
+    bind('iType', v => e.type = v); bind('iText', v => e.text = v); bind('iOpens', v => e.opens = v); bind('iAct', v => e.action = v); bind('iTip', v => e.tip = v);
+    bind('iActive', v => e.active = v === '1'); bind('iStatus', v => e.status = v); bind('iNote', v => e.note = v); bind('iColor', v => e.color = v); bind('iCell', v => e.cell = Math.max(16, +v || 56));
+    for (const k of ['X', 'Y', 'W', 'H']) bind('i' + k, v => e[k.toLowerCase()] = +v || 0);
+    document.getElementById('iGo').onclick = () => { const t = W(e.opens); if (t) { sel = {k: 'win', w: t.id}; focusWin(t); render(); } };
+    document.getElementById('iDup').onclick = () => dupEl(); document.getElementById('iDel').onclick = () => delSel();
+    document.getElementById('iFront').onclick = () => change(() => { w.elements = w.elements.filter(x => x !== e); w.elements.push(e); });
+    document.getElementById('iBack').onclick = () => change(() => { w.elements = w.elements.filter(x => x !== e); w.elements.unshift(e); });
+  }
+  insp.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addEl(b.dataset.add));
+}
+// typing commits on change (blur / enter); text areas also live-update the canvas while typing
+function bind(id, set) {
+  const el = document.getElementById(id); if (!el) return; let before = null;
+  el.addEventListener('focus', () => before = snapshot());
+  const apply = (final) => { set(el.value); persist();
+    if (!final) { softRender(); return; }
+    if (before && before !== snapshot()) { undo.push(before); redo = []; dirty = true; } before = snapshot();
+    setTimeout(() => { const a = document.activeElement?.id; render(); if (a) document.getElementById(a)?.focus(); }, 0); };   // after focus has moved on (Tab), so the next field keeps it
+  if (el.tagName === 'SELECT') el.addEventListener('change', () => { before = before || snapshot(); apply(true); });
+  else { el.addEventListener('input', () => apply(false)); el.addEventListener('change', () => apply(true)); }
+}
+// redraw the canvas only (keeps the inspector and its focus)
+let skipInsp = false;
+function softRender() { skipInsp = true; try { render(); } finally { skipInsp = false; } }
+
+// ---------------------------------------------------------------- add / duplicate / delete
+const DEF = {button: [120, 30, 'Button'], primary: [180, 40, 'Big button'], tab: [100, 28, 'Tab'], navtab: [100, 28, 'Menu'], menuitem: [280, 27, 'Entry'], close: [38, 28, 'X'],
+  title: [300, 32, 'TITLE'], bigtitle: [400, 58, 'BIG TITLE'], label: [200, 22, 'Text'], gold: [200, 22, 'Gold text'], dim: [260, 20, 'Small dim text'], header: [300, 20, 'SECTION'],
+  chip: [120, 24, 'Chip  0'], input: [220, 32, 'Type here...'], dropdown: [200, 30, 'Pick one'], slider: [400, 30, 'Setting|50%'], choice: [400, 30, 'Setting: *Off|On'], toggle: [300, 30, 'Setting'],
+  bar: [260, 16, 'Bar'], slot: [56, 56, ''], grid: [400, 250, 'Slots'], list: [360, 200, 'Row 1\nRow 2\nRow 3'], card: [360, 90, 'CARD TITLE\nDetails'], image: [320, 220, 'Picture / 3D view'],
+  panel: [320, 160, 'Area'], icon: [44, 44, ''], divider: [300, 1, '']};
+function addEl(type) {
+  let w = sel && sel.w ? W(sel.w) : null;
+  if (!w) { alert('Select a window first (click it), then add.'); return; }
+  const [dw, dh, txt] = DEF[type] || [120, 30, type]; let x = 22, y = 60;
+  const ref = sel.k === 'el' ? w.elements.find(e => e.id === sel.e) : null;
+  if (ref) { x = ref.x; y = ref.y + ref.h + 8; } else { y = Math.min(w.h - dh - 20, w.elements.reduce((m, e) => Math.max(m, e.y + e.h), 54) + 10); }
+  change(() => { const e = {id: w.id + '.' + uid('n'), type, text: txt, x, y, w: Math.min(dw, w.w - 20), h: dh, note: '', opens: '', action: '', tip: '', status: 'new', active: false}; w.elements.push(e); sel = {k: 'el', w: w.id, e: e.id}; });
+}
+function newWin() {
+  const name = prompt('Name of the new window:', 'New window'); if (!name) return;
+  let id = name.toLowerCase().replace(/\W+/g, '_'); while (W(id)) id += '_2';
+  const r = viewEl.getBoundingClientRect(); const cx = (r.width / 2 - view.x) / view.z, cy = (r.height / 2 - view.y) / view.z;
+  change(() => { const w = {id, title: name, group: (sel && W(sel.w)?.group) || 'New windows', src: '', kind: 'window', x: sn(cx - 450), y: sn(cy - 300), w: 900, h: 600, note: '', how: '', status: 'new',
+    elements: [{id: id + '.t', type: 'title', text: name.toUpperCase(), x: 22, y: 12, w: 810, h: 32, note: '', opens: '', action: '', tip: '', status: 'new', active: false},
+               {id: id + '.x', type: 'close', text: 'X', x: 840, y: 14, w: 38, h: 28, note: '', opens: '', action: 'Close (Esc)', tip: '', status: 'new', active: false}]};
+    S.windows.push(w); sel = {k: 'win', w: id}; });
+}
+function dupWin(w) { change(() => { const c = clone(w); let id = w.id + '_copy'; while (W(id)) id += '2'; c.id = id; c.title = w.title + ' (copy)'; c.x = w.x + 60; c.y = w.y + 60; c.status = 'new'; c.src = '';
+  c.elements.forEach(e => { e.id = id + '.' + uid('n'); e.status = 'new'; }); S.windows.push(c); sel = {k: 'win', w: id}; }); }
+function dupEl() { if (!sel || sel.k !== 'el') return; const w = W(sel.w), e = w.elements.find(x => x.id === sel.e); change(() => { const c = clone(e); c.id = w.id + '.' + uid('n'); c.status = 'new'; c.x += 12; c.y += 12; w.elements.push(c); sel = {k: 'el', w: w.id, e: c.id}; }); }
+function delSel() {
+  if (!sel) return;
+  if (sel.k === 'note') return change(() => { S.notes = S.notes.filter(n => n.id !== sel.n); sel = null; });
+  const w = W(sel.w);
+  if (sel.k === 'win') return change(() => { if (baseWin.has(w.id) && w.status !== 'remove') w.status = 'remove'; else { if (!confirm(`Delete the window "${w.title}"?`)) return; S.windows = S.windows.filter(x => x !== w); sel = null; } });
+  const e = w.elements.find(x => x.id === sel.e);
+  change(() => { if (baseEl.has(e.id) && e.status !== 'remove') e.status = 'remove'; else { w.elements = w.elements.filter(x => x !== e); sel = {k: 'win', w: w.id}; } });
+}
+function addSticky() { const r = viewEl.getBoundingClientRect(); const cx = (r.width / 2 - view.x) / view.z, cy = (r.height / 2 - view.y) / view.z;
+  change(() => { const n = {id: uid('s'), kind: 'sticky', text: 'Note...', x: sn(cx - 120), y: sn(cy - 80), w: 260, h: 170, color: ''}; S.notes.push(n); sel = {k: 'note', n: n.id}; }); }
+
+// =====================================================================================================
+// mouse: pan, zoom, move, resize, inline text edit
+// =====================================================================================================
+let drag = null;
+viewEl.addEventListener('wheel', ev => { ev.preventDefault(); const r = viewEl.getBoundingClientRect(); const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const k = Math.exp(-ev.deltaY * 0.0015), z = Math.min(3, Math.max(0.04, view.z * k)); view.x = mx - (mx - view.x) * z / view.z; view.y = my - (my - view.y) * z / view.z; view.z = z; applyView(); }, {passive: false});
+viewEl.addEventListener('mousedown', ev => {
+  if (ev.target.isContentEditable) return;
+  if (ev.button === 1 || ev.target === viewEl || ev.target === world) { drag = {mode: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y}; viewEl.classList.add('panning'); if (ev.button === 0 && sel) { sel = null; render(); } return; }
+  if (ev.button !== 0) return;
+  const noteEl = ev.target.closest('.sticky');
+  if (noteEl) { const n = S.notes.find(x => x.id === noteEl.dataset.note); const res = ev.target.classList.contains('eres');
+    if (!(sel && sel.k === 'note' && sel.n === n.id)) { sel = {k: 'note', n: n.id}; render(); }
+    if (ev.target.closest('.bar') || res || n.kind === 'heading') start(ev, n, res ? 'size' : 'move'); return; }
+  const elEl = ev.target.closest('.el'), winEl = ev.target.closest('.win'); if (!winEl) return;
+  const w = W(winEl.dataset.win);
+  if (ev.target.classList.contains('wres')) { start(ev, w, 'size'); return; }
+  if (elEl && !ev.altKey) { const e = w.elements.find(x => x.id === elEl.dataset.el); const res = ev.target.classList.contains('eres');
+    if (!(sel && sel.k === 'el' && sel.e === e.id)) { sel = {k: 'el', w: w.id, e: e.id}; render(); }
+    start(ev, e, res ? 'size' : 'move'); return; }
+  if (!(sel && sel.k === 'win' && sel.w === w.id)) { sel = {k: 'win', w: w.id}; render(); }
+  start(ev, w, 'move');
+});
+function start(ev, obj, mode) { drag = {mode, obj, sx: ev.clientX, sy: ev.clientY, ox: obj.x, oy: obj.y, ow: obj.w, oh: obj.h, before: snapshot(), moved: false}; ev.preventDefault(); }
+window.addEventListener('mousemove', ev => {
+  if (!drag) return;
+  if (drag.mode === 'pan') { view.x = drag.vx + ev.clientX - drag.sx; view.y = drag.vy + ev.clientY - drag.sy; applyView(); return; }
+  const dx = (ev.clientX - drag.sx) / view.z, dy = (ev.clientY - drag.sy) / view.z; if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 2 / view.z) return; drag.moved = true;
+  const o = drag.obj; if (drag.mode === 'move') { o.x = sn(drag.ox + dx); o.y = sn(drag.oy + dy); } else { o.w = Math.max(4, sn(drag.ow + dx)); o.h = Math.max(1, sn(drag.oh + dy)); }
+  const node = world.querySelector(o.elements ? `.win[data-win="${CSS.escape(o.id)}"]` : o.kind !== undefined && !o.type ? `.sticky[data-note="${CSS.escape(o.id)}"]` : `.el[data-el="${CSS.escape(o.id)}"]`);
+  if (node) Object.assign(node.style, {left: o.x + 'px', top: o.y + 'px', width: o.w + 'px', height: (o.kind === 'heading' ? 'auto' : o.h + 'px')});
+});
+window.addEventListener('mouseup', () => { if (!drag) return; viewEl.classList.remove('panning'); if (drag.mode !== 'pan' && drag.moved) commit(drag.before); drag = null; });
+viewEl.addEventListener('dblclick', ev => {
+  const elEl = ev.target.closest('.el'), noteEl = ev.target.closest('.sticky'); let tx = null, set = null;
+  if (noteEl) { const n = S.notes.find(x => x.id === noteEl.dataset.note); tx = noteEl.querySelector('.tx'); set = v => n.text = v; }
+  else if (elEl) { const w = W(elEl.dataset.win), e = w.elements.find(x => x.id === elEl.dataset.el); if (['slider', 'choice', 'toggle', 'divider'].includes(e.type)) { document.getElementById('iText')?.focus(); return; }
+    tx = elEl.querySelector('.tx'); set = v => e.text = v; }
+  else if (ev.target.closest('.wtag')) { const w = W(ev.target.closest('.win').dataset.win); const v = prompt('Window title:', w.title); if (v != null) change(() => w.title = v); return; }
+  if (!tx) return; const before = snapshot(); tx.contentEditable = 'true'; tx.focus(); document.getSelection().selectAllChildren(tx);
+  const done = () => { tx.contentEditable = 'false'; set(tx.innerText.replace(/\n$/, '')); commit(before); };
+  tx.addEventListener('blur', done, {once: true});
+  tx.addEventListener('keydown', k => { if (k.key === 'Enter' && !k.shiftKey) { k.preventDefault(); tx.blur(); } if (k.key === 'Escape') { tx.blur(); } k.stopPropagation(); });
+});
+
+// =====================================================================================================
+// keys, toolbar, files, changes list
+// =====================================================================================================
+window.addEventListener('keydown', ev => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+  const ctrl = ev.ctrlKey || ev.metaKey;
+  if (ctrl && ev.key.toLowerCase() === 's') { ev.preventDefault(); saveFile(); return; }
+  if (typing) return;
+  if (ctrl && ev.key.toLowerCase() === 'z') { ev.preventDefault(); doUndo(); return; }
+  if (ctrl && (ev.key.toLowerCase() === 'y' || (ev.shiftKey && ev.key.toLowerCase() === 'z'))) { ev.preventDefault(); doRedo(); return; }
+  if (ctrl && ev.key.toLowerCase() === 'd') { ev.preventDefault(); if (sel?.k === 'el') dupEl(); else if (sel?.k === 'win') dupWin(W(sel.w)); return; }
+  if (ctrl && ev.key.toLowerCase() === 'c' && sel?.k === 'el') { clip = clone(W(sel.w).elements.find(e => e.id === sel.e)); return; }
+  if (ctrl && ev.key.toLowerCase() === 'v' && clip && sel?.w) { const w = W(sel.w); change(() => { const c = clone(clip); c.id = w.id + '.' + uid('n'); c.status = 'new'; c.x = Math.min(c.x + 10, w.w - 20); c.y = Math.min(c.y + 10, w.h - 10); w.elements.push(c); sel = {k: 'el', w: w.id, e: c.id}; }); return; }
+  if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); delSel(); return; }
+  if (ev.key === 'Escape') { sel = null; render(); return; }
+  const arrows = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[ev.key];
+  if (arrows && sel && sel.k !== 'note') { ev.preventDefault(); const st = ev.shiftKey ? 10 : 1; const w = W(sel.w); const o = sel.k === 'el' ? w.elements.find(e => e.id === sel.e) : w;
+    change(() => { if (ev.altKey) { o.w = Math.max(4, o.w + arrows[0] * st); o.h = Math.max(1, o.h + arrows[1] * st); } else { o.x += arrows[0] * st; o.y += arrows[1] * st; } }); }
+});
+function doUndo() { if (!undo.length) return; redo.push(snapshot()); S = JSON.parse(undo.pop()); persist(); render(); }
+function doRedo() { if (!redo.length) return; undo.push(snapshot()); S = JSON.parse(redo.pop()); persist(); render(); }
+const $ = id => document.getElementById(id);
+$('bUndo').onclick = doUndo; $('bRedo').onclick = doRedo; $('bNewWin').onclick = newWin; $('bSticky').onclick = addSticky;
+const addSel = $('bAddEl'); addSel.innerHTML += ELTYPES.map(([t, n]) => `<option value="${t}">${esc(n)}</option>`).join(''); addSel.onchange = () => { const t = addSel.value; addSel.value = ''; if (t) addEl(t); };
+$('bZi').onclick = () => zoomBy(1.25); $('bZo').onclick = () => zoomBy(0.8); $('bFit').onclick = fitAll;
+$('bSnap').onclick = () => { snap = !snap; $('bSnap').classList.toggle('on', snap); }; $('bSnap').classList.toggle('on', snap);
+$('bLinks').onclick = () => { document.body.classList.toggle('showlinks'); $('bLinks').classList.toggle('on'); };
+$('bReset').onclick = () => { if (confirm('Throw away every edit and note, and start again from the game\'s menus?')) change(() => { S = clone(BASE); sel = null; }); };
+function zoomBy(k) { const r = viewEl.getBoundingClientRect(), mx = r.width / 2, my = r.height / 2, z = Math.min(3, Math.max(0.04, view.z * k)); view.x = mx - (mx - view.x) * z / view.z; view.y = my - (my - view.y) * z / view.z; view.z = z; applyView(); }
+function fitAll() { const xs = S.windows.flatMap(w => [w.x, w.x + w.w]).concat(S.notes.flatMap(n => [n.x, n.x + n.w])), ys = S.windows.flatMap(w => [w.y - 40, w.y + w.h]).concat(S.notes.map(n => n.y));
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), r = viewEl.getBoundingClientRect(); view.z = Math.min((r.width - 40) / (x1 - x0), (r.height - 40) / (y1 - y0));
+  view.x = 20 - x0 * view.z; view.y = 20 - y0 * view.z; applyView(); }
+
+// ---- files: Save writes the JSON (with a changes list for Claude); in Chrome / Edge it writes back to the same file each time
+function exportObj() { return {app: 'twin-realms-ui-mockup', saved: new Date().toISOString(), howToUse: 'Claude: read "changes" first (what the user changed, added, removed or noted), then "windows" for the full layout. Window ids are the Ui.cs panel names; src is the code that builds each one.', changes: changeList(), ...S}; }
+async function saveFile() {
+  const text = JSON.stringify(exportObj(), null, 1);
+  try {
+    if (window.showSaveFilePicker) {
+      if (!fileHandle) fileHandle = await showSaveFilePicker({suggestedName: 'ui_mockup.json', types: [{description: 'Menu mockup', accept: {'application/json': ['.json']}}]});
+      const wr = await fileHandle.createWritable(); await wr.write(text); await wr.close(); dirty = false; render(); flash('Saved to ' + fileHandle.name); return;
+    }
+  } catch (e) { if (e.name === 'AbortError') return; console.warn(e); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = 'ui_mockup.json'; a.click(); dirty = false; render(); flash('Downloaded ui_mockup.json: move it to twin-realms/.devloop/');
+}
+$('bSave').onclick = saveFile;
+$('bOpen').onclick = async () => {
+  try { if (window.showOpenFilePicker) { const [h] = await showOpenFilePicker({types: [{description: 'Menu mockup', accept: {'application/json': ['.json']}}]}); const f = await h.getFile(); openText(await f.text()); fileHandle = h; render(); return; } }
+  catch (e) { if (e.name === 'AbortError') return; }
+  $('fileIn').click();
+};
+$('fileIn').onchange = async () => { const f = $('fileIn').files[0]; if (f) openText(await f.text()); $('fileIn').value = ''; };
+function openText(t) { try { const o = JSON.parse(t); if (!o.windows) throw 0; change(() => { S = {version: 1, windows: o.windows, notes: o.notes || []}; sel = null; }); fitAll(); } catch { alert('That file is not a menu mockup.'); } }
+function flash(m) { const s = $('status'); s.textContent = m; s.style.color = '#9fe09f'; setTimeout(() => { s.style.color = ''; render(); }, 2500); }
+
+// ---- the changes list (also stored in the saved file)
+function changeList() {
+  const out = [];
+  const desc = e => `${e.type} "${String(e.text).replace(/\n/g, ' / ').slice(0, 60)}"`;
+  for (const w of S.windows) {
+    const b = baseWin.get(w.id), items = [];
+    if (!b) items.push('NEW WINDOW' + (w.how ? ` (opens from: ${w.how})` : '') + ` ${w.w}x${w.h}`);
+    else { if (w.status === 'remove') items.push('REMOVE THIS WINDOW'); if (w.status === 'change') items.push('CHANGE (see note)');
+      if (b.title !== w.title) items.push(`title "${b.title}" -> "${w.title}"`); if (b.w !== w.w || b.h !== w.h) items.push(`size ${b.w}x${b.h} -> ${w.w}x${w.h}`);
+      if (b.kind !== w.kind) items.push(`look ${b.kind} -> ${w.kind}`); if ((b.how || '') !== (w.how || '')) items.push(`opens from: ${w.how}`); }
+    if (w.note) items.push('NOTE: ' + w.note);
+    for (const e of w.elements) {
+      const be = baseEl.get(e.id), parts = [];
+      if (!be) parts.push('NEW ' + desc(e) + ` at ${e.x},${e.y} ${e.w}x${e.h}`);
+      else {
+        if (e.status === 'remove') parts.push('REMOVE ' + desc(be));
+        else { const d = [];
+          if (be.type !== e.type) d.push(`type ${be.type} -> ${e.type}`); if (be.text !== e.text) d.push(`text "${be.text}" -> "${e.text}"`);
+          if (be.x !== e.x || be.y !== e.y) d.push(`moved ${be.x},${be.y} -> ${e.x},${e.y}`); if (be.w !== e.w || be.h !== e.h) d.push(`size ${be.w}x${be.h} -> ${e.w}x${e.h}`);
+          for (const k of ['opens', 'action', 'tip', 'active', 'color', 'cell']) if ((be[k] ?? '') !== (e[k] ?? '')) d.push(`${k}: ${JSON.stringify(e[k])}`);
+          if (e.status === 'change') d.push('CHANGE (see note)');
+          if (d.length) parts.push(desc(be) + ': ' + d.join('; ')); }
+      }
+      if (!be || e.status !== 'remove') { if (e.opens && !be) parts.push(`  opens ${e.opens}`); if (e.action && !be) parts.push(`  does: ${e.action}`); }
+      if (e.note) parts.push((parts.length ? '  ' : desc(e) + ' ') + 'NOTE: ' + e.note);
+      if (parts.length) items.push(parts.join('\n    '));
+    }
+    if (b) for (const be of b.elements) if (!w.elements.some(e => e.id === be.id)) items.push('DELETED ' + desc(be));
+    if (items.length) out.push({window: w.id, title: w.title, src: w.src || '', items});
+  }
+  for (const b of BASE.windows) if (!W(b.id)) out.push({window: b.id, title: b.title, src: b.src, items: ['WINDOW DELETED']});
+  const st = S.notes.filter(n => n.kind !== 'heading' && n.text.trim() && n.text !== 'Note...'); if (st.length) out.push({window: '(canvas)', title: 'Sticky notes', items: st.map(n => 'NOTE: ' + n.text)});
+  return out;
+}
+function changesText() { const l = changeList(); if (!l.length) return 'No changes or notes yet.'; return l.map(c => `== ${c.title} [${c.window}]${c.src ? '  ' + c.src : ''}\n  - ` + c.items.join('\n  - ')).join('\n\n'); }
+$('bChanges').onclick = () => { $('mBody').textContent = changesText(); $('modal').style.display = 'flex'; };
+$('mClose').onclick = () => $('modal').style.display = 'none'; $('modal').onclick = ev => { if (ev.target.id === 'modal') $('modal').style.display = 'none'; };
+$('mCopy').onclick = () => navigator.clipboard.writeText(changesText()).then(() => flash('Copied'));
+window.addEventListener('beforeunload', ev => { if (dirty && fileHandle) { ev.preventDefault(); ev.returnValue = ''; } });
+
+render(); fitAll();
+</script>
+</body>
+</html>
