@@ -39,6 +39,7 @@ public partial class AutoPlay
         _phases.Add(new("fish", "fishing (cast, bite, reel, catch), a boat on the water (place, board, row 30 m, get out)", 100, PhaseFishBoat));
         _phases.Add(new("pet", "catch a monster with a Soul Cube; the pet follows and fights", 90, PhasePet));
         _phases.Add(new("save", "save, quit to title, play the slot again: everything the hero had must be back", 90, PhaseSave));
+        AddStepPhases();   // 2026-12-06: the block step course and every dungeon door (AutoPlaySteps.cs)
         _phaseNames.Clear(); _phaseNames.AddRange(_phases.Select(p => p.Name));
     }
 

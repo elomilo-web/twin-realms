@@ -155,6 +155,9 @@ public partial class CameraRig : Node3D
         // (and not inside a wall or roof: a ray that starts inside one never hits it, so the view read as clear; round 14)
         bool Ok(Vector3 c) => SightClear(space, c, chest) && !TreeChop.InCanopy(c) && !InsideSolid(c, .08f);
         if (Ok(start + back * _camLen)) return;
+        // mid pull-in (a few hundredths of a second, camera.pullInTime): a wall may stand between for those frames; the spot itself is in
+        // open air (checked as it eased), so no jump yet
+        if (_pullT > 0f && !InsideSolid(start + back * _camLen, .08f) && !TreeChop.InCanopy(start + back * _camLen)) return;
         foreach (float f in new[] { .8f, .6f, .45f, .3f, .15f, 0f })
         {
             float len = _camLen * f;
@@ -166,7 +169,86 @@ public partial class CameraRig : Node3D
         float near = SightClear(space, start + back * .6f, chest) ? .6f : 0f;
         _camLen = near; _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, near); _sightHold = .3f;
     }
-    float _sightHold;
+    float _sightHold, _pullT;
+
+    /// <summary>
+    /// 2026-12-06 (bot step course: walking down whole-block stairs, the steps behind the hero cut the arm from 4.5 m to 1.1 m in one frame;
+    /// the owner: "snapping the camera oddly"): when something low behind the hero (a step, a ledge, a block top) cuts the arm short, the
+    /// look point rises over it, eased (camera.autoRaise.in / .out seconds, at most camera.autoRaise.max metres), instead of the camera
+    /// jumping in to the hero's back. Tilting the view did not help (bot round 2): with the 0.72-scale hero the look point is barely over a
+    /// 1 m block, so a step right behind cut the arm at its very start. Only low things: a lift that does not clear it (a wall, a ceiling
+    /// over the hero) is not taken, and the arm comes in as before.
+    /// </summary>
+    void AutoRaise(float hit, float dt)
+    {
+        float goal = 0f, dipGoal = 0f, want = _arm.SpringLength;
+        var space = GetWorld3D()?.DirectSpaceState;
+        if (space != null && Tune.F("camera.autoRaise.on", 1) > .5f && want > 1.6f)
+        {
+            float maxUp = Tune.F("camera.autoRaise.max", 1.2f), m = _arm.Margin, need = want - .3f;
+            var ag = _arm.GlobalTransform; var back = ag.Basis.Z.Normalized(); var from = ag.Origin + Vector3.Down * _autoLift;   // (without this frame's lift)
+            float Reach(float dy)
+            {
+                var o = from + Vector3.Up * dy;
+                if (dy > 0f) { var up = space.CastMotion(ShapeQ(Sphere(.28f), from, Vector3.Up * dy)); if ((up.Length > 0 ? up[0] : 1f) < 1f) return -1f; }   // no room over the head (a ceiling)
+                var r = space.CastMotion(ShapeQ(Sphere(.28f), o, back * want)); return (r.Length > 0 ? r[0] : 1f) * want - m;
+            }
+            // blocked now (or lifted a moment ago): the smallest lift that frees the arm
+            bool cut = hit < want - .35f;
+            if (cut || _autoLift > .01f)
+                foreach (float dy in new[] { 0f, .2f, .4f, .6f, .85f, 1.1f, 1.4f })
+                {
+                    if (dy > maxUp + .001f) break;
+                    if (Reach(dy) >= need) { goal = dy; break; }
+                }
+            // a low roof over the hero (an overhang, a doorway, a tunnel mouth): no lift clears it, so the arm dips under it instead. Asked
+            // from where the hero will be in camera.autoRaise.lead seconds too, so the dip starts before the roof's edge cuts the arm
+            // (bot step course: walking under a 2 m overhang dropped the camera 4.3 m into the hero's head in one frame)
+            float basePitch = Mathf.Clamp(_pitch + _framePitch, MinPitch, MaxPitch), maxDip = Tune.F("camera.autoRaise.dipMax", .7f);
+            var vel = Target is CharacterBody3D tb ? new Vector3(tb.Velocity.X, 0, tb.Velocity.Z) : Vector3.Zero;
+            var yb = GlobalTransform.Basis;
+            float ReachP(Vector3 o, float p) { var bk = yb * new Vector3(0, -Mathf.Sin(p), Mathf.Cos(p)); var r = space.CastMotion(ShapeQ(Sphere(.25f), o, bk * want)); return (r.Length > 0 ? r[0] : 1f) * want - m; }
+            float Dip(Vector3 o)
+            {
+                float r0 = ReachP(o, basePitch); if (r0 >= need) return 0f;
+                // the first dip that frees the arm; else the one with the most room, when it gives clearly more (a roof over the hero and
+                // steps behind: under the roof the arm still gains most of its length)
+                float bestDp = 0f, bestR = r0 + .8f;
+                foreach (float dp in new[] { .12f, .25f, .4f, .55f, .7f })
+                {
+                    if (dp > maxDip + .001f || basePitch + dp > MaxPitch) break;
+                    float rr = ReachP(o, basePitch + dp); if (rr >= need) return dp;
+                    if (rr > bestR) { bestR = rr; bestDp = dp; }
+                }
+                return bestDp;
+            }
+            if (goal == 0f && (cut || _autoPitch > .01f || vel.LengthSquared() > 1f))
+            {
+                float d0 = cut || _autoPitch > .01f ? Dip(from) : 0f;
+                float d1 = vel.LengthSquared() > 1f ? Dip(from + vel * Tune.F("camera.autoRaise.lead", .25f)) : 0f;
+                dipGoal = Mathf.Max(d0, d1);
+            }
+        }
+        float tc = goal > _autoLift ? Tune.F("camera.autoRaise.in", .1f) : Tune.F("camera.autoRaise.out", .5f);
+        _autoLift = Mathf.Lerp(_autoLift, goal, 1f - Mathf.Exp(-dt / Mathf.Max(.01f, tc)));
+        if (_autoLift < .002f && goal == 0) _autoLift = 0;
+        float tp = dipGoal > _autoPitch ? Tune.F("camera.autoRaise.dipIn", .12f) : Tune.F("camera.autoRaise.out", .5f);
+        _autoPitch = Mathf.Lerp(_autoPitch, dipGoal, 1f - Mathf.Exp(-dt / Mathf.Max(.01f, tp)));
+        if (_autoPitch < .002f && dipGoal == 0) _autoPitch = 0;
+    }
+    float _autoLift, _autoPitch;
+    /// <summary>Why the camera last jumped in (debug, read by the autoplay step course): the hit lengths and what the arm touched.</summary>
+    public string SnapWhy = "";
+    string HitNames()
+    {
+        if (GetWorld3D()?.DirectSpaceState is not { } sp) return "";
+        var ag = _arm.GlobalTransform; var dir = ag.Basis.Z.Normalized(); var sb = new System.Text.StringBuilder();
+        var r = sp.CastMotion(ShapeQ(Sphere(.28f), ag.Origin, dir * _arm.SpringLength)); float f = r.Length > 1 ? r[1] : 1f;
+        var hits = sp.IntersectShape(ShapeQ(Sphere(.3f), ag.Origin + dir * _arm.SpringLength * f, Vector3.Zero), 3);
+        foreach (var h in hits) { var o = h["collider"].AsGodotObject() as Node; sb.Append(o == null ? "?" : $"{o.GetType().Name} '{o.Name}' < '{o.GetParent()?.Name}'").Append("; "); }
+        if (sp.IntersectShape(ShapeQ(Sphere(.28f), ag.Origin, Vector3.Zero), 1).Count > 0) sb.Append("arm start inside; ");
+        return sb.ToString();
+    }
 
     static readonly System.Collections.Generic.Dictionary<float, SphereShape3D> _inSph = new();
     /// <summary>A small sphere at p overlaps a wall, roof or block (static world only: not creatures, not the hero).</summary>
@@ -361,9 +443,11 @@ public partial class CameraRig : Node3D
             float kf = 1f - Mathf.Exp(-(float)delta / .25f);
             float kd = 1f - Mathf.Exp(-(float)delta / Mathf.Max(.02f, distGoal > _frameDist ? Tune.F("camera.lockFrame.outTime", .45f) : Tune.F("camera.lockFrame.inTime", .7f)));
             _frame = _frame.Lerp(frameGoal, kf); _frameDist = Mathf.Lerp(_frameDist, distGoal, kd); _framePitch = Mathf.Lerp(_framePitch, pitchGoal, kf);
-            _pivot.Rotation = new Vector3(Mathf.Clamp(_pitch + _framePitch, MinPitch, MaxPitch), 0, 0);
+            _pivot.Rotation = new Vector3(Mathf.Clamp(_pitch + _framePitch + _autoPitch, MinPitch, MaxPitch), 0, 0);   // (_autoPitch: dipping under a low roof, AutoRaise)
             _sneakY = Mathf.Lerp(_sneakY, Target is Player { Sneaking: true } ? -.28f * Player.HeroScale : 0f, 1f - Mathf.Exp(-6f * (float)delta));   // A-10: the view sinks with the crouch
             float stepY = Target is Player stepP ? -stepP.StepLift : 0f;   // a block step: the view rises with the eased model, not with the body's jump up
+            // (camera.lookUp: the look point a little over the head: with the 0.72-scale hero it sat ~1.15 m up, barely over a 1 m block, and every
+            // step behind cut the arm at its start; bot step course 2026-12-06)
             var head = tp + new Vector3(0, (Target is Player vhp ? vhp.ViewH : 1.6f) + _sneakY + stepY, 0);   // (ViewH: a creature form's or a mount's height, Shapeshift.cs)
             // the height on its own spring (block steps up and down glide; a teleport or respawn snaps)
             if (!_hySet || Mathf.Abs(head.Y - _hy) > 3f) { _hy = head.Y; _hyV = 0; _hySet = true; }
@@ -372,11 +456,12 @@ public partial class CameraRig : Node3D
             // below, FitShoulder, the arm) passes out through it: the camera ended up in a roof (autoplay round 14 camera_in_geometry,
             // Oakhaven). Start from the chest then: the hero's body fits there.
             if (InsideSolid(head, .2f)) head = tp + new Vector3(0, 1.1f * Player.HeroScale, 0);
-            var goal = head + _lead + _frame;
+            float lookUp = Target is Player { Form: null, Mounted: false } ? Tune.F("camera.lookUp", .3f) : 0f;
+            var goal = head + _lead + _frame + Vector3.Up * (lookUp + _autoLift);   // (AutoRaise: lifted over a low step that cut the arm)
             GlobalPosition = GlobalPosition.Lerp(goal, 1f - Mathf.Exp(-14f * (float)delta));
             // the look point is pulled off the hero (look-ahead, lock framing toward the foe, the lag): never past a wall from the hero's
             // head, or the whole arm starts on the far side of it and the camera looks at the wall (autoplay camera_view_blocked, 2026-12-06)
-            GlobalPosition = Clear(head, GlobalPosition, .25f);
+            GlobalPosition = Clear(head, GlobalPosition, .32f);   // (.32: the arm's own sphere, .28, must fit at its start: a low ceiling over the raised look point)
         }
         lockTurn:
         // lock-on: swing the camera so the target stays in view (mouse still controls pitch)
@@ -413,20 +498,54 @@ public partial class CameraRig : Node3D
         }
         // over the right shoulder, so the aim point at screen centre is not hidden behind the hero (data/feel.json camera.shoulder)
         // collision smoothing: pull in instantly, ease back out over ~0.35 s (camera local Z, applied after the arm's own placement)
-        float hit = _arm.GetHitLength();
-        _sightHold = Mathf.Max(0f, _sightHold - (float)delta);
-        // just after a block step the arm brushes the block stepped onto (or off): ease in quickly instead of snapping in and out
-        if (_camLen < 0f) _camLen = hit;
-        else if (hit < _camLen) _camLen = _stepHold > 0 && _camLen - hit < Tune.F("camera.stepInMax", 1.5f) ? Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / Mathf.Max(.01f, Tune.F("camera.stepInTime", .1f)))) : hit;
-        else if (_sightHold <= 0f) _camLen = Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / .35f));   // (held in a moment after KeepHeroInSight pulled it in: no in-out flutter)
-        _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, _camLen);
         // locked on: swing well out to the side so the hero sits off-centre and the target stays clear beside them (camera.lockSide)
         float shoulderX = .35f * (1f - sE) * (1f - _lockB) + Tune.F("camera.lockSide", 1.1f) * _lockB;
         // the shoulder offset moves the arm's start (checked against walls), so the arm's own sphere cast covers the real camera spot;
-        // only the small shake / kick / bob stay as view offsets
+        // only the small shake / kick / bob stay as view offsets. Set BEFORE the arm is measured (bot step course 2026-12-06: measured
+        // first, the arm started from last frame's shoulder, inside the wall of a one-block gap, and the camera fell into the hero's head)
         var sh = FitShoulder(new Vector3(Feel.Shoulder + shoulderX, Feel.ShoulderUp, 0f));
-        _arm.Position = sh.LengthSquared() < _arm.Position.LengthSquared() ? sh : _arm.Position.Lerp(sh, 1f - Mathf.Exp(-20f * (float)delta));   // in at once, out smoothly
-        KeepHeroInSight();
+        // in quickly (camera.shoulderInTime), out smoothly; at once when the eased start would touch something (the shoulder probe brushing a
+        // block top flicked the view sideways ~1 m in one frame, then back)
+        if (sh.LengthSquared() < _arm.Position.LengthSquared())
+        {
+            var eased = _arm.Position.Lerp(sh, 1f - Mathf.Exp(-(float)delta / Mathf.Max(.01f, Tune.F("camera.shoulderInTime", .06f))));
+            _arm.Position = InsideSolid(_pivot.GlobalTransform * eased, .3f) ? sh : eased;
+        }
+        else _arm.Position = _arm.Position.Lerp(sh, 1f - Mathf.Exp(-20f * (float)delta));
+        float hit = _arm.GetHitLength(), armHit = hit, fresh = -1f, len0 = _camLen;
+        // 2026-12-06 (the owner: "camera still giving xray vision through the ground"): the arm's own hit is from the last physics step,
+        // made with last step's aim and start; a quick turn or pitch toward the ground in between left the camera at the old length in the
+        // new direction, inside the ground, for a frame or more. The same sphere cast again now, from this frame's start with this frame's
+        // aim, is the hit (the stale one also pulled the camera in for nothing: 'arm 0.15, fresh 4.50')
+        if (GetWorld3D()?.DirectSpaceState is { } hsp && _arm.SpringLength > .05f)
+        {
+            var ag = _arm.GlobalTransform; var r = hsp.CastMotion(ShapeQ(Sphere(.25f), ag.Origin, ag.Basis.Z.Normalized() * _arm.SpringLength));   // (.25: just under FitShoulder's .3, so a start fitted there never reads as touching)
+            float safe = r.Length > 0 ? r[0] : 1f;
+            // the start brushes a wall (a one-block gap, an inside corner): the fat sphere cannot move at all, so a thin one (still wider
+            // than the near plane) measures the arm instead of the camera falling into the hero's head (bot step course)
+            if (safe * _arm.SpringLength < 1.2f) { var r2 = hsp.CastMotion(ShapeQ(Sphere(.12f), ag.Origin, ag.Basis.Z.Normalized() * _arm.SpringLength)); float s2 = r2.Length > 0 ? r2[0] : 1f; if ((s2 - safe) * _arm.SpringLength > .5f) safe = s2; }   // (also a doorway's edge: the thin arm slips past where the fat one stopped)
+            fresh = safe * _arm.SpringLength; hit = fresh;
+        }
+        AutoRaise(hit, (float)delta);
+        _sightHold = Mathf.Max(0f, _sightHold - (float)delta); _pullT = Mathf.Max(0f, _pullT - (float)delta);
+        // just after a block step the arm brushes the block stepped onto (or off): ease in quickly instead of snapping in and out
+        if (_camLen < 0f) _camLen = hit;
+        else if (hit < _camLen)
+        {
+            // pulled in: a very quick ease (camera.pullInTime) instead of a one-frame jump, but only while the eased spot is in open air
+            // (its near plane outside every block and wall: never x-ray); else at once. Walking under an overhang or into a one-block gap
+            // dropped the camera 4 m into the hero's head in one frame (bot step course 2026-12-06). (This replaces the step-only ease,
+            // which did not check the spot.)
+            float tIn = Tune.F("camera.pullInTime", .07f);
+            float eased = Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / Mathf.Max(.01f, tIn)));
+            var ag2 = _arm.GlobalTransform; var ep = ag2.Origin + ag2.Basis.Z.Normalized() * eased;
+            if (tIn > .005f && !InsideSolid(ep, .12f)) { _camLen = eased; _pullT = .2f; } else _camLen = hit;
+        }
+        else if (_sightHold <= 0f) _camLen = Mathf.Lerp(_camLen, hit, 1f - Mathf.Exp(-(float)delta / .35f));   // (held in a moment after KeepHeroInSight pulled it in: no in-out flutter)
+        _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, _camLen);
+        float sight0 = _sightHold; KeepHeroInSight();
+        // the reason for a sudden pull-in (autoplay step course reads it; cheap: only when the arm came in over 0.8 m this frame)
+        if (len0 - _camLen > .8f && len0 > 0f) SnapWhy = $"in {len0:0.00}->{_camLen:0.00}: arm {armHit:0.00}, fresh {fresh:0.00}, sight {(_sightHold > sight0 ? "pulled" : "-")}, shoulder {_arm.Position.X:0.00}, lift {_autoLift:0.00}, dip {_autoPitch:0.00}, hits [{HitNames()}]";
         // a wall or trunk pushed the camera into the hero's head (autoplay 2026-12-06: a hat filled a third of the screen): stop drawing the
         // hero then, as first person does (the shadow stays); hysteresis so it does not flicker at the edge
         if (_camLen < .55f && !_jammed) { _jammed = true; _cam.CullMask = AllLayers & ~HeadLayer & ~FpLayer; }   // (.75 hid the hero beside a house wall too eagerly)

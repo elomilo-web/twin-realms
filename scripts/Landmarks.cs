@@ -59,6 +59,9 @@ public static class Landmarks
         var keep = new List<(float x, float z, float r)>();
         foreach (var t in TownZones.All) keep.Add((t.X, t.Z, t.R + mTown));
         foreach (var p in World.Pois) if (!p.Sky) keep.Add((p.X, p.Z, p.R + mPoi));
+        // the raid shrines (2026-12-06, bot doors phase: a dark-stone landmark stood inside the Pyrrhax shrine, its blocks round the gate,
+        // so Use never picked the gate; the owner could not enter): their POI entries may not be listed yet when the landmarks are placed
+        foreach (var rd in Raids.All) if (Raids.GateAt(rd.Id) is { } gp) keep.Add((gp.X, gp.Z, 16f + mPoi));
         foreach (var L in Lands.All) foreach (var p in L.Places) keep.Add((p.X, p.Z, p.R + mPlace));
         foreach (var s in Wayside.Sites) keep.Add((s.X, s.Z, mSite));
         foreach (var s in WorldSites.Sites) keep.Add((s.X, s.Z, mSite));

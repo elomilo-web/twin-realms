@@ -103,6 +103,8 @@ public static class SpellStyles
         ["zone"] = new[] { "linger", "debuff", "impact" }, ["wall"] = new[] { "linger" }, ["vortex"] = new[] { "linger", "nova" },
         ["buff"] = new[] { "buff" }, ["ward"] = new[] { "buff" }, ["enchant"] = new[] { "buff" },
         ["heal"] = new[] { "heal" }, ["resurrect"] = new[] { "heal" }, ["turret"] = new[] { "summon", "projectile" }, ["orbit"] = new[] { "summon" },
+        // the 2026-12 class skills (PlayerSkillsClass.cs): a call-up glows where the summons appear, a form or stance lights the caster
+        ["summon"] = new[] { "summon" }, ["transform"] = new[] { "buff", "nova" }, ["stance"] = new[] { "buff" },
     };
     /// <summary>Style coverage (element x shape) and every skill kind's shapes; returns the number of problems (logged).</summary>
     public static int Audit()

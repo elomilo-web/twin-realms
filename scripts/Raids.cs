@@ -85,12 +85,24 @@ public static class Raids
     public static Vector3 Spot(RaidDef r, float px, float pz)
     {
         float best = -1e9f; var at = new Vector2(px + r.Dist, pz);
-        for (int i = 0; i < 16; i++)
+        // 2026-12-06 (bot doors phase: the Pyrrhax shrine, 70 m from its place, stood inside the next town's buildings, walled in; the owner
+        // could not enter it): never in a town or on another place. Farther out (x1.5, x2) when every side at the set distance is taken
+        var avoid = new List<(float x, float z, float r)>();
+        foreach (var t in TownZones.All) avoid.Add((t.X, t.Z, t.R + 18f));
+        foreach (var L in Lands.All) foreach (var q in L.Places) if (Mathf.Abs(q.X - px) > .5f || Mathf.Abs(q.Z - pz) > .5f) avoid.Add((q.X, q.Z, q.R + 18f));
+        bool Taken(float x, float z) { foreach (var c in avoid) if ((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z) < c.r * c.r) return true; return false; }
+        foreach (float mul in new[] { 1f, 1.5f, 2f })
         {
-            float a = i / 16f * Mathf.Tau, x = px + Mathf.Cos(a) * r.Dist, z = pz + Mathf.Sin(a) * r.Dist, h = Lands.GroundAt(x, z), wl = Lands.WaterAt(x, z);
-            float sl = Mathf.Abs(Lands.GroundAt(x + 4, z) - Lands.GroundAt(x - 4, z)) + Mathf.Abs(Lands.GroundAt(x, z + 4) - Lands.GroundAt(x, z - 4));
-            float score = (float.IsNaN(wl) || h > wl + 1f ? 10f : -50f) - sl * 3f - Mathf.Abs(h - 12f) * .05f;
-            if (score > best) { best = score; at = new Vector2(x, z); }
+            float dist = r.Dist * mul;
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i / 16f * Mathf.Tau, x = px + Mathf.Cos(a) * dist, z = pz + Mathf.Sin(a) * dist, h = Lands.GroundAt(x, z), wl = Lands.WaterAt(x, z);
+                if (Taken(x, z)) continue;
+                float sl = Mathf.Abs(Lands.GroundAt(x + 4, z) - Lands.GroundAt(x - 4, z)) + Mathf.Abs(Lands.GroundAt(x, z + 4) - Lands.GroundAt(x, z - 4));
+                float score = (float.IsNaN(wl) || h > wl + 1f ? 10f : -50f) - sl * 3f - Mathf.Abs(h - 12f) * .05f;
+                if (score > best) { best = score; at = new Vector2(x, z); }
+            }
+            if (best > -1e9f) break;
         }
         return new Vector3(at.X, Lands.GroundAt(at.X, at.Y), at.Y);
     }
@@ -99,6 +111,14 @@ public static class Raids
     public static void BuildGate(RaidDef r, Vector3 at, Node3D parent)
     {
         _gates[r.Id] = at;
+        // 2026-12-06 (the owner: "cannot enter other dungeons now"; bot doors phase: at the Pyrrhax shrine the gate was looked at from 1.4 m
+        // but 'blocked': block-world ground stood up through the dais, between the hero's head and the gate). The block ground under the
+        // shrine and its steps is levelled just under the dais (its top stands 0.6-1.6 m over it) and cleared high above, like a landmark's
+        if (Structures.On)
+        {
+            var pad = new Blueprint(); pad.PadBox(-9, -9, 9, 13, 255, Blocks.Dirt, 14);
+            Structures.Place(pad, Mathf.RoundToInt(at.X), Structures.Floor(at.Y), Mathf.RoundToInt(at.Z));
+        }
         var g = new Node3D { Name = "Raid_" + r.Id, Position = at }; parent.AddChild(g);
         var stone = World.Mat(r.Dark.Lightened(.35f), null, 1f); Gfx.Tex(stone, "stone", 2.6f);
         var glow = new StandardMaterial3D { AlbedoColor = r.Color, EmissionEnabled = true, Emission = r.Glow, EmissionEnergyMultiplier = 1.8f };

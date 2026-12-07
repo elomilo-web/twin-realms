@@ -64,8 +64,19 @@ public partial class Player
     {
         FloorSnapLength = BlockStep.DownMax;   // walking off a block follows it down (no fall, no landing); a jump or a launch never snaps
         if (_onLadder) return;
-        float up = BlockStep.StepUp(this, v, .42f, Mounted ? 1.75f : HeroH * .97f); if (up > 0) _stepEase.Add(up);   // the shared step (monsters and pets use it too); the model and camera ease over it
+        float h = Mounted ? 1.75f : HeroH * .97f;
+        float up = BlockStep.StepUp(this, v, .42f, h);   // the shared step (monsters and pets use it too); the model and camera ease over it
+        if (up > 0) { _stepEase.Add(up - _preLift); _preLift = 0; _preV = 0; return; }   // the part already risen before the step is not eased again
+        // 2026-12-06 (bot step course: the model was drawn 0.93 m under the body as it crossed onto the block, legs inside it): a step
+        // ahead lifts the drawn model before the body gets there (game.move.stepPre seconds of walking ahead), so it rises over the edge
+        float hs = new Vector2(v.X, v.Z).Length(), goal = 0f;
+        if (!Mounted && hs > 1f && BlockStep.Ahead(this, v, .42f, hs * Tune.F("move.stepPre", .14f), h, out float frac) is float rise and > 0)
+        { float u = Mathf.Min(1f, frac * 1.3f); goal = rise * u * u * (3f - 2f * u); }   // full height a little before the edge (bot: at a sprint it had only reached 65%)
+        float dt = (float)GetPhysicsProcessDeltaTime(), sm = Mathf.Max(.01f, Tune.F("move.stepPreSmooth", .03f));
+        float w = 2f / sm, x = w * dt, e = 1f / (1f + x + .48f * x * x + .235f * x * x * x), ch = _preLift - goal, tmp = (_preV + w * ch) * dt;
+        _preV = (_preV - w * tmp) * e; _preLift = goal + (ch + tmp) * e; if (Mathf.Abs(_preLift) < .002f && goal == 0) { _preLift = 0; _preV = 0; }
     }
+    float _preLift, _preV;
     /// <summary>After the move: a walk off a ledge that the floor snap followed down eases the model down too (instead of a 1 m pop).</summary>
     void StepDown(float y0, bool wasFloor)
     {
@@ -75,7 +86,7 @@ public partial class Player
     }
     StepEase _stepEase;
     /// <summary>How far the model is drawn below the body while easing over a step (negative: above, after a step down); shrinks to 0.</summary>
-    internal float StepLift => _stepEase.Off;
+    internal float StepLift => _stepEase.Off - _preLift;   // (negative while the model rises ahead of a step: drawn above the body)
 
     /// <summary>Wall side (0 +X, 1 -X, 2 +Z, 3 -Z) for a ladder or door being placed: against the clicked wall, else the way the camera faces.</summary>
     byte WallSide(Vector3I n)

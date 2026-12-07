@@ -295,6 +295,44 @@ public static class BlockStep
     }
 
     /// <summary>
+    /// A step up ahead, not reached yet: the rise of the first ledge between the step reach and <paramref name="look"/> metres past it (with
+    /// headroom), and in <paramref name="frac"/> how close it is (0 at the far end, 1 at the point StepUp fires). The hero's drawn model starts
+    /// rising before the body steps (Player.StepLift), so its legs never sink into the block it climbs (2026-12-06, the owner: "the player is
+    /// slipping through blocks"). 0 = no step ahead.
+    /// </summary>
+    public static float Ahead(CharacterBody3D body, Vector3 v, float reach, float look, float height, out float frac)
+    {
+        frac = 0;
+        if (look < .02f || !body.IsOnFloor() || v.Y > .1f || BlockWorld.I?.Area is not { } a) return 0;
+        var hv = new Vector3(v.X, 0, v.Z); if (hv.LengthSquared() < .25f) return 0;
+        var fwd = hv.Normalized(); float rad = RadiusOf(body), feet = body.GlobalPosition.Y, max = Max; reach = Mathf.Max(reach, rad + .14f);
+        var o = body.GlobalPosition; var side = new Vector3(-fwd.Z, 0, fwd.X);
+        // along the middle and both shoulders, like StepUp (a diagonal approach steps from a shoulder first)
+        float best = 0; frac = 0;
+        foreach (float sOff in new[] { 0f, .7f, -.7f })
+        {
+            float r1 = Lane(o + side * rad * sOff, out float f1);
+            if (r1 > 0 && f1 > frac) { best = r1; frac = f1; }
+        }
+        return best;
+        float Lane(Vector3 o2, out float fr)
+        {
+        fr = 0;
+        for (float s = reach; s <= reach + look; s += .08f)
+        {
+            var p = o2 + fwd * s; int cx = Blocks.Cell(p.X), cy = Blocks.Cell(feet + .05f), cz = Blocks.Cell(p.Z);
+            if (TopAt(a, cx, cy, cz, p.X, p.Z) is not float top) { if (Blocks_(a, cx, cy, cz)) return 0; continue; }
+            float rise = top - feet; if (rise < .04f) continue;
+            if (rise > max) return 0;
+            for (int y = Mathf.CeilToInt((top - .01f) * Blocks.Inv); y <= Blocks.Cell(top + height); y++) if (Blocks_(a, cx, y, cz)) return 0;
+            for (int y = Blocks.Cell(feet + height); y <= Blocks.Cell(feet + height + rise); y++) if (Blocks_(a, Blocks.Cell(o.X), y, Blocks.Cell(o.Z))) return 0;
+            fr = 1f - (s - reach) / look; return rise;
+        }
+        return 0;
+        }
+    }
+
+    /// <summary>
     /// After a move: the body just walked off a ledge (on the floor before, not now, not going up) and the block ground under it is at most
     /// <see cref="DownMax"/> below: it is sent down at game.move.stepDownSpeed like the next stair, instead of a slow fall that plays the fall
     /// clip (the capsule's round bottom rolls off a block edge, so the floor snap alone cannot follow it). Returns the drop (0 = none).
